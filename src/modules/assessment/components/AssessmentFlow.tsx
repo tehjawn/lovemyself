@@ -480,14 +480,16 @@ export function AssessmentFlow() {
               <h2 className="font-serif-soft text-2xl sm:text-[28px] leading-snug text-zinc-50 min-h-[5.5rem] flex items-center justify-center">
                 {question.text}
               </h2>
-              <button
-                type="button"
-                onClick={() => audioSanctuary.speak(question.text, { force: true })}
-                className="inline-flex items-center gap-1.5 text-[11px] text-zinc-500 hover:text-zinc-200 transition cursor-pointer"
-                title="Read question aloud"
-              >
-                <Volume2 className="h-3.5 w-3.5" /> Read aloud
-              </button>
+              {!isWebMode() && (
+                <button
+                  type="button"
+                  onClick={() => audioSanctuary.speak(question.text, { force: true })}
+                  className="inline-flex items-center gap-1.5 text-[11px] text-zinc-500 hover:text-zinc-200 transition cursor-pointer"
+                  title="Read question aloud"
+                >
+                  <Volume2 className="h-3.5 w-3.5" /> Read aloud
+                </button>
+              )}
             </div>
 
             {/* Never  ◯ ○ • ○ ◯  Always */}

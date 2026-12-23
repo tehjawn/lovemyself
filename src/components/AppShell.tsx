@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  ArrowUpRight,
   BarChart3,
   ClipboardCheck,
   Dumbbell,
@@ -159,8 +160,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </nav>
           </div>
 
-          {/* Quiet Footer: Vault + Status Dot + Light/Dark & Volume Toggles */}
+          {/* Quiet Footer: Vault + Open Source Link (Web) + Light/Dark & Volume Toggles */}
           <div className="space-y-1 border-t border-[var(--border-subtle)] pt-4">
+            {webMode && (
+              <a
+                href="https://github.com/tehjawn/lovemyself"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center justify-between rounded-xl px-3 py-1.5 text-xs text-zinc-500 hover:bg-white/[0.03] hover:text-zinc-200 transition-colors"
+                title="Host locally on your Mac for neural Voice Guide, whisper.cpp, and Ollama AI"
+              >
+                <span>Run Locally (GitHub)</span>
+                <ArrowUpRight className="h-3.5 w-3.5" />
+              </a>
+            )}
             <Link
               href="/vault"
               onClick={() => sfx.tick(500)}

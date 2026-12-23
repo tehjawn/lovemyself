@@ -6,6 +6,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowLeft,
   ArrowRight,
+  ArrowUpRight,
   Check,
   Loader2,
   RotateCcw,
@@ -229,19 +230,21 @@ export function PracticeStudio() {
                 <span className="font-serif-soft text-lg sm:text-xl text-zinc-100 leading-snug">
                   {node.speakerLine}
                 </span>
-                <button
-                  type="button"
-                  onClick={() =>
-                    audioSanctuary.speak(
-                      node.speakerLine.replace(/^["(]|[")]$/g, ""),
-                      { force: true }
-                    )
-                  }
-                  className="rounded-lg p-1.5 text-zinc-500 hover:text-zinc-100 hover:bg-white/[0.06] transition shrink-0 cursor-pointer"
-                  title="Listen"
-                >
-                  <Volume2 className="h-4 w-4" />
-                </button>
+                {!isWebMode() && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      audioSanctuary.speak(
+                        node.speakerLine.replace(/^["(]|[")]$/g, ""),
+                        { force: true }
+                      )
+                    }
+                    className="rounded-lg p-1.5 text-zinc-500 hover:text-zinc-100 hover:bg-white/[0.06] transition shrink-0 cursor-pointer"
+                    title="Listen"
+                  >
+                    <Volume2 className="h-4 w-4" />
+                  </button>
+                )}
               </div>
             </div>
 
@@ -449,7 +452,19 @@ export function PracticeStudio() {
           </p>
         </div>
 
-        {!isWebMode() && (
+        {isWebMode() ? (
+          <a
+            href="https://github.com/tehjawn/lovemyself#run-fully-offline-on-apple-silicon-mac-full-local-ai-stack"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] hover:bg-white/[0.05] px-4 py-2 text-xs text-zinc-400 hover:text-zinc-200 transition shrink-0"
+            title="Host locally on Mac with Ollama to generate unlimited custom scenarios"
+          >
+            <Sparkles className="h-3.5 w-3.5 text-emerald-400/80" />
+            Unlock AI Scenarios locally
+            <ArrowUpRight className="h-3.5 w-3.5" />
+          </a>
+        ) : (
           <button
             type="button"
             disabled={generating}

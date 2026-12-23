@@ -522,19 +522,21 @@ export function ScorecardView() {
                   </>
                 )}
               </button>
-              <button
-                type="button"
-                onClick={() =>
-                  audioSanctuary.speak(
-                    evaluation.playbook[0].script.replace(/^"|"$/g, ""),
-                    { force: true }
-                  )
-                }
-                className="inline-flex items-center gap-1 text-zinc-500 hover:text-zinc-200 transition cursor-pointer"
-                title="Listen to script"
-              >
-                <Volume2 className="h-3.5 w-3.5" /> Listen
-              </button>
+              {!isWebMode() && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    audioSanctuary.speak(
+                      evaluation.playbook[0].script.replace(/^"|"$/g, ""),
+                      { force: true }
+                    )
+                  }
+                  className="inline-flex items-center gap-1 text-zinc-500 hover:text-zinc-200 transition cursor-pointer"
+                  title="Listen to script"
+                >
+                  <Volume2 className="h-3.5 w-3.5" /> Listen
+                </button>
+              )}
             </div>
 
             <Link

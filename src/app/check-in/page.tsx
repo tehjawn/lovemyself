@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import {
+  ArrowUpRight,
   Check,
   ChevronDown,
   ChevronUp,
@@ -653,6 +654,25 @@ function DailyContent() {
                 </button>
               </div>
             </div>
+
+            {isWebMode() && (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-white/[0.02] px-4 py-3 text-xs">
+                <span className="text-zinc-400">
+                  Live face-tension tracking runs privately in your browser. Offline voice
+                  transcription (<span className="text-zinc-300">whisper.cpp</span>) &amp; local AI
+                  reflections (<span className="text-zinc-300">Ollama</span>) unlock when you run
+                  this locally.
+                </span>
+                <a
+                  href="https://github.com/tehjawn/lovemyself#run-fully-offline-on-apple-silicon-mac-full-local-ai-stack"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-emerald-400 hover:text-emerald-300 font-medium shrink-0 transition"
+                >
+                  Run locally on GitHub <ArrowUpRight className="h-3.5 w-3.5" />
+                </a>
+              </div>
+            )}
 
             {diveCaptureMode === "camera" ? (
               <div className="space-y-2">

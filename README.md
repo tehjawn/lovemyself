@@ -9,7 +9,7 @@ A calm, private emotional maturity mirror designed to help you notice patterns, 
 Visit **[lovemyself-phi.vercel.app](https://lovemyself-phi.vercel.app)** from any device (Mac, Windows, or phone).
 
 - Everything you enter is stored exclusively in your browser's local storage.
-- Includes the **Scorecard**, **30-question Weekly Quiz** (6 dimensions & 14 psychological lenses), **Daily Pulse**, **Practice** scenarios, **20 Signs of Emotional Maturity**, **Trends**, **Ambient Notes**, **Voice Guide**, **478-pt Face Mesh**, and one-click JSON/Markdown export.
+- Includes the **Scorecard**, **30-question Weekly Quiz** (6 dimensions & 14 psychological lenses), **Daily Pulse**, **Practice** scenarios, **20 Signs of Emotional Maturity**, **Trends**, **Ambient Notes**, **478-pt Face Mesh**, and one-click JSON/Markdown export.
 
 ---
 

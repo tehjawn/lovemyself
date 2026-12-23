@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import {
   AlertTriangle,
+  ArrowUpRight,
   Calendar,
   Cpu,
   Dumbbell,
@@ -273,8 +274,31 @@ export default function PatternReviewPage() {
         </motion.div>
       )}
 
-      {/* Local Cron Automation Hint (Mac local install only) */}
-      {!isWebMode() && (
+      {/* Local Cron Automation Hint (Mac) or Open-Source Local AI Invite (Web) */}
+      {isWebMode() ? (
+        <div className="mirror-card rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <Cpu className="h-4 w-4 text-emerald-400 shrink-0 mt-0.5" />
+            <div className="text-xs space-y-0.5">
+              <div className="font-medium text-zinc-200">
+                Want deeper private AI pattern reviews?
+              </div>
+              <div className="text-zinc-500">
+                Host LoveMyself locally on your Mac to unlock offline Ollama synthesis, neural Voice
+                Guide, and whisper.cpp transcription.
+              </div>
+            </div>
+          </div>
+          <a
+            href="https://github.com/tehjawn/lovemyself#run-fully-offline-on-apple-silicon-mac-full-local-ai-stack"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] px-3.5 py-1.5 text-xs text-zinc-200 hover:bg-white/[0.06] transition shrink-0"
+          >
+            Open on GitHub <ArrowUpRight className="h-3.5 w-3.5" />
+          </a>
+        </div>
+      ) : (
         <div className="mirror-card rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-start gap-3">
             <Terminal className="h-4 w-4 text-zinc-400 shrink-0 mt-0.5" />

@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import {
+  ArrowUpRight,
   CheckCircle2,
   Cpu,
   Download,
@@ -439,23 +440,64 @@ export default function VaultPage() {
 
       {/* Section 2: Local AI Engines (Mac) or Run Offline on Mac Guide (Web) */}
       {webMode ? (
-        <section className="mirror-card rounded-3xl p-6 space-y-4">
-          <div className="flex items-center gap-2.5">
-            <Cpu className="h-5 w-5 text-emerald-400" />
-            <div>
-              <h2 className="text-base font-semibold text-zinc-100">
-                Private Browser Mode · Want Local AI on Your Mac?
-              </h2>
-              <p className="text-xs text-zinc-500">
-                Everything you enter here stays strictly in your browser&apos;s local storage—zero
-                cloud accounts, zero servers. For full offline neural voice (Kokoro-82M), audio
-                transcription (whisper.cpp), and local LLM reflections (Ollama), run it natively on
-                Apple Silicon:
-              </p>
+        <section className="mirror-card rounded-3xl p-6 space-y-5">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="flex items-start gap-2.5">
+              <Cpu className="h-5 w-5 text-emerald-400 shrink-0 mt-0.5" />
+              <div className="space-y-1">
+                <h2 className="text-base font-semibold text-zinc-100">
+                  Unlock Full Offline AI on Your Own Machine
+                </h2>
+                <p className="text-xs text-zinc-500 max-w-xl">
+                  This web version stores everything privately in your browser. Host the open-source
+                  project locally on an Apple Silicon Mac to unlock these offline-only features:
+                </p>
+              </div>
+            </div>
+            <a
+              href="https://github.com/tehjawn/lovemyself"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 px-4 py-2 text-xs font-medium hover:bg-white transition shrink-0"
+            >
+              View on GitHub <ArrowUpRight className="h-3.5 w-3.5" />
+            </a>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            <div className="rounded-2xl border border-[var(--border-subtle)] bg-white/[0.02] p-3.5 space-y-1">
+              <div className="font-medium text-zinc-200">Neural Voice Guide (Kokoro-82M)</div>
+              <div className="text-zinc-500">
+                Natural soft feminine voices (Nicole, Bella, Sky, Emma) reading quiz questions and
+                practice scenarios aloud.
+              </div>
+            </div>
+            <div className="rounded-2xl border border-[var(--border-subtle)] bg-white/[0.02] p-3.5 space-y-1">
+              <div className="font-medium text-zinc-200">Offline Transcription (whisper.cpp)</div>
+              <div className="text-zinc-500">
+                Fast Metal-accelerated local speech-to-text for audio &amp; video reflections.
+              </div>
+            </div>
+            <div className="rounded-2xl border border-[var(--border-subtle)] bg-white/[0.02] p-3.5 space-y-1">
+              <div className="font-medium text-zinc-200">Local AI Reflections (Ollama)</div>
+              <div className="text-zinc-500">
+                Deep private journaling insights and weekly pattern reviews powered by Qwen 2.5.
+              </div>
+            </div>
+            <div className="rounded-2xl border border-[var(--border-subtle)] bg-white/[0.02] p-3.5 space-y-1">
+              <div className="font-medium text-zinc-200">Custom AI Practice Scenarios</div>
+              <div className="text-zinc-500">
+                Generate unlimited 3-turn practice conversations tailored to your current focus
+                area.
+              </div>
             </div>
           </div>
-          <div className="rounded-2xl border border-white/[0.07] bg-black/35 p-4 font-mono text-xs text-emerald-300 overflow-x-auto">
-            git clone https://github.com/tehjawn/lovemyself.git &amp;&amp; cd lovemyself &amp;&amp; ./setup-mac.sh
+
+          <div className="space-y-1.5">
+            <div className="text-[11px] text-zinc-500">One-command Apple Silicon Mac setup:</div>
+            <div className="rounded-2xl border border-white/[0.07] bg-black/35 p-3.5 font-mono text-xs text-emerald-300 overflow-x-auto">
+              git clone https://github.com/tehjawn/lovemyself.git &amp;&amp; cd lovemyself &amp;&amp; ./setup-mac.sh
+            </div>
           </div>
         </section>
       ) : (

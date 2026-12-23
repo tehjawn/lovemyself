@@ -18,7 +18,7 @@ const PREFS_KEY = "mirror_audio_sanctuary_v2";
 export const DEFAULT_AUDIO_PREFS: AudioSanctuaryPrefs = {
   ambientOn: true,
   ambientVolume: 0.24,
-  voiceGuideOn: true,
+  voiceGuideOn: !isWebMode(),
   voiceId: "af_nicole",
   sfxOn: true,
 };
@@ -385,46 +385,13 @@ class MirrorAudioController {
     }
   }
 
-  private speakViaBrowserSpeech(cleaned: string) {
-    if (typeof window === "undefined" || !("speechSynthesis" in window)) {
-      this.stopSpeaking();
-      return;
-    }
-    try {
-      const utter = new SpeechSynthesisUtterance(cleaned);
-      utter.rate = 0.92;
-      utter.pitch = 1.02;
-      const voices = window.speechSynthesis.getVoices();
-      const preferred = [
-        "Samantha",
-        "Ava",
-        "Allison",
-        "Nicky",
-        "Victoria",
-        "Karen",
-        "Google US English",
-      ];
-      const match =
-        preferred
-          .map((name) => voices.find((v) => v.name.includes(name)))
-          .find(Boolean) ||
-        voices.find((v) => v.lang.startsWith("en") && /female|samantha|ava|serena/i.test(v.name)) ||
-        voices.find((v) => v.lang.startsWith("en"));
-      if (match) utter.voice = match;
-      utter.onend = () => this.stopSpeaking();
-      utter.onerror = () => this.stopSpeaking();
-      window.speechSynthesis.speak(utter);
-    } catch {
-      this.stopSpeaking();
-    }
-  }
-
   /**
-   * Speaks text through local offline Kokoro-82M neural TTS (/api/tts) on Mac,
-   * with automatic gentle Web Speech fallback when hosted on the web.
+   * Speaks text through local offline Kokoro-82M neural TTS (/api/tts) on Mac.
+   * Disabled in hosted web mode so users never hear robotic browser voices.
    */
   async speak(text: string, options?: { force?: boolean; voice?: VoiceId }) {
     if (typeof window === "undefined") return;
+    if (isWebMode()) return;
     if (!options?.force && !this.prefs.voiceGuideOn) return;
     if (this.micMuted) return;
 
@@ -435,11 +402,6 @@ class MirrorAudioController {
     this.speaking = true;
     this.setDuck(true);
     this.emit();
-
-    if (isWebMode()) {
-      this.speakViaBrowserSpeech(cleaned);
-      return;
-    }
 
     const controller = new AbortController();
     this.abortController = controller;
@@ -469,7 +431,7 @@ class MirrorAudioController {
       await audio.play();
     } catch {
       if (!controller.signal.aborted) {
-        this.speakViaBrowserSpeech(cleaned);
+        this.stopSpeaking();
       }
     }
   }

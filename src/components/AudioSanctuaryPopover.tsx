@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { Music2, Play, Sparkles, Volume2, VolumeX, Waves } from "lucide-react";
+import { ArrowUpRight, Music2, Play, Sparkles, Volume2, VolumeX, Waves } from "lucide-react";
 import {
   audioSanctuary,
   DEFAULT_AUDIO_PREFS,
@@ -135,68 +135,86 @@ export function AudioSanctuaryControl({
                 <Waves className="h-3.5 w-3.5 text-amber-300" />
                 Voice Guide
               </span>
-              <button
-                type="button"
-                onClick={() => {
-                  audioSanctuary.updatePrefs({ voiceGuideOn: !prefs.voiceGuideOn });
-                  sfx.tick(540);
-                }}
-                className={`rounded-full px-2.5 py-0.5 text-[11px] transition cursor-pointer ${
-                  prefs.voiceGuideOn
-                    ? "bg-amber-500/20 text-amber-200 border border-amber-400/35"
-                    : "bg-white/[0.05] text-zinc-400 hover:text-zinc-200"
-                }`}
-              >
-                {prefs.voiceGuideOn ? "Auto" : "Off"}
-              </button>
+              {isWebMode() ? (
+                <span className="rounded-full border border-[var(--border-subtle)] bg-white/[0.03] px-2 py-0.5 text-[10px] text-zinc-500">
+                  Local Mac
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    audioSanctuary.updatePrefs({ voiceGuideOn: !prefs.voiceGuideOn });
+                    sfx.tick(540);
+                  }}
+                  className={`rounded-full px-2.5 py-0.5 text-[11px] transition cursor-pointer ${
+                    prefs.voiceGuideOn
+                      ? "bg-amber-500/20 text-amber-200 border border-amber-400/35"
+                      : "bg-white/[0.05] text-zinc-400 hover:text-zinc-200"
+                  }`}
+                >
+                  {prefs.voiceGuideOn ? "Auto" : "Off"}
+                </button>
+              )}
             </div>
 
             {isWebMode() ? (
-              <p className="text-[11px] text-zinc-500 leading-relaxed">
-                Uses your device&apos;s soft voice locally (neural voices available in the Mac app).
-              </p>
-            ) : (
-              <div className="grid grid-cols-2 gap-1.5">
-                {VOICES.map((v) => {
-                  const selected = prefs.voiceId === v.id;
-                  return (
-                    <button
-                      key={v.id}
-                      type="button"
-                      onClick={() => {
-                        audioSanctuary.updatePrefs({ voiceId: v.id });
-                        audioSanctuary.speak("Take a slow breath. Notice how you feel.", {
-                          force: true,
-                          voice: v.id,
-                        });
-                      }}
-                      className={`flex items-center justify-between rounded-xl border px-2.5 py-1.5 text-[11px] transition cursor-pointer ${
-                        selected
-                          ? "border-zinc-300/40 bg-white/[0.09] text-zinc-100"
-                          : "border-[var(--border-subtle)] bg-white/[0.02] text-zinc-400 hover:text-zinc-200"
-                      }`}
-                    >
-                      <span>{v.label}</span>
-                      <span className="text-[10px] text-zinc-500">{v.note}</span>
-                    </button>
-                  );
-                })}
+              <div className="space-y-1.5">
+                <p className="text-[11px] text-zinc-500 leading-relaxed">
+                  Soft neural voices (Nicole, Bella, Sky, Emma) run offline when you host this open-source app on your Mac.
+                </p>
+                <a
+                  href="https://github.com/tehjawn/lovemyself#run-fully-offline-on-apple-silicon-mac-full-local-ai-stack"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-[11px] text-emerald-400 hover:text-emerald-300 transition"
+                >
+                  Run locally on GitHub <ArrowUpRight className="h-3 w-3" />
+                </a>
               </div>
-            )}
+            ) : (
+              <>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {VOICES.map((v) => {
+                    const selected = prefs.voiceId === v.id;
+                    return (
+                      <button
+                        key={v.id}
+                        type="button"
+                        onClick={() => {
+                          audioSanctuary.updatePrefs({ voiceId: v.id });
+                          audioSanctuary.speak("Take a slow breath. Notice how you feel.", {
+                            force: true,
+                            voice: v.id,
+                          });
+                        }}
+                        className={`flex items-center justify-between rounded-xl border px-2.5 py-1.5 text-[11px] transition cursor-pointer ${
+                          selected
+                            ? "border-zinc-300/40 bg-white/[0.09] text-zinc-100"
+                            : "border-[var(--border-subtle)] bg-white/[0.02] text-zinc-400 hover:text-zinc-200"
+                        }`}
+                      >
+                        <span>{v.label}</span>
+                        <span className="text-[10px] text-zinc-500">{v.note}</span>
+                      </button>
+                    );
+                  })}
+                </div>
 
-            <button
-              type="button"
-              onClick={() =>
-                audioSanctuary.speak(
-                  "Take a quiet breath. Answer for how you actually feel today.",
-                  { force: true }
-                )
-              }
-              className="inline-flex items-center gap-1.5 text-[11px] text-zinc-400 hover:text-zinc-100 transition cursor-pointer"
-            >
-              <Play className="h-3 w-3" />
-              {speaking ? "Speaking..." : "Preview voice"}
-            </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    audioSanctuary.speak(
+                      "Take a quiet breath. Answer for how you actually feel today.",
+                      { force: true }
+                    )
+                  }
+                  className="inline-flex items-center gap-1.5 text-[11px] text-zinc-400 hover:text-zinc-100 transition cursor-pointer"
+                >
+                  <Play className="h-3 w-3" />
+                  {speaking ? "Speaking..." : "Preview voice"}
+                </button>
+              </>
+            )}
           </div>
 
           {/* 3. Subtle UI Chimes */}
