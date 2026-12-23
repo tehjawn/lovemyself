@@ -180,8 +180,8 @@ export function SmallWinsView() {
         onSubmit={handleAdd}
         className="mirror-card rounded-3xl p-5 sm:p-6 space-y-5"
       >
-        {/* Hand-drawn Sticker Picker Row */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-1">
+        {/* Hand-drawn Sticker Picker Row — flex-wrap with breathing padding so scale never clips */}
+        <div className="flex flex-wrap items-center gap-2.5 py-1.5 px-1">
           {WIN_STICKERS.map((st) => {
             const active = sticker === st.id;
             return (
@@ -288,7 +288,7 @@ export function SmallWinsView() {
 
       {/* 3. Subtle Sticker Filter (only shown when you have 3+ wins across 2+ stickers) */}
       {wins.length >= 3 && usedStickers.length >= 2 && (
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+        <div className="flex flex-wrap items-center gap-1.5 py-1">
           <button
             type="button"
             onClick={() => {
@@ -423,8 +423,8 @@ export function SmallWinsView() {
                           title={win.pinned ? "Pinned at top" : "Keep at top"}
                           className={`rounded-lg p-1.5 transition cursor-pointer ${
                             win.pinned
-                              ? "text-amber-300 bg-amber-400/10"
-                              : "text-zinc-600 opacity-0 group-hover:opacity-100 hover:text-zinc-200 hover:bg-white/[0.05]"
+                              ? "text-amber-300 bg-amber-400/12"
+                              : "text-zinc-500 opacity-50 sm:opacity-0 group-hover:opacity-100 focus-visible:opacity-100 hover:text-zinc-200 hover:bg-white/[0.05]"
                           }`}
                         >
                           <Bookmark
@@ -437,7 +437,7 @@ export function SmallWinsView() {
                           onClick={() => handleDelete(win.id)}
                           aria-label="Remove win"
                           title="Remove"
-                          className="rounded-lg p-1.5 text-zinc-600 opacity-0 group-hover:opacity-100 hover:text-rose-300 hover:bg-white/[0.05] transition cursor-pointer"
+                          className="rounded-lg p-1.5 text-zinc-500 opacity-50 sm:opacity-0 group-hover:opacity-100 focus-visible:opacity-100 hover:text-rose-300 hover:bg-white/[0.05] transition cursor-pointer"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>

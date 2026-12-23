@@ -22,12 +22,12 @@ import { sfx } from "@/lib/sfx";
 import { isWebMode } from "@/lib/webStore";
 
 const NAV_ITEMS = [
-  { href: "/", label: "Scorecard", icon: LayoutGrid },
-  { href: "/check-in", label: "Daily", icon: PlusCircle },
-  { href: "/wins", label: "Small Wins", icon: Flower2 },
-  { href: "/assessment", label: "Weekly Quiz", icon: ClipboardCheck },
-  { href: "/practice", label: "Practice", icon: Dumbbell },
-  { href: "/insights", label: "Trends", icon: BarChart3 },
+  { href: "/", label: "Scorecard", mobileLabel: "Scorecard", icon: LayoutGrid },
+  { href: "/check-in", label: "Daily", mobileLabel: "Daily", icon: PlusCircle },
+  { href: "/wins", label: "Small Wins", mobileLabel: "Wins", icon: Flower2 },
+  { href: "/assessment", label: "Weekly Quiz", mobileLabel: "Quiz", icon: ClipboardCheck },
+  { href: "/practice", label: "Practice", mobileLabel: "Practice", icon: Dumbbell },
+  { href: "/insights", label: "Trends", mobileLabel: "Trends", icon: BarChart3 },
 ];
 
 interface HealthSummary {
@@ -318,7 +318,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               }`}
             >
               <Icon className="h-4 w-4" />
-              <span>{item.label.split(" ")[0]}</span>
+              <span>{item.mobileLabel}</span>
             </Link>
           );
         })}

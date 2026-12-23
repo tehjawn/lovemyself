@@ -443,8 +443,8 @@ function DailyContent() {
             <div className="space-y-5 text-center py-2">
               <h1 className="text-2xl text-zinc-100">How do you feel right now?</h1>
               <div className="space-y-3">
-                <div className="flex items-center justify-center gap-4 sm:gap-6">
-                  <span className="text-xs text-zinc-500 w-16 text-right select-none">
+                <div className="flex items-center justify-center gap-3 sm:gap-5">
+                  <span className="text-xs text-zinc-500 w-24 text-right select-none shrink-0">
                     Calm
                   </span>
                   <div className="flex items-center justify-center gap-3.5 sm:gap-5">
@@ -486,7 +486,7 @@ function DailyContent() {
                       );
                     })}
                   </div>
-                  <span className="text-xs text-zinc-500 w-20 text-left select-none">
+                  <span className="text-xs text-zinc-500 w-24 text-left select-none shrink-0">
                     Overwhelmed
                   </span>
                 </div>
@@ -524,10 +524,10 @@ function DailyContent() {
                               className={`rounded-full px-3 py-1 text-xs capitalize transition cursor-pointer ${
                                 selected
                                   ? opt === "yes"
-                                    ? "bg-emerald-400/20 text-emerald-200 border border-emerald-400/40"
+                                    ? "bg-emerald-500/25 text-emerald-100 border border-emerald-400/60 font-medium"
                                     : opt === "partly"
-                                      ? "bg-white/12 text-zinc-100 border border-white/25"
-                                      : "bg-rose-500/15 text-rose-200 border border-rose-500/35"
+                                      ? "bg-zinc-100 text-zinc-950 border border-zinc-100 font-medium"
+                                      : "bg-rose-500/20 text-rose-100 border border-rose-400/55 font-medium"
                                   : "bg-white/[0.03] text-zinc-500 hover:text-zinc-200 border border-transparent"
                               }`}
                             >
@@ -796,7 +796,7 @@ function DailyContent() {
             }}
             className="flex w-full items-center justify-between text-xs text-zinc-500 hover:text-zinc-200 cursor-pointer"
           >
-            <span>Recent logs ({recentLogs.length})</span>
+            <span>{`Recent logs (${recentLogs.length})`}</span>
             {showRecent ? (
               <ChevronUp className="h-3.5 w-3.5" />
             ) : (

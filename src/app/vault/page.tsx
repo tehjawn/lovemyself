@@ -338,7 +338,7 @@ export default function VaultPage() {
                   type="button"
                   onClick={() => setOuraFormat("csv")}
                   className={`rounded-lg px-2.5 py-1 cursor-pointer ${
-                    ouraFormat === "csv" ? "bg-white/10 text-white" : "text-zinc-500"
+                    ouraFormat === "csv" ? "bg-zinc-100 text-zinc-950 font-medium" : "text-zinc-500"
                   }`}
                 >
                   CSV
@@ -347,7 +347,7 @@ export default function VaultPage() {
                   type="button"
                   onClick={() => setOuraFormat("json")}
                   className={`rounded-lg px-2.5 py-1 cursor-pointer ${
-                    ouraFormat === "json" ? "bg-white/10 text-white" : "text-zinc-500"
+                    ouraFormat === "json" ? "bg-zinc-100 text-zinc-950 font-medium" : "text-zinc-500"
                   }`}
                 >
                   JSON
@@ -628,10 +628,11 @@ export default function VaultPage() {
                   <input
                     type="text"
                     value={settings.whisperModelPath}
+                    title={settings.whisperModelPath}
                     onChange={(e) =>
                       setSettings({ ...settings, whisperModelPath: e.target.value })
                     }
-                    className="w-full rounded-xl border border-white/10 bg-black/50 px-3 py-2 font-mono text-zinc-200"
+                    className="w-full rounded-xl border border-white/10 bg-black/50 px-3 py-2 font-mono text-[11px] text-zinc-200"
                   />
                 </label>
               </div>

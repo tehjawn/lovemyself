@@ -375,47 +375,53 @@ export default function AnalyticsPage() {
             </p>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            {data.tagHeatmap.map((item) => {
-              const hot = item.avgAnxiety >= 6.5;
-              const warm = item.avgAnxiety >= 5 && item.avgAnxiety < 6.5;
-              return (
-                <div
-                  key={item.tag}
-                  className={`rounded-xl border p-3.5 space-y-2 ${
-                    hot
-                      ? "border-rose-500/30 bg-rose-500/[0.08]"
-                      : warm
-                        ? "border-amber-500/25 bg-amber-500/[0.06]"
-                        : "border-emerald-500/20 bg-emerald-500/[0.05]"
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold capitalize text-zinc-100">
-                      {item.label}
-                    </span>
-                    <span className="font-mono text-[11px] text-zinc-400">
-                      {item.count}x
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-3 gap-2 text-[11px] font-mono">
-                    <div>
-                      <div className="text-[10px] text-zinc-500">Anxiety</div>
-                      <div className={hot ? "text-rose-300" : "text-zinc-200"}>
-                        {item.avgAnxiety}/10
+            {data.tagHeatmap.length > 0 ? (
+              data.tagHeatmap.map((item) => {
+                const hot = item.avgAnxiety >= 6.5;
+                const warm = item.avgAnxiety >= 5 && item.avgAnxiety < 6.5;
+                return (
+                  <div
+                    key={item.tag}
+                    className={`rounded-xl border p-3.5 space-y-2 ${
+                      hot
+                        ? "border-rose-500/30 bg-rose-500/[0.08]"
+                        : warm
+                          ? "border-amber-500/25 bg-amber-500/[0.06]"
+                          : "border-emerald-500/20 bg-emerald-500/[0.05]"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-semibold capitalize text-zinc-100">
+                        {item.label}
+                      </span>
+                      <span className="font-mono text-[11px] text-zinc-400">
+                        {item.count}x
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-3 gap-2 text-[11px] font-mono">
+                      <div>
+                        <div className="text-[10px] text-zinc-500">Stress</div>
+                        <div className={hot ? "text-rose-300" : "text-zinc-200"}>
+                          {item.avgAnxiety}/10
+                        </div>
+                      </div>
+                      <div>
+                        <div className="text-[10px] text-zinc-500">Defens.</div>
+                        <div className="text-zinc-200">{item.avgDefensiveness}</div>
+                      </div>
+                      <div>
+                        <div className="text-[10px] text-zinc-500">Restraint</div>
+                        <div className="text-emerald-300">{item.avgRestraint}</div>
                       </div>
                     </div>
-                    <div>
-                      <div className="text-[10px] text-zinc-500">Defens.</div>
-                      <div className="text-zinc-200">{item.avgDefensiveness}</div>
-                    </div>
-                    <div>
-                      <div className="text-[10px] text-zinc-500">Restraint</div>
-                      <div className="text-emerald-300">{item.avgRestraint}</div>
-                    </div>
                   </div>
-                </div>
-              );
-            })}
+                );
+              })
+            ) : (
+              <div className="sm:col-span-2 flex h-28 items-center justify-center text-xs text-zinc-500">
+                Add context tags during Daily Pulse to see which days feel calmest.
+              </div>
+            )}
           </div>
         </div>
 
@@ -431,34 +437,40 @@ export default function AnalyticsPage() {
               </p>
             </div>
             <div className="h-44">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart
-                  data={data.tensionHeatmap.map((t) => ({
-                    ...t,
-                    name: regionLabel(t.region),
-                  }))}
-                  layout="vertical"
-                >
-                  <XAxis type="number" hide />
-                  <YAxis
-                    type="category"
-                    dataKey="name"
-                    width={118}
-                    stroke="#a1a1aa"
-                    fontSize={11}
-                    tickLine={false}
-                    axisLine={false}
-                  />
-                  <Tooltip contentStyle={TOOLTIP_STYLE} />
-                  <Bar
-                    dataKey="totalIntensity"
-                    name="Cumulative Intensity"
-                    fill="#c59b7c"
-                    radius={[0, 6, 6, 0]}
-                    barSize={14}
-                  />
-                </BarChart>
-              </ResponsiveContainer>
+              {data.tensionHeatmap.length > 0 ? (
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart
+                    data={data.tensionHeatmap.map((t) => ({
+                      ...t,
+                      name: regionLabel(t.region),
+                    }))}
+                    layout="vertical"
+                  >
+                    <XAxis type="number" hide />
+                    <YAxis
+                      type="category"
+                      dataKey="name"
+                      width={118}
+                      stroke="var(--text-secondary)"
+                      fontSize={11}
+                      tickLine={false}
+                      axisLine={false}
+                    />
+                    <Tooltip contentStyle={TOOLTIP_STYLE} />
+                    <Bar
+                      dataKey="totalIntensity"
+                      name="Cumulative Intensity"
+                      fill="#c59b7c"
+                      radius={[0, 6, 6, 0]}
+                      barSize={14}
+                    />
+                  </BarChart>
+                </ResponsiveContainer>
+              ) : (
+                <div className="flex h-full items-center justify-center text-center text-xs text-zinc-500 px-4">
+                  Log body tension during a Daily Deep Dive to see where stress tends to land.
+                </div>
+              )}
             </div>
           </div>
 
@@ -467,21 +479,27 @@ export default function AnalyticsPage() {
               Most Practiced Markers
             </h2>
             <div className="space-y-2">
-              {data.mostPracticedMarkers.map((m) => (
-                <div
-                  key={m.id}
-                  className="flex items-center justify-between gap-2 text-xs rounded-xl bg-white/[0.02] border border-white/[0.05] px-3 py-2"
-                >
-                  <span className="truncate text-zinc-200">
-                    <span className="font-mono text-zinc-500 mr-1.5">#{m.number}</span>
-                    {m.sign}
-                  </span>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <StatusPill status={m.status} compact />
-                    <span className="font-mono text-zinc-400">{m.touches}x</span>
+              {data.mostPracticedMarkers.length > 0 ? (
+                data.mostPracticedMarkers.map((m) => (
+                  <div
+                    key={m.id}
+                    className="flex items-start justify-between gap-2.5 text-xs rounded-xl bg-white/[0.02] border border-white/[0.05] px-3 py-2"
+                  >
+                    <span className="leading-snug text-zinc-200">
+                      <span className="font-mono text-zinc-500 mr-1.5">#{m.number}</span>
+                      {m.sign}
+                    </span>
+                    <div className="flex items-center gap-2 shrink-0 pt-0.5">
+                      <StatusPill status={m.status} compact />
+                      <span className="font-mono text-zinc-400">{m.touches}x</span>
+                    </div>
                   </div>
+                ))
+              ) : (
+                <div className="flex h-20 items-center justify-center text-center text-xs text-zinc-500">
+                  Markers surfaced in your reflections will appear here.
                 </div>
-              ))}
+              )}
             </div>
           </div>
         </div>

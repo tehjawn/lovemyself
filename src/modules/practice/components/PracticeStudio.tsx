@@ -524,7 +524,7 @@ export function PracticeStudio() {
               key={scenario.id}
               type="button"
               onClick={() => startScenario(scenario)}
-              className="group rounded-2xl border border-white/[0.07] bg-white/[0.015] hover:border-white/20 hover:bg-white/[0.035] p-5 text-left transition space-y-3 cursor-pointer flex flex-col justify-between"
+              className="group mirror-card rounded-2xl hover:border-[var(--border-strong)] p-5 text-left transition space-y-3 cursor-pointer flex flex-col justify-between"
             >
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2 text-[11px]">
@@ -545,13 +545,11 @@ export function PracticeStudio() {
                       <span>{scenario.dimensionLabel}</span>
                     </TermTooltip>
                   </span>
-                  {isRecommended ? (
+                  {isRecommended && (
                     <span className="text-amber-300 font-medium">Suggested for you</span>
-                  ) : (
-                    <span className="text-zinc-500">{scenario.durationLabel}</span>
                   )}
                 </div>
-                <div className="text-base font-medium text-zinc-100 group-hover:text-white transition">
+                <div className="font-serif-soft text-lg text-zinc-50 group-hover:text-zinc-100 transition">
                   {scenario.title}
                 </div>
                 <p className="text-xs text-zinc-400 leading-relaxed">
@@ -559,11 +557,11 @@ export function PracticeStudio() {
                 </p>
               </div>
 
-              <div className="flex items-center justify-between pt-2 text-xs text-zinc-500">
+              <div className="flex items-center justify-between pt-2 text-xs text-zinc-500 border-t border-[var(--border-subtle)]">
                 <span className="font-mono text-[11px]">
                   {bestAttempt ? `Best ${bestAttempt.score}%` : scenario.durationLabel}
                 </span>
-                <span className="inline-flex items-center gap-1 text-zinc-300 group-hover:text-white transition">
+                <span className="inline-flex items-center gap-1 text-zinc-200 font-medium transition">
                   Start <ArrowRight className="h-3.5 w-3.5 group-hover:translate-x-0.5 transition-transform" />
                 </span>
               </div>
