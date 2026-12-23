@@ -133,29 +133,29 @@ export default function AnalyticsPage() {
   return (
     <div className="space-y-7">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-zinc-50">
+        <h1 className="text-3xl font-semibold tracking-tight text-zinc-50">
           Your Growth Over Time
         </h1>
-        <p className="text-xs text-zinc-400 mt-1">
+        <p className="text-sm text-zinc-400 mt-1.5">
           Private trends from your check-ins, weekly quizzes, and sleep data—all computed locally on
           your Mac.
         </p>
       </div>
 
       {/* Row 0: Emotional Maturity Quiz Score Trajectory Over Time */}
-      <div className="mirror-card rounded-2xl p-5 space-y-4">
+      <div className="mirror-card rounded-3xl p-6 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-sm font-semibold text-zinc-100">
+            <h2 className="text-base font-medium text-zinc-100">
               Weekly Quiz Progress
             </h2>
-            <p className="text-xs text-zinc-500">
+            <p className="text-xs text-zinc-500 mt-0.5">
               How your 6 dimensions evolve across check-ins
             </p>
           </div>
           <Link
             href="/assessment"
-            className="rounded-full border border-white/10 px-3 py-1 text-[11px] text-zinc-300 hover:bg-white/[0.06] transition"
+            className="rounded-full border border-[var(--border-strong)] px-3.5 py-1.5 text-xs text-zinc-200 hover:bg-white/[0.06] transition"
           >
             {data.assessmentTimeline && data.assessmentTimeline.length > 0
               ? `${data.assessmentTimeline.length} attempt(s) · Retake →`
@@ -164,14 +164,14 @@ export default function AnalyticsPage() {
         </div>
 
         {data.assessmentTimeline && data.assessmentTimeline.length > 0 ? (
-          <div className="h-56">
+          <div className="h-72">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={data.assessmentTimeline}>
-                <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
-                <XAxis dataKey="label" stroke="#71717a" fontSize={11} />
-                <YAxis domain={[0, 100]} stroke="#71717a" fontSize={11} />
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" />
+                <XAxis dataKey="label" stroke="var(--text-secondary)" fontSize={12.5} />
+                <YAxis domain={[0, 100]} stroke="var(--text-secondary)" fontSize={12.5} />
                 <Tooltip contentStyle={TOOLTIP_STYLE} />
-                <Legend wrapperStyle={{ fontSize: "11px" }} />
+                <Legend wrapperStyle={{ fontSize: "12.5px", paddingTop: "8px" }} />
                 <Line
                   type="monotone"
                   dataKey="overallScore"
@@ -224,17 +224,17 @@ export default function AnalyticsPage() {
       </div>
 
       {/* Row 1: Maturity vs Reactivity + 5 Linguistic Dimensions */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        <div className="mirror-card rounded-2xl p-5 space-y-4">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="mirror-card rounded-3xl p-6 space-y-5">
           <div>
-            <h2 className="text-sm font-semibold text-zinc-100">
+            <h2 className="text-base font-medium text-zinc-100">
               Calmness vs. Reactivity
             </h2>
-            <p className="text-xs text-zinc-500">
+            <p className="text-xs text-zinc-500 mt-0.5">
               Watch your groundedness rise as reactive stress eases
             </p>
           </div>
-          <div className="h-64">
+          <div className="h-72">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={data.timeline}>
                 <defs>
@@ -247,11 +247,11 @@ export default function AnalyticsPage() {
                     <stop offset="95%" stopColor="#c88e7f" stopOpacity={0} />
                   </linearGradient>
                 </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="rgba(239,234,225,0.06)" />
-                <XAxis dataKey="label" stroke="#8e8376" fontSize={11} />
-                <YAxis domain={[0, 100]} stroke="#8e8376" fontSize={11} />
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" />
+                <XAxis dataKey="label" stroke="var(--text-secondary)" fontSize={12.5} />
+                <YAxis domain={[0, 100]} stroke="var(--text-secondary)" fontSize={12.5} />
                 <Tooltip contentStyle={TOOLTIP_STYLE} />
-                <Legend wrapperStyle={{ fontSize: "11px" }} />
+                <Legend wrapperStyle={{ fontSize: "12.5px", paddingTop: "8px" }} />
                 <Area
                   type="monotone"
                   dataKey="maturitySignal"
@@ -273,23 +273,23 @@ export default function AnalyticsPage() {
           </div>
         </div>
 
-        <div className="mirror-card rounded-2xl p-5 space-y-4">
+        <div className="mirror-card rounded-3xl p-6 space-y-5">
           <div>
-            <h2 className="text-sm font-semibold text-zinc-100">
+            <h2 className="text-base font-medium text-zinc-100">
               Linguistic Patterns Over Time
             </h2>
-            <p className="text-xs text-zinc-500">
+            <p className="text-xs text-zinc-500 mt-0.5">
               Defensiveness, hedging, over-explaining, blame-shifting vs. restraint
             </p>
           </div>
-          <div className="h-64">
+          <div className="h-72">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={data.timeline}>
-                <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
-                <XAxis dataKey="label" stroke="#71717a" fontSize={11} />
-                <YAxis domain={[0, 100]} stroke="#71717a" fontSize={11} />
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" />
+                <XAxis dataKey="label" stroke="var(--text-secondary)" fontSize={12.5} />
+                <YAxis domain={[0, 100]} stroke="var(--text-secondary)" fontSize={12.5} />
                 <Tooltip contentStyle={TOOLTIP_STYLE} />
-                <Legend wrapperStyle={{ fontSize: "11px" }} />
+                <Legend wrapperStyle={{ fontSize: "12.5px", paddingTop: "8px" }} />
                 <Line type="monotone" dataKey="restraint" name="Restraint" stroke="#a8b19d" strokeWidth={2.2} dot={false} />
                 <Line type="monotone" dataKey="overExplaining" name="Over-Explaining" stroke="#c59b7c" strokeWidth={1.6} dot={false} />
                 <Line type="monotone" dataKey="defensiveness" name="Defensiveness" stroke="#c88e7f" strokeWidth={1.6} dot={false} />
@@ -302,22 +302,22 @@ export default function AnalyticsPage() {
       </div>
 
       {/* Row 2: Sleep & HRV vs Reactivity Correlation */}
-      <div className="mirror-card rounded-2xl p-5 space-y-4">
+      <div className="mirror-card rounded-3xl p-6 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-sm font-semibold text-zinc-100">
-              Oura Sleep & HRV vs. Reactivity Correlation
+            <h2 className="text-base font-medium text-zinc-100">
+              Oura Sleep &amp; HRV vs. Reactivity Correlation
             </h2>
-            <p className="text-xs text-zinc-500">
-              Comparing nightly physiological recovery against next-day anxiety & linguistic reactivity
+            <p className="text-xs text-zinc-500 mt-0.5">
+              Comparing nightly physiological recovery against next-day anxiety &amp; linguistic reactivity
             </p>
           </div>
-          <span className="rounded-full border border-white/[0.08] bg-white/[0.03] px-3 py-1 text-[11px] font-mono text-zinc-400">
+          <span className="rounded-full border border-[var(--border-strong)] bg-white/[0.03] px-3.5 py-1 text-xs font-mono text-zinc-400">
             {data.sleepCorrelation.length} matched days
           </span>
         </div>
 
-        <div className="h-72">
+        <div className="h-80">
           {data.sleepCorrelation.length > 0 ? (
             <ResponsiveContainer width="100%" height="100%">
               <ComposedChart data={data.sleepCorrelation}>

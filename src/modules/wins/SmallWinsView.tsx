@@ -147,7 +147,7 @@ export function SmallWinsView() {
       initial={{ opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.25 }}
-      className="max-w-4xl mx-auto space-y-10"
+      className="max-w-5xl mx-auto space-y-10"
     >
       {/* 1. Calm Visual Header */}
       <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
@@ -194,7 +194,7 @@ export function SmallWinsView() {
                 }}
                 title={st.label}
                 aria-label={`Choose ${st.label} sticker`}
-                className={`group relative flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border transition-all duration-200 cursor-pointer ${
+                className={`group relative flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border transition-all duration-200 cursor-pointer ${
                   active
                     ? `${st.bgClass} border-[var(--border-strong)] scale-105 shadow-sm`
                     : "border-transparent bg-white/[0.02] opacity-70 hover:opacity-100 hover:bg-white/[0.05] hover:scale-105"
@@ -202,7 +202,7 @@ export function SmallWinsView() {
               >
                 <WinSticker
                   id={st.id}
-                  className={`h-8 w-8 transition-transform duration-200 ${
+                  className={`h-9 w-9 transition-transform duration-200 ${
                     active ? "scale-105" : "group-hover:rotate-6"
                   }`}
                 />

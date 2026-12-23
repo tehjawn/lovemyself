@@ -110,24 +110,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         />
       </div>
 
-      <div className="relative z-10 mx-auto flex min-h-screen max-w-[1380px]">
-        {/* Quiet Warm Stone Sidebar — explicit z-40 keeps sidebar & controls cleanly above main */}
-        <aside className="hidden md:flex md:w-56 md:flex-col md:justify-between border-r border-[var(--border-subtle)] bg-[var(--bg-sidebar)] px-4 py-7 sticky top-0 h-screen shrink-0 z-40 transition-colors duration-200">
+      <div className="relative z-10 flex min-h-screen w-full">
+        {/* Quiet Warm Stone Sidebar — flush to left edge like a native Mac app */}
+        <aside className="hidden md:flex md:w-60 md:flex-col md:justify-between border-r border-[var(--border-subtle)] bg-[var(--bg-sidebar)] px-5 py-8 sticky top-0 h-screen shrink-0 z-40 transition-colors duration-200">
           <div className="space-y-9">
             <Link
               href="/"
               onClick={() => sfx.tick(480)}
-              className="flex items-center gap-2.5 px-2.5 group"
+              className="flex items-center gap-3 px-2.5 group"
             >
-              <div className="relative flex h-7 w-7 items-center justify-center rounded-full border border-[var(--border-strong)] bg-white/[0.04]">
-                <div className="h-2.5 w-2.5 rounded-full bg-[var(--text-primary)] opacity-85 group-hover:scale-110 transition-transform duration-300" />
+              <div className="relative flex h-8 w-8 items-center justify-center rounded-full border border-[var(--border-strong)] bg-white/[0.04]">
+                <div className="h-3 w-3 rounded-full bg-[var(--text-primary)] opacity-85 group-hover:scale-110 transition-transform duration-300" />
               </div>
-              <span className="text-[15px] font-medium tracking-tight text-zinc-100">
+              <span className="text-base font-medium tracking-tight text-zinc-100">
                 LoveMyself
               </span>
             </Link>
 
-            <nav className="space-y-1">
+            <nav className="space-y-1.5">
               {NAV_ITEMS.map((item) => {
                 const Icon = item.icon;
                 const active =
@@ -144,14 +144,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     key={item.href}
                     href={item.href}
                     onClick={() => sfx.tick(active ? 440 : 540)}
-                    className={`group flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-medium transition-colors duration-150 ${
+                    className={`group flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors duration-150 ${
                       active
                         ? "bg-white/[0.07] text-zinc-50"
-                        : "text-zinc-500 hover:bg-white/[0.03] hover:text-zinc-200"
+                        : "text-zinc-400 hover:bg-white/[0.03] hover:text-zinc-200"
                     }`}
                   >
                     <Icon
-                      className={`h-4 w-4 transition-colors ${
+                      className={`h-[18px] w-[18px] transition-colors ${
                         active
                           ? "text-zinc-100"
                           : "text-zinc-500 group-hover:text-zinc-200"
@@ -290,7 +290,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
           </header>
 
-          <div className="mx-auto max-w-5xl px-5 py-7 md:px-12 md:py-11">
+          <div className="mx-auto max-w-6xl px-6 py-8 md:px-12 md:py-11">
             {children}
           </div>
         </main>

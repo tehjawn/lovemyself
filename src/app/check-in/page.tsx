@@ -385,7 +385,7 @@ function DailyContent() {
   }
 
   return (
-    <div className="max-w-2xl mx-auto space-y-8">
+    <div className="max-w-3xl mx-auto space-y-9">
       {/* Header + Clean 2-Mode Switcher */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="inline-flex items-center gap-1 rounded-full border border-white/[0.07] bg-white/[0.02] p-1 text-xs">
@@ -441,21 +441,21 @@ function DailyContent() {
           >
             {/* 1. General Feeling — Calm 5-circle spectrum (Still ◯ ○ • ○ ◯ Flooded) */}
             <div className="space-y-5 text-center py-2">
-              <h1 className="text-2xl text-zinc-100">How do you feel right now?</h1>
-              <div className="space-y-3">
-                <div className="flex items-center justify-center gap-3 sm:gap-5">
-                  <span className="text-xs text-zinc-500 w-24 text-right select-none shrink-0">
+              <h1 className="text-3xl text-zinc-100">How do you feel right now?</h1>
+              <div className="space-y-3.5">
+                <div className="flex items-center justify-center gap-3.5 sm:gap-6">
+                  <span className="text-sm text-zinc-400 w-24 text-right select-none shrink-0">
                     Calm
                   </span>
-                  <div className="flex items-center justify-center gap-3.5 sm:gap-5">
+                  <div className="flex items-center justify-center gap-4 sm:gap-5">
                     {FEELING_STATES.map((st, idx) => {
                       const active = feelingId === st.id;
                       const sizeClass =
                         idx === 0 || idx === 4
-                          ? "h-12 w-12"
+                          ? "h-14 w-14"
                           : idx === 1 || idx === 3
-                            ? "h-9 w-9"
-                            : "h-7 w-7";
+                            ? "h-11 w-11"
+                            : "h-8 w-8";
                       const activeTone =
                         idx <= 1
                           ? "border-emerald-400 bg-emerald-400/85 scale-105"
@@ -486,11 +486,11 @@ function DailyContent() {
                       );
                     })}
                   </div>
-                  <span className="text-xs text-zinc-500 w-24 text-left select-none shrink-0">
+                  <span className="text-sm text-zinc-400 w-24 text-left select-none shrink-0">
                     Overwhelmed
                   </span>
                 </div>
-                <div className="text-xs text-zinc-400">
+                <div className="text-sm text-zinc-300">
                   {FEELING_STATES.find((f) => f.id === feelingId)?.label}
                 </div>
               </div>

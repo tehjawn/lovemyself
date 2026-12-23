@@ -198,7 +198,7 @@ export function PracticeStudio() {
     const progressPct = (node.stepNumber / 3) * 100;
 
     return (
-      <div className="max-w-2xl mx-auto space-y-8 py-2">
+      <div className="max-w-3xl mx-auto space-y-8 py-2">
         <div className="space-y-3">
           <div className="flex items-center justify-between text-[11px] font-mono text-zinc-500">
             <span>
@@ -360,7 +360,7 @@ export function PracticeStudio() {
       <motion.div
         initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
-        className="max-w-2xl mx-auto space-y-8 py-4"
+        className="max-w-3xl mx-auto space-y-8 py-4"
       >
         <div className="text-center space-y-3">
           <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full border border-emerald-500/25 bg-emerald-500/10 text-emerald-300">

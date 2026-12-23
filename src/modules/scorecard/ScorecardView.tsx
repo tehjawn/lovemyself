@@ -60,14 +60,14 @@ function MaturityRing({
   score: number;
   delta: number | null;
 }) {
-  const size = 112;
-  const stroke = 6;
+  const size = 126;
+  const stroke = 6.5;
   const radius = (size - stroke) / 2;
   const circumference = 2 * Math.PI * radius;
   const offset = circumference - (Math.min(100, Math.max(0, score)) / 100) * circumference;
 
   return (
-    <div className="relative flex h-28 w-28 items-center justify-center shrink-0">
+    <div className="relative flex h-[126px] w-[126px] items-center justify-center shrink-0">
       <svg width={size} height={size} className="-rotate-90">
         <circle
           cx={size / 2}
@@ -92,9 +92,9 @@ function MaturityRing({
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <span className="font-serif-soft text-3xl text-zinc-50 leading-none">
+        <span className="font-serif-soft text-4xl text-zinc-50 leading-none">
           {score}
-          <span className="text-base text-zinc-500">%</span>
+          <span className="text-lg text-zinc-500">%</span>
         </span>
         {delta !== null && delta !== 0 && (
           <span
@@ -189,7 +189,7 @@ export function ScorecardView() {
         initial={{ opacity: 0, y: 6 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.25 }}
-        className="max-w-4xl mx-auto space-y-12"
+        className="max-w-5xl mx-auto space-y-12"
       >
         <section className="flex flex-col sm:flex-row sm:items-center justify-between gap-6 pb-8 border-b border-[var(--border-subtle)]">
           <div className="flex items-center gap-6">
@@ -320,7 +320,7 @@ export function ScorecardView() {
       initial={{ opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.25 }}
-      className="max-w-4xl mx-auto space-y-12"
+      className="max-w-5xl mx-auto space-y-12"
     >
       {/* 1. SERENE HERO — Visual Ring + Soft Serif Archetype + 2 Calm CTAs */}
       <section className="flex flex-col sm:flex-row sm:items-center justify-between gap-6 pb-8 border-b border-[var(--border-subtle)]">
@@ -362,21 +362,21 @@ export function ScorecardView() {
       </section>
 
       {/* 2. VISUAL CORE — 6-Axis Radar + Clean Hairline Bars (Minimal Words!) */}
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
         {/* Visual Radar */}
-        <div className="lg:col-span-5 h-64">
+        <div className="lg:col-span-5 h-72 sm:h-80">
           <ResponsiveContainer width="100%" height="100%">
             <RadarChart
               data={radarData}
               cx="50%"
               cy="50%"
-              outerRadius="64%"
-              margin={{ top: 8, right: 24, bottom: 8, left: 24 }}
+              outerRadius="68%"
+              margin={{ top: 10, right: 28, bottom: 10, left: 28 }}
             >
               <PolarGrid stroke="var(--border-strong)" strokeOpacity={0.55} />
               <PolarAngleAxis
                 dataKey="dimension"
-                tick={{ fill: "var(--text-secondary)", fontSize: 11 }}
+                tick={{ fill: "var(--text-secondary)", fontSize: 12.5 }}
               />
               <PolarRadiusAxis domain={[0, 100]} tick={false} axisLine={false} />
               <Tooltip
@@ -428,10 +428,10 @@ export function ScorecardView() {
                 }}
                 className="w-full text-left group space-y-2 cursor-pointer"
               >
-                <div className="flex items-center justify-between text-xs">
-                  <span className="flex items-center gap-2 text-zinc-200 group-hover:text-zinc-50 transition">
+                <div className="flex items-center justify-between text-sm">
+                  <span className="flex items-center gap-2.5 text-zinc-200 group-hover:text-zinc-50 transition">
                     <span
-                      className={`inline-flex h-5 w-5 items-center justify-center rounded-full ${
+                      className={`inline-flex h-6 w-6 items-center justify-center rounded-full ${
                         dim.percent >= 75
                           ? "bg-emerald-500/12 text-emerald-400"
                           : dim.percent >= 55
@@ -439,7 +439,7 @@ export function ScorecardView() {
                             : "bg-amber-500/12 text-amber-300"
                       }`}
                     >
-                      <DimensionIcon dimension={dim.dimension} className="h-3 w-3" />
+                      <DimensionIcon dimension={dim.dimension} className="h-3.5 w-3.5" />
                     </span>
                     <TermTooltip
                       title={dim.label}
@@ -451,7 +451,7 @@ export function ScorecardView() {
                   <div className="flex items-center gap-2">
                     {delta !== null && delta !== 0 && (
                       <span
-                        className={`text-[11px] ${
+                        className={`text-xs ${
                           delta > 0 ? "text-emerald-400" : "text-rose-400"
                         }`}
                       >
@@ -461,7 +461,7 @@ export function ScorecardView() {
                     <span className="text-zinc-400 tabular-nums">{dim.percent}%</span>
                   </div>
                 </div>
-                <div className="h-[5px] w-full overflow-hidden rounded-full bg-white/[0.06]">
+                <div className="h-[6px] w-full overflow-hidden rounded-full bg-white/[0.06]">
                   <div
                     style={{ width: `${dim.percent}%` }}
                     className={`h-full rounded-full ${band.barClass} transition-all duration-500`}

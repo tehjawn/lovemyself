@@ -361,7 +361,7 @@ export function AssessmentFlow() {
         initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.25 }}
-        className="max-w-xl mx-auto space-y-10 py-6"
+        className="max-w-2xl mx-auto space-y-10 py-6"
       >
         <div className="space-y-3">
           <div className="text-xs text-zinc-500">
@@ -449,7 +449,7 @@ export function AssessmentFlow() {
           : null;
 
     return (
-      <div className="max-w-xl mx-auto space-y-12 py-8">
+      <div className="max-w-2xl mx-auto space-y-12 py-8">
         {/* Whisper-thin Progress */}
         <div className="space-y-2.5">
           <div className="flex items-center justify-between text-xs text-zinc-500">
@@ -477,7 +477,7 @@ export function AssessmentFlow() {
             className="space-y-12 text-center"
           >
             <div className="space-y-2">
-              <h2 className="font-serif-soft text-2xl sm:text-[28px] leading-snug text-zinc-50 min-h-[5.5rem] flex items-center justify-center">
+              <h2 className="font-serif-soft text-2xl sm:text-[32px] leading-snug text-zinc-50 min-h-[5.5rem] flex items-center justify-center">
                 {question.text}
               </h2>
               {!isWebMode() && (
@@ -606,7 +606,7 @@ export function AssessmentFlow() {
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.25 }}
-      className="max-w-3xl mx-auto space-y-10 pb-6"
+      className="max-w-5xl mx-auto space-y-10 pb-6"
     >
       {/* Attempt History Strip (if multiple saved attempts) */}
       {attempts.length > 1 && (
