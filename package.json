@@ -3,6 +3,9 @@
   "version": "1.0.0",
   "private": true,
   "description": "100% offline, local-first Emotional Maturity & Psyche Tracker for Apple Silicon",
+  "engines": {
+    "node": "22.x"
+  },
   "scripts": {
     "dev": "next dev -H 127.0.0.1 -p 3434",
     "build": "next build",
