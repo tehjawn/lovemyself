@@ -99,7 +99,14 @@ export function listCheckIns(options?: {
   }
 
   const where = clauses.length ? `WHERE ${clauses.join(" AND ")}` : "";
-  const limitSql = options?.limit ? `LIMIT ${Number(options.limit)}` : "";
+  let limitSql = "";
+  if (options?.limit !== undefined) {
+    const safeLimit = Number.isFinite(Number(options.limit))
+      ? Math.max(1, Math.min(500, Math.floor(Number(options.limit))))
+      : 60;
+    limitSql = "LIMIT ?";
+    params.push(safeLimit);
+  }
 
   const rows = sqlite
     .prepare(`SELECT * FROM check_ins ${where} ORDER BY entry_date DESC, created_at DESC ${limitSql}`)

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { Suspense, useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
@@ -20,9 +21,6 @@ import {
   type CheckInRecord,
   type ProsodyMetrics,
 } from "@/types/mirror";
-import { BodyTensionMap } from "@/components/BodyTensionMap";
-import { BiometricHud } from "@/components/BiometricHud";
-import { MediaRecorderPanel } from "@/components/MediaRecorderPanel";
 import { LinguisticScoreCard } from "@/components/LinguisticScoreCard";
 import { sfx } from "@/lib/sfx";
 import {
@@ -31,6 +29,24 @@ import {
   webListCheckIns,
   webSaveCheckIn,
 } from "@/lib/webStore";
+
+const BodyTensionMap = dynamic(
+  () => import("@/components/BodyTensionMap").then((m) => m.BodyTensionMap),
+  { ssr: false }
+);
+const BiometricHud = dynamic(
+  () => import("@/components/BiometricHud").then((m) => m.BiometricHud),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="h-72 rounded-3xl mirror-card animate-pulse" />
+    ),
+  }
+);
+const MediaRecorderPanel = dynamic(
+  () => import("@/components/MediaRecorderPanel").then((m) => m.MediaRecorderPanel),
+  { ssr: false }
+);
 
 const FEELING_STATES = [
   { id: "still", label: "Calm", anxiety: 2, mood: 9 },

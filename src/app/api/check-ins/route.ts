@@ -57,6 +57,13 @@ export async function POST(request: Request) {
 
       const mediaFile = formData.get("media");
       if (mediaFile && mediaFile instanceof File && mediaFile.size > 0) {
+        const MAX_MEDIA_BYTES = 150 * 1024 * 1024; // 150 MB safety cap
+        if (mediaFile.size > MAX_MEDIA_BYTES) {
+          return NextResponse.json(
+            { error: "Media capture exceeds 150 MB safety limit." },
+            { status: 413 }
+          );
+        }
         const ext =
           mediaFile.type.includes("mp4")
             ? "mp4"

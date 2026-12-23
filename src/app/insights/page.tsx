@@ -1,10 +1,16 @@
 "use client";
 
 import React, { useState } from "react";
+import dynamic from "next/dynamic";
 import AnalyticsPage from "@/app/analytics/page";
-import MarkersPage from "@/app/markers/page";
-import PatternReviewPage from "@/app/reviews/page";
 import { sfx } from "@/lib/sfx";
+
+const MarkersPage = dynamic(() => import("@/app/markers/page"), {
+  loading: () => <div className="h-64 rounded-2xl mirror-card animate-pulse" />,
+});
+const PatternReviewPage = dynamic(() => import("@/app/reviews/page"), {
+  loading: () => <div className="h-64 rounded-2xl mirror-card animate-pulse" />,
+});
 
 export default function InsightsPage() {
   const [tab, setTab] = useState<"trends" | "markers" | "reviews">("trends");

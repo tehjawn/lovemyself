@@ -19,7 +19,7 @@
     "@mediapipe/tasks-vision": "^1.5.0",
     "better-sqlite3": "^11.9.1",
     "clsx": "^2.1.1",
-    "drizzle-orm": "^0.41.0",
+    "drizzle-orm": "^0.45.2",
     "framer-motion": "^12.6.3",
     "kokoro-js": "^1.2.1",
     "lucide-react": "^0.487.0",
@@ -28,7 +28,7 @@
     "react-dom": "^19.0.0",
     "recharts": "^2.15.2",
     "tailwind-merge": "^3.1.0",
-    "zod": "^3.24.2"
+    "zod": "^4.6.6"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.0.17",
@@ -42,6 +42,11 @@
   "pnpm": {
     "onlyBuiltDependencies": [
       "better-sqlite3"
-    ]
+    ],
+    "overrides": {
+      "postcss": ">=8.5.23",
+      "sharp": ">=0.35.5",
+      "tar": ">=8.0.2"
+    }
   }
 }

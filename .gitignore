@@ -13,9 +13,10 @@ mirror-data/
 *.db-wal
 *.db-shm
 
-# Env
+# Env & build cache
 .env
-.env.local
+.env*
+*.tsbuildinfo
 
 # OS
 .DS_Store

@@ -74,8 +74,9 @@ export async function POST(request: Request) {
         );
       }
 
-      // Overwrite & unlink local media files and exports
-      for (const dir of [paths.mediaDir, paths.exportsDir]) {
+      // Overwrite & unlink local media files, exports, and cached TTS clips
+      const audioCacheDir = path.join(paths.root, "audio-cache");
+      for (const dir of [paths.mediaDir, paths.exportsDir, audioCacheDir]) {
         if (fs.existsSync(dir)) {
           for (const file of fs.readdirSync(dir)) {
             secureDeleteFile(path.join(dir, file));
@@ -91,6 +92,8 @@ export async function POST(request: Request) {
         sqlite.prepare("DELETE FROM pattern_reviews").run();
         sqlite.prepare("DELETE FROM marker_history").run();
         sqlite.prepare("DELETE FROM maturity_markers").run();
+        sqlite.prepare("DELETE FROM maturity_assessments").run();
+        sqlite.prepare("DELETE FROM practice_sessions").run();
 
         const insertMarker = sqlite.prepare(`
           INSERT INTO maturity_markers (id, number, sign, status, takeaway, notes, category, updated_at)

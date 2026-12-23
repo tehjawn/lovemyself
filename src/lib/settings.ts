@@ -36,6 +36,27 @@ export function isLocalhostUrl(urlStr: string): boolean {
   }
 }
 
+const TRUSTED_WHISPER_DIRS = ["/opt/homebrew/bin/", "/usr/local/bin/", "/usr/bin/"];
+const ALLOWED_WHISPER_NAMES = new Set(["whisper-cli", "whisper-cpp", "whisper"]);
+
+function isSafeWhisperBin(raw: string): boolean {
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.includes("..") || trimmed.includes("\0")) return false;
+  if (ALLOWED_WHISPER_NAMES.has(trimmed)) return true;
+  const resolved = path.posix.normalize(trimmed);
+  const base = path.posix.basename(resolved);
+  return (
+    ALLOWED_WHISPER_NAMES.has(base) &&
+    TRUSTED_WHISPER_DIRS.some((dir) => resolved === `${dir}${base}`)
+  );
+}
+
+function isSafeWhisperModel(raw: string): boolean {
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.includes("..") || trimmed.includes("\0")) return false;
+  return /\.(bin|gguf)$/i.test(trimmed);
+}
+
 export function updateLocalSettings(partial: Partial<LocalSettings>): LocalSettings {
   const sqlite = getSqlite();
   const now = new Date().toISOString();
@@ -56,9 +77,19 @@ export function updateLocalSettings(partial: Partial<LocalSettings>): LocalSetti
       upsert.run("ollamaModel", partial.ollamaModel.trim(), now);
     }
     if (partial.whisperBinPath !== undefined) {
+      if (!isSafeWhisperBin(partial.whisperBinPath)) {
+        throw new Error(
+          "whisper.cpp binary path must point to a trusted whisper-cli / whisper-cpp executable."
+        );
+      }
       upsert.run("whisperBinPath", partial.whisperBinPath.trim(), now);
     }
     if (partial.whisperModelPath !== undefined) {
+      if (!isSafeWhisperModel(partial.whisperModelPath)) {
+        throw new Error(
+          "whisper.cpp model path must point to a local .bin or .gguf file without path traversal."
+        );
+      }
       upsert.run("whisperModelPath", partial.whisperModelPath.trim(), now);
     }
     if (partial.sfxEnabled !== undefined) {
