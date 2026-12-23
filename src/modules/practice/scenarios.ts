@@ -7,12 +7,13 @@ export const PRACTICE_SCENARIOS: ScenarioChain[] = [
     dimension: "non_reactive",
     dimensionLabel: "Non-Reactive",
     durationLabel: "3 turns · ~1 min",
-    hook: "A neutral remark lands like hidden criticism after a long day.",
+    hook: "A casual comment about the dishes feels like criticism after a long day.",
     nodes: [
       {
         id: "t1",
         stepNumber: 1,
-        context: "7:30 PM. You just finished a tiring workday. Your partner walks into the kitchen and glances at the counter.",
+        context:
+          "7:30 PM. You just finished a tiring workday. Your partner walks into the kitchen and glances at the sink.",
         speakerLine: '"Hey, the pans from lunch are still in the sink."',
         choices: [
           {
@@ -20,8 +21,10 @@ export const PRACTICE_SCENARIOS: ScenarioChain[] = [
             label: '"I\'ve been in meetings all day—you could have washed them too."',
             quality: "reactive",
             points: 0,
-            partnerReaction: 'They stiffen: "I wasn\'t attacking you. Why does everything turn into a score-keep?"',
-            insight: "Immediate counter-defense turns a logistics comment into a character trial.",
+            partnerReaction:
+              'They stiffen: "I wasn\'t attacking you. Why does everything turn into keeping score?"',
+            insight:
+              "Shooting back turns an everyday comment into an argument neither of you wanted.",
             nextNodeId: "t2-tense",
           },
           {
@@ -29,8 +32,10 @@ export const PRACTICE_SCENARIOS: ScenarioChain[] = [
             label: '"Sorry, I know I\'m messy. I\'ll do it right now." (tight jaw)',
             quality: "mixed",
             points: 50,
-            partnerReaction: 'They pause: "Wait, are you mad at me? I was just flagging it before I start cooking."',
-            insight: "Over-apologizing with silent resentment masks the perceived sting.",
+            partnerReaction:
+              'They pause: "Wait, are you mad at me? I was just mentioning it before I start cooking."',
+            insight:
+              "Over-apologizing while feeling stung leaves quiet tension hanging in the room.",
             nextNodeId: "t2-tense",
           },
           {
@@ -38,8 +43,10 @@ export const PRACTICE_SCENARIOS: ScenarioChain[] = [
             label: '"Got it—need space to cook? I can clear those in two minutes."',
             quality: "grounded",
             points: 100,
-            partnerReaction: 'They relax immediately: "Thanks, yeah—I was about to chop veggies. Long day?"',
-            insight: "Assuming neutral intent keeps the nervous system calm and lowers armor.",
+            partnerReaction:
+              'They relax immediately: "Thanks, yeah—I was about to chop veggies. Long day?"',
+            insight:
+              "Assuming neutral intent keeps you calm and prevents unnecessary friction.",
             nextNodeId: "t2-calm",
           },
         ],
@@ -55,26 +62,29 @@ export const PRACTICE_SCENARIOS: ScenarioChain[] = [
             label: '"Well, your tone definitely sounded like one."',
             quality: "reactive",
             points: 0,
-            partnerReaction: 'They sigh and step back from the counter. "Forget it, I\'ll just order food."',
-            insight: "Insisting on mind-reading their tone keeps defense mode locked in.",
+            partnerReaction:
+              'They sigh and step back from the counter. "Forget it, I\'ll just order food."',
+            insight: "Insisting you know what they really meant keeps both of you defensive.",
             nextNodeId: "t3",
           },
           {
             id: "b",
-            label: '"Fair—I\'m wiped out and heard criticism when you just meant logistics. My bad."',
+            label:
+              '"You\'re right—I\'m wiped out and took it personally when you just needed space to cook. My bad."',
             quality: "grounded",
             points: 100,
-            partnerReaction: 'Their shoulders drop: "Totally get it. Want to sit for five minutes while I start?"',
-            insight: "Naming your own filter ('I heard criticism') melts friction in one sentence.",
+            partnerReaction:
+              'Their shoulders drop: "Totally get it. Want to sit for five minutes while I get started?"',
+            insight: "Owning that you misread their tone melts tension in one sentence.",
             nextNodeId: "t3",
           },
           {
             id: "c",
-            label: 'Say nothing and scrub the pans loudly.',
+            label: "Say nothing and scrub the pans loudly.",
             quality: "reactive",
             points: 0,
-            partnerReaction: 'Heavy silence fills the kitchen for the next 20 minutes.',
-            insight: "Silent compliance still broadcasts resentment.",
+            partnerReaction: "Heavy silence fills the kitchen for the next 20 minutes.",
+            insight: "Doing the chore angrily still broadcasts resentment.",
             nextNodeId: "t3",
           },
         ],
@@ -82,16 +92,20 @@ export const PRACTICE_SCENARIOS: ScenarioChain[] = [
       {
         id: "t2-calm",
         stepNumber: 2,
-        context: "You clear the sink. They bring up an ongoing pattern gently.",
-        speakerLine: '"Actually, when dishes sit all afternoon it stresses me out a bit before dinner."',
+        context: "You clear the sink. They gently bring up a recurring frustration.",
+        speakerLine:
+          '"Actually, when dishes sit all afternoon it stresses me out a bit before dinner."',
         choices: [
           {
             id: "a",
-            label: '"Makes sense—having a clear counter before cooking would help a lot. I\'ll clear it by 6."',
+            label:
+              '"Makes sense—having a clear counter before cooking would help a lot. I\'ll clear it by 6."',
             quality: "grounded",
             points: 100,
-            partnerReaction: 'They smile: "Yeah, that would honestly help a ton. Thank you."',
-            insight: "Acknowledging their need before answering shows you listened without getting defensive.",
+            partnerReaction:
+              'They smile: "Yeah, that would honestly help a ton. Thank you."',
+            insight:
+              "Acknowledging what they need before answering shows you heard them without getting defensive.",
             nextNodeId: "t3",
           },
           {
@@ -99,8 +113,10 @@ export const PRACTICE_SCENARIOS: ScenarioChain[] = [
             label: '"I mean, sometimes I genuinely don\'t have five minutes between calls."',
             quality: "mixed",
             points: 50,
-            partnerReaction: 'They nod slowly: "I know you\'re busy—I just feel like I end up resetting it."',
-            insight: "Leading with constraints before reflecting their feeling sounds like a defense.",
+            partnerReaction:
+              'They nod slowly: "I know you\'re busy—I just feel like I end up clearing it most evenings."',
+            insight:
+              "Leading with excuses before acknowledging their frustration can feel dismissive.",
             nextNodeId: "t3",
           },
           {
@@ -109,7 +125,7 @@ export const PRACTICE_SCENARIOS: ScenarioChain[] = [
             quality: "reactive",
             points: 0,
             partnerReaction: 'They frown: "That\'s not what we\'re talking about right now."',
-            insight: "Deflecting to their flaws derails clean problem-solving.",
+            insight: "Pointing back at their habits derails an easy conversation.",
             nextNodeId: "t3",
           },
         ],
@@ -117,16 +133,16 @@ export const PRACTICE_SCENARIOS: ScenarioChain[] = [
       {
         id: "t3",
         stepNumber: 3,
-        context: "Dinner is almost ready. One final beat sets the tone for the rest of the evening.",
-        speakerLine: '"How are we doing? Feel okay?"',
+        context: "Half an hour later, you're sitting down to eat. One small moment sets the tone for the rest of the night.",
+        speakerLine: '"How are we doing? Everything okay?"',
         choices: [
           {
             id: "a",
-            label: '"Yeah, we\'re good. Thanks for telling me plainly—I appreciate you."',
+            label: '"Yeah, we\'re good. Thanks for just telling me—I appreciate it."',
             quality: "grounded",
             points: 100,
-            partnerReaction: 'Warmth returns instantly. You eat together relaxed and connected.',
-            insight: "Closing the loop warmly reinforces that feedback is safe.",
+            partnerReaction: "Warmth returns right away. You eat together relaxed and close.",
+            insight: "Appreciating honest feedback makes everyday talks feel safe.",
             nextNodeId: null,
           },
           {
@@ -134,17 +150,18 @@ export const PRACTICE_SCENARIOS: ScenarioChain[] = [
             label: '"I\'m fine." (scrolls phone)',
             quality: "reactive",
             points: 0,
-            partnerReaction: 'The rest of the evening stays slightly cool and guarded.',
-            insight: "Flat 'I'm fine' leaves low-grade distance hanging.",
+            partnerReaction: "The rest of the evening stays slightly cool and guarded.",
+            insight: "A flat 'I'm fine' leaves quiet distance hanging between you.",
             nextNodeId: null,
           },
           {
             id: "c",
-            label: '"A little tired, still unwinding—give me ten minutes and I\'ll be fully here."',
+            label:
+              '"A little tired, still unwinding—give me ten minutes and I\'ll be fully here."',
             quality: "grounded",
             points: 100,
-            partnerReaction: '"Take your time—I\'ll pour us water."',
-            insight: "Honest self-awareness beats fake cheerfulness or withdrawal.",
+            partnerReaction: '"Take your time—I\'ll pour us some water."',
+            insight: "Honest self-awareness beats pretending you're fine or pulling away.",
             nextNodeId: null,
           },
         ],
@@ -163,7 +180,8 @@ export const PRACTICE_SCENARIOS: ScenarioChain[] = [
       {
         id: "t1",
         stepNumber: 1,
-        context: "8:15 AM. You both went to bed frustrated. Neither of you has spoken yet while making coffee.",
+        context:
+          "8:15 AM. You both went to bed frustrated. Neither of you has spoken yet while making coffee.",
         speakerLine: "(Quiet kitchen. They stare at their mug.)",
         choices: [
           {
@@ -171,17 +189,20 @@ export const PRACTICE_SCENARIOS: ScenarioChain[] = [
             label: "Wait for them to speak first—they started it last night.",
             quality: "reactive",
             points: 0,
-            partnerReaction: "Silence stretches past noon. Both of you feel lonelier and more hardened.",
-            insight: "Scorekeeping who moves first trades closeness for pride.",
+            partnerReaction:
+              "Silence stretches past noon. Both of you feel lonelier and more guarded.",
+            insight: "Waiting to see who reaches out first trades closeness for pride.",
             nextNodeId: "t2-wait",
           },
           {
             id: "b",
-            label: '"Hey. I hate feeling distant from you this morning. Can we talk through last night once we\'ve had coffee?"',
+            label:
+              '"Hey. I hate feeling distant from you this morning. Can we talk through last night once we\'ve had coffee?"',
             quality: "grounded",
             points: 100,
-            partnerReaction: 'They exhale visibly: "Me too. Yeah, let\'s talk in a bit—last night felt rough."',
-            insight: "Reaching out with warmth lowers tension before revisiting what happened.",
+            partnerReaction:
+              'They exhale visibly: "Me too. Yeah, let\'s talk in a bit—last night felt rough."',
+            insight: "Reaching out with warmth softens the tension before revisiting what happened.",
             nextNodeId: "t2-warm",
           },
           {
@@ -203,11 +224,12 @@ export const PRACTICE_SCENARIOS: ScenarioChain[] = [
         choices: [
           {
             id: "a",
-            label: '"Yours too. Can we check in calmly tonight? I want to hear how last night landed for you."',
+            label:
+              '"Yours too. Want to talk tonight when we\'re both relaxed? I\'d really like to hear your side of last night."',
             quality: "grounded",
             points: 100,
             partnerReaction: '"Yes, please. Thank you for saying that."',
-            insight: "Asking about their experience shifts from courtroom to curiosity.",
+            insight: "Showing curiosity about their side shifts the tone from tension to care.",
             nextNodeId: "t3",
           },
           {
@@ -215,17 +237,17 @@ export const PRACTICE_SCENARIOS: ScenarioChain[] = [
             label: '"K."',
             quality: "reactive",
             points: 0,
-            partnerReaction: "No reply for six hours. Resentment deepens.",
-            insight: "Punitive brevity prolongs the rupture.",
+            partnerReaction: "No reply for six hours. The distance grows heavier.",
+            insight: "Cold one-letter replies keep the hurt dragging on.",
             nextNodeId: "t3",
           },
           {
             id: "c",
-            label: 'Send a 4-paragraph explanation of why you were right last night.',
+            label: "Send a long text explaining your side so they don't misunderstand you.",
             quality: "mixed",
             points: 50,
-            partnerReaction: '"Can we not do this over text? It feels overwhelming."',
-            insight: "Over-explaining over text rarely creates emotional repair.",
+            partnerReaction: '"Can we talk in person tonight? Long texts feel overwhelming at work."',
+            insight: "Over-explaining over text rarely brings the warmth back.",
             nextNodeId: "t3",
           },
         ],
@@ -238,10 +260,11 @@ export const PRACTICE_SCENARIOS: ScenarioChain[] = [
         choices: [
           {
             id: "a",
-            label: '"I hear you—I got defensive and missed what you were trying to say. Tell me how it felt on your end."',
+            label:
+              '"I hear you—I got defensive and missed what you were trying to say. Tell me how it felt on your end."',
             quality: "grounded",
             points: 100,
-            partnerReaction: 'They soften completely and share what mattered underneath.',
+            partnerReaction: "They soften completely and share what mattered underneath.",
             insight: "Honest ownership plus curiosity turns yesterday's friction into deeper trust.",
             nextNodeId: "t3",
           },
@@ -251,7 +274,7 @@ export const PRACTICE_SCENARIOS: ScenarioChain[] = [
             quality: "reactive",
             points: 0,
             partnerReaction: "The exact same argument restarts at 8:20 AM.",
-            insight: "Re-litigating the play-by-play cancels the repair bid.",
+            insight: "Re-arguing the play-by-play cancels the goodwill you just built.",
             nextNodeId: "t3",
           },
           {
@@ -259,8 +282,8 @@ export const PRACTICE_SCENARIOS: ScenarioChain[] = [
             label: '"Sorry I\'m so bad at this."',
             quality: "mixed",
             points: 50,
-            partnerReaction: 'Now they feel pressured to comfort you instead of being heard.',
-            insight: "Self-punishment shifts the spotlight off repair onto rescuing you.",
+            partnerReaction: "Now they feel pressured to comfort you instead of being heard.",
+            insight: "Being harsh on yourself shifts the focus away from understanding each other.",
             nextNodeId: "t3",
           },
         ],
@@ -268,16 +291,18 @@ export const PRACTICE_SCENARIOS: ScenarioChain[] = [
       {
         id: "t3",
         stepNumber: 3,
-        context: "You're wrapping up the repair check-in.",
+        context: "Once things have calmed down enough to talk openly, one question looks ahead.",
         speakerLine: '"How do we avoid getting stuck like that next time?"',
         choices: [
           {
             id: "a",
-            label: '"Next time I start pulling away, I\'ll say \'give me 20 minutes and I\'ll come back\' instead of going silent."',
+            label:
+              '"Next time I feel myself shutting down, I\'ll say \'give me 20 minutes and I\'ll come back\' instead of going silent."',
             quality: "grounded",
             points: 100,
-            partnerReaction: '"I\'d love that. I can totally give you 20 minutes if I know you\'re coming back."',
-            insight: "A concrete micro-agreement turns insight into a repeatable habit.",
+            partnerReaction:
+              '"I\'d love that. I can totally give you 20 minutes if I know you\'re coming back."',
+            insight: "Agreeing on one simple habit ahead of time makes next time much easier.",
             nextNodeId: null,
           },
           {
@@ -285,8 +310,8 @@ export const PRACTICE_SCENARIOS: ScenarioChain[] = [
             label: '"Just don\'t raise your voice and it won\'t happen."',
             quality: "reactive",
             points: 0,
-            partnerReaction: "Repair feels one-sided and fragile.",
-            insight: "Placing 100% of prevention on your partner skips your own agency.",
+            partnerReaction: "The conversation feels one-sided and fragile again.",
+            insight: "Putting all the change on the other person skips your own part.",
             nextNodeId: null,
           },
           {
@@ -294,8 +319,8 @@ export const PRACTICE_SCENARIOS: ScenarioChain[] = [
             label: '"Let\'s just try to be nicer."',
             quality: "mixed",
             points: 50,
-            partnerReaction: 'They nod, though neither of you has a clear tool for next time.',
-            insight: "Vague promises fade under stress; specific protocols stick.",
+            partnerReaction: "They nod, though neither of you has a clear plan for next time.",
+            insight: "Good intentions fade under stress; a simple, specific plan sticks.",
             nextNodeId: null,
           },
         ],
@@ -314,7 +339,8 @@ export const PRACTICE_SCENARIOS: ScenarioChain[] = [
       {
         id: "t1",
         stepNumber: 1,
-        context: "Walking home after dinner with friends. Earlier they joked about your habit of over-planning trips, and everyone laughed.",
+        context:
+          "Walking home after dinner with friends. Earlier they joked about how much you over-plan trips, and everyone laughed.",
         speakerLine: '"That was such a fun night, right?"',
         choices: [
           {
@@ -322,17 +348,20 @@ export const PRACTICE_SCENARIOS: ScenarioChain[] = [
             label: '"Yeah." (go quiet for the rest of the walk and hope they notice)',
             quality: "reactive",
             points: 0,
-            partnerReaction: 'Ten minutes later they look confused: "Wait, why are you suddenly ice cold?"',
-            insight: "Expecting mind-reading turns a small hurt into a mysterious wall.",
+            partnerReaction:
+              'Ten minutes later they look confused: "Wait, why are you suddenly so quiet?"',
+            insight: "Hoping they'll guess what's wrong turns a small sting into a tense wall.",
             nextNodeId: "t2-quiet",
           },
           {
             id: "b",
-            label: '"Mostly, yeah—though honestly, the over-planning joke at dinner stung me a little."',
+            label:
+              '"Mostly, yeah—though honestly, that over-planning joke at dinner stung a little."',
             quality: "grounded",
             points: 100,
-            partnerReaction: 'They stop walking: "Oh—I didn\'t realize that landed hard. I\'m really sorry."',
-            insight: "Plain, non-accusatory honesty invites care instead of defensiveness.",
+            partnerReaction:
+              'They stop walking: "Oh—I didn\'t realize that landed hard. I\'m really sorry."',
+            insight: "Simple, honest words without blame invite care instead of defensiveness.",
             nextNodeId: "t2-open",
           },
           {
@@ -340,8 +369,9 @@ export const PRACTICE_SCENARIOS: ScenarioChain[] = [
             label: '"You always make me the punchline in front of your friends."',
             quality: "reactive",
             points: 0,
-            partnerReaction: 'They bristle: "Always?! It was literally one lighthearted comment!"',
-            insight: "Absolutist words ('always') trigger instant courtroom defense.",
+            partnerReaction:
+              'They bristle: "Always?! It was literally one lighthearted comment!"',
+            insight: "Words like 'always' trigger immediate defense.",
             nextNodeId: "t2-quiet",
           },
         ],
@@ -349,7 +379,7 @@ export const PRACTICE_SCENARIOS: ScenarioChain[] = [
       {
         id: "t2-quiet",
         stepNumber: 2,
-        context: "You're back inside. Tension is palpable.",
+        context: "You're back inside. The tension is unmistakable.",
         speakerLine: '"Seriously, what\'s wrong? Talk to me."',
         choices: [
           {
@@ -357,27 +387,29 @@ export const PRACTICE_SCENARIOS: ScenarioChain[] = [
             label: '"Nothing, it\'s stupid. Forget it."',
             quality: "reactive",
             points: 0,
-            partnerReaction: "They feel helpless and frustrated; you feel unseen.",
-            insight: "Minimizing your hurt guarantees it resurfaces sideways later.",
-            nextNodeId: "t3",
+            partnerReaction: "They feel stuck and frustrated; you still feel hurt and unseen.",
+            insight: "Brushing off your own feelings usually means they resurface later.",
+            nextNodeId: "t3-retry",
           },
           {
             id: "b",
-            label: '"I almost shut down, so let me say it plainly: I felt embarrassed by that joke at dinner."',
+            label:
+              '"Sorry for going quiet—honestly, that joke at dinner embarrassed me a bit."',
             quality: "grounded",
             points: 100,
-            partnerReaction: 'They soften: "Thank you for telling me. I hate that I made you feel small."',
-            insight: "Interrupting your own shutdown habit in real time is a huge maturity rep.",
-            nextNodeId: "t3",
+            partnerReaction:
+              'They soften: "Thank you for telling me. I hate that I made you feel small."',
+            insight: "Catching yourself shutting down and speaking up anyway is real growth.",
+            nextNodeId: "t3-warm",
           },
           {
             id: "c",
             label: '"You should already know what you did."',
             quality: "reactive",
             points: 0,
-            partnerReaction: "They throw their hands up and walk to the other room.",
-            insight: "Testing whether they can guess punishes them for not reading minds.",
-            nextNodeId: "t3",
+            partnerReaction: "They throw their hands up and head into the other room.",
+            insight: "Expecting them to read your mind turns hurt into a guessing game.",
+            nextNodeId: "t3-retry",
           },
         ],
       },
@@ -389,35 +421,36 @@ export const PRACTICE_SCENARIOS: ScenarioChain[] = [
         choices: [
           {
             id: "a",
-            label: '"I know you didn\'t mean harm. Teasing me 1-on-1 is totally fine—just skip it in group settings."',
+            label:
+              '"I know you didn\'t mean anything by it. Teasing me when it\'s just us is fine—I just feel self-conscious in front of a group."',
             quality: "grounded",
             points: 100,
             partnerReaction: '"Easy. Done. Thanks for just telling me straight."',
-            insight: "Clear boundaries tell your partner exactly how to love you well.",
-            nextNodeId: "t3",
+            insight: "Clear boundaries show the people who love you how to care for you well.",
+            nextNodeId: "t3-warm",
           },
           {
             id: "b",
             label: '"It\'s fine, I\'m probably just being too sensitive."',
             quality: "mixed",
             points: 50,
-            partnerReaction: 'They shrug gently—your real preference stays blurry.',
-            insight: "Self-dismissing undercuts a clean boundary.",
-            nextNodeId: "t3",
+            partnerReaction: "They shrug gently—your real boundary stays blurry.",
+            insight: "Dismissing your own feelings undercuts an otherwise honest moment.",
+            nextNodeId: "t3-warm",
           },
           {
             id: "c",
             label: '"Just don\'t talk about me at dinners."',
             quality: "mixed",
             points: 50,
-            partnerReaction: 'They feel like they have to walk on eggshells around friends.',
-            insight: "Over-broad rules create stiffness where a specific request brings ease.",
-            nextNodeId: "t3",
+            partnerReaction: "They feel like they have to walk on eggshells around friends.",
+            insight: "Blanket rules create stiffness when a simple, specific request brings ease.",
+            nextNodeId: "t3-warm",
           },
         ],
       },
       {
-        id: "t3",
+        id: "t3-warm",
         stepNumber: 3,
         context: "The moment settles. One last breath.",
         speakerLine: '"I\'m glad you told me instead of holding it in."',
@@ -427,8 +460,8 @@ export const PRACTICE_SCENARIOS: ScenarioChain[] = [
             label: '"Me too—it felt way lighter saying it out loud."',
             quality: "grounded",
             points: 100,
-            partnerReaction: "Warm hug. Trust just ticked up a notch.",
-            insight: "Noticing the relief rewires your nervous system to trust plain words.",
+            partnerReaction: "Warm hug. Trust just grew a little deeper.",
+            insight: "Noticing the relief teaches your nervous system that honesty feels good.",
             nextNodeId: null,
           },
           {
@@ -437,7 +470,7 @@ export const PRACTICE_SCENARIOS: ScenarioChain[] = [
             quality: "reactive",
             points: 0,
             partnerReaction: "The warmth cools right back down.",
-            insight: "Landing a parting jab undoes clean vulnerability.",
+            insight: "A parting jab undoes the closeness you just created.",
             nextNodeId: null,
           },
           {
@@ -445,8 +478,45 @@ export const PRACTICE_SCENARIOS: ScenarioChain[] = [
             label: '"Thanks for really listening—it means a lot."',
             quality: "grounded",
             points: 100,
-            partnerReaction: "You both head inside smiling and unburdened.",
+            partnerReaction: "You both head inside smiling and relaxed.",
             insight: "Appreciating openness makes future honest talks even easier.",
+            nextNodeId: null,
+          },
+        ],
+      },
+      {
+        id: "t3-retry",
+        stepNumber: 3,
+        context: "Twenty minutes later, you're both getting ready for bed and the room still feels cold.",
+        speakerLine: '"Hey—I really don\'t want to go to bed tense. Can you tell me what happened?"',
+        choices: [
+          {
+            id: "a",
+            label:
+              '"Okay—I shut down earlier, sorry. The joke about my over-planning at dinner stung more than I expected."',
+            quality: "grounded",
+            points: 100,
+            partnerReaction:
+              'They exhale with relief: "Oh—thank you for telling me. I\'m really sorry about that."',
+            insight: "It's never too late to trade quiet withdrawal for one plain, honest sentence.",
+            nextNodeId: null,
+          },
+          {
+            id: "b",
+            label: '"I already said it\'s fine. Goodnight."',
+            quality: "reactive",
+            points: 0,
+            partnerReaction: "You both turn off the lights feeling miles apart.",
+            insight: "Staying closed off protects your pride for an hour, at the cost of closeness.",
+            nextNodeId: null,
+          },
+          {
+            id: "c",
+            label: '"I\'m too tired to get into it tonight, but I do want to tell you tomorrow."',
+            quality: "mixed",
+            points: 50,
+            partnerReaction: '"Okay—I appreciate you saying that. Let\'s talk in the morning."',
+            insight: "Naming that you need a moment—and promising to return—beats shutting down completely.",
             nextNodeId: null,
           },
         ],
@@ -460,39 +530,45 @@ export const PRACTICE_SCENARIOS: ScenarioChain[] = [
     dimension: "autonomy",
     dimensionLabel: "Autonomy",
     durationLabel: "3 turns · ~1 min",
-    hook: "Five hours of silence after a vulnerable night triggers proximity alarm.",
+    hook: "Five hours of silence after a close evening stirs up worry.",
     nodes: [
       {
         id: "t1",
         stepNumber: 1,
-        context: "3:40 PM. You texted at 10:30 AM after a deep evening together. Still no reply. Your stomach drops.",
+        context:
+          "3:40 PM. You texted at 10:30 AM after a great evening together. Still no reply. Your stomach drops.",
         speakerLine: "(Phone screen stays quiet. You've checked it six times.)",
         choices: [
           {
             id: "a",
-            label: 'Send a double-text: "Hey, did I say something weird last night? You seem quiet."',
+            label:
+              'Send a double-text: "Hey, did I say something weird last night? You seem quiet."',
             quality: "reactive",
             points: 0,
-            partnerReaction: 'An hour later: "Whoa, no! My phone was in my bag during back-to-back workshops."',
-            insight: "Seeking instant reassurance offloads your self-soothing onto their inbox.",
+            partnerReaction:
+              'An hour later: "Whoa, no! My phone was in my bag during back-to-back workshops."',
+            insight: "Asking for instant reassurance leans on their inbox instead of steadying yourself.",
             nextNodeId: "t2-anxious",
           },
           {
             id: "b",
-            label: "Put the phone in another room for 60 minutes and go work out or make tea.",
+            label: "Put the phone in another room for an hour and go work out or make tea.",
             quality: "grounded",
             points: 100,
-            partnerReaction: 'When you return, a warm text is waiting: "Just escaped meetings! Thinking of you."',
-            insight: "Interrupting checking behavior teaches your nervous system that space is safe.",
+            partnerReaction:
+              'When you return, a warm text is waiting: "Just escaped meetings! Thinking of you."',
+            insight: "Stepping away from checking teaches your body that quiet space is safe.",
             nextNodeId: "t2-grounded",
           },
           {
             id: "c",
-            label: "Decide they're pulling away and cancel your Thursday hobby plan to keep your schedule open.",
+            label:
+              "Assume they're pulling away and cancel your evening plans just in case they want to hang out.",
             quality: "reactive",
             points: 0,
-            partnerReaction: "You sit around waiting and end up resenting both the silence and yourself.",
-            insight: "Dropping your own anchors to stay available fuels anxious dependency.",
+            partnerReaction:
+              "You sit around waiting and end up resenting both the silence and yourself.",
+            insight: "Dropping your own plans to stay on standby feeds anxious urgency.",
             nextNodeId: "t2-anxious",
           },
         ],
@@ -501,24 +577,26 @@ export const PRACTICE_SCENARIOS: ScenarioChain[] = [
         id: "t2-anxious",
         stepNumber: 2,
         context: "They finally reply warmly, then mention tonight's plans.",
-        speakerLine: '"Hey! Wild workday. Honestly I\'m drained and want a solo night to recharge—good for tomorrow?"',
+        speakerLine:
+          '"Hey! Wild workday. Honestly I\'m drained and want a solo night to recharge—good for tomorrow?"',
         choices: [
           {
             id: "a",
             label: '"Are you sure nothing is wrong between us?"',
             quality: "mixed",
             points: 50,
-            partnerReaction: 'They sigh gently: "Truly nothing—I just need quiet time to read."',
-            insight: "Treating their need for rest as a hidden verdict puts pressure on their autonomy.",
+            partnerReaction:
+              'They sigh gently: "Truly nothing—I just need a quiet night to read."',
+            insight: "Treating their need for rest as a bad sign adds quiet pressure.",
             nextNodeId: "t3",
           },
           {
             id: "b",
-            label: '"Totally—enjoy the recharge! I\'m going to hit my evening routine and see you tomorrow."',
+            label: '"Totally—enjoy the rest! I\'ll have a cozy night in and see you tomorrow."',
             quality: "grounded",
             points: 100,
             partnerReaction: '"You\'re the best. Can\'t wait for tomorrow."',
-            insight: "Welcoming their space without taking it personally builds secure attachment.",
+            insight: "Welcoming their space without taking it personally builds real security.",
             nextNodeId: "t3",
           },
           {
@@ -526,8 +604,8 @@ export const PRACTICE_SCENARIOS: ScenarioChain[] = [
             label: '"Fine, whatever you need."',
             quality: "reactive",
             points: 0,
-            partnerReaction: 'They now feel guilty for taking a healthy evening alone.',
-            insight: "Cold compliance punishes healthy differentiation.",
+            partnerReaction: "They now feel guilty for taking a healthy evening alone.",
+            insight: "A cold reply makes healthy space feel like a mistake.",
             nextNodeId: "t3",
           },
         ],
@@ -540,11 +618,11 @@ export const PRACTICE_SCENARIOS: ScenarioChain[] = [
         choices: [
           {
             id: "a",
-            label: '"Sounds great—I\'ll savor a quiet night too. Looking forward to tomorrow."',
+            label: '"Sounds great—I\'ll enjoy a quiet night too. Looking forward to tomorrow."',
             quality: "grounded",
             points: 100,
             partnerReaction: '"Love that. Sleep well tonight!"',
-            insight: "Enjoying your own company turns space from threat into restoration.",
+            insight: "Enjoying your own company turns space from worry into rest.",
             nextNodeId: "t3",
           },
           {
@@ -552,8 +630,8 @@ export const PRACTICE_SCENARIOS: ScenarioChain[] = [
             label: '"Sure—I\'ll wait up just in case you change your mind."',
             quality: "mixed",
             points: 50,
-            partnerReaction: 'You stay on standby instead of actually enjoying your own night.',
-            insight: "Hovering on standby keeps your mood tethered to their plans.",
+            partnerReaction: "You stay on standby instead of actually enjoying your own night.",
+            insight: "Hovering on standby keeps your mood tied to their plans.",
             nextNodeId: "t3",
           },
           {
@@ -561,8 +639,8 @@ export const PRACTICE_SCENARIOS: ScenarioChain[] = [
             label: '"Oh okay... I thought we were getting close after last night."',
             quality: "reactive",
             points: 0,
-            partnerReaction: 'Closeness starts to feel heavy rather than free.',
-            insight: "Equating separateness with rejection confuses fusion with intimacy.",
+            partnerReaction: "Closeness starts to feel heavy instead of easy.",
+            insight: "Needing a solo evening doesn't erase closeness.",
             nextNodeId: "t3",
           },
         ],
@@ -570,16 +648,18 @@ export const PRACTICE_SCENARIOS: ScenarioChain[] = [
       {
         id: "t3",
         stepNumber: 3,
-        context: "You have the evening to yourself. What anchors you?",
+        context: "You have the evening to yourself. What helps you feel grounded?",
         speakerLine: "(7:00 PM. Quiet apartment. No obligations.)",
         choices: [
           {
             id: "a",
-            label: "Cook something good, put the phone on Do Not Disturb, and enjoy a hobby you love.",
+            label:
+              "Cook something good, put your phone on Do Not Disturb, and enjoy a hobby you love.",
             quality: "grounded",
             points: 100,
-            partnerReaction: "You wake up rested, centered, and genuinely excited to reconnect tomorrow.",
-            insight: "Self-filled solitude makes connection a choice instead of a craving.",
+            partnerReaction:
+              "You wake up rested, centered, and genuinely excited to see them tomorrow.",
+            insight: "Enjoying your own company makes connection a joyful choice instead of a craving.",
             nextNodeId: null,
           },
           {
@@ -588,7 +668,7 @@ export const PRACTICE_SCENARIOS: ScenarioChain[] = [
             quality: "reactive",
             points: 0,
             partnerReaction: "Anxiety spikes out of nowhere even though everything is fine.",
-            insight: "Hyper-vigilant monitoring manufactures threat where none exists.",
+            insight: "Checking for clues creates worry where none exists.",
             nextNodeId: null,
           },
           {
@@ -596,8 +676,9 @@ export const PRACTICE_SCENARIOS: ScenarioChain[] = [
             label: "Text a close friend to catch up over a walk.",
             quality: "grounded",
             points: 100,
-            partnerReaction: "Broadening your relational circle keeps one person from carrying everything.",
-            insight: "Healthy interdependence thrives on a full life.",
+            partnerReaction:
+              "Spending time with friends keeps your whole mood from riding on one person.",
+            insight: "A full, grounded life makes close relationships even stronger.",
             nextNodeId: null,
           },
         ],
@@ -616,7 +697,8 @@ export const PRACTICE_SCENARIOS: ScenarioChain[] = [
       {
         id: "t1",
         stepNumber: 1,
-        context: "10:15 PM. You're both tired. A talk about visiting family suddenly gets loud and fast.",
+        context:
+          "10:15 PM. You're both tired. A talk about visiting family suddenly gets loud and fast.",
         speakerLine: '"You NEVER listen when I bring up my family\'s schedule!"',
         choices: [
           {
@@ -624,8 +706,9 @@ export const PRACTICE_SCENARIOS: ScenarioChain[] = [
             label: '"Don\'t yell at me—you\'re the one being impossible right now!"',
             quality: "reactive",
             points: 0,
-            partnerReaction: "Volume doubles. Both of you say sharp things you'll regret by morning.",
-            insight: "Matching volume pours fuel directly onto an already flooded nervous system.",
+            partnerReaction:
+              "Volume doubles. Both of you say sharp things you'll regret by morning.",
+            insight: "Matching their volume pours fuel right onto an exhausted moment.",
             nextNodeId: "t2-hot",
           },
           {
@@ -633,17 +716,19 @@ export const PRACTICE_SCENARIOS: ScenarioChain[] = [
             label: "Walk out silently and slam the bedroom door.",
             quality: "reactive",
             points: 0,
-            partnerReaction: "They feel abandoned mid-sentence and the rift widens overnight.",
-            insight: "Abrupt exits without a return time feel like punishment, not regulation.",
+            partnerReaction: "They feel left mid-sentence and the distance widens overnight.",
+            insight: "Walking out without saying when you'll return feels like punishment, not a pause.",
             nextNodeId: "t2-hot",
           },
           {
             id: "c",
-            label: '"Hey—we\'re both getting heated and tired. Give me 20 minutes, or let\'s talk fresh over coffee at 9 AM?"',
+            label:
+              '"Hey—we\'re both tired and getting heated. Can we pause for tonight and talk fresh over coffee tomorrow morning?"',
             quality: "grounded",
             points: 100,
-            partnerReaction: 'They pause, breathing hard: "...Okay. You\'re right. 9 AM is better."',
-            insight: "Calling a time-boxed pause protects the relationship before harm happens.",
+            partnerReaction:
+              'They pause, catching their breath: "...Okay. You\'re right. Morning is better."',
+            insight: "Calling a clear pause protects both of you before sharp words land.",
             nextNodeId: "t2-cool",
           },
         ],
@@ -651,52 +736,55 @@ export const PRACTICE_SCENARIOS: ScenarioChain[] = [
       {
         id: "t2-hot",
         stepNumber: 2,
-        context: "Heart rate is pounding. You feel the urge to fire off one last cutting line.",
+        context: "Your heart is pounding. You feel the urge to fire off one last sharp line.",
         speakerLine: '"Unbelievable. Every single time we try to plan something!"',
         choices: [
           {
             id: "a",
-            label: "Take one full breath and drop your voice: 'I'm too flooded to speak kindly. I'm taking 15 minutes and coming back.'",
+            label:
+              'Take a breath and lower your voice: "I\'m too worked up to talk well right now. Give me 15 minutes to cool off and I\'ll come right back."',
             quality: "grounded",
             points: 100,
-            partnerReaction: 'The sharp energy breaks. They nod quietly.',
-            insight: "Interrupting escalation on Turn 2 still prevents morning-after regret.",
-            nextNodeId: "t3",
+            partnerReaction: "The sharp energy breaks right away. They nod quietly.",
+            insight: "Slowing things down mid-argument still prevents morning-after regret.",
+            nextNodeId: "t3-smooth",
           },
           {
             id: "b",
             label: "Bring up an unrelated mistake they made two months ago.",
             quality: "reactive",
             points: 0,
-            partnerReaction: "The fight spirals into a 2-hour kitchen-sink blowout.",
-            insight: "Historical ammunition guarantees mutual flooding.",
-            nextNodeId: "t3",
+            partnerReaction: "The disagreement spirals into a two-hour argument about everything.",
+            insight: "Bringing up old grievances turns one small issue into an exhausting fight.",
+            nextNodeId: "t3-reset",
           },
           {
             id: "c",
             label: '"Fine, do whatever you want, I don\'t even care."',
             quality: "mixed",
             points: 50,
-            partnerReaction: 'They hear withdrawal instead of real agreement.',
-            insight: "Resigned surrender hides unresolved resentment.",
-            nextNodeId: "t3",
+            partnerReaction: "They hear shut-down frustration instead of real agreement.",
+            insight: "Giving up sarcastically leaves the real issue simmering.",
+            nextNodeId: "t3-reset",
           },
         ],
       },
       {
         id: "t2-cool",
         stepNumber: 2,
-        context: "Next morning, 9:05 AM. Sober, rested, fed, and calm.",
-        speakerLine: '"Thanks for calling pause last night. I was way too tired."',
+        context: "Next morning, 9:05 AM. Rested, fed, and calm.",
+        speakerLine: '"Thanks for pausing last night. I was way too tired."',
         choices: [
           {
             id: "a",
-            label: '"Same—glad we waited. Walk me through what matters most to you about your family\'s dates."',
+            label:
+              '"Same—glad we waited. Walk me through what matters most to you about your family\'s dates."',
             quality: "grounded",
             points: 100,
-            partnerReaction: "In ten calm minutes, you find a split schedule you both genuinely like.",
-            insight: "Wait until sober, rested, fed, and calm—90% of friction vanishes.",
-            nextNodeId: "t3",
+            partnerReaction:
+              "In ten calm minutes, you work out a split schedule you both genuinely like.",
+            insight: "Waiting until you're rested and calm makes most tough talks effortless.",
+            nextNodeId: "t3-smooth",
           },
           {
             id: "b",
@@ -704,33 +792,33 @@ export const PRACTICE_SCENARIOS: ScenarioChain[] = [
             quality: "reactive",
             points: 0,
             partnerReaction: "Morning calm evaporates right back into defensiveness.",
-            insight: "Policing last night's tone wastes the fresh morning slate.",
-            nextNodeId: "t3",
+            insight: "Policing last night's tone wastes a fresh start.",
+            nextNodeId: "t3-reset",
           },
           {
             id: "c",
             label: '"Let\'s just skip talking about holidays for now."',
             quality: "mixed",
             points: 50,
-            partnerReaction: "Avoidance delays the stress until the week before the trip.",
-            insight: "Always return to the topic after a pause so trust in pauses stays high.",
-            nextNodeId: "t3",
+            partnerReaction: "Putting it off delays the stress until the week before the trip.",
+            insight: "Coming back to the topic builds trust that pauses actually work.",
+            nextNodeId: "t3-reset",
           },
         ],
       },
       {
-        id: "t3",
+        id: "t3-smooth",
         stepNumber: 3,
-        context: "Closing the conversation cleanly.",
-        speakerLine: '"That went way smoother than last night."',
+        context: "Wrapping up the conversation on a calm note.",
+        speakerLine: '"That went way smoother than when we were heated."',
         choices: [
           {
             id: "a",
-            label: '"Let\'s make \'no heavy talks after 9:30 PM\' our default rule."',
+            label: '"Let\'s make a deal—no heavy planning talks after 9:30 PM."',
             quality: "grounded",
             points: 100,
             partnerReaction: '"Agreed—best rule we\'ve made all year."',
-            insight: "Structural guardrails beat relying on willpower when exhausted.",
+            insight: "A simple habit you both agree on beats relying on willpower when exhausted.",
             nextNodeId: null,
           },
           {
@@ -738,8 +826,8 @@ export const PRACTICE_SCENARIOS: ScenarioChain[] = [
             label: '"Yeah, just remember that next time."',
             quality: "mixed",
             points: 50,
-            partnerReaction: "Lands slightly lecturing, though the plan holds.",
-            insight: "Use 'we' agreements instead of 'you remember' reminders.",
+            partnerReaction: "Lands a little lecturing, though the plan still holds.",
+            insight: "Shared 'we' agreements land much warmer than 'you remember' reminders.",
             nextNodeId: null,
           },
           {
@@ -747,8 +835,44 @@ export const PRACTICE_SCENARIOS: ScenarioChain[] = [
             label: '"Glad we sorted it—ready for a good day together."',
             quality: "grounded",
             points: 100,
-            partnerReaction: "Warmth and partnership restored completely.",
-            insight: "Clean closure reinforces emotional safety.",
+            partnerReaction: "Warmth and ease are completely back.",
+            insight: "Closing warmly reinforces that you can handle disagreements well.",
+            nextNodeId: null,
+          },
+        ],
+      },
+      {
+        id: "t3-reset",
+        stepNumber: 3,
+        context: "Later that day, the dust has settled and the tension still lingers.",
+        speakerLine: '"I hate when planning talks get so tense between us."',
+        choices: [
+          {
+            id: "a",
+            label:
+              '"Me too. Next time things get heated late at night, let\'s pause right away and pick it up rested."',
+            quality: "grounded",
+            points: 100,
+            partnerReaction: '"Deal. I don\'t want to fight like that either."',
+            insight: "Even after a rough moment, agreeing on a calmer pause habit resets trust.",
+            nextNodeId: null,
+          },
+          {
+            id: "b",
+            label: '"Well, we wouldn\'t if you didn\'t start yelling."',
+            quality: "reactive",
+            points: 0,
+            partnerReaction: "The exact same loop starts back up.",
+            insight: "Pointing fingers keeps the frustration alive.",
+            nextNodeId: null,
+          },
+          {
+            id: "c",
+            label: '"Yeah, let\'s just move on."',
+            quality: "mixed",
+            points: 50,
+            partnerReaction: "Tension fades a bit, though the holiday plans are still unresolved.",
+            insight: "Moving on feels easier in the moment, but a quick reset prevents a repeat.",
             nextNodeId: null,
           },
         ],
@@ -762,30 +886,34 @@ export const PRACTICE_SCENARIOS: ScenarioChain[] = [
     dimension: "ownership",
     dimensionLabel: "Ownership",
     durationLabel: "3 turns · ~1 min",
-    hook: "You're already stressed from work and snap at your partner over a minor question.",
+    hook: "You're already stressed from work and snap at your partner over a simple question.",
     nodes: [
       {
         id: "t1",
         stepNumber: 1,
-        context: "6:10 PM. Your inbox blew up all afternoon. Your partner asks cheerfully what you want for dinner, and you snap: 'Can you just decide for once?!'",
+        context:
+          '6:10 PM. Your inbox blew up all afternoon. Your partner asks cheerfully what you want for dinner, and you snap: "Can you just decide for once?!"',
         speakerLine: 'They blink, hurt: "Whoa—what was that for?"',
         choices: [
           {
             id: "a",
-            label: '"I\'ve been making decisions all day and you always ask me the second I walk in!"',
+            label:
+              '"I\'ve been making decisions all day and you always ask me the second I walk in!"',
             quality: "reactive",
             points: 0,
             partnerReaction: 'They pull back: "I was just trying to cook for us."',
-            insight: "Blaming them for your existing stress turns your bad mood into their fault.",
+            insight: "Blaming them for your rough day turns your stress into their fault.",
             nextNodeId: "t2-def",
           },
           {
             id: "b",
-            label: '"Wait—I\'m sorry. That wasn\'t about you. My work day fried me and I snapped."',
+            label:
+              '"Wait—I\'m sorry. That wasn\'t about you. My workday fried me and I snapped."',
             quality: "grounded",
             points: 100,
-            partnerReaction: 'They soften instantly: "Oof, rough afternoon? Come sit down—I\'ll pick dinner."',
-            insight: "Fast, excuse-free ownership stops spillover before it becomes an argument.",
+            partnerReaction:
+              'They soften instantly: "Oof, rough afternoon? Come sit down—I\'ll pick dinner."',
+            insight: "Fast, excuse-free ownership stops stress from turning into an argument.",
             nextNodeId: "t2-own",
           },
           {
@@ -794,7 +922,7 @@ export const PRACTICE_SCENARIOS: ScenarioChain[] = [
             quality: "mixed",
             points: 50,
             partnerReaction: 'The "but" erases the apology; they stay guarded.',
-            insight: "Any apology followed by 'but' lands as a justification.",
+            insight: "Any apology followed by 'but' sounds like an excuse.",
             nextNodeId: "t2-def",
           },
         ],
@@ -807,7 +935,8 @@ export const PRACTICE_SCENARIOS: ScenarioChain[] = [
         choices: [
           {
             id: "a",
-            label: 'Walk over: "Hey—I owe you a real apology. I took my work stress out on you and I\'m really sorry."',
+            label:
+              'Walk over: "Hey—I owe you a real apology. I took my work stress out on you and I\'m really sorry."',
             quality: "grounded",
             points: 100,
             partnerReaction: 'They hug you back: "Thank you for saying that—I appreciate it."',
@@ -820,7 +949,7 @@ export const PRACTICE_SCENARIOS: ScenarioChain[] = [
             quality: "mixed",
             points: 50,
             partnerReaction: "They play along, but the unacknowledged sting lingers.",
-            insight: "Skipping explicit accountability erodes quiet trust over time.",
+            insight: "Skipping a real apology leaves quiet distance behind.",
             nextNodeId: "t3",
           },
           {
@@ -829,7 +958,7 @@ export const PRACTICE_SCENARIOS: ScenarioChain[] = [
             quality: "reactive",
             points: 0,
             partnerReaction: "A 10-second snap turns into a ruined night.",
-            insight: "Letting shame trap you in avoidance compounds the original miss.",
+            insight: "Letting guilt keep you hiding makes a small miss much heavier.",
             nextNodeId: "t3",
           },
         ],
@@ -846,7 +975,7 @@ export const PRACTICE_SCENARIOS: ScenarioChain[] = [
             quality: "grounded",
             points: 100,
             partnerReaction: '"Deal. Take ten."',
-            insight: "Naming your internal state and need calmly models emotional maturity.",
+            insight: "Saying what you need plainly keeps small stress from building up.",
             nextNodeId: "t3",
           },
           {
@@ -855,16 +984,17 @@ export const PRACTICE_SCENARIOS: ScenarioChain[] = [
             quality: "mixed",
             points: 50,
             partnerReaction: "You stay slightly brisk through dinner.",
-            insight: "A brief reset prevents residual irritability from leaking back out.",
+            insight: "Taking a short breather stops leftover irritability from leaking out.",
             nextNodeId: "t3",
           },
           {
             id: "c",
-            label: '"Actually I feel overwhelmed and embarrassed for snapping—thanks for being kind."',
+            label:
+              '"Honestly I feel overwhelmed and embarrassed for snapping—thanks for being kind."',
             quality: "grounded",
             points: 100,
             partnerReaction: '"Always. Glad you caught it."',
-            insight: "Naming feelings without making them responsible deepens closeness.",
+            insight: "Being honest about how you feel without blaming anyone deepens closeness.",
             nextNodeId: "t3",
           },
         ],
@@ -872,16 +1002,17 @@ export const PRACTICE_SCENARIOS: ScenarioChain[] = [
       {
         id: "t3",
         stepNumber: 3,
-        context: "How do you anchor ownership going forward?",
+        context: "How do you handle the next rough evening differently?",
         speakerLine: "(Next workday ends just as hectically.)",
         choices: [
           {
             id: "a",
-            label: "Walk in and say upfront: 'Rough day—my patience is low, give me 15 minutes to reset.'",
+            label:
+              'Walk in and say upfront: "Rough day—my patience is low, give me 15 minutes to reset."',
             quality: "grounded",
             points: 100,
-            partnerReaction: "Zero snaps, zero hurt feelings, immediate mutual respect.",
-            insight: "Pre-naming your weather is peak emotional ownership.",
+            partnerReaction: "Zero snaps, zero hurt feelings, immediate warmth.",
+            insight: "Giving a quick heads-up when you're drained protects the people around you.",
             nextNodeId: null,
           },
           {
@@ -889,7 +1020,7 @@ export const PRACTICE_SCENARIOS: ScenarioChain[] = [
             label: "Power through and hope nobody asks you anything.",
             quality: "mixed",
             points: 50,
-            partnerReaction: "High risk of snapping again the moment friction hits.",
+            partnerReaction: "High chance of snapping again the moment something small comes up.",
             insight: "Unspoken limits almost always leak out as sharpness.",
             nextNodeId: null,
           },
@@ -898,8 +1029,8 @@ export const PRACTICE_SCENARIOS: ScenarioChain[] = [
             label: "Take a 5-minute walk around the block before coming inside.",
             quality: "grounded",
             points: 100,
-            partnerReaction: "You step through the door grounded and present.",
-            insight: "Owning your transition ritual protects the people you love.",
+            partnerReaction: "You step through the door calm and present.",
+            insight: "Taking five minutes to unwind before walking in leaves work stress at the door.",
             nextNodeId: null,
           },
         ],
