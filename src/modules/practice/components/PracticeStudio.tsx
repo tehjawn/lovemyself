@@ -10,6 +10,7 @@ import {
   Check,
   Loader2,
   RotateCcw,
+  Shuffle,
   Sparkles,
   Volume2,
 } from "lucide-react";
@@ -26,6 +27,7 @@ import type { DimensionId } from "@/modules/assessment/types";
 import {
   FEATURED_SCENARIOS,
   MORE_SCENARIOS,
+  PRACTICE_SCENARIOS,
 } from "../scenarios";
 import type {
   PracticeSessionRecord,
@@ -98,6 +100,14 @@ export function PracticeStudio() {
     setCompleted(false);
     setGenError(null);
     sfx.tick(560);
+  };
+
+  const startRandomScenario = () => {
+    const excludeId = activeScenario?.id ?? sessions[0]?.scenarioId;
+    const pool = PRACTICE_SCENARIOS.filter((s) => s.id !== excludeId);
+    const source = pool.length > 0 ? pool : PRACTICE_SCENARIOS;
+    const picked = source[Math.floor(Math.random() * source.length)];
+    startScenario(picked);
   };
 
   const handleChoose = (choice: ScenarioChoice) => {
@@ -410,6 +420,13 @@ export function PracticeStudio() {
         <div className="flex flex-wrap items-center justify-center gap-3">
           <button
             type="button"
+            onClick={startRandomScenario}
+            className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 px-5 py-2 text-xs font-medium hover:bg-white cursor-pointer"
+          >
+            <Shuffle className="h-3.5 w-3.5" /> Practice Random Scenario
+          </button>
+          <button
+            type="button"
             onClick={() => startScenario(activeScenario)}
             className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-4 py-2 text-xs text-zinc-200 hover:bg-white/[0.05] cursor-pointer"
           >
@@ -418,9 +435,9 @@ export function PracticeStudio() {
           <button
             type="button"
             onClick={() => setActiveScenario(null)}
-            className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 px-5 py-2 text-xs font-medium hover:bg-white cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-4 py-2 text-xs text-zinc-200 hover:bg-white/[0.05] cursor-pointer"
           >
-            Pick another scenario
+            All scenarios
           </button>
           <Link
             href="/"
@@ -478,37 +495,48 @@ export function PracticeStudio() {
           </p>
         </div>
 
-        {isWebMode() ? (
-          <a
-            href="https://github.com/tehjawn/lovemyself#run-fully-offline-on-apple-silicon-mac-full-local-ai-stack"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] hover:bg-white/[0.05] px-4 py-2 text-xs text-zinc-400 hover:text-zinc-200 transition shrink-0"
-            title="Host locally on Mac with Ollama to generate unlimited custom scenarios"
-          >
-            <Sparkles className="h-3.5 w-3.5 text-emerald-400/80" />
-            Unlock AI Scenarios locally
-            <ArrowUpRight className="h-3.5 w-3.5" />
-          </a>
-        ) : (
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
           <button
             type="button"
-            disabled={generating}
-            onClick={generateCustomScenario}
-            className="inline-flex items-center gap-2 rounded-full border border-white/12 bg-white/[0.04] hover:bg-white/[0.08] px-4 py-2 text-xs text-zinc-200 transition cursor-pointer shrink-0 disabled:opacity-60"
+            onClick={startRandomScenario}
+            className="inline-flex items-center gap-2 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-4 py-2 text-xs font-medium transition cursor-pointer shrink-0"
           >
-            {generating ? (
-              <>
-                <Loader2 className="h-3.5 w-3.5 animate-spin" /> Creating scenario...
-              </>
-            ) : (
-              <>
-                <Sparkles className="h-3.5 w-3.5 text-emerald-400" />
-                Create Custom Scenario
-              </>
-            )}
+            <Shuffle className="h-3.5 w-3.5" />
+            Practice Random Scenario
           </button>
-        )}
+
+          {isWebMode() ? (
+            <a
+              href="https://github.com/tehjawn/lovemyself#run-fully-offline-on-apple-silicon-mac-full-local-ai-stack"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] hover:bg-white/[0.05] px-4 py-2 text-xs text-zinc-400 hover:text-zinc-200 transition shrink-0"
+              title="Host locally on Mac with Ollama to generate unlimited custom scenarios"
+            >
+              <Sparkles className="h-3.5 w-3.5 text-emerald-400/80" />
+              Unlock AI Scenarios locally
+              <ArrowUpRight className="h-3.5 w-3.5" />
+            </a>
+          ) : (
+            <button
+              type="button"
+              disabled={generating}
+              onClick={generateCustomScenario}
+              className="inline-flex items-center gap-2 rounded-full border border-white/12 bg-white/[0.04] hover:bg-white/[0.08] px-4 py-2 text-xs text-zinc-200 transition cursor-pointer shrink-0 disabled:opacity-60"
+            >
+              {generating ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" /> Creating scenario...
+                </>
+              ) : (
+                <>
+                  <Sparkles className="h-3.5 w-3.5 text-emerald-400" />
+                  Create Custom Scenario
+                </>
+              )}
+            </button>
+          )}
+        </div>
       </div>
 
       {genError && (
