@@ -30,6 +30,7 @@ export interface ScenarioChain {
   dimensionLabel: string;
   durationLabel: string;
   hook: string;
+  featured?: boolean;
   nodes: ScenarioNode[];
 }
 

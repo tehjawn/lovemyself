@@ -23,7 +23,10 @@ import { loadAssessmentAttempts } from "@/modules/assessment/storage";
 import { evaluateAssessment } from "@/modules/assessment/scoring";
 import { ASSESSMENT_DIMENSIONS } from "@/modules/assessment/questions";
 import type { DimensionId } from "@/modules/assessment/types";
-import { PRACTICE_SCENARIOS } from "../scenarios";
+import {
+  FEATURED_SCENARIOS,
+  MORE_SCENARIOS,
+} from "../scenarios";
 import type {
   PracticeSessionRecord,
   ScenarioChain,
@@ -47,6 +50,7 @@ export function PracticeStudio() {
   // Optional local Ollama custom scenario generation
   const [generating, setGenerating] = useState(false);
   const [genError, setGenError] = useState<string | null>(null);
+  const [dimensionFilter, setDimensionFilter] = useState<DimensionId | "all">("all");
 
   useEffect(() => {
     if (isWebMode()) {
@@ -434,14 +438,36 @@ export function PracticeStudio() {
     ? Math.round(sessions.reduce((s, r) => s + r.score, 0) / sessions.length)
     : null;
 
-  const sortedScenarios = [...PRACTICE_SCENARIOS].sort((a, b) => {
+  const bestScoreByScenario = new Map<string, number>();
+  for (const s of sessions) {
+    const prev = bestScoreByScenario.get(s.scenarioId);
+    if (prev === undefined || s.score > prev) {
+      bestScoreByScenario.set(s.scenarioId, s.score);
+    }
+  }
+
+  const featuredScenarios = [...FEATURED_SCENARIOS].sort((a, b) => {
     const aRec = recommendedDims.includes(a.dimension) ? 1 : 0;
     const bRec = recommendedDims.includes(b.dimension) ? 1 : 0;
     return bRec - aRec;
   });
 
+  const orderedDimensions = [...ASSESSMENT_DIMENSIONS].sort((a, b) => {
+    const aRec = recommendedDims.includes(a.id) ? 1 : 0;
+    const bRec = recommendedDims.includes(b.id) ? 1 : 0;
+    return bRec - aRec;
+  });
+
+  const visibleDimensionGroups = orderedDimensions
+    .filter((dim) => dimensionFilter === "all" || dim.id === dimensionFilter)
+    .map((dim) => ({
+      dim,
+      scenarios: MORE_SCENARIOS.filter((s) => s.dimension === dim.id),
+    }))
+    .filter((group) => group.scenarios.length > 0);
+
   return (
-    <div className="space-y-9">
+    <div className="space-y-10">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div className="space-y-1">
           <h1 className="text-2xl font-medium tracking-tight text-zinc-50">
@@ -511,64 +537,204 @@ export function PracticeStudio() {
         </div>
       )}
 
-      {/* 6 Curated Scenario Chains */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {sortedScenarios.map((scenario) => {
-          const isRecommended = recommendedDims.includes(scenario.dimension);
-          const bestAttempt = sessions
-            .filter((s) => s.scenarioId === scenario.id)
-            .sort((a, b) => b.score - a.score)[0];
+      {/* 6 Featured Scenario Cards */}
+      <section className="space-y-4">
+        <div className="flex items-center justify-between">
+          <h2 className="text-xs uppercase tracking-[0.14em] text-zinc-500 font-medium">
+            Featured Scenarios
+          </h2>
+          <span className="text-xs text-zinc-500">1 core rep per dimension</span>
+        </div>
 
-          return (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {featuredScenarios.map((scenario) => {
+            const isRecommended = recommendedDims.includes(scenario.dimension);
+            const bestScore = bestScoreByScenario.get(scenario.id);
+
+            return (
+              <button
+                key={scenario.id}
+                type="button"
+                onClick={() => startScenario(scenario)}
+                className="group mirror-card rounded-2xl hover:border-[var(--border-strong)] p-5 text-left transition space-y-3 cursor-pointer flex flex-col justify-between"
+              >
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2 text-[11px]">
+                    <span className="inline-flex items-center gap-2 text-zinc-400">
+                      <span
+                        className={`inline-flex h-5 w-5 items-center justify-center rounded-full ${
+                          isRecommended
+                            ? "bg-amber-500/15 text-amber-300"
+                            : "bg-emerald-500/12 text-emerald-400"
+                        }`}
+                      >
+                        <DimensionIcon dimension={scenario.dimension} className="h-3 w-3" />
+                      </span>
+                      <TermTooltip
+                        title={scenario.dimensionLabel}
+                        definition={DIMENSION_TOOLTIPS[scenario.dimension]}
+                      >
+                        <span>{scenario.dimensionLabel}</span>
+                      </TermTooltip>
+                    </span>
+                    {isRecommended && (
+                      <span className="text-amber-300 font-medium">Suggested for you</span>
+                    )}
+                  </div>
+                  <div className="font-serif-soft text-lg text-zinc-50 group-hover:text-zinc-100 transition">
+                    {scenario.title}
+                  </div>
+                  <p className="text-xs text-zinc-400 leading-relaxed">
+                    {scenario.hook}
+                  </p>
+                </div>
+
+                <div className="flex items-center justify-between pt-2 text-xs text-zinc-500 border-t border-[var(--border-subtle)]">
+                  <span className="font-mono text-[11px]">
+                    {bestScore !== undefined ? `Best ${bestScore}%` : scenario.durationLabel}
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-zinc-200 font-medium transition">
+                    Start{" "}
+                    <ArrowRight className="h-3.5 w-3.5 group-hover:translate-x-0.5 transition-transform" />
+                  </span>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* More Scenarios Grouped by Dimension */}
+      <section className="space-y-6 border-t border-[var(--border-subtle)] pt-9">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div className="space-y-1">
+            <h2 className="font-serif-soft text-xl text-zinc-100">
+              More Scenarios
+            </h2>
+            <p className="text-xs text-zinc-500">
+              {MORE_SCENARIOS.length} extra everyday reps, grouped by dimension.
+            </p>
+          </div>
+
+          {/* Calm Dimension Filter Pills */}
+          <div className="flex flex-wrap items-center gap-1.5">
             <button
-              key={scenario.id}
               type="button"
-              onClick={() => startScenario(scenario)}
-              className="group mirror-card rounded-2xl hover:border-[var(--border-strong)] p-5 text-left transition space-y-3 cursor-pointer flex flex-col justify-between"
+              onClick={() => {
+                setDimensionFilter("all");
+                sfx.tick(520);
+              }}
+              className={`rounded-full px-3 py-1.5 text-xs transition cursor-pointer ${
+                dimensionFilter === "all"
+                  ? "bg-zinc-100 text-zinc-950 font-medium"
+                  : "border border-[var(--border-subtle)] text-zinc-400 hover:text-zinc-200 hover:border-[var(--border-strong)]"
+              }`}
             >
-              <div className="space-y-2">
-                <div className="flex items-center justify-between gap-2 text-[11px]">
-                  <span className="inline-flex items-center gap-2 text-zinc-400">
+              All
+            </button>
+            {orderedDimensions.map((dim) => {
+              const active = dimensionFilter === dim.id;
+              return (
+                <button
+                  key={dim.id}
+                  type="button"
+                  onClick={() => {
+                    setDimensionFilter(dim.id);
+                    sfx.tick(540);
+                  }}
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs transition cursor-pointer ${
+                    active
+                      ? "bg-zinc-100 text-zinc-950 font-medium"
+                      : "border border-[var(--border-subtle)] text-zinc-400 hover:text-zinc-200 hover:border-[var(--border-strong)]"
+                  }`}
+                >
+                  <DimensionIcon dimension={dim.id} className="h-3 w-3" />
+                  {dim.shortLabel}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="space-y-6">
+          {visibleDimensionGroups.map(({ dim, scenarios }) => {
+            const isRecommended = recommendedDims.includes(dim.id);
+            const completedCount = scenarios.filter(
+              (s) => bestScoreByScenario.get(s.id) !== undefined
+            ).length;
+
+            return (
+              <div key={dim.id} className="space-y-2.5">
+                <div className="flex items-center justify-between gap-3 px-1">
+                  <div className="flex items-center gap-2.5 text-sm">
                     <span
-                      className={`inline-flex h-5 w-5 items-center justify-center rounded-full ${
+                      className={`inline-flex h-6 w-6 items-center justify-center rounded-full ${
                         isRecommended
                           ? "bg-amber-500/15 text-amber-300"
                           : "bg-emerald-500/12 text-emerald-400"
                       }`}
                     >
-                      <DimensionIcon dimension={scenario.dimension} className="h-3 w-3" />
+                      <DimensionIcon dimension={dim.id} className="h-3.5 w-3.5" />
                     </span>
                     <TermTooltip
-                      title={scenario.dimensionLabel}
-                      definition={DIMENSION_TOOLTIPS[scenario.dimension]}
+                      title={dim.label}
+                      definition={DIMENSION_TOOLTIPS[dim.id]}
                     >
-                      <span>{scenario.dimensionLabel}</span>
+                      <span className="font-medium text-zinc-200">{dim.shortLabel}</span>
                     </TermTooltip>
+                    {isRecommended && (
+                      <span className="text-[11px] text-amber-300 font-medium">
+                        · Suggested
+                      </span>
+                    )}
+                  </div>
+                  <span className="font-mono text-[11px] text-zinc-500">
+                    {completedCount > 0
+                      ? `${completedCount}/${scenarios.length} tried`
+                      : `${scenarios.length} scenarios`}
                   </span>
-                  {isRecommended && (
-                    <span className="text-amber-300 font-medium">Suggested for you</span>
-                  )}
                 </div>
-                <div className="font-serif-soft text-lg text-zinc-50 group-hover:text-zinc-100 transition">
-                  {scenario.title}
-                </div>
-                <p className="text-xs text-zinc-400 leading-relaxed">
-                  {scenario.hook}
-                </p>
-              </div>
 
-              <div className="flex items-center justify-between pt-2 text-xs text-zinc-500 border-t border-[var(--border-subtle)]">
-                <span className="font-mono text-[11px]">
-                  {bestAttempt ? `Best ${bestAttempt.score}%` : scenario.durationLabel}
-                </span>
-                <span className="inline-flex items-center gap-1 text-zinc-200 font-medium transition">
-                  Start <ArrowRight className="h-3.5 w-3.5 group-hover:translate-x-0.5 transition-transform" />
-                </span>
+                <div className="mirror-card rounded-2xl divide-y divide-[var(--border-subtle)] overflow-hidden">
+                  {scenarios.map((scenario) => {
+                    const bestScore = bestScoreByScenario.get(scenario.id);
+                    return (
+                      <button
+                        key={scenario.id}
+                        type="button"
+                        onClick={() => startScenario(scenario)}
+                        className="group w-full px-5 py-4 text-left hover:bg-white/[0.03] transition flex items-center justify-between gap-4 cursor-pointer"
+                      >
+                        <div className="min-w-0 space-y-1">
+                          <div className="font-serif-soft text-base text-zinc-100 group-hover:text-zinc-50 transition">
+                            {scenario.title}
+                          </div>
+                          <p className="text-xs text-zinc-400 leading-relaxed">
+                            {scenario.hook}
+                          </p>
+                        </div>
+
+                        <div className="flex items-center gap-3 shrink-0">
+                          {bestScore !== undefined ? (
+                            <span className="rounded-full bg-emerald-500/12 text-emerald-300 font-mono text-[11px] px-2.5 py-0.5">
+                              {bestScore}%
+                            </span>
+                          ) : (
+                            <span className="hidden sm:inline font-mono text-[11px] text-zinc-500">
+                              ~1 min
+                            </span>
+                          )}
+                          <ArrowRight className="h-4 w-4 text-zinc-500 group-hover:text-zinc-200 group-hover:translate-x-0.5 transition" />
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-            </button>
-          );
-        })}
-      </div>
+            );
+          })}
+        </div>
+      </section>
     </div>
   );
 }

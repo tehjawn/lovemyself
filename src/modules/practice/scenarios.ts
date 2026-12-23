@@ -1,6 +1,8 @@
 import type { ScenarioChain } from "./types";
+import { EXTRA_SCENARIOS_A } from "./scenariosExtraA";
+import { EXTRA_SCENARIOS_B } from "./scenariosExtraB";
 
-export const PRACTICE_SCENARIOS: ScenarioChain[] = [
+export const FEATURED_SCENARIOS: ScenarioChain[] = [
   {
     id: "kitchen-comment",
     title: "The Kitchen Comment",
@@ -8,6 +10,7 @@ export const PRACTICE_SCENARIOS: ScenarioChain[] = [
     dimensionLabel: "Non-Reactive",
     durationLabel: "3 turns · ~1 min",
     hook: "A casual comment about the dishes feels like criticism after a long day.",
+    featured: true,
     nodes: [
       {
         id: "t1",
@@ -176,6 +179,7 @@ export const PRACTICE_SCENARIOS: ScenarioChain[] = [
     dimensionLabel: "Repair",
     durationLabel: "3 turns · ~1 min",
     hook: "Tense silence at breakfast after last night's unresolved argument.",
+    featured: true,
     nodes: [
       {
         id: "t1",
@@ -335,6 +339,7 @@ export const PRACTICE_SCENARIOS: ScenarioChain[] = [
     dimensionLabel: "Directness",
     durationLabel: "3 turns · ~1 min",
     hook: "A casual teasing remark hurts more than they realized.",
+    featured: true,
     nodes: [
       {
         id: "t1",
@@ -531,6 +536,7 @@ export const PRACTICE_SCENARIOS: ScenarioChain[] = [
     dimensionLabel: "Autonomy",
     durationLabel: "3 turns · ~1 min",
     hook: "Five hours of silence after a close evening stirs up worry.",
+    featured: true,
     nodes: [
       {
         id: "t1",
@@ -693,6 +699,7 @@ export const PRACTICE_SCENARIOS: ScenarioChain[] = [
     dimensionLabel: "De-escalation",
     durationLabel: "3 turns · ~1 min",
     hook: "A late-night disagreement about holiday plans starts heating up fast.",
+    featured: true,
     nodes: [
       {
         id: "t1",
@@ -887,6 +894,7 @@ export const PRACTICE_SCENARIOS: ScenarioChain[] = [
     dimensionLabel: "Ownership",
     durationLabel: "3 turns · ~1 min",
     hook: "You're already stressed from work and snap at your partner over a simple question.",
+    featured: true,
     nodes: [
       {
         id: "t1",
@@ -1037,4 +1045,14 @@ export const PRACTICE_SCENARIOS: ScenarioChain[] = [
       },
     ],
   },
+];
+
+export const MORE_SCENARIOS: ScenarioChain[] = [
+  ...EXTRA_SCENARIOS_A,
+  ...EXTRA_SCENARIOS_B,
+];
+
+export const PRACTICE_SCENARIOS: ScenarioChain[] = [
+  ...FEATURED_SCENARIOS,
+  ...MORE_SCENARIOS,
 ];
