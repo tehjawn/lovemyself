@@ -87,11 +87,11 @@ export const PRACTICE_SCENARIOS: ScenarioChain[] = [
         choices: [
           {
             id: "a",
-            label: '"So you want to feel a clear counter before cooking—makes sense. Can I reset it by 6?"',
+            label: '"Makes sense—having a clear counter before cooking would help a lot. I\'ll clear it by 6."',
             quality: "grounded",
             points: 100,
             partnerReaction: 'They smile: "Yeah, that would honestly help a ton. Thank you."',
-            insight: "Rephrasing their need before answering proves you listened without armor.",
+            insight: "Acknowledging their need before answering shows you listened without getting defensive.",
             nextNodeId: "t3",
           },
           {
@@ -177,11 +177,11 @@ export const PRACTICE_SCENARIOS: ScenarioChain[] = [
           },
           {
             id: "b",
-            label: '"Hey. I hate waking up distant from you. Even if we still sort that out, I\'m on your team."',
+            label: '"Hey. I hate feeling distant from you this morning. Can we talk through last night once we\'ve had coffee?"',
             quality: "grounded",
             points: 100,
-            partnerReaction: 'They exhale visibly: "Me too. Last night felt rough."',
-            insight: "Reaching out with relational safety lowers walls before revisiting details.",
+            partnerReaction: 'They exhale visibly: "Me too. Yeah, let\'s talk in a bit—last night felt rough."',
+            insight: "Reaching out with warmth lowers tension before revisiting what happened.",
             nextNodeId: "t2-warm",
           },
           {
@@ -238,11 +238,11 @@ export const PRACTICE_SCENARIOS: ScenarioChain[] = [
         choices: [
           {
             id: "a",
-            label: '"I hear you—I got defensive and missed your point. How did that moment feel on your end?"',
+            label: '"I hear you—I got defensive and missed what you were trying to say. Tell me how it felt on your end."',
             quality: "grounded",
             points: 100,
             partnerReaction: 'They soften completely and share what mattered underneath.',
-            insight: "Clean ownership + curiosity turns yesterday's fight into deeper trust.",
+            insight: "Honest ownership plus curiosity turns yesterday's friction into deeper trust.",
             nextNodeId: "t3",
           },
           {
@@ -442,11 +442,11 @@ export const PRACTICE_SCENARIOS: ScenarioChain[] = [
           },
           {
             id: "c",
-            label: '"Thanks for hearing me cleanly."',
+            label: '"Thanks for really listening—it means a lot."',
             quality: "grounded",
             points: 100,
             partnerReaction: "You both head inside smiling and unburdened.",
-            insight: "Appreciating receptivity makes future hard talks even easier.",
+            insight: "Appreciating openness makes future honest talks even easier.",
             nextNodeId: null,
           },
         ],
@@ -807,11 +807,11 @@ export const PRACTICE_SCENARIOS: ScenarioChain[] = [
         choices: [
           {
             id: "a",
-            label: 'Walk over: "Hey—I owed you a real apology. I took my work stress out on you and I\'m sorry."',
+            label: 'Walk over: "Hey—I owe you a real apology. I took my work stress out on you and I\'m really sorry."',
             quality: "grounded",
             points: 100,
-            partnerReaction: 'They hug you back: "Thank you for saying that cleanly."',
-            insight: "A clean second-chance apology still repairs trust completely.",
+            partnerReaction: 'They hug you back: "Thank you for saying that—I appreciate it."',
+            insight: "A sincere second-chance apology still repairs trust completely.",
             nextNodeId: "t3",
           },
           {

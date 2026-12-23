@@ -123,7 +123,7 @@ const PLAYBOOK_BY_DIMENSION: Record<DimensionId, Omit<PlaybookScript, "id" | "di
     {
       situation: "Reaching out first after tension",
       script:
-        '"I don\'t like feeling distant from you. Even if we still need to finish sorting that out, I\'m on your team."',
+        '"I hate feeling distant from you. Whenever you\'re ready, let\'s talk through what happened—I care about us."',
       whyItWorks: "Restores warmth and connection before revisiting the details.",
     },
     {
