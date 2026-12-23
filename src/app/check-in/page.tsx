@@ -21,6 +21,7 @@ import {
   type BodyTensionPoint,
   type CheckInRecord,
   type ProsodyMetrics,
+  type SoftSpotRecord,
 } from "@/types/mirror";
 import { LinguisticScoreCard } from "@/components/LinguisticScoreCard";
 import { sfx } from "@/lib/sfx";
@@ -28,7 +29,9 @@ import {
   isWebMode,
   webDeleteCheckIn,
   webListCheckIns,
+  webListSoftSpots,
   webSaveCheckIn,
+  webTouchSoftSpot,
 } from "@/lib/webStore";
 
 const BodyTensionMap = dynamic(
@@ -81,6 +84,8 @@ function DailyContent() {
   });
   const [quickNote, setQuickNote] = useState("");
   const [contextTags, setContextTags] = useState<string[]>([]);
+  const [softSpots, setSoftSpots] = useState<SoftSpotRecord[]>([]);
+  const [visitedSoftSpotIds, setVisitedSoftSpotIds] = useState<string[]>([]);
 
   // Mode B: Biometric Deep Dive state
   const [diveCaptureMode, setDiveCaptureMode] = useState<"camera" | "voice">("camera");
@@ -116,6 +121,16 @@ function DailyContent() {
 
   useEffect(() => {
     loadRecent();
+    if (isWebMode()) {
+      setSoftSpots(webListSoftSpots());
+    } else {
+      fetch("/api/soft-spots")
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (d?.softSpots) setSoftSpots(d.softSpots);
+        })
+        .catch(() => {});
+    }
   }, []);
 
   useEffect(() => {
@@ -168,12 +183,20 @@ function DailyContent() {
       if (pulseAnswers.plain === "no") frictions.push("went quiet or hinted instead of saying it plainly");
       if (pulseAnswers.paused === "no") frictions.push("reacted quickly before pausing");
 
+      const visitedNames = softSpots
+        .filter((s) => visitedSoftSpotIds.includes(s.id))
+        .map((s) => s.title);
+
+      const triggerParts: string[] = [];
+      if (frictions.length) triggerParts.push(`Daily pulse friction: ${frictions.join(", ")}`);
+      if (visitedNames.length) triggerParts.push(`Soft spots visited: ${visitedNames.join("; ")}`);
+
       const payload = {
         entryDate,
         anxietyScore: state.anxiety,
         moodScore: state.mood,
         tensionMap: [],
-        triggerText: frictions.length ? `Daily pulse friction: ${frictions.join(", ")}` : "",
+        triggerText: triggerParts.join(" · "),
         underlyingFear: "",
         restraintWin: wins.length ? `Daily pulse: ${wins.join(", ")}.` : "",
         journalText:
@@ -185,6 +208,9 @@ function DailyContent() {
 
       if (isWebMode()) {
         const saved = webSaveCheckIn(payload);
+        for (const spotId of visitedSoftSpotIds) {
+          webTouchSoftSpot(spotId, "visited");
+        }
         sfx.chime();
         setSavedRecord(saved);
         loadRecent();
@@ -198,6 +224,18 @@ function DailyContent() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Could not save daily pulse");
+
+      if (visitedSoftSpotIds.length > 0) {
+        await Promise.all(
+          visitedSoftSpotIds.map((spotId) =>
+            fetch(`/api/soft-spots/${spotId}`, {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ action: "visited" }),
+            }).catch(() => {})
+          )
+        );
+      }
 
       sfx.chime();
       setSavedRecord(data.checkIn);
@@ -291,6 +329,7 @@ function DailyContent() {
     setProsody(null);
     setTensionMap([]);
     setContextTags([]);
+    setVisitedSoftSpotIds([]);
     setQuietSyncCaption(null);
   };
 
@@ -571,6 +610,41 @@ function DailyContent() {
                   );
                 })}
               </div>
+
+              {softSpots.length > 0 && (
+                <div className="space-y-2 pt-2">
+                  <div className="text-xs text-zinc-500">
+                    Did any soft spot visit today?{" "}
+                    <span className="text-zinc-600">(optional)</span>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {softSpots.slice(0, 8).map((spot) => {
+                      const selected = visitedSoftSpotIds.includes(spot.id);
+                      return (
+                        <button
+                          key={spot.id}
+                          type="button"
+                          onClick={() => {
+                            sfx.tick(520);
+                            setVisitedSoftSpotIds((prev) =>
+                              prev.includes(spot.id)
+                                ? prev.filter((id) => id !== spot.id)
+                                : [...prev, spot.id]
+                            );
+                          }}
+                          className={`rounded-full px-3 py-1 text-[11px] transition cursor-pointer border ${
+                            selected
+                              ? "border-amber-400/50 bg-amber-500/18 text-amber-100 font-medium"
+                              : "border-transparent bg-white/[0.03] text-zinc-400 hover:text-zinc-200"
+                          }`}
+                        >
+                          {spot.title}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
 
             {error && <div className="text-xs text-rose-300">{error}</div>}

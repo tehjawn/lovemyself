@@ -28,6 +28,9 @@ import type {
   ReviewProgressMarker,
   ReviewSkillRep,
   SmallWinRecord,
+  SoftSpotEmblemId,
+  SoftSpotRecord,
+  SoftSpotStage,
 } from "@/types/mirror";
 
 const KEYS = {
@@ -39,6 +42,7 @@ const KEYS = {
   biometrics: "lovemyself_biometrics_v1",
   reviews: "lovemyself_reviews_v1",
   wins: "lovemyself_wins_v1",
+  softSpots: "lovemyself_soft_spots_v1",
 } as const;
 
 export function isWebMode(): boolean {
@@ -786,6 +790,110 @@ export function webDeleteWin(id: string): SmallWinRecord[] {
   return webListWins();
 }
 
+// ---------- Soft Spots ----------
+export function webListSoftSpots(): SoftSpotRecord[] {
+  const list = readJson<SoftSpotRecord[]>(KEYS.softSpots, []);
+  return [...list].sort(
+    (a, b) =>
+      b.updatedAt.localeCompare(a.updatedAt) ||
+      b.createdAt.localeCompare(a.createdAt)
+  );
+}
+
+export function webAddSoftSpot(input: {
+  title: string;
+  emblem?: SoftSpotEmblemId;
+  stage?: SoftSpotStage;
+  gentleAnchor?: string;
+  protecting?: string;
+  bodyCues?: string[];
+  oldReflexes?: string[];
+  dimension?: string | null;
+}): { softSpot: SoftSpotRecord; softSpots: SoftSpotRecord[] } {
+  const now = new Date().toISOString();
+  const softSpot: SoftSpotRecord = {
+    id: uid("soft"),
+    title: input.title.trim(),
+    emblem: input.emblem || "pebble",
+    stage: input.stage || "tender",
+    gentleAnchor: (input.gentleAnchor || "").trim(),
+    protecting: (input.protecting || "").trim(),
+    bodyCues: input.bodyCues || [],
+    oldReflexes: input.oldReflexes || [],
+    dimension: input.dimension ?? null,
+    visitedCount: 0,
+    handledCount: 0,
+    lastVisitedAt: null,
+    lastHandledAt: null,
+    createdAt: now,
+    updatedAt: now,
+  };
+  const updated = [softSpot, ...readJson<SoftSpotRecord[]>(KEYS.softSpots, [])].slice(
+    0,
+    200
+  );
+  writeJson(KEYS.softSpots, updated);
+  return { softSpot, softSpots: webListSoftSpots() };
+}
+
+export function webUpdateSoftSpot(
+  id: string,
+  patch: Partial<
+    Pick<
+      SoftSpotRecord,
+      | "title"
+      | "emblem"
+      | "stage"
+      | "gentleAnchor"
+      | "protecting"
+      | "bodyCues"
+      | "oldReflexes"
+      | "dimension"
+    >
+  >
+): SoftSpotRecord[] {
+  const now = new Date().toISOString();
+  const updated = readJson<SoftSpotRecord[]>(KEYS.softSpots, []).map((s) =>
+    s.id === id ? { ...s, ...patch, updatedAt: now } : s
+  );
+  writeJson(KEYS.softSpots, updated);
+  return webListSoftSpots();
+}
+
+export function webTouchSoftSpot(
+  id: string,
+  action: "visited" | "handled"
+): SoftSpotRecord[] {
+  const now = new Date().toISOString();
+  const updated = readJson<SoftSpotRecord[]>(KEYS.softSpots, []).map((s) => {
+    if (s.id !== id) return s;
+    if (action === "visited") {
+      return {
+        ...s,
+        visitedCount: s.visitedCount + 1,
+        lastVisitedAt: now,
+        updatedAt: now,
+      };
+    }
+    return {
+      ...s,
+      handledCount: s.handledCount + 1,
+      lastHandledAt: now,
+      updatedAt: now,
+    };
+  });
+  writeJson(KEYS.softSpots, updated);
+  return webListSoftSpots();
+}
+
+export function webDeleteSoftSpot(id: string): SoftSpotRecord[] {
+  const updated = readJson<SoftSpotRecord[]>(KEYS.softSpots, []).filter(
+    (s) => s.id !== id
+  );
+  writeJson(KEYS.softSpots, updated);
+  return webListSoftSpots();
+}
+
 // ---------- Export & Wipe ----------
 export function webBuildExport(format: "json" | "markdown"): {
   filename: string;
@@ -800,6 +908,7 @@ export function webBuildExport(format: "json" | "markdown"): {
   const biometrics = webListBiometrics().biometrics;
   const reviews = webListReviews();
   const wins = webListWins();
+  const softSpots = webListSoftSpots();
 
   if (format === "markdown") {
     const lines = [
@@ -810,6 +919,12 @@ export function webBuildExport(format: "json" | "markdown"): {
       ...wins.map(
         (w) =>
           `- **${w.winDate}** — ${w.title}${w.note ? ` _(${w.note})_` : ""}`
+      ),
+      ``,
+      `## Soft Spots (${softSpots.length})`,
+      ...softSpots.map(
+        (s) =>
+          `- **${s.title}** [${s.stage}]${s.gentleAnchor ? ` — Anchor: ${s.gentleAnchor}` : ""}${s.protecting ? ` _(${s.protecting})_` : ""}`
       ),
       ``,
       `## Weekly Quiz History (${assessments.length})`,
@@ -851,6 +966,7 @@ export function webBuildExport(format: "json" | "markdown"): {
         biometrics,
         reviews,
         wins,
+        softSpots,
       },
       null,
       2

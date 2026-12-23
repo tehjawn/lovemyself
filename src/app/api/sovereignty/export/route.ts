@@ -40,6 +40,32 @@ export async function GET(request: Request) {
       // ignore if table not created yet
     }
 
+    let softSpots: {
+      title: string;
+      stage: string;
+      gentleAnchor: string;
+      protecting: string;
+      visitedCount: number;
+      handledCount: number;
+    }[] = [];
+    try {
+      const rows = getSqlite()
+        .prepare(
+          "SELECT title, stage, gentle_anchor, protecting, visited_count, handled_count FROM soft_spots ORDER BY updated_at DESC"
+        )
+        .all() as Record<string, unknown>[];
+      softSpots = rows.map((r) => ({
+        title: String(r.title),
+        stage: String(r.stage || "tender"),
+        gentleAnchor: String(r.gentle_anchor || ""),
+        protecting: String(r.protecting || ""),
+        visitedCount: Number(r.visited_count) || 0,
+        handledCount: Number(r.handled_count) || 0,
+      }));
+    } catch {
+      // ignore if table not created yet
+    }
+
     if (format === "markdown") {
       const lines: string[] = [
         `# LoveMyself — Local Psyche & Emotional Maturity Export`,
@@ -48,6 +74,12 @@ export async function GET(request: Request) {
         `## My Small Wins (${wins.length})`,
         ...wins.map(
           (w) => `- **${w.winDate}** — ${w.title}${w.note ? ` _(${w.note})_` : ""}`
+        ),
+        ``,
+        `## Soft Spots (${softSpots.length})`,
+        ...softSpots.map(
+          (s) =>
+            `- **${s.title}** [${s.stage}]${s.gentleAnchor ? ` — Anchor: ${s.gentleAnchor}` : ""}${s.protecting ? ` _(${s.protecting})_` : ""}`
         ),
         ``,
         `## 20 Signs of Emotional Maturity`,
@@ -104,6 +136,7 @@ export async function GET(request: Request) {
       biometrics,
       reviews,
       wins,
+      softSpots,
     };
 
     const json = JSON.stringify(bundle, null, 2);

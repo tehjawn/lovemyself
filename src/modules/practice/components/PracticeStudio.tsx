@@ -55,6 +55,16 @@ export function PracticeStudio() {
   const [dimensionFilter, setDimensionFilter] = useState<DimensionId | "all">("all");
 
   useEffect(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const dim = params.get("dimension") as DimensionId | null;
+      if (dim && ASSESSMENT_DIMENSIONS.some((d) => d.id === dim)) {
+        setDimensionFilter(dim);
+      }
+    } catch {
+      // ignore
+    }
+
     if (isWebMode()) {
       setSessions(webListPractice());
     } else {
@@ -423,7 +433,7 @@ export function PracticeStudio() {
             onClick={startRandomScenario}
             className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 px-5 py-2 text-xs font-medium hover:bg-white cursor-pointer"
           >
-            <Shuffle className="h-3.5 w-3.5" /> Practice Random Scenario
+            <Shuffle className="h-3.5 w-3.5" /> Choose for me
           </button>
           <button
             type="button"
@@ -502,7 +512,7 @@ export function PracticeStudio() {
             className="inline-flex items-center gap-2 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-4 py-2 text-xs font-medium transition cursor-pointer shrink-0"
           >
             <Shuffle className="h-3.5 w-3.5" />
-            Practice Random Scenario
+            Choose for me
           </button>
 
           {isWebMode() ? (

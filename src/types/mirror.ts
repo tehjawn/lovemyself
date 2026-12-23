@@ -179,6 +179,34 @@ export interface SmallWinRecord {
   createdAt: string;
 }
 
+export type SoftSpotStage = "tender" | "noticing" | "softening";
+
+export type SoftSpotEmblemId =
+  | "pebble"
+  | "raindrop"
+  | "leaf"
+  | "cloud"
+  | "shell"
+  | "candle";
+
+export interface SoftSpotRecord {
+  id: string;
+  title: string;
+  emblem: SoftSpotEmblemId;
+  stage: SoftSpotStage;
+  gentleAnchor: string;
+  protecting: string;
+  bodyCues: string[];
+  oldReflexes: string[];
+  dimension: string | null;
+  visitedCount: number;
+  handledCount: number;
+  lastVisitedAt: string | null;
+  lastHandledAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface LocalSettings {
   ollamaBaseUrl: string;
   ollamaModel: string;

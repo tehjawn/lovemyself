@@ -183,6 +183,26 @@ CREATE TABLE IF NOT EXISTS small_wins (
 );
 
 CREATE INDEX IF NOT EXISTS idx_small_wins_created ON small_wins(pinned DESC, win_date DESC, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS soft_spots (
+  id TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  emblem TEXT NOT NULL DEFAULT 'pebble',
+  stage TEXT NOT NULL DEFAULT 'tender',
+  gentle_anchor TEXT NOT NULL DEFAULT '',
+  protecting TEXT NOT NULL DEFAULT '',
+  body_cues_json TEXT NOT NULL DEFAULT '[]',
+  old_reflexes_json TEXT NOT NULL DEFAULT '[]',
+  dimension TEXT,
+  visited_count INTEGER NOT NULL DEFAULT 0,
+  handled_count INTEGER NOT NULL DEFAULT 0,
+  last_visited_at TEXT,
+  last_handled_at TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_soft_spots_updated ON soft_spots(updated_at DESC);
 `;
 
 declare global {

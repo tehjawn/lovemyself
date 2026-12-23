@@ -99,6 +99,11 @@ export async function POST(request: Request) {
         } catch {
           // ignore if table not yet initialized
         }
+        try {
+          sqlite.prepare("DELETE FROM soft_spots").run();
+        } catch {
+          // ignore if table not yet initialized
+        }
 
         const insertMarker = sqlite.prepare(`
           INSERT INTO maturity_markers (id, number, sign, status, takeaway, notes, category, updated_at)
