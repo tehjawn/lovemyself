@@ -1,0 +1,749 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import {
+  CheckCircle2,
+  Cpu,
+  Download,
+  FileJson,
+  FileText,
+  FolderLock,
+  HardDrive,
+  RefreshCw,
+  ShieldAlert,
+  Trash2,
+  Upload,
+} from "lucide-react";
+import type { BiometricRecord, LocalSettings } from "@/types/mirror";
+import { sfx } from "@/lib/sfx";
+import {
+  isWebMode,
+  webBuildExport,
+  webImportBiometrics,
+  webListBiometrics,
+  webWipeAllData,
+} from "@/lib/webStore";
+
+interface HealthInfo {
+  ollama: {
+    reachable: boolean;
+    baseUrl: string;
+    configuredModel: string;
+    availableModels: string[];
+    modelInstalled: boolean;
+    error?: string;
+  };
+  whisper: {
+    binaryAvailable: boolean;
+    binaryPath: string;
+    modelAvailable: boolean;
+    modelPath: string;
+    ffmpegAvailable: boolean;
+    ready: boolean;
+  };
+  storage: {
+    dataDir: string;
+    dbPath: string;
+    mediaDir: string;
+    modelsDir: string;
+    exportsDir: string;
+    dbBytes: number;
+    mediaFiles: number;
+    mediaBytes: number;
+    demoCount: number;
+    totalCheckIns: number;
+    totalBiometrics: number;
+  };
+}
+
+function formatBytes(bytes: number) {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+export default function VaultPage() {
+  const [health, setHealth] = useState<HealthInfo | null>(null);
+  const [settings, setSettings] = useState<LocalSettings | null>(null);
+  const [biometrics, setBiometrics] = useState<BiometricRecord[]>([]);
+  const [sampleCsv, setSampleCsv] = useState("");
+
+  const [ouraText, setOuraText] = useState("");
+  const [ouraFormat, setOuraFormat] = useState<"csv" | "json">("csv");
+  const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  // Manual biometric quick-entry
+  const [manualDate, setManualDate] = useState(new Date().toISOString().slice(0, 10));
+  const [manualSleep, setManualSleep] = useState("80");
+  const [manualHrv, setManualHrv] = useState("52");
+  const [manualReadiness, setManualReadiness] = useState("79");
+
+  // Secure wipe confirmation
+  const [wipePhrase, setWipePhrase] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const webMode = isWebMode();
+
+  const loadAll = async () => {
+    if (webMode) {
+      const bd = webListBiometrics();
+      setBiometrics(bd.biometrics);
+      setSampleCsv(bd.sampleCsv);
+      return;
+    }
+    const [hRes, sRes, bRes] = await Promise.all([
+      fetch("/api/health"),
+      fetch("/api/settings"),
+      fetch("/api/biometrics"),
+    ]);
+    if (hRes.ok) setHealth(await hRes.json());
+    if (sRes.ok) setSettings((await sRes.json()).settings);
+    if (bRes.ok) {
+      const bd = await bRes.json();
+      setBiometrics(bd.biometrics || []);
+      setSampleCsv(bd.sampleCsv || "");
+    }
+  };
+
+  useEffect(() => {
+    loadAll();
+  }, []);
+
+  const flash = (msg: string) => {
+    setErrorMsg(null);
+    setStatusMsg(msg);
+    sfx.chime();
+  };
+
+  const handleOuraFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const text = await file.text();
+    const fmt = file.name.toLowerCase().endsWith(".json") ? "json" : "csv";
+    setOuraFormat(fmt);
+    setOuraText(text);
+    sfx.tick(560);
+  };
+
+  const importOura = async () => {
+    setBusy(true);
+    setErrorMsg(null);
+    try {
+      if (webMode) {
+        const data = webImportBiometrics({ format: ouraFormat, content: ouraText });
+        setBiometrics(data.biometrics);
+        setOuraText("");
+        flash(`Imported ${data.importedCount} sleep/recovery day(s) privately on this device.`);
+        return;
+      }
+      const res = await fetch("/api/biometrics", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ format: ouraFormat, content: ouraText }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Import failed");
+      setBiometrics(data.biometrics);
+      setOuraText("");
+      flash(`Imported ${data.importedCount} Oura biometric day(s) into local SQLite.`);
+      loadAll();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Import failed");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const saveManualBio = async () => {
+    setBusy(true);
+    setErrorMsg(null);
+    try {
+      if (webMode) {
+        const data = webImportBiometrics({
+          format: "manual",
+          manual: {
+            date: manualDate,
+            sleepScore: Number(manualSleep) || null,
+            readinessScore: Number(manualReadiness) || null,
+            hrvMs: Number(manualHrv) || null,
+          },
+        });
+        setBiometrics(data.biometrics);
+        flash(`Saved sleep & HRV for ${manualDate} privately on this device.`);
+        return;
+      }
+      const res = await fetch("/api/biometrics", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          format: "manual",
+          manual: {
+            date: manualDate,
+            sleepScore: Number(manualSleep) || null,
+            readinessScore: Number(manualReadiness) || null,
+            hrvMs: Number(manualHrv) || null,
+          },
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed");
+      setBiometrics(data.biometrics);
+      flash(`Saved biometric day ${manualDate}.`);
+      loadAll();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Failed");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const saveSettings = async () => {
+    if (!settings) return;
+    setBusy(true);
+    setErrorMsg(null);
+    try {
+      const res = await fetch("/api/settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(settings),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to save settings");
+      setSettings(data.settings);
+      flash("Local engine configuration saved and verified.");
+      loadAll();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Could not save settings");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const triggerWebDownload = (format: "json" | "markdown") => {
+    const { filename, mime, content } = webBuildExport(format);
+    const blob = new Blob([content], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    sfx.tick(600);
+  };
+
+  const runManage = async (
+    action: "clear_demo" | "seed_demo" | "secure_wipe"
+  ) => {
+    setBusy(true);
+    setErrorMsg(null);
+    try {
+      if (webMode && action === "secure_wipe") {
+        if (wipePhrase !== "WIPE MIRROR") {
+          throw new Error('Type "WIPE MIRROR" to confirm.');
+        }
+        webWipeAllData();
+        setWipePhrase("");
+        flash("All data stored in this browser has been erased.");
+        loadAll();
+        return;
+      }
+      const res = await fetch("/api/sovereignty/manage", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action,
+          confirmPhrase: action === "secure_wipe" ? wipePhrase : undefined,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Action failed");
+      setWipePhrase("");
+      flash(data.message);
+      loadAll();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Action failed");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="space-y-7">
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight text-zinc-50">
+          Vault &amp; Setup
+        </h1>
+        <p className="text-xs text-zinc-400 mt-1">
+          Everything stays privately in one folder on your MacBook—zero cloud sync, zero external
+          tracking.
+        </p>
+      </div>
+
+      {statusMsg && (
+        <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-xs text-emerald-200 flex items-center gap-2">
+          <CheckCircle2 className="h-4 w-4 shrink-0" />
+          {statusMsg}
+        </div>
+      )}
+      {errorMsg && (
+        <div className="rounded-2xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-xs text-rose-200">
+          {errorMsg}
+        </div>
+      )}
+
+      {/* Section 1: Oura Ring CSV / JSON Ingestion */}
+      <section className="mirror-card rounded-3xl p-6 space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-base font-semibold text-zinc-100">
+              Sleep &amp; Recovery Import (Oura CSV / JSON)
+            </h2>
+            <p className="text-xs text-zinc-500">
+              Import local Oura exports to see how sleep, readiness, and HRV support your calm.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setOuraFormat("csv");
+              setOuraText(sampleCsv);
+              sfx.tick(560);
+            }}
+            className="rounded-xl border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs text-zinc-200 hover:bg-white/[0.08] transition cursor-pointer"
+          >
+            Load Sample Oura CSV
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div className="lg:col-span-7 space-y-3">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <label className="inline-flex items-center gap-2 rounded-xl border border-dashed border-white/20 bg-white/[0.02] hover:bg-white/[0.05] px-4 py-2 text-xs text-zinc-200 cursor-pointer transition">
+                <Upload className="h-3.5 w-3.5 text-emerald-400" />
+                Choose Oura CSV / JSON File
+                <input
+                  type="file"
+                  accept=".csv,.json,text/csv,application/json"
+                  onChange={handleOuraFile}
+                  className="hidden"
+                />
+              </label>
+
+              <div className="inline-flex rounded-xl border border-white/10 bg-black/40 p-0.5 text-xs">
+                <button
+                  type="button"
+                  onClick={() => setOuraFormat("csv")}
+                  className={`rounded-lg px-2.5 py-1 cursor-pointer ${
+                    ouraFormat === "csv" ? "bg-white/10 text-white" : "text-zinc-500"
+                  }`}
+                >
+                  CSV
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setOuraFormat("json")}
+                  className={`rounded-lg px-2.5 py-1 cursor-pointer ${
+                    ouraFormat === "json" ? "bg-white/10 text-white" : "text-zinc-500"
+                  }`}
+                >
+                  JSON
+                </button>
+              </div>
+            </div>
+
+            <textarea
+              rows={5}
+              value={ouraText}
+              onChange={(e) => setOuraText(e.target.value)}
+              placeholder="Paste Oura CSV or JSON export here, or select a file above..."
+              className="w-full rounded-2xl border border-white/[0.08] bg-black/45 p-3 font-mono text-[11px] text-zinc-200 placeholder:text-zinc-600 focus:outline-none focus:border-white/25"
+            />
+
+            <button
+              type="button"
+              disabled={!ouraText.trim() || busy}
+              onClick={importOura}
+              className="rounded-xl bg-emerald-400 text-zinc-950 px-4 py-2 text-xs font-semibold hover:bg-emerald-300 transition cursor-pointer disabled:opacity-40"
+            >
+              Import into Local SQLite
+            </button>
+          </div>
+
+          {/* Quick Manual Daily Biometric Input */}
+          <div className="lg:col-span-5 rounded-2xl border border-white/[0.07] bg-white/[0.02] p-4 space-y-3">
+            <div className="text-xs font-semibold text-zinc-200">
+              Quick Manual Day Entry
+            </div>
+            <div className="grid grid-cols-2 gap-2.5 text-xs">
+              <label className="space-y-1">
+                <span className="text-[11px] text-zinc-500">Date</span>
+                <input
+                  type="date"
+                  value={manualDate}
+                  onChange={(e) => setManualDate(e.target.value)}
+                  className="w-full rounded-xl border border-white/10 bg-black/40 px-2.5 py-1.5 font-mono text-zinc-100"
+                />
+              </label>
+              <label className="space-y-1">
+                <span className="text-[11px] text-zinc-500">Sleep Score</span>
+                <input
+                  type="number"
+                  value={manualSleep}
+                  onChange={(e) => setManualSleep(e.target.value)}
+                  className="w-full rounded-xl border border-white/10 bg-black/40 px-2.5 py-1.5 font-mono text-zinc-100"
+                />
+              </label>
+              <label className="space-y-1">
+                <span className="text-[11px] text-zinc-500">Readiness</span>
+                <input
+                  type="number"
+                  value={manualReadiness}
+                  onChange={(e) => setManualReadiness(e.target.value)}
+                  className="w-full rounded-xl border border-white/10 bg-black/40 px-2.5 py-1.5 font-mono text-zinc-100"
+                />
+              </label>
+              <label className="space-y-1">
+                <span className="text-[11px] text-zinc-500">HRV (ms)</span>
+                <input
+                  type="number"
+                  value={manualHrv}
+                  onChange={(e) => setManualHrv(e.target.value)}
+                  className="w-full rounded-xl border border-white/10 bg-black/40 px-2.5 py-1.5 font-mono text-zinc-100"
+                />
+              </label>
+            </div>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={saveManualBio}
+              className="w-full rounded-xl border border-white/12 bg-white/[0.05] py-2 text-xs font-medium text-zinc-100 hover:bg-white/[0.1] transition cursor-pointer"
+            >
+              Save Biometric Day
+            </button>
+
+            <div className="pt-2 border-t border-white/[0.06] text-[11px] text-zinc-500">
+              Latest stored: {biometrics.length} day(s)
+              {biometrics[0] && (
+                <span className="block font-mono text-zinc-400 mt-0.5">
+                  {biometrics[0].date} · Sleep {biometrics[0].sleepScore ?? "—"} · HRV{" "}
+                  {biometrics[0].hrvMs ?? "—"}ms
+                </span>
+              )}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Section 2: Local AI Engines (Mac) or Run Offline on Mac Guide (Web) */}
+      {webMode ? (
+        <section className="mirror-card rounded-3xl p-6 space-y-4">
+          <div className="flex items-center gap-2.5">
+            <Cpu className="h-5 w-5 text-emerald-400" />
+            <div>
+              <h2 className="text-base font-semibold text-zinc-100">
+                Private Browser Mode · Want Local AI on Your Mac?
+              </h2>
+              <p className="text-xs text-zinc-500">
+                Everything you enter here stays strictly in your browser&apos;s local storage—zero
+                cloud accounts, zero servers. For full offline neural voice (Kokoro-82M), audio
+                transcription (whisper.cpp), and local LLM reflections (Ollama), run it natively on
+                Apple Silicon:
+              </p>
+            </div>
+          </div>
+          <div className="rounded-2xl border border-white/[0.07] bg-black/35 p-4 font-mono text-xs text-emerald-300 overflow-x-auto">
+            git clone https://github.com/tehjawn/lovemyself.git &amp;&amp; cd lovemyself &amp;&amp; ./setup-mac.sh
+          </div>
+        </section>
+      ) : (
+        <section className="mirror-card rounded-3xl p-6 space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <Cpu className="h-5 w-5 text-emerald-400" />
+            <div>
+              <h2 className="text-base font-semibold text-zinc-100">
+                Local Apple Silicon AI Engines
+              </h2>
+              <p className="text-xs text-zinc-500">
+                Endpoints are strictly locked to <code className="text-zinc-300">127.0.0.1</code> /{" "}
+                <code className="text-zinc-300">localhost</code>.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              sfx.tick(540);
+              loadAll();
+            }}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 px-3 py-1.5 text-xs text-zinc-300 hover:bg-white/[0.06] cursor-pointer"
+          >
+            <RefreshCw className="h-3.5 w-3.5" /> Re-check
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {/* Ollama Card */}
+          <div className="rounded-2xl border border-white/[0.07] bg-black/35 p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-zinc-100">
+                Ollama Local LLM
+              </span>
+              <span
+                className={`rounded-full px-2.5 py-0.5 text-[10px] font-mono ${
+                  health?.ollama.reachable && health.ollama.modelInstalled
+                    ? "bg-emerald-500/15 text-emerald-300"
+                    : "bg-amber-500/15 text-amber-300"
+                }`}
+              >
+                {health?.ollama.reachable
+                  ? health.ollama.modelInstalled
+                    ? "CONNECTED"
+                    : "MODEL NOT PULLED"
+                  : "OFFLINE (HEURISTIC FALLBACK ACTIVE)"}
+              </span>
+            </div>
+
+            {settings && (
+              <div className="space-y-2.5 text-xs">
+                <label className="block space-y-1">
+                  <span className="text-[11px] text-zinc-500">Local Base URL</span>
+                  <input
+                    type="text"
+                    value={settings.ollamaBaseUrl}
+                    onChange={(e) =>
+                      setSettings({ ...settings, ollamaBaseUrl: e.target.value })
+                    }
+                    className="w-full rounded-xl border border-white/10 bg-black/50 px-3 py-2 font-mono text-zinc-200"
+                  />
+                </label>
+                <label className="block space-y-1">
+                  <span className="text-[11px] text-zinc-500">
+                    Quantized Model (e.g. llama3.1:8b, qwen2.5:7b)
+                  </span>
+                  <input
+                    type="text"
+                    value={settings.ollamaModel}
+                    onChange={(e) =>
+                      setSettings({ ...settings, ollamaModel: e.target.value })
+                    }
+                    className="w-full rounded-xl border border-white/10 bg-black/50 px-3 py-2 font-mono text-zinc-200"
+                  />
+                </label>
+              </div>
+            )}
+
+            <div className="rounded-xl bg-white/[0.02] p-2.5 font-mono text-[10px] text-zinc-400">
+              Setup: <code>brew install ollama &amp;&amp; ollama pull llama3.1:8b</code>
+            </div>
+          </div>
+
+          {/* whisper.cpp Card */}
+          <div className="rounded-2xl border border-white/[0.07] bg-black/35 p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-zinc-100">
+                whisper.cpp (CoreML / Metal)
+              </span>
+              <span
+                className={`rounded-full px-2.5 py-0.5 text-[10px] font-mono ${
+                  health?.whisper.ready
+                    ? "bg-emerald-500/15 text-emerald-300"
+                    : "bg-zinc-800 text-zinc-400"
+                }`}
+              >
+                {health?.whisper.ready ? "READY" : "NOT CONFIGURED"}
+              </span>
+            </div>
+
+            {settings && (
+              <div className="space-y-2.5 text-xs">
+                <label className="block space-y-1">
+                  <span className="text-[11px] text-zinc-500">Binary Path</span>
+                  <input
+                    type="text"
+                    value={settings.whisperBinPath}
+                    onChange={(e) =>
+                      setSettings({ ...settings, whisperBinPath: e.target.value })
+                    }
+                    className="w-full rounded-xl border border-white/10 bg-black/50 px-3 py-2 font-mono text-zinc-200"
+                  />
+                </label>
+                <label className="block space-y-1">
+                  <span className="text-[11px] text-zinc-500">Local GGML Model Path</span>
+                  <input
+                    type="text"
+                    value={settings.whisperModelPath}
+                    onChange={(e) =>
+                      setSettings({ ...settings, whisperModelPath: e.target.value })
+                    }
+                    className="w-full rounded-xl border border-white/10 bg-black/50 px-3 py-2 font-mono text-zinc-200"
+                  />
+                </label>
+              </div>
+            )}
+
+            <div className="rounded-xl bg-white/[0.02] p-2.5 font-mono text-[10px] text-zinc-400 flex items-center justify-between">
+              <span>Setup: brew install whisper-cpp</span>
+              <span className={health?.whisper.ffmpegAvailable ? "text-emerald-400" : "text-rose-400"}>
+                ffmpeg: {health?.whisper.ffmpegAvailable ? "OK" : "missing"}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          disabled={busy}
+          onClick={saveSettings}
+          className="rounded-xl bg-zinc-100 text-zinc-950 px-5 py-2 text-xs font-semibold hover:bg-white transition cursor-pointer"
+        >
+          Save Local Engine Config
+        </button>
+      </section>
+      )}
+
+      {/* Section 3: Data Sovereignty — Single Folder, Export, Demo Toggle, Secure Wipe */}
+      <section className="mirror-card rounded-3xl p-6 space-y-5">
+        <div className="flex items-center gap-2.5">
+          <FolderLock className="h-5 w-5 text-violet-400" />
+          <div>
+            <h2 className="text-base font-semibold text-zinc-100">
+              Data Sovereignty & One-Click Backup
+            </h2>
+            <p className="text-xs text-zinc-500">
+              Back up the single directory below via Time Machine or encrypted SSD.
+            </p>
+          </div>
+        </div>
+
+        {health && (
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+            <div className="rounded-2xl bg-black/40 border border-white/[0.06] p-3.5 space-y-1">
+              <div className="text-[11px] text-zinc-500 flex items-center gap-1.5">
+                <HardDrive className="h-3.5 w-3.5" /> Vault Directory
+              </div>
+              <div className="font-mono text-[11px] text-zinc-200 break-all">
+                {health.storage.dataDir}
+              </div>
+            </div>
+            <div className="rounded-2xl bg-black/40 border border-white/[0.06] p-3.5 space-y-1">
+              <div className="text-[11px] text-zinc-500">SQLite Database</div>
+              <div className="font-mono text-sm text-zinc-100">
+                {formatBytes(health.storage.dbBytes)}
+              </div>
+              <div className="text-[11px] text-zinc-500">
+                {health.storage.totalCheckIns} check-ins · {health.storage.totalBiometrics} bio days
+              </div>
+            </div>
+            <div className="rounded-2xl bg-black/40 border border-white/[0.06] p-3.5 space-y-1">
+              <div className="text-[11px] text-zinc-500">Local Media Vault</div>
+              <div className="font-mono text-sm text-zinc-100">
+                {health.storage.mediaFiles} file(s) ({formatBytes(health.storage.mediaBytes)})
+              </div>
+              <div className="text-[11px] text-zinc-500">
+                Stored with 0600 permissions
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Export & Demo buttons */}
+        <div className="flex flex-wrap items-center gap-2.5">
+          {webMode ? (
+            <>
+              <button
+                type="button"
+                onClick={() => triggerWebDownload("json")}
+                className="inline-flex items-center gap-2 rounded-xl bg-zinc-100 text-zinc-950 px-4 py-2.5 text-xs font-semibold hover:bg-white transition cursor-pointer"
+              >
+                <FileJson className="h-3.5 w-3.5" />
+                Export Full JSON Backup
+              </button>
+              <button
+                type="button"
+                onClick={() => triggerWebDownload("markdown")}
+                className="inline-flex items-center gap-2 rounded-xl border border-white/12 bg-white/[0.04] px-4 py-2.5 text-xs font-medium text-zinc-200 hover:bg-white/[0.08] transition cursor-pointer"
+              >
+                <FileText className="h-3.5 w-3.5" />
+                Export Readable Markdown
+              </button>
+            </>
+          ) : (
+            <>
+              <a
+                href="/api/sovereignty/export?format=json"
+                onClick={() => sfx.tick(600)}
+                className="inline-flex items-center gap-2 rounded-xl bg-zinc-100 text-zinc-950 px-4 py-2.5 text-xs font-semibold hover:bg-white transition"
+              >
+                <FileJson className="h-3.5 w-3.5" />
+                Export Full JSON Backup
+              </a>
+              <a
+                href="/api/sovereignty/export?format=markdown"
+                onClick={() => sfx.tick(600)}
+                className="inline-flex items-center gap-2 rounded-xl border border-white/12 bg-white/[0.04] px-4 py-2.5 text-xs font-medium text-zinc-200 hover:bg-white/[0.08] transition"
+              >
+                <FileText className="h-3.5 w-3.5" />
+                Export Readable Markdown
+              </a>
+
+              {health && health.storage.demoCount > 0 ? (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => runManage("clear_demo")}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-amber-500/25 bg-amber-500/10 px-4 py-2.5 text-xs font-medium text-amber-200 hover:bg-amber-500/15 transition cursor-pointer"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  Clear Demo Data ({health.storage.demoCount})
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => runManage("seed_demo")}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-2.5 text-xs text-zinc-300 hover:bg-white/[0.07] transition cursor-pointer"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  Load 14-Day Demo Dataset
+                </button>
+              )}
+            </>
+          )}
+        </div>
+
+        {/* Two-step Secure Wipe */}
+        <div className="rounded-2xl border border-rose-500/20 bg-rose-500/[0.04] p-4 space-y-3">
+          <div className="flex items-center gap-2 text-xs font-semibold text-rose-300">
+            <ShieldAlert className="h-4 w-4" />
+            Secure Local Wipe
+          </div>
+          <p className="text-xs text-zinc-400">
+            Overwrites all local audio/video captures and exports with random bytes before unlinking,
+            erases all check-ins, biometrics, and reviews, vacuums SQLite, and resets the 20 markers.
+          </p>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <input
+              type="text"
+              value={wipePhrase}
+              onChange={(e) => setWipePhrase(e.target.value)}
+              placeholder='Type "WIPE MIRROR" to confirm'
+              className="rounded-xl border border-rose-500/25 bg-black/50 px-3 py-2 text-xs font-mono text-rose-100 placeholder:text-zinc-600 focus:outline-none w-60"
+            />
+            <button
+              type="button"
+              disabled={wipePhrase !== "WIPE MIRROR" || busy}
+              onClick={() => runManage("secure_wipe")}
+              className="rounded-xl bg-rose-500 text-white px-4 py-2 text-xs font-semibold hover:bg-rose-400 transition cursor-pointer disabled:opacity-35"
+            >
+              Erase All Local Data
+            </button>
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}

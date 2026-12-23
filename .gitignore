@@ -1,0 +1,21 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Next.js & Vercel
+.next/
+out/
+.vercel/
+
+# Local private psyche & biometric data (NEVER commit)
+mirror-data/
+*.db
+*.db-wal
+*.db-shm
+
+# Env
+.env
+.env.local
+
+# OS
+.DS_Store

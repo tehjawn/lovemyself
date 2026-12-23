@@ -1,0 +1,280 @@
+@import "tailwindcss";
+
+/* Cozy Neutrals — Soft, Warm, Soothing Palette & Editorial Typography (100% Offline) */
+@theme {
+  /* Default Dark Mode (Cozy Umber) — Softer, low-glare warm ink & stone */
+  --color-zinc-50: #ece6dc;
+  --color-zinc-100: #e2dad0;
+  --color-zinc-200: #d1c7ba;
+  --color-zinc-300: #bdb2a4;
+  --color-zinc-400: #a19688;
+  --color-zinc-500: #857b6f;
+  --color-zinc-600: #6b6359;
+  --color-zinc-700: #4c463f;
+  --color-zinc-800: #2e2a26;
+  --color-zinc-900: #211e1b;
+  --color-zinc-950: #181614;
+
+  /* Muted Eucalyptus Sage */
+  --color-emerald-50: #eef1ea;
+  --color-emerald-100: #dce3d5;
+  --color-emerald-200: #c3cdb8;
+  --color-emerald-300: #aebaa2;
+  --color-emerald-400: #99a78d;
+  --color-emerald-500: #819075;
+
+  /* Warm Oat Sand & Taupe */
+  --color-amber-100: #eee2d3;
+  --color-amber-200: #e1ceb7;
+  --color-amber-300: #d4bda0;
+  --color-amber-400: #c2a888;
+  --color-amber-500: #a88e6f;
+
+  --color-orange-300: #d6b59b;
+  --color-orange-400: #c39c7e;
+  --color-orange-500: #ab8568;
+
+  /* Soft Terracotta Clay */
+  --color-rose-50: #f3e9e6;
+  --color-rose-100: #e8d5cf;
+  --color-rose-200: #dbbdb4;
+  --color-rose-300: #cfa397;
+  --color-rose-400: #c28e80;
+  --color-rose-500: #ae796b;
+
+  /* Dusty Mauve-Stone */
+  --color-violet-100: #e8e3eb;
+  --color-violet-200: #d2c8d7;
+  --color-violet-300: #bdb1c4;
+  --color-violet-400: #a89ab0;
+  --color-violet-500: #8f8198;
+
+  /* Misty Slate Blue */
+  --color-cyan-200: #d0d9de;
+  --color-cyan-300: #bac6cc;
+  --color-cyan-400: #a3b2ba;
+  --color-cyan-500: #8999a2;
+
+  --color-indigo-100: #e0e4e8;
+  --color-indigo-200: #c9d1d8;
+  --color-indigo-300: #b2bec5;
+  --color-indigo-400: #9aa8b0;
+  --color-indigo-500: #829199;
+}
+
+:root,
+html[data-theme="dark"] {
+  --bg-obsidian: #181614;
+  --bg-sidebar: #1c1a17;
+  --bg-surface: #221f1c;
+  --bg-elevated: #2a2622;
+  --border-subtle: rgba(235, 228, 218, 0.075);
+  --border-strong: rgba(235, 228, 218, 0.15);
+  --text-primary: #e4ddd2;
+  --text-secondary: #a89e91;
+  --text-muted: #7f766b;
+  --tooltip-bg: #221f1c;
+  --tooltip-border: rgba(235, 228, 218, 0.1);
+  --tooltip-text: #e4ddd2;
+  --font-serif: "New York", "Iowan Old Style", "Baskerville", Georgia, serif;
+  --font-sans: "SF Pro Rounded", "Avenir Next", -apple-system, BlinkMacSystemFont,
+    "Segoe UI", system-ui, sans-serif;
+  color-scheme: dark;
+}
+
+/* Cozy Linen — Soft Warm Light Sanctuary (gentle driftwood ink on cotton linen) */
+html[data-theme="light"] {
+  --bg-obsidian: #f5f1ea;
+  --bg-sidebar: #ede7dd;
+  --bg-surface: #fbf8f3;
+  --bg-elevated: #f0eae0;
+  --border-subtle: rgba(74, 65, 56, 0.085);
+  --border-strong: rgba(74, 65, 56, 0.16);
+  --text-primary: #453e38;
+  --text-secondary: #756b61;
+  --text-muted: #9a9085;
+  --tooltip-bg: #fbf8f3;
+  --tooltip-border: rgba(74, 65, 56, 0.12);
+  --tooltip-text: #453e38;
+  color-scheme: light;
+
+  /* Softer driftwood-umber neutral ink (no harsh pure black!) */
+  --color-zinc-50: #3e3731;
+  --color-zinc-100: #4a423b;
+  --color-zinc-200: #5a5149;
+  --color-zinc-300: #6c6259;
+  --color-zinc-400: #7f756b;
+  --color-zinc-500: #8f857b;
+  --color-zinc-600: #a49a90;
+  --color-zinc-700: #d5cdc2;
+  --color-zinc-800: #e7e0d6;
+  --color-zinc-900: #fbf8f3;
+  --color-zinc-950: #f7f3ec;
+
+  /* Softened earthy botanical accents */
+  --color-emerald-50: #3d4837;
+  --color-emerald-100: #495642;
+  --color-emerald-200: #55644d;
+  --color-emerald-300: #64755b;
+  --color-emerald-400: #74856a;
+  --color-emerald-500: #64745b;
+
+  --color-amber-100: #5d4d3a;
+  --color-amber-200: #736049;
+  --color-amber-300: #8c765a;
+  --color-amber-400: #9f8769;
+  --color-amber-500: #8d7659;
+
+  --color-rose-50: #5e3c35;
+  --color-rose-100: #744c43;
+  --color-rose-200: #8b5c52;
+  --color-rose-300: #a16e63;
+  --color-rose-400: #b27b6f;
+  --color-rose-500: #9e6a5e;
+
+  --color-violet-100: #504657;
+  --color-violet-200: #64586c;
+  --color-violet-300: #786a82;
+  --color-violet-400: #897a94;
+  --color-violet-500: #766880;
+
+  --color-cyan-200: #4c5a62;
+  --color-cyan-300: #5e6e78;
+  --color-cyan-400: #70828c;
+  --color-cyan-500: #60727c;
+
+  --color-indigo-100: #4a5760;
+  --color-indigo-200: #5b6973;
+  --color-indigo-300: #6c7c87;
+  --color-indigo-400: #7d8e99;
+  --color-indigo-500: #6c7d88;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  background-color: var(--bg-obsidian);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  letter-spacing: -0.005em;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  transition: background-color 0.22s ease, color 0.22s ease;
+}
+
+h1,
+.font-serif-soft {
+  font-family: var(--font-serif);
+  font-weight: 500;
+  letter-spacing: -0.015em;
+}
+
+code,
+pre,
+.font-mono {
+  font-family: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+    monospace;
+}
+
+/* Soft warm scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(142, 131, 118, 0.22);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(142, 131, 118, 0.36);
+}
+
+/* Tactile warm neutral slider */
+input[type="range"].mirror-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--border-strong);
+  outline: none;
+}
+
+input[type="range"].mirror-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: var(--text-primary);
+  border: 2px solid var(--bg-obsidian);
+  box-shadow: 0 0 0 3px rgba(158, 142, 123, 0.16), 0 2px 8px rgba(0, 0, 0, 0.2);
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+input[type="range"].mirror-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.1);
+}
+
+/* Warm stone surface — soft & breathable */
+.mirror-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+}
+
+.mirror-surface {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+}
+
+/* Light Mode utility remapping */
+html[data-theme="light"] [class*="border-white"],
+html[data-theme="light"] [class*="border-[#efeae1]"] {
+  border-color: rgba(74, 65, 56, 0.09) !important;
+}
+
+html[data-theme="light"] [class*="divide-white"] > :not(:first-child) {
+  border-color: rgba(74, 65, 56, 0.08) !important;
+}
+
+html[data-theme="light"] [class*="bg-white/[0.015]"],
+html[data-theme="light"] [class*="bg-white/[0.02]"],
+html[data-theme="light"] [class*="bg-white/[0.025]"] {
+  background-color: #fbf8f3 !important;
+}
+
+html[data-theme="light"] [class*="bg-white/[0.03]"],
+html[data-theme="light"] [class*="bg-white/[0.04]"],
+html[data-theme="light"] [class*="bg-white/[0.05]"] {
+  background-color: rgba(74, 65, 56, 0.04) !important;
+}
+
+html[data-theme="light"] [class*="bg-white/[0.06]"],
+html[data-theme="light"] [class*="bg-white/[0.07]"],
+html[data-theme="light"] [class*="bg-white/[0.08]"],
+html[data-theme="light"] [class*="bg-white/10"],
+html[data-theme="light"] [class*="bg-white/12"] {
+  background-color: rgba(74, 65, 56, 0.075) !important;
+}
+
+html[data-theme="light"] [class*="bg-black/35"],
+html[data-theme="light"] [class*="bg-black/40"],
+html[data-theme="light"] [class*="bg-black/45"],
+html[data-theme="light"] [class*="bg-black/50"] {
+  background-color: #efe9df !important;
+}
+
+html[data-theme="light"] .hover\:bg-white:hover {
+  background-color: #3a332d !important;
+}
+
+html[data-theme="light"] .hover\:text-white:hover,
+html[data-theme="light"] .group:hover .group-hover\:text-white {
+  color: #2f2924 !important;
+}

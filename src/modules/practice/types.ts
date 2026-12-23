@@ -1,0 +1,45 @@
+import type { DimensionId } from "@/modules/assessment/types";
+
+export type ChoiceQuality = "grounded" | "mixed" | "reactive";
+
+export interface ScenarioChoice {
+  id: string;
+  label: string;
+  quality: ChoiceQuality;
+  points: 0 | 50 | 100;
+  /** Concise 1-line realistic reaction from the other person */
+  partnerReaction: string;
+  /** Concise 1-line emotional maturity insight */
+  insight: string;
+  /** Which node id to branch to next (null = completes chain) */
+  nextNodeId: string | null;
+}
+
+export interface ScenarioNode {
+  id: string;
+  stepNumber: number;
+  context: string;
+  speakerLine: string;
+  choices: ScenarioChoice[];
+}
+
+export interface ScenarioChain {
+  id: string;
+  title: string;
+  dimension: DimensionId;
+  dimensionLabel: string;
+  durationLabel: string;
+  hook: string;
+  nodes: ScenarioNode[];
+}
+
+export interface PracticeSessionRecord {
+  id: string;
+  scenarioId: string;
+  scenarioTitle: string;
+  dimension: DimensionId;
+  score: number; // 0-100
+  groundedChoices: number;
+  totalSteps: number;
+  createdAt: string;
+}

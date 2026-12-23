@@ -1,0 +1,561 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import Link from "next/link";
+import { AnimatePresence, motion } from "framer-motion";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  Loader2,
+  RotateCcw,
+  Sparkles,
+  Volume2,
+} from "lucide-react";
+import { audioSanctuary } from "@/lib/audioController";
+import { sfx } from "@/lib/sfx";
+import { isWebMode, webListPractice, webSavePractice } from "@/lib/webStore";
+import { DimensionIcon } from "@/components/SemanticIcons";
+import { TermTooltip } from "@/components/TermTooltip";
+import { DIMENSION_TOOLTIPS } from "@/modules/assessment/frameworks";
+import { loadAssessmentAttempts } from "@/modules/assessment/storage";
+import { evaluateAssessment } from "@/modules/assessment/scoring";
+import { ASSESSMENT_DIMENSIONS } from "@/modules/assessment/questions";
+import type { DimensionId } from "@/modules/assessment/types";
+import { PRACTICE_SCENARIOS } from "../scenarios";
+import type {
+  PracticeSessionRecord,
+  ScenarioChain,
+  ScenarioChoice,
+} from "../types";
+
+export function PracticeStudio() {
+  const [sessions, setSessions] = useState<PracticeSessionRecord[]>([]);
+  const [recommendedDims, setRecommendedDims] = useState<DimensionId[]>([
+    "non_reactive",
+    "repair",
+  ]);
+  const [activeScenario, setActiveScenario] = useState<ScenarioChain | null>(null);
+  const [currentNodeId, setCurrentNodeId] = useState<string>("t1");
+  const [pickedChoice, setPickedChoice] = useState<ScenarioChoice | null>(null);
+  const [stepHistory, setStepHistory] = useState<
+    { step: number; choice: ScenarioChoice }[]
+  >([]);
+  const [completed, setCompleted] = useState(false);
+
+  // Optional local Ollama custom scenario generation
+  const [generating, setGenerating] = useState(false);
+  const [genError, setGenError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (isWebMode()) {
+      setSessions(webListPractice());
+    } else {
+      fetch("/api/practice")
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (d?.sessions) setSessions(d.sessions);
+        })
+        .catch(() => {});
+    }
+
+    loadAssessmentAttempts()
+      .then((list) => {
+        if (list.length > 0) {
+          const ev = evaluateAssessment(list[0].answers);
+          setRecommendedDims([
+            ev.lowestDimensions[0].dimension,
+            ev.lowestDimensions[1].dimension,
+          ]);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  // Auto-speak scenario spoken line gently when Voice Guide is enabled
+  useEffect(() => {
+    if (!activeScenario || completed) {
+      audioSanctuary.stopSpeaking();
+      return;
+    }
+    const node = activeScenario.nodes.find((n) => n.id === currentNodeId);
+    if (node) {
+      const cleanLine = node.speakerLine.replace(/^["(]|[")]$/g, "");
+      audioSanctuary.speak(cleanLine);
+    }
+  }, [activeScenario, currentNodeId, completed]);
+
+  const startScenario = (scenario: ScenarioChain) => {
+    setActiveScenario(scenario);
+    setCurrentNodeId(scenario.nodes[0].id);
+    setPickedChoice(null);
+    setStepHistory([]);
+    setCompleted(false);
+    setGenError(null);
+    sfx.tick(560);
+  };
+
+  const handleChoose = (choice: ScenarioChoice) => {
+    if (pickedChoice) return;
+    setPickedChoice(choice);
+    sfx.tick(choice.quality === "grounded" ? 640 : choice.quality === "mixed" ? 500 : 380);
+  };
+
+  const handleAdvance = async () => {
+    if (!activeScenario || !pickedChoice) return;
+    const node = activeScenario.nodes.find((n) => n.id === currentNodeId);
+    const nextHistory = [
+      ...stepHistory,
+      { step: node?.stepNumber ?? stepHistory.length + 1, choice: pickedChoice },
+    ];
+    setStepHistory(nextHistory);
+
+    if (pickedChoice.nextNodeId) {
+      setCurrentNodeId(pickedChoice.nextNodeId);
+      setPickedChoice(null);
+      sfx.tick(540);
+      return;
+    }
+
+    // Finished chain — persist score locally
+    setCompleted(true);
+    setPickedChoice(null);
+    sfx.chime();
+
+    const avgScore = Math.round(
+      nextHistory.reduce((s, h) => s + h.choice.points, 0) / nextHistory.length
+    );
+    const groundedCount = nextHistory.filter(
+      (h) => h.choice.quality === "grounded"
+    ).length;
+
+    try {
+      if (isWebMode()) {
+        const updated = webSavePractice({
+          scenarioId: activeScenario.id,
+          scenarioTitle: activeScenario.title,
+          dimension: activeScenario.dimension,
+          score: avgScore,
+          groundedChoices: groundedCount,
+          totalSteps: nextHistory.length,
+        });
+        setSessions(updated);
+      } else {
+        const res = await fetch("/api/practice", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            scenarioId: activeScenario.id,
+            scenarioTitle: activeScenario.title,
+            dimension: activeScenario.dimension,
+            score: avgScore,
+            groundedChoices: groundedCount,
+            totalSteps: nextHistory.length,
+          }),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          setSessions(data.sessions || []);
+        }
+      }
+    } catch {
+      // non-fatal
+    }
+  };
+
+  const generateCustomScenario = async () => {
+    setGenerating(true);
+    setGenError(null);
+    const targetDim = recommendedDims[0] || "non_reactive";
+    const meta = ASSESSMENT_DIMENSIONS.find((d) => d.id === targetDim);
+    sfx.tick(580);
+    try {
+      const res = await fetch("/api/practice", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "generate",
+          dimension: targetDim,
+          dimensionLabel: meta?.label || "Non-Reactive Communication",
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Could not generate scenario");
+      startScenario(data.scenario);
+    } catch (err) {
+      setGenError(err instanceof Error ? err.message : "Generation failed");
+    } finally {
+      setGenerating(false);
+    }
+  };
+
+  // ==================== ACTIVE SCENARIO CHAIN ====================
+  if (activeScenario && !completed) {
+    const node =
+      activeScenario.nodes.find((n) => n.id === currentNodeId) ??
+      activeScenario.nodes[0];
+    const progressPct = (node.stepNumber / 3) * 100;
+
+    return (
+      <div className="max-w-2xl mx-auto space-y-8 py-2">
+        <div className="space-y-3">
+          <div className="flex items-center justify-between text-[11px] font-mono text-zinc-500">
+            <span>
+              {activeScenario.title} · Turn {node.stepNumber} / 3
+            </span>
+            <span>{activeScenario.dimensionLabel}</span>
+          </div>
+          <div className="h-[2px] w-full overflow-hidden rounded-full bg-white/[0.08]">
+            <div
+              style={{ width: `${progressPct}%` }}
+              className="h-full bg-zinc-100 transition-all duration-300"
+            />
+          </div>
+        </div>
+
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={node.id}
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.16 }}
+            className="space-y-6"
+          >
+            {/* Scene Context + Spoken Line */}
+            <div className="space-y-3">
+              <p className="text-xs text-zinc-500 leading-relaxed">{node.context}</p>
+              <div className="rounded-2xl border border-white/[0.08] bg-white/[0.025] px-5 py-4 flex items-start justify-between gap-3">
+                <span className="font-serif-soft text-lg sm:text-xl text-zinc-100 leading-snug">
+                  {node.speakerLine}
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    audioSanctuary.speak(
+                      node.speakerLine.replace(/^["(]|[")]$/g, ""),
+                      { force: true }
+                    )
+                  }
+                  className="rounded-lg p-1.5 text-zinc-500 hover:text-zinc-100 hover:bg-white/[0.06] transition shrink-0 cursor-pointer"
+                  title="Listen"
+                >
+                  <Volume2 className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+
+            {/* Multiple-Choice Options */}
+            <div className="space-y-2.5">
+              {node.choices.map((choice, idx) => {
+                const isPicked = pickedChoice?.id === choice.id;
+                const qualityRing =
+                  choice.quality === "grounded"
+                    ? "border-emerald-400/50 bg-emerald-500/10 text-emerald-50"
+                    : choice.quality === "mixed"
+                      ? "border-amber-400/45 bg-amber-500/10 text-amber-50"
+                      : "border-rose-400/45 bg-rose-500/10 text-rose-50";
+
+                return (
+                  <button
+                    key={choice.id}
+                    type="button"
+                    disabled={Boolean(pickedChoice)}
+                    onClick={() => handleChoose(choice)}
+                    className={`w-full rounded-2xl border px-4 py-3.5 text-left transition cursor-pointer ${
+                      isPicked
+                        ? qualityRing
+                        : pickedChoice
+                          ? "border-white/[0.04] bg-white/[0.01] text-zinc-600"
+                          : "border-white/[0.07] bg-white/[0.015] text-zinc-200 hover:border-white/20 hover:bg-white/[0.04]"
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <span className="text-sm leading-relaxed">{choice.label}</span>
+                      <span className="font-mono text-[11px] text-zinc-600 shrink-0 mt-0.5">
+                        {idx + 1}
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Immediate Branch Reaction & Concise Coaching Insight */}
+            {pickedChoice && (
+              <motion.div
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-5 space-y-3"
+              >
+                <div className="flex items-center justify-between text-[11px] font-mono">
+                  <span
+                    className={
+                      pickedChoice.quality === "grounded"
+                        ? "text-emerald-400"
+                        : pickedChoice.quality === "mixed"
+                          ? "text-amber-300"
+                          : "text-rose-400"
+                    }
+                  >
+                    {pickedChoice.quality === "grounded"
+                      ? "GROUNDED · +100"
+                      : pickedChoice.quality === "mixed"
+                        ? "HALFWAY THERE · +50"
+                        : "REACTIVE REFLEX · +0"}
+                  </span>
+                </div>
+                <p className="text-sm text-zinc-200 leading-relaxed">
+                  {pickedChoice.partnerReaction}
+                </p>
+                <p className="text-xs text-zinc-400 border-l border-white/15 pl-3">
+                  {pickedChoice.insight}
+                </p>
+
+                <div className="pt-2 flex justify-end">
+                  <button
+                    type="button"
+                    onClick={handleAdvance}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 px-5 py-2 text-xs font-medium hover:bg-white transition cursor-pointer"
+                  >
+                    {pickedChoice.nextNodeId ? "Next turn" : "Finish rep"}
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </motion.div>
+            )}
+          </motion.div>
+        </AnimatePresence>
+
+        <div className="border-t border-white/[0.06] pt-4">
+          <button
+            type="button"
+            onClick={() => {
+              setActiveScenario(null);
+              sfx.tick(380);
+            }}
+            className="inline-flex items-center gap-1.5 text-xs text-zinc-500 hover:text-zinc-200 cursor-pointer"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" /> All scenarios
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // ==================== SCENARIO COMPLETE SUMMARY ====================
+  if (activeScenario && completed) {
+    const score = Math.round(
+      stepHistory.reduce((s, h) => s + h.choice.points, 0) /
+        Math.max(1, stepHistory.length)
+    );
+    const groundedCount = stepHistory.filter(
+      (h) => h.choice.quality === "grounded"
+    ).length;
+
+    return (
+      <motion.div
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="max-w-2xl mx-auto space-y-8 py-4"
+      >
+        <div className="text-center space-y-3">
+          <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full border border-emerald-500/25 bg-emerald-500/10 text-emerald-300">
+            <Check className="h-5 w-5" />
+          </div>
+          <div className="text-[11px] font-mono text-zinc-500">
+            PRACTICE COMPLETE · {activeScenario.dimensionLabel.toUpperCase()}
+          </div>
+          <h1 className="text-3xl font-mono font-medium text-zinc-50">{score}%</h1>
+          <p className="text-xs text-zinc-400">
+            {groundedCount} of {stepHistory.length} calm choices · Saved privately to your
+            practice log
+          </p>
+        </div>
+
+        <div className="divide-y divide-white/[0.06] border-y border-white/[0.06]">
+          {stepHistory.map((h) => (
+            <div key={h.step} className="py-4 space-y-1">
+              <div className="flex items-center justify-between text-[11px] font-mono">
+                <span className="text-zinc-500">Turn {h.step}</span>
+                <span
+                  className={
+                    h.choice.quality === "grounded"
+                      ? "text-emerald-400"
+                      : h.choice.quality === "mixed"
+                        ? "text-amber-300"
+                        : "text-rose-400"
+                  }
+                >
+                  {h.choice.quality === "grounded"
+                    ? "Grounded"
+                    : h.choice.quality === "mixed"
+                      ? "Halfway there"
+                      : "Reactive reflex"}
+                </span>
+              </div>
+              <div className="text-xs text-zinc-200">{h.choice.label}</div>
+              <div className="text-[11px] text-zinc-500">{h.choice.insight}</div>
+            </div>
+          ))}
+        </div>
+
+        <div className="flex flex-wrap items-center justify-center gap-3">
+          <button
+            type="button"
+            onClick={() => startScenario(activeScenario)}
+            className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-4 py-2 text-xs text-zinc-200 hover:bg-white/[0.05] cursor-pointer"
+          >
+            <RotateCcw className="h-3.5 w-3.5" /> Replay chain
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveScenario(null)}
+            className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 px-5 py-2 text-xs font-medium hover:bg-white cursor-pointer"
+          >
+            Pick another scenario
+          </button>
+          <Link
+            href="/"
+            className="px-3 py-2 text-xs text-zinc-500 hover:text-zinc-200"
+          >
+            Back to Scorecard
+          </Link>
+        </div>
+      </motion.div>
+    );
+  }
+
+  // ==================== SCENARIO PICKER ====================
+  const avgPracticeScore = sessions.length
+    ? Math.round(sessions.reduce((s, r) => s + r.score, 0) / sessions.length)
+    : null;
+
+  const sortedScenarios = [...PRACTICE_SCENARIOS].sort((a, b) => {
+    const aRec = recommendedDims.includes(a.dimension) ? 1 : 0;
+    const bRec = recommendedDims.includes(b.dimension) ? 1 : 0;
+    return bRec - aRec;
+  });
+
+  return (
+    <div className="space-y-9">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div className="space-y-1">
+          <h1 className="text-2xl font-medium tracking-tight text-zinc-50">
+            Practice
+          </h1>
+          <p className="text-sm text-zinc-500">
+            One-minute everyday conversations to rehearse calm, honest responses.
+          </p>
+        </div>
+
+        {!isWebMode() && (
+          <button
+            type="button"
+            disabled={generating}
+            onClick={generateCustomScenario}
+            className="inline-flex items-center gap-2 rounded-full border border-white/12 bg-white/[0.04] hover:bg-white/[0.08] px-4 py-2 text-xs text-zinc-200 transition cursor-pointer shrink-0 disabled:opacity-60"
+          >
+            {generating ? (
+              <>
+                <Loader2 className="h-3.5 w-3.5 animate-spin" /> Creating scenario...
+              </>
+            ) : (
+              <>
+                <Sparkles className="h-3.5 w-3.5 text-emerald-400" />
+                Create Custom Scenario
+              </>
+            )}
+          </button>
+        )}
+      </div>
+
+      {genError && (
+        <div className="text-xs text-rose-300 border border-rose-500/20 bg-rose-500/10 rounded-xl px-4 py-2.5">
+          {genError}
+        </div>
+      )}
+
+      {/* Compact Stats Bar */}
+      {sessions.length > 0 && (
+        <div className="flex flex-wrap items-center gap-6 border-y border-white/[0.06] py-4 text-xs">
+          <div>
+            <span className="text-zinc-500 mr-2">Completed reps</span>
+            <span className="font-mono text-zinc-100">{sessions.length}</span>
+          </div>
+          <div>
+            <span className="text-zinc-500 mr-2">Average score</span>
+            <span className="font-mono text-emerald-300">{avgPracticeScore}%</span>
+          </div>
+          <div>
+            <span className="text-zinc-500 mr-2">Last rep</span>
+            <span className="text-zinc-300">
+              {sessions[0].scenarioTitle} ({sessions[0].score}%)
+            </span>
+          </div>
+        </div>
+      )}
+
+      {/* 6 Curated Scenario Chains */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {sortedScenarios.map((scenario) => {
+          const isRecommended = recommendedDims.includes(scenario.dimension);
+          const bestAttempt = sessions
+            .filter((s) => s.scenarioId === scenario.id)
+            .sort((a, b) => b.score - a.score)[0];
+
+          return (
+            <button
+              key={scenario.id}
+              type="button"
+              onClick={() => startScenario(scenario)}
+              className="group rounded-2xl border border-white/[0.07] bg-white/[0.015] hover:border-white/20 hover:bg-white/[0.035] p-5 text-left transition space-y-3 cursor-pointer flex flex-col justify-between"
+            >
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2 text-[11px]">
+                  <span className="inline-flex items-center gap-2 text-zinc-400">
+                    <span
+                      className={`inline-flex h-5 w-5 items-center justify-center rounded-full ${
+                        isRecommended
+                          ? "bg-amber-500/15 text-amber-300"
+                          : "bg-emerald-500/12 text-emerald-400"
+                      }`}
+                    >
+                      <DimensionIcon dimension={scenario.dimension} className="h-3 w-3" />
+                    </span>
+                    <TermTooltip
+                      title={scenario.dimensionLabel}
+                      definition={DIMENSION_TOOLTIPS[scenario.dimension]}
+                    >
+                      <span>{scenario.dimensionLabel}</span>
+                    </TermTooltip>
+                  </span>
+                  {isRecommended ? (
+                    <span className="text-amber-300 font-medium">Suggested for you</span>
+                  ) : (
+                    <span className="text-zinc-500">{scenario.durationLabel}</span>
+                  )}
+                </div>
+                <div className="text-base font-medium text-zinc-100 group-hover:text-white transition">
+                  {scenario.title}
+                </div>
+                <p className="text-xs text-zinc-400 leading-relaxed">
+                  {scenario.hook}
+                </p>
+              </div>
+
+              <div className="flex items-center justify-between pt-2 text-xs text-zinc-500">
+                <span className="font-mono text-[11px]">
+                  {bestAttempt ? `Best ${bestAttempt.score}%` : scenario.durationLabel}
+                </span>
+                <span className="inline-flex items-center gap-1 text-zinc-300 group-hover:text-white transition">
+                  Start <ArrowRight className="h-3.5 w-3.5 group-hover:translate-x-0.5 transition-transform" />
+                </span>
+              </div>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

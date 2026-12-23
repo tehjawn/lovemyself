@@ -1,0 +1,823 @@
+"use client";
+
+import React, { Suspense, useEffect, useState } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { AnimatePresence, motion } from "framer-motion";
+import {
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Loader2,
+  Mic,
+  ScanFace,
+  Sparkles,
+  Trash2,
+} from "lucide-react";
+import {
+  CONTEXT_TAG_OPTIONS,
+  type BodyTensionPoint,
+  type CheckInRecord,
+  type ProsodyMetrics,
+} from "@/types/mirror";
+import { BodyTensionMap } from "@/components/BodyTensionMap";
+import { BiometricHud } from "@/components/BiometricHud";
+import { MediaRecorderPanel } from "@/components/MediaRecorderPanel";
+import { LinguisticScoreCard } from "@/components/LinguisticScoreCard";
+import { sfx } from "@/lib/sfx";
+import {
+  isWebMode,
+  webDeleteCheckIn,
+  webListCheckIns,
+  webSaveCheckIn,
+} from "@/lib/webStore";
+
+const FEELING_STATES = [
+  { id: "still", label: "Calm", anxiety: 2, mood: 9 },
+  { id: "steady", label: "Steady", anxiety: 4, mood: 7 },
+  { id: "stirred", label: "Stirred", anxiety: 6, mood: 5 },
+  { id: "heavy", label: "Heavy", anxiety: 7, mood: 4 },
+  { id: "flooded", label: "Overwhelmed", anxiety: 9, mood: 2 },
+] as const;
+
+type TriChoice = "yes" | "partly" | "no";
+
+const MICRO_PULSE_QUESTIONS = [
+  { id: "grounded", prompt: "Did you stay grounded when stress came up today?" },
+  { id: "plain", prompt: "Did you say what you meant kindly instead of holding it in?" },
+  { id: "paused", prompt: "Did you pause for a breath before reacting?" },
+] as const;
+
+function DailyContent() {
+  const searchParams = useSearchParams();
+  const initialMode = searchParams.get("mode") === "biometric" ? "biometric" : "pulse";
+
+  const [mode, setMode] = useState<"pulse" | "biometric">(initialMode);
+  const [entryDate, setEntryDate] = useState(new Date().toISOString().slice(0, 10));
+
+  // Mode A: 20s Daily Pulse state
+  const [feelingId, setFeelingId] = useState<(typeof FEELING_STATES)[number]["id"]>("steady");
+  const [pulseAnswers, setPulseAnswers] = useState<Record<string, TriChoice>>({
+    grounded: "yes",
+    plain: "partly",
+    paused: "yes",
+  });
+  const [quickNote, setQuickNote] = useState("");
+  const [contextTags, setContextTags] = useState<string[]>([]);
+
+  // Mode B: Biometric Deep Dive state
+  const [diveCaptureMode, setDiveCaptureMode] = useState<"camera" | "voice">("camera");
+  const [anxietyScore, setAnxietyScore] = useState(5);
+  const [tensionMap, setTensionMap] = useState<BodyTensionPoint[]>([]);
+  const [showBodyMap, setShowBodyMap] = useState(false);
+  const [journalText, setJournalText] = useState("");
+  const [mediaBlob, setMediaBlob] = useState<Blob | null>(null);
+  const [mediaType, setMediaType] = useState<"audio" | "video" | null>(null);
+  const [prosody, setProsody] = useState<ProsodyMetrics | null>(null);
+  const [quietSyncCaption, setQuietSyncCaption] = useState<string | null>(null);
+
+  // Shared persistence & recent history
+  const [saving, setSaving] = useState(false);
+  const [savedRecord, setSavedRecord] = useState<CheckInRecord | null>(null);
+  const [transcriptionNote, setTranscriptionNote] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [recentLogs, setRecentLogs] = useState<CheckInRecord[]>([]);
+  const [showRecent, setShowRecent] = useState(false);
+
+  const loadRecent = () => {
+    if (isWebMode()) {
+      setRecentLogs(webListCheckIns(5));
+      return;
+    }
+    fetch("/api/check-ins?limit=5")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.checkIns) setRecentLogs(d.checkIns);
+      })
+      .catch(() => {});
+  };
+
+  useEffect(() => {
+    loadRecent();
+  }, []);
+
+  useEffect(() => {
+    if (searchParams.get("mode") === "biometric") {
+      setMode("biometric");
+    }
+  }, [searchParams]);
+
+  const toggleTag = (id: string) => {
+    sfx.tick(520);
+    setContextTags((prev) =>
+      prev.includes(id) ? prev.filter((t) => t !== id) : [...prev, id]
+    );
+  };
+
+  const applySomaticSync = (snapshot: {
+    calmness: number;
+    browTension: number;
+    jawBracing: number;
+  }) => {
+    const suggestedAnxiety = Math.max(
+      1,
+      Math.min(10, Math.round((100 - snapshot.calmness) / 10) + 1)
+    );
+    setAnxietyScore(suggestedAnxiety);
+    setTensionMap((prev) => {
+      const next = new Map(prev.map((p) => [p.region, p.intensity]));
+      if (snapshot.browTension >= 28) {
+        next.set("head", snapshot.browTension >= 60 ? 3 : snapshot.browTension >= 42 ? 2 : 1);
+      }
+      if (snapshot.jawBracing >= 28) {
+        next.set("jaw", snapshot.jawBracing >= 60 ? 3 : snapshot.jawBracing >= 42 ? 2 : 1);
+      }
+      return [...next.entries()].map(([region, intensity]) => ({ region, intensity }));
+    });
+    setQuietSyncCaption(`Synced from camera · Calm ${snapshot.calmness}%`);
+  };
+
+  const handleSavePulse = async () => {
+    setSaving(true);
+    setError(null);
+    try {
+      const state = FEELING_STATES.find((f) => f.id === feelingId) ?? FEELING_STATES[1];
+      const wins: string[] = [];
+      const frictions: string[] = [];
+      if (pulseAnswers.grounded === "yes") wins.push("stayed grounded under stress");
+      if (pulseAnswers.plain === "yes") wins.push("spoke plainly");
+      if (pulseAnswers.paused === "yes") wins.push("paused before reacting");
+      if (pulseAnswers.grounded === "no") frictions.push("felt ungrounded under stress");
+      if (pulseAnswers.plain === "no") frictions.push("went quiet or hinted instead of saying it plainly");
+      if (pulseAnswers.paused === "no") frictions.push("reacted quickly before pausing");
+
+      const payload = {
+        entryDate,
+        anxietyScore: state.anxiety,
+        moodScore: state.mood,
+        tensionMap: [],
+        triggerText: frictions.length ? `Daily pulse friction: ${frictions.join(", ")}` : "",
+        underlyingFear: "",
+        restraintWin: wins.length ? `Daily pulse: ${wins.join(", ")}.` : "",
+        journalText:
+          quickNote.trim() ||
+          `Feeling ${state.label.toLowerCase()}. ${wins.length ? `Wins: ${wins.join(", ")}.` : ""} ${frictions.length ? `Edges: ${frictions.join(", ")}.` : ""}`.trim(),
+        contextTags,
+        linkedMarkerIds: [],
+      };
+
+      if (isWebMode()) {
+        const saved = webSaveCheckIn(payload);
+        sfx.chime();
+        setSavedRecord(saved);
+        loadRecent();
+        return;
+      }
+
+      const res = await fetch("/api/check-ins", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Could not save daily pulse");
+
+      sfx.chime();
+      setSavedRecord(data.checkIn);
+      loadRecent();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Save failed");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSaveDeepDive = async () => {
+    setSaving(true);
+    setError(null);
+    try {
+      const payload = {
+        entryDate,
+        anxietyScore,
+        moodScore: Math.max(1, Math.min(10, 11 - anxietyScore)),
+        tensionMap,
+        triggerText: "",
+        underlyingFear: "",
+        restraintWin: "",
+        journalText,
+        contextTags,
+        linkedMarkerIds: [],
+        prosody,
+        mediaType,
+        mediaDurationSec: prosody?.durationSec ?? null,
+      };
+
+      if (isWebMode()) {
+        const saved = webSaveCheckIn(payload);
+        sfx.chime();
+        setSavedRecord(saved);
+        setTranscriptionNote(
+          mediaBlob
+            ? "Face & vocal metrics were saved privately on your device (local audio transcription is available in the Mac app)."
+            : null
+        );
+        loadRecent();
+        return;
+      }
+
+      let res: Response;
+      if (mediaBlob) {
+        const fd = new FormData();
+        fd.append("payload", JSON.stringify(payload));
+        fd.append("media", mediaBlob, "deep-dive.webm");
+        res = await fetch("/api/check-ins", { method: "POST", body: fd });
+      } else {
+        res = await fetch("/api/check-ins", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+      }
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Could not save deep dive");
+
+      sfx.chime();
+      setSavedRecord(data.checkIn);
+      setTranscriptionNote(data.transcriptionNote || null);
+      loadRecent();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Save failed");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const deleteLog = async (id: string) => {
+    sfx.tick(320);
+    if (isWebMode()) {
+      webDeleteCheckIn(id);
+      loadRecent();
+      return;
+    }
+    await fetch(`/api/check-ins/${id}`, { method: "DELETE" });
+    loadRecent();
+  };
+
+  const reset = () => {
+    setSavedRecord(null);
+    setTranscriptionNote(null);
+    setQuickNote("");
+    setJournalText("");
+    setMediaBlob(null);
+    setMediaType(null);
+    setProsody(null);
+    setTensionMap([]);
+    setContextTags([]);
+    setQuietSyncCaption(null);
+  };
+
+  if (savedRecord) {
+    return (
+      <motion.div
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="max-w-2xl mx-auto space-y-8 py-4"
+      >
+        <div className="text-center space-y-2.5">
+          <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full border border-emerald-500/25 bg-emerald-500/10 text-emerald-300">
+            <Check className="h-5 w-5" />
+          </div>
+          <h1 className="text-xl font-medium text-zinc-50">Saved privately</h1>
+          <p className="text-xs text-zinc-500">
+            Reflected locally on your Mac and added to your timeline.
+          </p>
+          {transcriptionNote && (
+            <p className="text-xs text-amber-300/80">{transcriptionNote}</p>
+          )}
+        </div>
+
+        {(savedRecord.mediaPath || savedRecord.transcript || savedRecord.prosody) && (
+          <div className="space-y-3 border-t border-white/[0.06] pt-6">
+            {savedRecord.prosody && (
+              <div className="flex flex-wrap gap-3 text-[11px] font-mono text-zinc-400">
+                {savedRecord.prosody.calmnessIndex !== undefined && (
+                  <span>Calm {savedRecord.prosody.calmnessIndex}%</span>
+                )}
+                {savedRecord.prosody.browTensionAvg !== undefined && (
+                  <span>
+                    Brow {savedRecord.prosody.browTensionAvg}% · Jaw{" "}
+                    {savedRecord.prosody.jawBracingAvg ?? 0}%
+                  </span>
+                )}
+                {savedRecord.prosody.gazeStabilityIndex !== undefined && (
+                  <span>Gaze {savedRecord.prosody.gazeStabilityIndex}%</span>
+                )}
+                <span>{savedRecord.prosody.speechRateWpm} WPM</span>
+              </div>
+            )}
+            {savedRecord.transcript && (
+              <p className="text-sm text-zinc-300 leading-relaxed italic border-l border-white/15 pl-4">
+                &ldquo;{savedRecord.transcript}&rdquo;
+              </p>
+            )}
+            {savedRecord.mediaPath &&
+              (savedRecord.mediaType === "video" ? (
+                <video
+                  src={`/api/media/${savedRecord.mediaPath}`}
+                  controls
+                  className="w-full max-h-64 rounded-xl bg-black"
+                />
+              ) : (
+                <audio
+                  src={`/api/media/${savedRecord.mediaPath}`}
+                  controls
+                  className="w-full h-9"
+                />
+              ))}
+          </div>
+        )}
+
+        {savedRecord.analysis && <LinguisticScoreCard analysis={savedRecord.analysis} />}
+
+        <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+          <Link
+            href="/"
+            onClick={() => sfx.tick(500)}
+            className="rounded-full bg-zinc-100 text-zinc-950 px-5 py-2 text-xs font-medium hover:bg-white transition"
+          >
+            Back to Scorecard
+          </Link>
+          <Link
+            href="/practice"
+            onClick={() => sfx.tick(500)}
+            className="rounded-full border border-white/10 px-5 py-2 text-xs text-zinc-300 hover:bg-white/[0.05] transition"
+          >
+            Try a 1-min Practice
+          </Link>
+          <button
+            type="button"
+            onClick={reset}
+            className="px-3 py-2 text-xs text-zinc-500 hover:text-zinc-200 cursor-pointer"
+          >
+            Log another
+          </button>
+        </div>
+      </motion.div>
+    );
+  }
+
+  return (
+    <div className="max-w-2xl mx-auto space-y-8">
+      {/* Header + Clean 2-Mode Switcher */}
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="inline-flex items-center gap-1 rounded-full border border-white/[0.07] bg-white/[0.02] p-1 text-xs">
+          <button
+            type="button"
+            onClick={() => {
+              setMode("pulse");
+              sfx.tick(520);
+            }}
+            className={`rounded-full px-4 py-1.5 font-medium transition cursor-pointer ${
+              mode === "pulse"
+                ? "bg-zinc-100 text-zinc-950"
+                : "text-zinc-400 hover:text-zinc-100"
+            }`}
+          >
+            Daily Pulse · 20s
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setMode("biometric");
+              sfx.tick(580);
+            }}
+            className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 font-medium transition cursor-pointer ${
+              mode === "biometric"
+                ? "bg-zinc-100 text-zinc-950"
+                : "text-zinc-400 hover:text-zinc-100"
+            }`}
+          >
+            <ScanFace className="h-3.5 w-3.5" />
+            Biometric Deep Dive
+          </button>
+        </div>
+
+        <input
+          type="date"
+          value={entryDate}
+          onChange={(e) => setEntryDate(e.target.value)}
+          className="rounded-full border border-white/[0.07] bg-transparent px-3 py-1 text-[11px] font-mono text-zinc-400 focus:outline-none focus:border-white/20"
+        />
+      </div>
+
+      <AnimatePresence mode="wait">
+        {/* ==================== MODE A: 20s DAILY PULSE ==================== */}
+        {mode === "pulse" ? (
+          <motion.div
+            key="pulse"
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.16 }}
+            className="space-y-8"
+          >
+            {/* 1. General Feeling — Calm 5-circle spectrum (Still ◯ ○ • ○ ◯ Flooded) */}
+            <div className="space-y-5 text-center py-2">
+              <h1 className="text-2xl text-zinc-100">How do you feel right now?</h1>
+              <div className="space-y-3">
+                <div className="flex items-center justify-center gap-4 sm:gap-6">
+                  <span className="text-xs text-zinc-500 w-16 text-right select-none">
+                    Calm
+                  </span>
+                  <div className="flex items-center justify-center gap-3.5 sm:gap-5">
+                    {FEELING_STATES.map((st, idx) => {
+                      const active = feelingId === st.id;
+                      const sizeClass =
+                        idx === 0 || idx === 4
+                          ? "h-12 w-12"
+                          : idx === 1 || idx === 3
+                            ? "h-9 w-9"
+                            : "h-7 w-7";
+                      const activeTone =
+                        idx <= 1
+                          ? "border-emerald-400 bg-emerald-400/85 scale-105"
+                          : idx === 2
+                            ? "border-zinc-400 bg-zinc-400/75 scale-105"
+                            : idx === 3
+                              ? "border-amber-400 bg-amber-400/80 scale-105"
+                              : "border-rose-400 bg-rose-400/85 scale-105";
+                      return (
+                        <button
+                          key={st.id}
+                          type="button"
+                          onClick={() => {
+                            setFeelingId(st.id);
+                            sfx.tick(460 + st.mood * 25);
+                          }}
+                          aria-label={st.label}
+                          className={`rounded-full border-2 transition-all duration-200 cursor-pointer flex items-center justify-center ${sizeClass} ${
+                            active
+                              ? activeTone
+                              : "border-[var(--border-strong)] bg-transparent hover:border-zinc-400 hover:scale-105"
+                          }`}
+                        >
+                          {active && (
+                            <span className="h-2 w-2 rounded-full bg-[var(--bg-obsidian)]/60" />
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <span className="text-xs text-zinc-500 w-20 text-left select-none">
+                    Overwhelmed
+                  </span>
+                </div>
+                <div className="text-xs text-zinc-400">
+                  {FEELING_STATES.find((f) => f.id === feelingId)?.label}
+                </div>
+              </div>
+            </div>
+
+            {/* 2. Super-Concise 3-Question Micro-Quiz */}
+            <div className="space-y-3 border-t border-white/[0.06] pt-7">
+              <div className="text-xs text-zinc-500">
+                Three quick reflections
+              </div>
+              <div className="divide-y divide-white/[0.05]">
+                {MICRO_PULSE_QUESTIONS.map((q) => {
+                  const val = pulseAnswers[q.id];
+                  return (
+                    <div
+                      key={q.id}
+                      className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    >
+                      <span className="text-sm text-zinc-200">{q.prompt}</span>
+                      <div className="inline-flex items-center gap-1 shrink-0">
+                        {(["yes", "partly", "no"] as TriChoice[]).map((opt) => {
+                          const selected = val === opt;
+                          return (
+                            <button
+                              key={opt}
+                              type="button"
+                              onClick={() => {
+                                setPulseAnswers((prev) => ({ ...prev, [q.id]: opt }));
+                                sfx.tick(opt === "yes" ? 600 : opt === "partly" ? 500 : 400);
+                              }}
+                              className={`rounded-full px-3 py-1 text-xs capitalize transition cursor-pointer ${
+                                selected
+                                  ? opt === "yes"
+                                    ? "bg-emerald-400/20 text-emerald-200 border border-emerald-400/40"
+                                    : opt === "partly"
+                                      ? "bg-white/12 text-zinc-100 border border-white/25"
+                                      : "bg-rose-500/15 text-rose-200 border border-rose-500/35"
+                                  : "bg-white/[0.03] text-zinc-500 hover:text-zinc-200 border border-transparent"
+                              }`}
+                            >
+                              {opt}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* 3. Optional 1-Line Note & Context */}
+            <div className="space-y-4 border-t border-white/[0.06] pt-6">
+              <input
+                type="text"
+                value={quickNote}
+                onChange={(e) => setQuickNote(e.target.value)}
+                placeholder="Optional one-line note..."
+                className="w-full rounded-xl border border-white/[0.07] bg-white/[0.02] px-4 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-white/20"
+              />
+
+              <div className="flex flex-wrap gap-1.5">
+                {CONTEXT_TAG_OPTIONS.slice(0, 7).map((tag) => {
+                  const selected = contextTags.includes(tag.id);
+                  return (
+                    <button
+                      key={tag.id}
+                      type="button"
+                      onClick={() => toggleTag(tag.id)}
+                      className={`rounded-full px-3 py-1 text-[11px] transition cursor-pointer ${
+                        selected
+                          ? "bg-zinc-100 text-zinc-950 font-medium"
+                          : "bg-white/[0.03] text-zinc-500 hover:text-zinc-200"
+                      }`}
+                    >
+                      {tag.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {error && <div className="text-xs text-rose-300">{error}</div>}
+
+            <div className="flex items-center justify-between border-t border-white/[0.06] pt-5">
+              <button
+                type="button"
+                onClick={() => {
+                  setMode("biometric");
+                  sfx.tick(560);
+                }}
+                className="text-xs text-zinc-500 hover:text-zinc-200 transition cursor-pointer"
+              >
+                Want to go deeper? Switch to Video/Audio →
+              </button>
+
+              <button
+                type="button"
+                disabled={saving}
+                onClick={handleSavePulse}
+                className="inline-flex items-center gap-2 rounded-full bg-zinc-100 text-zinc-950 px-6 py-2.5 text-xs font-medium hover:bg-white transition cursor-pointer disabled:opacity-60"
+              >
+                {saving ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" /> Saving...
+                  </>
+                ) : (
+                  "Save Pulse"
+                )}
+              </button>
+            </div>
+          </motion.div>
+        ) : (
+          /* ==================== MODE B: BIOMETRIC DEEP DIVE ==================== */
+          <motion.div
+            key="biometric"
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.16 }}
+            className="space-y-7"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h1 className="text-lg font-medium text-zinc-100">
+                  Biometric Video &amp; Audio Reflection
+                </h1>
+                <p className="text-xs text-zinc-500 mt-0.5">
+                  Talk through what&apos;s on your mind—transcribed and reflected 100% privately on your Mac.
+                </p>
+              </div>
+
+              <div className="inline-flex items-center gap-1 rounded-full border border-white/[0.07] bg-white/[0.02] p-0.5 text-xs">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDiveCaptureMode("camera");
+                    sfx.tick(560);
+                  }}
+                  className={`inline-flex items-center gap-1 rounded-full px-3 py-1 transition cursor-pointer ${
+                    diveCaptureMode === "camera"
+                      ? "bg-white/12 text-zinc-100"
+                      : "text-zinc-500 hover:text-zinc-200"
+                  }`}
+                >
+                  <ScanFace className="h-3 w-3" /> Camera
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDiveCaptureMode("voice");
+                    sfx.tick(500);
+                  }}
+                  className={`inline-flex items-center gap-1 rounded-full px-3 py-1 transition cursor-pointer ${
+                    diveCaptureMode === "voice"
+                      ? "bg-white/12 text-zinc-100"
+                      : "text-zinc-500 hover:text-zinc-200"
+                  }`}
+                >
+                  <Mic className="h-3 w-3" /> Audio
+                </button>
+              </div>
+            </div>
+
+            {diveCaptureMode === "camera" ? (
+              <div className="space-y-2">
+                <BiometricHud
+                  compact
+                  onSyncSomatic={applySomaticSync}
+                  onCaptured={({ blob, mediaType: mt, prosody: p }) => {
+                    setMediaBlob(blob);
+                    setMediaType(mt);
+                    setProsody(p);
+                    if (p && p.calmnessIndex !== undefined) {
+                      applySomaticSync({
+                        calmness: p.calmnessIndex,
+                        browTension: p.browTensionAvg ?? 0,
+                        jawBracing: p.jawBracingAvg ?? 0,
+                      });
+                    }
+                  }}
+                />
+                {quietSyncCaption && (
+                  <div className="text-[11px] font-mono text-zinc-500 text-right">
+                    {quietSyncCaption}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <MediaRecorderPanel
+                onCaptured={({ blob, mediaType: mt, prosody: p }) => {
+                  setMediaBlob(blob);
+                  setMediaType(mt);
+                  setProsody(p);
+                }}
+              />
+            )}
+
+            {/* Activation Slider + Collapsible Somatic Body Map */}
+            <div className="space-y-4 border-t border-white/[0.06] pt-6">
+              <div className="flex items-center justify-between text-xs">
+                <span className="text-zinc-300">Stress &amp; tension level</span>
+                <span className="font-mono text-zinc-100">{anxietyScore}/10</span>
+              </div>
+              <input
+                type="range"
+                min={1}
+                max={10}
+                value={anxietyScore}
+                onChange={(e) => {
+                  setAnxietyScore(Number(e.target.value));
+                  sfx.tick(340 + Number(e.target.value) * 30);
+                }}
+                className="mirror-slider w-full"
+              />
+
+              <button
+                type="button"
+                onClick={() => {
+                  setShowBodyMap((v) => !v);
+                  sfx.tick(480);
+                }}
+                className="inline-flex items-center gap-1.5 text-xs text-zinc-400 hover:text-zinc-200 cursor-pointer"
+              >
+                {showBodyMap ? (
+                  <ChevronUp className="h-3.5 w-3.5" />
+                ) : (
+                  <ChevronDown className="h-3.5 w-3.5" />
+                )}
+                Body tension map
+                {tensionMap.length > 0 && (
+                  <span className="font-mono text-zinc-500">({tensionMap.length})</span>
+                )}
+              </button>
+
+              {showBodyMap && (
+                <BodyTensionMap value={tensionMap} onChange={setTensionMap} />
+              )}
+            </div>
+
+            {/* Optional Written Journal */}
+            <textarea
+              rows={4}
+              value={journalText}
+              onChange={(e) => setJournalText(e.target.value)}
+              placeholder="Optional written thoughts (or leave blank to analyze your recording alone)..."
+              className="w-full rounded-2xl border border-white/[0.07] bg-white/[0.02] p-4 text-sm leading-relaxed text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-white/20"
+            />
+
+            {error && <div className="text-xs text-rose-300">{error}</div>}
+
+            <div className="flex justify-end border-t border-white/[0.06] pt-5">
+              <button
+                type="button"
+                disabled={saving}
+                onClick={handleSaveDeepDive}
+                className="inline-flex items-center gap-2 rounded-full bg-zinc-100 text-zinc-950 px-6 py-2.5 text-xs font-medium hover:bg-white transition cursor-pointer disabled:opacity-60"
+              >
+                {saving ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    Transcribing &amp; Analyzing...
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="h-3.5 w-3.5" />
+                    Analyze &amp; Save Deep Dive
+                  </>
+                )}
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Quiet Collapsible Recent Logs */}
+      {recentLogs.length > 0 && (
+        <div className="border-t border-white/[0.06] pt-6 space-y-4">
+          <button
+            type="button"
+            onClick={() => {
+              setShowRecent((v) => !v);
+              sfx.tick(480);
+            }}
+            className="flex w-full items-center justify-between text-xs text-zinc-500 hover:text-zinc-200 cursor-pointer"
+          >
+            <span>Recent logs ({recentLogs.length})</span>
+            {showRecent ? (
+              <ChevronUp className="h-3.5 w-3.5" />
+            ) : (
+              <ChevronDown className="h-3.5 w-3.5" />
+            )}
+          </button>
+
+          {showRecent && (
+            <div className="divide-y divide-white/[0.06]">
+              {recentLogs.map((c) => (
+                <div key={c.id} className="py-4 space-y-3">
+                  <div className="flex items-center justify-between text-xs">
+                    <div className="flex items-center gap-3 font-mono text-zinc-400">
+                      <span>{c.entryDate}</span>
+                      <span>Stress {c.anxietyScore}/10</span>
+                      {c.analysis && (
+                        <span className="text-emerald-400">
+                          Restraint {c.analysis.restraint}
+                        </span>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => deleteLog(c.id)}
+                      className="text-zinc-600 hover:text-rose-300 cursor-pointer"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                  {c.journalText && (
+                    <p className="text-xs text-zinc-300 leading-relaxed">{c.journalText}</p>
+                  )}
+                  {c.mediaPath &&
+                    (c.mediaType === "video" ? (
+                      <video
+                        src={`/api/media/${c.mediaPath}`}
+                        controls
+                        className="max-h-48 rounded-lg bg-black"
+                      />
+                    ) : (
+                      <audio src={`/api/media/${c.mediaPath}`} controls className="w-full h-9" />
+                    ))}
+                  {c.analysis && <LinguisticScoreCard analysis={c.analysis} compact />}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default function CheckInPage() {
+  return (
+    <Suspense fallback={<div className="max-w-2xl mx-auto h-64 animate-pulse rounded-2xl bg-white/[0.02]" />}>
+      <DailyContent />
+    </Suspense>
+  );
+}
