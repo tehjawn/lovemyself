@@ -171,6 +171,18 @@ CREATE TABLE IF NOT EXISTS practice_sessions (
 );
 
 CREATE INDEX IF NOT EXISTS idx_practice_sessions_created ON practice_sessions(created_at DESC);
+
+CREATE TABLE IF NOT EXISTS small_wins (
+  id TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  note TEXT NOT NULL DEFAULT '',
+  sticker TEXT NOT NULL DEFAULT 'daisy',
+  win_date TEXT NOT NULL,
+  pinned INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_small_wins_created ON small_wins(pinned DESC, win_date DESC, created_at DESC);
 `;
 
 declare global {

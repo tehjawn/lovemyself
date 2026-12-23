@@ -161,6 +161,24 @@ export interface PatternReviewRecord {
   isDemo: boolean;
 }
 
+export interface SmallWinRecord {
+  id: string;
+  title: string;
+  note: string;
+  sticker:
+    | "daisy"
+    | "smiley"
+    | "sprout"
+    | "star"
+    | "heart"
+    | "sun"
+    | "cloud"
+    | "tulip";
+  winDate: string; // YYYY-MM-DD
+  pinned: boolean;
+  createdAt: string;
+}
+
 export interface LocalSettings {
   ollamaBaseUrl: string;
   ollamaModel: string;

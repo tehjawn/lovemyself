@@ -1,7 +1,7 @@
 import fs from "fs";
 import path from "path";
 import { NextResponse } from "next/server";
-import { ensureDataDirectories } from "@/db";
+import { ensureDataDirectories, getSqlite } from "@/db";
 import {
   listBiometrics,
   listCheckIns,
@@ -24,11 +24,31 @@ export async function GET(request: Request) {
     const checkIns = listCheckIns({ limit: 1000 });
     const biometrics = listBiometrics(1000);
     const reviews = listPatternReviews();
+    let wins: { title: string; note: string; sticker: string; winDate: string; pinned: boolean }[] = [];
+    try {
+      const rows = getSqlite()
+        .prepare("SELECT title, note, sticker, win_date, pinned FROM small_wins ORDER BY pinned DESC, win_date DESC")
+        .all() as Record<string, unknown>[];
+      wins = rows.map((r) => ({
+        title: String(r.title),
+        note: String(r.note || ""),
+        sticker: String(r.sticker || "daisy"),
+        winDate: String(r.win_date),
+        pinned: Number(r.pinned) === 1,
+      }));
+    } catch {
+      // ignore if table not created yet
+    }
 
     if (format === "markdown") {
       const lines: string[] = [
-        `# Mirror — Local Psyche & Emotional Maturity Export`,
+        `# LoveMyself — Local Psyche & Emotional Maturity Export`,
         `Exported: ${new Date().toISOString()}`,
+        ``,
+        `## My Small Wins (${wins.length})`,
+        ...wins.map(
+          (w) => `- **${w.winDate}** — ${w.title}${w.note ? ` _(${w.note})_` : ""}`
+        ),
         ``,
         `## 20 Signs of Emotional Maturity`,
         `| # | Sign | Status | Quick Takeaway |`,
@@ -83,6 +103,7 @@ export async function GET(request: Request) {
       checkIns,
       biometrics,
       reviews,
+      wins,
     };
 
     const json = JSON.stringify(bundle, null, 2);

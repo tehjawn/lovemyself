@@ -9,6 +9,7 @@ import {
   ClipboardCheck,
   Download,
   Dumbbell,
+  Flower2,
   LayoutGrid,
   Moon,
   PlusCircle,
@@ -23,6 +24,7 @@ import { isWebMode } from "@/lib/webStore";
 const NAV_ITEMS = [
   { href: "/", label: "Scorecard", icon: LayoutGrid },
   { href: "/check-in", label: "Daily", icon: PlusCircle },
+  { href: "/wins", label: "Small Wins", icon: Flower2 },
   { href: "/assessment", label: "Weekly Quiz", icon: ClipboardCheck },
   { href: "/practice", label: "Practice", icon: Dumbbell },
   { href: "/insights", label: "Trends", icon: BarChart3 },

@@ -1,0 +1,475 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import { Bookmark, ChevronDown, ChevronUp, Plus, Trash2 } from "lucide-react";
+import {
+  WIN_STICKERS,
+  WinSticker,
+  type WinStickerId,
+} from "@/components/WinStickers";
+import { sfx } from "@/lib/sfx";
+import {
+  isWebMode,
+  webAddWin,
+  webDeleteWin,
+  webListWins,
+  webTogglePinWin,
+} from "@/lib/webStore";
+import type { SmallWinRecord } from "@/types/mirror";
+
+const GENTLE_PROMPTS: { text: string; sticker: WinStickerId }[] = [
+  { text: "Paused for a breath before replying", sticker: "sprout" },
+  { text: "Went for a quiet walk when I felt drained", sticker: "sun" },
+  { text: "Said what I actually meant with kindness", sticker: "daisy" },
+];
+
+const CARD_TILTS = ["-rotate-[0.6deg]", "rotate-[0.5deg]", "-rotate-[0.35deg]", "rotate-[0.65deg]"];
+
+function formatWinDate(isoDate: string): string {
+  try {
+    const [y, m, d] = isoDate.split("-").map(Number);
+    const dt = new Date(y, (m || 1) - 1, d || 1);
+    return dt.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  } catch {
+    return isoDate;
+  }
+}
+
+export function SmallWinsView() {
+  const [wins, setWins] = useState<SmallWinRecord[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const [title, setTitle] = useState("");
+  const [note, setNote] = useState("");
+  const [sticker, setSticker] = useState<WinStickerId>("daisy");
+  const [winDate, setWinDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [showDetails, setShowDetails] = useState(false);
+  const [filterSticker, setFilterSticker] = useState<WinStickerId | "all">("all");
+  const [saving, setSaving] = useState(false);
+
+  const loadWins = async () => {
+    if (isWebMode()) {
+      setWins(webListWins());
+      setLoading(false);
+      return;
+    }
+    try {
+      const res = await fetch("/api/wins", { cache: "no-store" });
+      if (res.ok) {
+        const data = await res.json();
+        setWins(data.wins || []);
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadWins();
+  }, []);
+
+  const handleAdd = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    const cleaned = title.trim();
+    if (!cleaned || saving) return;
+
+    setSaving(true);
+    try {
+      if (isWebMode()) {
+        const { wins: next } = webAddWin({
+          title: cleaned,
+          note: note.trim(),
+          sticker,
+          winDate,
+        });
+        setWins(next);
+      } else {
+        const res = await fetch("/api/wins", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            title: cleaned,
+            note: note.trim(),
+            sticker,
+            winDate,
+          }),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          setWins(data.wins || []);
+        }
+      }
+
+      sfx.chime();
+      setTitle("");
+      setNote("");
+      setShowDetails(false);
+      // Gently cycle to the next sticker so the board naturally feels playful & varied
+      const idx = WIN_STICKERS.findIndex((s) => s.id === sticker);
+      setSticker(WIN_STICKERS[(idx + 1) % WIN_STICKERS.length].id);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleTogglePin = async (id: string) => {
+    sfx.tick(620);
+    if (isWebMode()) {
+      setWins(webTogglePinWin(id));
+      return;
+    }
+    const res = await fetch(`/api/wins/${id}`, { method: "PATCH" });
+    if (res.ok) {
+      loadWins();
+    }
+  };
+
+  const handleDelete = async (id: string) => {
+    sfx.tick(340);
+    if (isWebMode()) {
+      setWins(webDeleteWin(id));
+      return;
+    }
+    const res = await fetch(`/api/wins/${id}`, { method: "DELETE" });
+    if (res.ok) {
+      setWins((prev) => prev.filter((w) => w.id !== id));
+    }
+  };
+
+  const visibleWins =
+    filterSticker === "all" ? wins : wins.filter((w) => w.sticker === filterSticker);
+
+  const usedStickers = Array.from(new Set(wins.map((w) => w.sticker)));
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.25 }}
+      className="max-w-4xl mx-auto space-y-10"
+    >
+      {/* 1. Calm Visual Header */}
+      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div className="flex items-center gap-3.5">
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-400/10 border border-[var(--border-subtle)] shrink-0">
+            <WinSticker id="daisy" className="h-9 w-9" />
+          </div>
+          <div className="space-y-0.5">
+            <h1 className="text-2xl sm:text-3xl text-zinc-50 leading-tight">
+              My small wins
+            </h1>
+            <p className="text-sm text-zinc-400">
+              Big or tiny—every quiet step counts.
+            </p>
+          </div>
+        </div>
+
+        {wins.length > 0 && (
+          <div className="inline-flex items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] px-3.5 py-1.5 text-xs text-zinc-400 self-start sm:self-auto">
+            <WinSticker id="smiley" className="h-4 w-4" />
+            <span>
+              {wins.length} {wins.length === 1 ? "win" : "wins"} kept
+            </span>
+          </div>
+        )}
+      </header>
+
+      {/* 2. Cozy 1-Field Sticker Capture */}
+      <form
+        onSubmit={handleAdd}
+        className="mirror-card rounded-3xl p-5 sm:p-6 space-y-5"
+      >
+        {/* Hand-drawn Sticker Picker Row */}
+        <div className="flex items-center gap-2 overflow-x-auto pb-1">
+          {WIN_STICKERS.map((st) => {
+            const active = sticker === st.id;
+            return (
+              <button
+                key={st.id}
+                type="button"
+                onClick={() => {
+                  setSticker(st.id);
+                  sfx.tick(540);
+                }}
+                title={st.label}
+                aria-label={`Choose ${st.label} sticker`}
+                className={`group relative flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border transition-all duration-200 cursor-pointer ${
+                  active
+                    ? `${st.bgClass} border-[var(--border-strong)] scale-105 shadow-sm`
+                    : "border-transparent bg-white/[0.02] opacity-70 hover:opacity-100 hover:bg-white/[0.05] hover:scale-105"
+                }`}
+              >
+                <WinSticker
+                  id={st.id}
+                  className={`h-8 w-8 transition-transform duration-200 ${
+                    active ? "scale-105" : "group-hover:rotate-6"
+                  }`}
+                />
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Single Clean Input + Keep Button */}
+        <div className="flex flex-col sm:flex-row gap-2.5">
+          <input
+            type="text"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder="What went well—big or tiny?"
+            maxLength={220}
+            className="flex-1 rounded-2xl border border-[var(--border-subtle)] bg-white/[0.025] px-4 py-3 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-[var(--border-strong)] transition"
+          />
+          <button
+            type="submit"
+            disabled={!title.trim() || saving}
+            className="inline-flex items-center justify-center gap-1.5 rounded-2xl bg-zinc-100 text-zinc-950 px-5 py-3 text-xs font-medium hover:bg-white transition cursor-pointer disabled:opacity-55 disabled:cursor-not-allowed shrink-0"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            Keep win
+          </button>
+        </div>
+
+        {/* Quiet Optional Note & Date Drawer */}
+        <div className="flex items-center justify-between">
+          <button
+            type="button"
+            onClick={() => {
+              setShowDetails((v) => !v);
+              sfx.tick(480);
+            }}
+            className="inline-flex items-center gap-1 text-[11px] text-zinc-500 hover:text-zinc-300 transition cursor-pointer"
+          >
+            {showDetails ? (
+              <>
+                <ChevronUp className="h-3 w-3" /> Hide note &amp; date
+              </>
+            ) : (
+              <>
+                <ChevronDown className="h-3 w-3" /> Add a note or date
+              </>
+            )}
+          </button>
+
+          <span className="text-[11px] text-zinc-600">
+            {WIN_STICKERS.find((s) => s.id === sticker)?.label} sticker
+          </span>
+        </div>
+
+        <AnimatePresence>
+          {showDetails && (
+            <motion.div
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: "auto" }}
+              exit={{ opacity: 0, height: 0 }}
+              className="overflow-hidden"
+            >
+              <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 pt-1">
+                <input
+                  type="text"
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  placeholder="Why it mattered (optional)..."
+                  maxLength={600}
+                  className="sm:col-span-9 rounded-xl border border-[var(--border-subtle)] bg-white/[0.02] px-3.5 py-2 text-xs text-zinc-200 placeholder:text-zinc-600 focus:outline-none focus:border-[var(--border-strong)]"
+                />
+                <input
+                  type="date"
+                  value={winDate}
+                  onChange={(e) => setWinDate(e.target.value)}
+                  className="sm:col-span-3 rounded-xl border border-[var(--border-subtle)] bg-white/[0.02] px-3 py-2 font-mono text-xs text-zinc-300 focus:outline-none focus:border-[var(--border-strong)]"
+                />
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </form>
+
+      {/* 3. Subtle Sticker Filter (only shown when you have 3+ wins across 2+ stickers) */}
+      {wins.length >= 3 && usedStickers.length >= 2 && (
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+          <button
+            type="button"
+            onClick={() => {
+              setFilterSticker("all");
+              sfx.tick(480);
+            }}
+            className={`rounded-full px-3 py-1 text-xs transition cursor-pointer ${
+              filterSticker === "all"
+                ? "bg-zinc-100 text-zinc-950 font-medium"
+                : "bg-white/[0.03] text-zinc-500 hover:text-zinc-200"
+            }`}
+          >
+            All ({wins.length})
+          </button>
+          {usedStickers.map((stId) => {
+            const meta = WIN_STICKERS.find((s) => s.id === stId);
+            const active = filterSticker === stId;
+            return (
+              <button
+                key={stId}
+                type="button"
+                onClick={() => {
+                  setFilterSticker(stId);
+                  sfx.tick(520);
+                }}
+                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs transition cursor-pointer ${
+                  active
+                    ? "bg-white/[0.1] text-zinc-100 border border-[var(--border-strong)]"
+                    : "bg-white/[0.02] text-zinc-500 hover:text-zinc-200 border border-transparent"
+                }`}
+              >
+                <WinSticker id={stId} className="h-4 w-4" />
+                <span>{meta?.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {/* 4. Visual-Forward Sticker Scrapbook Grid or Cozy Empty State */}
+      {loading ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="h-40 rounded-3xl mirror-card animate-pulse" />
+          ))}
+        </div>
+      ) : visibleWins.length === 0 ? (
+        <section className="rounded-3xl border border-dashed border-[var(--border-strong)] py-12 px-6 text-center space-y-6">
+          <div className="flex items-center justify-center gap-4">
+            {(["daisy", "smiley", "sprout", "sun"] as WinStickerId[]).map((st, idx) => (
+              <motion.div
+                key={st}
+                animate={{ y: [0, idx % 2 === 0 ? -4 : 4, 0] }}
+                transition={{
+                  duration: 4.2 + idx * 0.4,
+                  repeat: Infinity,
+                  ease: "easeInOut",
+                }}
+                className="flex h-14 w-14 items-center justify-center rounded-2xl bg-white/[0.03] border border-[var(--border-subtle)]"
+              >
+                <WinSticker id={st} className="h-10 w-10" />
+              </motion.div>
+            ))}
+          </div>
+
+          <div className="space-y-1.5 max-w-md mx-auto">
+            <h2 className="font-serif-soft text-xl text-zinc-100">
+              A quiet jar for moments you&apos;re proud of
+            </h2>
+            <p className="text-xs text-zinc-500 leading-relaxed">
+              Finished a chore you dreaded, held a gentle boundary, drank water, or tried again—add
+              your first one above.
+            </p>
+          </div>
+
+          {/* 1-tap gentle inspiration chips (fills input, never auto-saves fake data) */}
+          <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+            {GENTLE_PROMPTS.map((item) => (
+              <button
+                key={item.text}
+                type="button"
+                onClick={() => {
+                  setTitle(item.text);
+                  setSticker(item.sticker);
+                  sfx.tick(560);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] hover:bg-white/[0.05] px-3 py-1.5 text-xs text-zinc-400 hover:text-zinc-200 transition cursor-pointer"
+              >
+                <WinSticker id={item.sticker} className="h-4 w-4" />
+                <span>{item.text}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+      ) : (
+        <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+          <AnimatePresence initial={false}>
+            {visibleWins.map((win, idx) => {
+              const stMeta =
+                WIN_STICKERS.find((s) => s.id === win.sticker) ?? WIN_STICKERS[0];
+              const tilt = CARD_TILTS[idx % CARD_TILTS.length];
+
+              return (
+                <motion.article
+                  key={win.id}
+                  layout
+                  initial={{ opacity: 0, scale: 0.94, y: 10 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  exit={{ opacity: 0, scale: 0.92 }}
+                  transition={{ type: "spring", stiffness: 320, damping: 26 }}
+                  className={`group mirror-card rounded-3xl p-5 flex flex-col justify-between gap-5 transition-transform duration-300 hover:rotate-0 hover:-translate-y-0.5 ${tilt} ${
+                    win.pinned ? "ring-1 ring-amber-300/25" : ""
+                  }`}
+                >
+                  <div className="space-y-4">
+                    {/* Top Row: Cozy Hand-Drawn Sticker + Quiet Pin/Delete */}
+                    <div className="flex items-start justify-between gap-3">
+                      <div
+                        className={`flex h-14 w-14 items-center justify-center rounded-2xl ${stMeta.bgClass} border border-[var(--border-subtle)]`}
+                      >
+                        <WinSticker
+                          id={win.sticker}
+                          className="h-11 w-11 transition-transform duration-300 group-hover:scale-105 group-hover:-rotate-3"
+                        />
+                      </div>
+
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => handleTogglePin(win.id)}
+                          aria-label={win.pinned ? "Unpin win" : "Keep at top"}
+                          title={win.pinned ? "Pinned at top" : "Keep at top"}
+                          className={`rounded-lg p-1.5 transition cursor-pointer ${
+                            win.pinned
+                              ? "text-amber-300 bg-amber-400/10"
+                              : "text-zinc-600 opacity-0 group-hover:opacity-100 hover:text-zinc-200 hover:bg-white/[0.05]"
+                          }`}
+                        >
+                          <Bookmark
+                            className="h-3.5 w-3.5"
+                            fill={win.pinned ? "currentColor" : "none"}
+                          />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(win.id)}
+                          aria-label="Remove win"
+                          title="Remove"
+                          className="rounded-lg p-1.5 text-zinc-600 opacity-0 group-hover:opacity-100 hover:text-rose-300 hover:bg-white/[0.05] transition cursor-pointer"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Win Text in Warm Editorial Serif */}
+                    <div className="space-y-1.5">
+                      <p className="font-serif-soft text-[17px] leading-snug text-zinc-100">
+                        {win.title}
+                      </p>
+                      {win.note && (
+                        <p className="text-xs leading-relaxed text-zinc-400">
+                          {win.note}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Subtle Footer Date */}
+                  <div className="flex items-center justify-between text-[11px] text-zinc-500 pt-1 border-t border-[var(--border-subtle)]">
+                    <span>{formatWinDate(win.winDate)}</span>
+                    {win.pinned && (
+                      <span className="text-amber-300/80 text-[10px]">Kept close</span>
+                    )}
+                  </div>
+                </motion.article>
+              );
+            })}
+          </AnimatePresence>
+        </section>
+      )}
+    </motion.div>
+  );
+}

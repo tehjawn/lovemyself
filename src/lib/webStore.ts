@@ -27,6 +27,7 @@ import type {
   ReviewBlindSpot,
   ReviewProgressMarker,
   ReviewSkillRep,
+  SmallWinRecord,
 } from "@/types/mirror";
 
 const KEYS = {
@@ -37,6 +38,7 @@ const KEYS = {
   markerHistory: "lovemyself_marker_history_v1",
   biometrics: "lovemyself_biometrics_v1",
   reviews: "lovemyself_reviews_v1",
+  wins: "lovemyself_wins_v1",
 } as const;
 
 export function isWebMode(): boolean {
@@ -740,6 +742,50 @@ export function webComputeAnalytics() {
   };
 }
 
+// ---------- Small Wins ----------
+export function webListWins(): SmallWinRecord[] {
+  const list = readJson<SmallWinRecord[]>(KEYS.wins, []);
+  return [...list].sort((a, b) => {
+    if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+    return b.winDate.localeCompare(a.winDate) || b.createdAt.localeCompare(a.createdAt);
+  });
+}
+
+export function webAddWin(input: {
+  title: string;
+  note?: string;
+  sticker: SmallWinRecord["sticker"];
+  winDate?: string;
+}): { win: SmallWinRecord; wins: SmallWinRecord[] } {
+  const now = new Date().toISOString();
+  const win: SmallWinRecord = {
+    id: uid("win"),
+    title: input.title.trim(),
+    note: (input.note || "").trim(),
+    sticker: input.sticker || "daisy",
+    winDate: input.winDate || now.slice(0, 10),
+    pinned: false,
+    createdAt: now,
+  };
+  const updated = [win, ...readJson<SmallWinRecord[]>(KEYS.wins, [])].slice(0, 400);
+  writeJson(KEYS.wins, updated);
+  return { win, wins: webListWins() };
+}
+
+export function webTogglePinWin(id: string): SmallWinRecord[] {
+  const updated = readJson<SmallWinRecord[]>(KEYS.wins, []).map((w) =>
+    w.id === id ? { ...w, pinned: !w.pinned } : w
+  );
+  writeJson(KEYS.wins, updated);
+  return webListWins();
+}
+
+export function webDeleteWin(id: string): SmallWinRecord[] {
+  const updated = readJson<SmallWinRecord[]>(KEYS.wins, []).filter((w) => w.id !== id);
+  writeJson(KEYS.wins, updated);
+  return webListWins();
+}
+
 // ---------- Export & Wipe ----------
 export function webBuildExport(format: "json" | "markdown"): {
   filename: string;
@@ -753,11 +799,18 @@ export function webBuildExport(format: "json" | "markdown"): {
   const practice = webListPractice();
   const biometrics = webListBiometrics().biometrics;
   const reviews = webListReviews();
+  const wins = webListWins();
 
   if (format === "markdown") {
     const lines = [
       `# LoveMyself — Private Emotional Maturity Export`,
       `Exported: ${new Date().toISOString()}`,
+      ``,
+      `## My Small Wins (${wins.length})`,
+      ...wins.map(
+        (w) =>
+          `- **${w.winDate}** — ${w.title}${w.note ? ` _(${w.note})_` : ""}`
+      ),
       ``,
       `## Weekly Quiz History (${assessments.length})`,
       ...assessments.map(
@@ -797,6 +850,7 @@ export function webBuildExport(format: "json" | "markdown"): {
         markerHistory: history,
         biometrics,
         reviews,
+        wins,
       },
       null,
       2

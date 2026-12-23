@@ -94,6 +94,11 @@ export async function POST(request: Request) {
         sqlite.prepare("DELETE FROM maturity_markers").run();
         sqlite.prepare("DELETE FROM maturity_assessments").run();
         sqlite.prepare("DELETE FROM practice_sessions").run();
+        try {
+          sqlite.prepare("DELETE FROM small_wins").run();
+        } catch {
+          // ignore if table not yet initialized
+        }
 
         const insertMarker = sqlite.prepare(`
           INSERT INTO maturity_markers (id, number, sign, status, takeaway, notes, category, updated_at)
