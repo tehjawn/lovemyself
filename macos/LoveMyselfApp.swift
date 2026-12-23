@@ -4,7 +4,7 @@ import UserNotifications
 import WebKit
 
 private let localURLString = "http://127.0.0.1:3434"
-private let hostedURLString = "https://lovemyself-phi.vercel.app"
+private let hostedURLString = "https://love-thyself.vercel.app"
 
 @main
 final class LoveMyselfApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate,
