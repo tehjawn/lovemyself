@@ -59,10 +59,17 @@ node --input-type=module -e '
 echo "→ Building LoveMyself..."
 OLLAMA_MODEL="$OLLAMA_MODEL" pnpm build
 
+echo "→ Installing native /Applications/LoveMyself.app..."
+chmod +x scripts/build-mac-app.sh
+if ./scripts/build-mac-app.sh >/dev/null 2>&1; then
+  rm -rf "/Applications/LoveMyself.app"
+  cp -R "dist/LoveMyself.app" "/Applications/LoveMyself.app"
+  echo "  Installed /Applications/LoveMyself.app (open from Spotlight or Dock anytime)"
+fi
+
 echo ""
-echo "✓ Setup complete! Opening http://127.0.0.1:3434"
-echo "  Next time, just run: pnpm start"
+echo "✓ Setup complete! Launching LoveMyself..."
 echo ""
 
-(sleep 2 && open "http://127.0.0.1:3434") &
+(sleep 2 && (open -a "/Applications/LoveMyself.app" 2>/dev/null || open "http://127.0.0.1:3434")) &
 OLLAMA_MODEL="$OLLAMA_MODEL" pnpm start

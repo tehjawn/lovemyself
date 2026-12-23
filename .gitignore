@@ -2,10 +2,11 @@
 node_modules/
 .pnpm-store/
 
-# Next.js & Vercel
+# Next.js, Vercel, & macOS build artifacts
 .next/
 out/
 .vercel/
+dist/
 
 # Local private psyche & biometric data (NEVER commit)
 mirror-data/

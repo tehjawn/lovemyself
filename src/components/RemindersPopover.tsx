@@ -1,0 +1,235 @@
+"use client";
+
+import React, { useEffect, useRef, useState } from "react";
+import { Bell, CalendarPlus, Check, Send } from "lucide-react";
+import {
+  checkAndFireBrowserReminders,
+  DEFAULT_REMINDER_PREFS,
+  downloadReminderCalendar,
+  isNativeMacApp,
+  loadReminderPrefs,
+  requestBrowserNotificationPermission,
+  saveReminderPrefs,
+  sendTestReminder,
+  WEEKDAY_LABELS,
+  type ReminderPrefs,
+} from "@/lib/reminders";
+import { isWebMode } from "@/lib/webStore";
+import { sfx } from "@/lib/sfx";
+
+export function RemindersControl({ align = "left" }: { align?: "left" | "right" }) {
+  const [open, setOpen] = useState(false);
+  const [prefs, setPrefs] = useState<ReminderPrefs>(DEFAULT_REMINDER_PREFS);
+  const [statusNote, setStatusNote] = useState<string | null>(null);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    setPrefs(loadReminderPrefs());
+  }, []);
+
+  // Gentle in-browser reminder check every 30 seconds while open
+  useEffect(() => {
+    if (!prefs.dailyEnabled && !prefs.weeklyEnabled) return;
+    const timer = setInterval(() => checkAndFireBrowserReminders(prefs), 30000);
+    return () => clearInterval(timer);
+  }, [prefs]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDocClick = (e: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onDocClick);
+    return () => document.removeEventListener("mousedown", onDocClick);
+  }, [open]);
+
+  const applyChange = async (partial: Partial<ReminderPrefs>) => {
+    const next = { ...prefs, ...partial };
+    setPrefs(next);
+
+    // Ask browser notification permission gently when turning on in web mode
+    if (
+      isWebMode() &&
+      !isNativeMacApp() &&
+      ((partial.dailyEnabled && next.dailyEnabled) ||
+        (partial.weeklyEnabled && next.weeklyEnabled))
+    ) {
+      await requestBrowserNotificationPermission();
+    }
+
+    const res = await saveReminderPrefs(next);
+    if (res.message) {
+      setStatusNote(res.message);
+      setTimeout(() => setStatusNote(null), 2400);
+    }
+  };
+
+  const anyActive = prefs.dailyEnabled || prefs.weeklyEnabled;
+  const nativeSupported = isNativeMacApp() || !isWebMode();
+
+  return (
+    <div ref={containerRef} className="relative">
+      <button
+        type="button"
+        onClick={() => {
+          setOpen((v) => !v);
+          sfx.tick(540);
+        }}
+        className={`relative rounded-lg p-1.5 transition cursor-pointer ${
+          anyActive
+            ? "text-emerald-400 hover:bg-white/[0.06]"
+            : "text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06]"
+        }`}
+        aria-label="Check-in reminders"
+        title="Daily & Weekly Check-In Reminders"
+      >
+        <Bell className="h-3.5 w-3.5" />
+        {anyActive && (
+          <span className="absolute top-1 right-1 h-1.5 w-1.5 rounded-full bg-emerald-400" />
+        )}
+      </button>
+
+      {open && (
+        <div
+          className={`absolute bottom-full mb-2.5 z-50 w-72 rounded-2xl border border-[var(--tooltip-border)] bg-[var(--tooltip-bg)] p-4 shadow-2xl space-y-4 ${
+            align === "right" ? "right-0" : "left-0"
+          }`}
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium text-zinc-100">Gentle Reminders</span>
+            <span className="text-[10px] text-zinc-500">
+              {nativeSupported ? "macOS native" : "On-device"}
+            </span>
+          </div>
+
+          {/* 1. Daily Pulse Reminder */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-xs text-zinc-200">Daily Pulse</span>
+              <button
+                type="button"
+                onClick={() => {
+                  sfx.tick(prefs.dailyEnabled ? 420 : 600);
+                  applyChange({ dailyEnabled: !prefs.dailyEnabled });
+                }}
+                className={`rounded-full px-2.5 py-0.5 text-[11px] transition cursor-pointer ${
+                  prefs.dailyEnabled
+                    ? "bg-emerald-500/20 text-emerald-300 border border-emerald-400/35"
+                    : "bg-white/[0.05] text-zinc-400 hover:text-zinc-200"
+                }`}
+              >
+                {prefs.dailyEnabled ? "On" : "Off"}
+              </button>
+            </div>
+
+            {prefs.dailyEnabled && (
+              <div className="flex items-center justify-between gap-2 text-[11px] text-zinc-400">
+                <span>Every day at</span>
+                <input
+                  type="time"
+                  value={prefs.dailyTime}
+                  onChange={(e) => applyChange({ dailyTime: e.target.value })}
+                  className="rounded-lg border border-[var(--border-strong)] bg-white/[0.03] px-2 py-1 font-mono text-[11px] text-zinc-100 focus:outline-none"
+                />
+              </div>
+            )}
+          </div>
+
+          {/* 2. Weekly Quiz Reminder */}
+          <div className="space-y-2 border-t border-[var(--border-subtle)] pt-3">
+            <div className="flex items-center justify-between">
+              <span className="text-xs text-zinc-200">Weekly Quiz</span>
+              <button
+                type="button"
+                onClick={() => {
+                  sfx.tick(prefs.weeklyEnabled ? 420 : 600);
+                  applyChange({ weeklyEnabled: !prefs.weeklyEnabled });
+                }}
+                className={`rounded-full px-2.5 py-0.5 text-[11px] transition cursor-pointer ${
+                  prefs.weeklyEnabled
+                    ? "bg-amber-500/20 text-amber-200 border border-amber-400/35"
+                    : "bg-white/[0.05] text-zinc-400 hover:text-zinc-200"
+                }`}
+              >
+                {prefs.weeklyEnabled ? "On" : "Off"}
+              </button>
+            </div>
+
+            {prefs.weeklyEnabled && (
+              <div className="flex items-center justify-between gap-1.5 text-[11px]">
+                <select
+                  value={prefs.weeklyDay}
+                  onChange={(e) => applyChange({ weeklyDay: Number(e.target.value) })}
+                  className="rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2 py-1 text-[11px] text-zinc-100 focus:outline-none"
+                >
+                  {WEEKDAY_LABELS.map((day, i) => (
+                    <option key={day} value={i}>
+                      {day}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  type="time"
+                  value={prefs.weeklyTime}
+                  onChange={(e) => applyChange({ weeklyTime: e.target.value })}
+                  className="rounded-lg border border-[var(--border-strong)] bg-white/[0.03] px-2 py-1 font-mono text-[11px] text-zinc-100 focus:outline-none"
+                />
+              </div>
+            )}
+          </div>
+
+          {/* Actions: Test & Add to Apple Calendar (.ics) */}
+          <div className="border-t border-[var(--border-subtle)] pt-3 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={async () => {
+                  sfx.tick(560);
+                  const msg = await sendTestReminder();
+                  setStatusNote(msg);
+                  setTimeout(() => setStatusNote(null), 3200);
+                }}
+                className="inline-flex items-center gap-1.5 text-[11px] text-zinc-400 hover:text-zinc-100 transition cursor-pointer"
+              >
+                <Send className="h-3 w-3" /> Test alert
+              </button>
+
+              {anyActive && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    sfx.tick(580);
+                    downloadReminderCalendar(prefs);
+                    setStatusNote("Downloaded Calendar reminder (.ics)");
+                    setTimeout(() => setStatusNote(null), 2600);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] px-2.5 py-1 text-[11px] text-zinc-200 hover:bg-white/[0.06] transition cursor-pointer"
+                  title="Adds recurring system alerts to Apple Calendar / iPhone even when closed"
+                >
+                  <CalendarPlus className="h-3 w-3 text-emerald-400" />
+                  Add to Calendar
+                </button>
+              )}
+            </div>
+
+            {statusNote ? (
+              <div className="flex items-center gap-1.5 text-[10px] text-emerald-400">
+                <Check className="h-3 w-3 shrink-0" />
+                <span>{statusNote}</span>
+              </div>
+            ) : (
+              !nativeSupported && (
+                <p className="text-[10px] text-zinc-500 leading-relaxed">
+                  Tip: Use <span className="text-zinc-300">Add to Calendar</span> or the Mac app for
+                  alerts even when your browser is closed.
+                </p>
+              )
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

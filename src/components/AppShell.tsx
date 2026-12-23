@@ -7,6 +7,7 @@ import {
   ArrowUpRight,
   BarChart3,
   ClipboardCheck,
+  Download,
   Dumbbell,
   LayoutGrid,
   Moon,
@@ -15,6 +16,7 @@ import {
   Sun,
 } from "lucide-react";
 import { AudioSanctuaryControl } from "@/components/AudioSanctuaryPopover";
+import { RemindersControl } from "@/components/RemindersPopover";
 import { sfx } from "@/lib/sfx";
 import { isWebMode } from "@/lib/webStore";
 
@@ -160,19 +162,33 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </nav>
           </div>
 
-          {/* Quiet Footer: Vault + Open Source Link (Web) + Light/Dark & Volume Toggles */}
+          {/* Quiet Footer: Mac App + Open Source Link (Web) + Vault + Controls */}
           <div className="space-y-1 border-t border-[var(--border-subtle)] pt-4">
             {webMode && (
-              <a
-                href="https://github.com/tehjawn/lovemyself"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center justify-between rounded-xl px-3 py-1.5 text-xs text-zinc-500 hover:bg-white/[0.03] hover:text-zinc-200 transition-colors"
-                title="Host locally on your Mac for neural Voice Guide, whisper.cpp, and Ollama AI"
-              >
-                <span>Run Locally (GitHub)</span>
-                <ArrowUpRight className="h-3.5 w-3.5" />
-              </a>
+              <>
+                <a
+                  href="https://github.com/tehjawn/lovemyself/releases/latest/download/LoveMyself-macOS.dmg"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center justify-between rounded-xl px-3 py-1.5 text-xs text-emerald-400/90 hover:bg-white/[0.03] hover:text-emerald-300 transition-colors"
+                  title="Install LoveMyself as a native macOS Dock & Menu Bar app with native notifications"
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <Download className="h-3.5 w-3.5" />
+                    Mac App (.dmg)
+                  </span>
+                </a>
+                <a
+                  href="https://github.com/tehjawn/lovemyself"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center justify-between rounded-xl px-3 py-1.5 text-xs text-zinc-500 hover:bg-white/[0.03] hover:text-zinc-200 transition-colors"
+                  title="Host locally on your Mac for neural Voice Guide, whisper.cpp, and Ollama AI"
+                >
+                  <span>Run Locally (GitHub)</span>
+                  <ArrowUpRight className="h-3.5 w-3.5" />
+                </a>
+              </>
             )}
             <Link
               href="/vault"
@@ -235,6 +251,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     <Moon className="h-3.5 w-3.5" />
                   )}
                 </button>
+                <RemindersControl align="left" />
                 <AudioSanctuaryControl align="left" />
               </div>
             </div>
@@ -266,6 +283,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               >
                 {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
               </button>
+              <RemindersControl align="right" />
               <AudioSanctuaryControl align="right" />
             </div>
           </header>

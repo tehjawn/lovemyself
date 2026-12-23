@@ -13,7 +13,17 @@ Visit **[lovemyself-phi.vercel.app](https://lovemyself-phi.vercel.app)** from an
 
 ---
 
-## Run Fully Offline on Apple Silicon Mac (Full Local AI Stack)
+## Install on macOS (Apple Silicon)
+
+### Option A: Native Mac App (`.dmg`, ~1 MB — Menu Bar + Native Notifications)
+
+Download **`LoveMyself-macOS.dmg`** from [GitHub Releases](https://github.com/tehjawn/lovemyself/releases/latest), drag **LoveMyself** into **Applications**, and open it.
+
+- Includes a native macOS Dock icon, **Menu Bar** quick launcher, and **macOS Notification Center** daily/weekly reminders (works even when the window is closed).
+- Automatically connects to your local offline server (`127.0.0.1:3434`) if installed, or runs privately in on-device browser mode out of the box.
+- *(Note: Because this open-source build is ad-hoc signed, right-click → **Open** on first launch if macOS prompts.)*
+
+### Option B: Run Fully Offline on Apple Silicon Mac (Full Local AI Stack)
 
 Want offline **neural Voice Guide (`Kokoro-82M` — Nicole, Bella, Sky, Emma)**, local **audio/video transcription (`whisper.cpp` Metal)**, local **LLM reflections (`Ollama` + `Qwen 2.5`)**, and a single local **SQLite** vault folder?
 
