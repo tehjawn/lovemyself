@@ -111,8 +111,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </div>
 
       <div className="relative z-10 mx-auto flex min-h-screen max-w-[1380px]">
-        {/* Quiet 5-Destination Warm Stone Sidebar */}
-        <aside className="hidden md:flex md:w-56 md:flex-col md:justify-between border-r border-[var(--border-subtle)] bg-[var(--bg-sidebar)] px-4 py-7 sticky top-0 h-screen shrink-0 transition-colors duration-200">
+        {/* Quiet Warm Stone Sidebar — explicit z-40 keeps sidebar & controls cleanly above main */}
+        <aside className="hidden md:flex md:w-56 md:flex-col md:justify-between border-r border-[var(--border-subtle)] bg-[var(--bg-sidebar)] px-4 py-7 sticky top-0 h-screen shrink-0 z-40 transition-colors duration-200">
           <div className="space-y-9">
             <Link
               href="/"
@@ -261,7 +261,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </aside>
 
         {/* Main Content Canvas */}
-        <main className="flex-1 min-w-0 pb-24 md:pb-16">
+        <main className="relative z-10 flex-1 min-w-0 pb-24 md:pb-16">
           <header className="flex md:hidden items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-sidebar)] backdrop-blur-xl px-4 py-3 sticky top-0 z-30">
             <Link href="/" className="flex items-center gap-2">
               <div className="h-5 w-5 rounded-full border border-[var(--border-strong)] bg-white/[0.04] flex items-center justify-center">

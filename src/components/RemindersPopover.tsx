@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Bell, CalendarPlus, Check, Send } from "lucide-react";
 import {
   checkAndFireBrowserReminders,
@@ -21,7 +22,9 @@ export function RemindersControl({ align = "left" }: { align?: "left" | "right" 
   const [open, setOpen] = useState(false);
   const [prefs, setPrefs] = useState<ReminderPrefs>(DEFAULT_REMINDER_PREFS);
   const [statusNote, setStatusNote] = useState<string | null>(null);
-  const containerRef = useRef<HTMLDivElement | null>(null);
+  const [pos, setPos] = useState<{ top?: number; bottom?: number; left: number } | null>(null);
+  const buttonRef = useRef<HTMLButtonElement | null>(null);
+  const panelRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     setPrefs(loadReminderPrefs());
@@ -34,16 +37,48 @@ export function RemindersControl({ align = "left" }: { align?: "left" | "right" 
     return () => clearInterval(timer);
   }, [prefs]);
 
+  const updatePosition = useCallback(() => {
+    const btn = buttonRef.current;
+    if (!btn) return;
+    const rect = btn.getBoundingClientRect();
+    const panelWidth = 288;
+    const margin = 12;
+    const rawLeft = align === "right" ? rect.right - panelWidth : rect.left;
+    const left = Math.max(margin, Math.min(window.innerWidth - panelWidth - margin, rawLeft));
+    if (rect.top < 280) {
+      setPos({ top: rect.bottom + 10, left });
+    } else {
+      setPos({ bottom: window.innerHeight - rect.top + 10, left });
+    }
+  }, [align]);
+
   useEffect(() => {
     if (!open) return;
+    updatePosition();
     const onDocClick = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setOpen(false);
+      const target = e.target as Node;
+      if (
+        buttonRef.current?.contains(target) ||
+        panelRef.current?.contains(target)
+      ) {
+        return;
       }
+      setOpen(false);
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
     };
     document.addEventListener("mousedown", onDocClick);
-    return () => document.removeEventListener("mousedown", onDocClick);
-  }, [open]);
+    document.addEventListener("keydown", onKeyDown);
+    window.addEventListener("resize", updatePosition);
+    window.addEventListener("scroll", updatePosition, true);
+    return () => {
+      document.removeEventListener("mousedown", onDocClick);
+      document.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("resize", updatePosition);
+      window.removeEventListener("scroll", updatePosition, true);
+    };
+  }, [open, updatePosition]);
 
   const applyChange = async (partial: Partial<ReminderPrefs>) => {
     const next = { ...prefs, ...partial };
@@ -70,8 +105,9 @@ export function RemindersControl({ align = "left" }: { align?: "left" | "right" 
   const nativeSupported = isNativeMacApp() || !isWebMode();
 
   return (
-    <div ref={containerRef} className="relative">
+    <div className="relative">
       <button
+        ref={buttonRef}
         type="button"
         onClick={() => {
           setOpen((v) => !v);
@@ -91,12 +127,20 @@ export function RemindersControl({ align = "left" }: { align?: "left" | "right" 
         )}
       </button>
 
-      {open && (
-        <div
-          className={`absolute bottom-full mb-2.5 z-50 w-72 rounded-2xl border border-[var(--tooltip-border)] bg-[var(--tooltip-bg)] p-4 shadow-2xl space-y-4 ${
-            align === "right" ? "right-0" : "left-0"
-          }`}
-        >
+      {open &&
+        pos &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            ref={panelRef}
+            style={{
+              position: "fixed",
+              left: pos.left,
+              top: pos.top,
+              bottom: pos.bottom,
+            }}
+            className="z-[90] w-72 rounded-2xl border border-[var(--tooltip-border)] bg-[var(--tooltip-bg)] p-4 shadow-2xl space-y-4"
+          >
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-zinc-100">Gentle Reminders</span>
             <span className="text-[10px] text-zinc-500">
@@ -228,8 +272,9 @@ export function RemindersControl({ align = "left" }: { align?: "left" | "right" 
               )
             )}
           </div>
-        </div>
-      )}
+          </div>,
+          document.body
+        )}
     </div>
   );
 }

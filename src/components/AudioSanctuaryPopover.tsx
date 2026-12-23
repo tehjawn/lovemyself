@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { ArrowUpRight, Music2, Play, Sparkles, Volume2, VolumeX, Waves } from "lucide-react";
 import {
   audioSanctuary,
@@ -26,7 +27,9 @@ export function AudioSanctuaryControl({
   const [open, setOpen] = useState(false);
   const [prefs, setPrefs] = useState<AudioSanctuaryPrefs>(DEFAULT_AUDIO_PREFS);
   const [speaking, setSpeaking] = useState(false);
-  const containerRef = useRef<HTMLDivElement | null>(null);
+  const [pos, setPos] = useState<{ top?: number; bottom?: number; left: number } | null>(null);
+  const buttonRef = useRef<HTMLButtonElement | null>(null);
+  const panelRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     return audioSanctuary.subscribe((p, sp) => {
@@ -35,22 +38,56 @@ export function AudioSanctuaryControl({
     });
   }, []);
 
+  const updatePosition = useCallback(() => {
+    const btn = buttonRef.current;
+    if (!btn) return;
+    const rect = btn.getBoundingClientRect();
+    const panelWidth = 256;
+    const margin = 12;
+    const rawLeft = align === "right" ? rect.right - panelWidth : rect.left;
+    const left = Math.max(margin, Math.min(window.innerWidth - panelWidth - margin, rawLeft));
+    // Open below if triggered from top mobile header; otherwise open upward above sidebar footer
+    if (rect.top < 260) {
+      setPos({ top: rect.bottom + 10, left });
+    } else {
+      setPos({ bottom: window.innerHeight - rect.top + 10, left });
+    }
+  }, [align]);
+
   useEffect(() => {
     if (!open) return;
+    updatePosition();
     const onDocClick = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setOpen(false);
+      const target = e.target as Node;
+      if (
+        buttonRef.current?.contains(target) ||
+        panelRef.current?.contains(target)
+      ) {
+        return;
       }
+      setOpen(false);
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
     };
     document.addEventListener("mousedown", onDocClick);
-    return () => document.removeEventListener("mousedown", onDocClick);
-  }, [open]);
+    document.addEventListener("keydown", onKeyDown);
+    window.addEventListener("resize", updatePosition);
+    window.addEventListener("scroll", updatePosition, true);
+    return () => {
+      document.removeEventListener("mousedown", onDocClick);
+      document.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("resize", updatePosition);
+      window.removeEventListener("scroll", updatePosition, true);
+    };
+  }, [open, updatePosition]);
 
   const anyActive = prefs.ambientOn || prefs.voiceGuideOn || prefs.sfxOn;
 
   return (
-    <div ref={containerRef} className="relative">
+    <div className="relative">
       <button
+        ref={buttonRef}
         type="button"
         onClick={() => {
           setOpen((v) => !v);
@@ -74,12 +111,20 @@ export function AudioSanctuaryControl({
         )}
       </button>
 
-      {open && (
-        <div
-          className={`absolute bottom-full mb-2.5 z-50 w-64 rounded-2xl border border-[var(--tooltip-border)] bg-[var(--tooltip-bg)] p-4 shadow-2xl space-y-4 ${
-            align === "right" ? "right-0" : "left-0"
-          }`}
-        >
+      {open &&
+        pos &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            ref={panelRef}
+            style={{
+              position: "fixed",
+              left: pos.left,
+              top: pos.top,
+              bottom: pos.bottom,
+            }}
+            className="z-[90] w-64 rounded-2xl border border-[var(--tooltip-border)] bg-[var(--tooltip-bg)] p-4 shadow-2xl space-y-4"
+          >
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-zinc-100">Sound Sanctuary</span>
             <span className="text-[10px] text-zinc-500">100% offline</span>
@@ -239,8 +284,9 @@ export function AudioSanctuaryControl({
               {prefs.sfxOn ? "On" : "Muted"}
             </button>
           </div>
-        </div>
-      )}
+          </div>,
+          document.body
+        )}
     </div>
   );
 }
