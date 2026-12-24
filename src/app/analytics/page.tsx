@@ -468,7 +468,7 @@ export default function AnalyticsPage() {
                 </ResponsiveContainer>
               ) : (
                 <div className="flex h-full items-center justify-center text-center text-xs text-zinc-500 px-4">
-                  Log body tension during a Daily Deep Dive to see where stress tends to land.
+                  Log where tension lands during My Reflection to see your body&apos;s patterns over time.
                 </div>
               )}
             </div>

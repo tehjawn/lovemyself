@@ -123,62 +123,80 @@ export function MediaRecorderPanel({ onCaptured }: Props) {
     `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 
   return (
-    <div className="space-y-3 border-t border-white/[0.06] pt-4">
-      <div className="flex flex-wrap items-center gap-3">
-        {!recording ? (
+    <div className="mirror-card rounded-3xl p-7 sm:p-9 space-y-4">
+      {!recording && !previewUrl ? (
+        <div className="text-center space-y-4 max-w-md mx-auto">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-[var(--border-strong)] bg-white/[0.03] text-zinc-200">
+            <Mic className="h-5 w-5" />
+          </div>
+          <div className="space-y-1.5">
+            <div className="font-serif-soft text-lg text-zinc-100">
+              Speak freely, no camera needed
+            </div>
+            <p className="text-xs text-zinc-400 leading-relaxed">
+              Let your thoughts out at your own pace. Everything stays completely private on your device.
+            </p>
+          </div>
           <button
             type="button"
             onClick={startAudioRecording}
-            className="inline-flex items-center gap-2 rounded-full bg-zinc-100 text-zinc-950 px-4 py-1.5 text-xs font-medium hover:bg-white transition cursor-pointer"
+            className="inline-flex items-center gap-2 rounded-full bg-zinc-100 text-zinc-950 px-6 py-2.5 text-xs font-medium hover:bg-white transition cursor-pointer"
           >
             <Mic className="h-3.5 w-3.5" />
-            {previewUrl ? "Re-record voice" : "Record voice note"}
+            Start voice note
           </button>
-        ) : (
-          <button
-            type="button"
-            onClick={stopAudioRecording}
-            className="inline-flex items-center gap-2 rounded-full bg-rose-500 text-white px-4 py-1.5 text-xs font-medium hover:bg-rose-400 transition cursor-pointer"
-          >
-            <Square className="h-3 w-3 fill-current" />
-            Stop · {formatTime(elapsedSec)}
-          </button>
-        )}
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-center gap-4">
+          {!recording ? (
+            <button
+              type="button"
+              onClick={startAudioRecording}
+              className="inline-flex items-center gap-2 rounded-full bg-zinc-100 text-zinc-950 px-4 py-2 text-xs font-medium hover:bg-white transition cursor-pointer"
+            >
+              <Mic className="h-3.5 w-3.5" />
+              Re-record voice
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={stopAudioRecording}
+              className="inline-flex items-center gap-2 rounded-full bg-rose-500 text-white px-4 py-2 text-xs font-medium hover:bg-rose-400 transition cursor-pointer"
+            >
+              <Square className="h-3 w-3 fill-current" />
+              Stop · {formatTime(elapsedSec)}
+            </button>
+          )}
 
-        {recording ? (
-          <div className="flex flex-1 items-center gap-3 min-w-[180px]">
-            <div className="flex h-6 flex-1 items-center gap-1">
-              {Array.from({ length: 20 }).map((_, idx) => {
-                const barH = Math.max(
-                  18,
-                  Math.min(100, Math.round(live.level * 120 * (0.5 + ((idx * 7) % 10) / 15)))
-                );
-                return (
-                  <div
-                    key={idx}
-                    style={{ height: `${barH}%` }}
-                    className="w-1 rounded-full bg-zinc-300/70 transition-all duration-75"
-                  />
-                );
-              })}
+          {recording && (
+            <div className="flex flex-1 items-center gap-3 min-w-[180px]">
+              <div className="flex h-7 flex-1 items-center gap-1">
+                {Array.from({ length: 24 }).map((_, idx) => {
+                  const barH = Math.max(
+                    18,
+                    Math.min(100, Math.round(live.level * 120 * (0.5 + ((idx * 7) % 10) / 15)))
+                  );
+                  return (
+                    <div
+                      key={idx}
+                      style={{ height: `${barH}%` }}
+                      className="w-1 rounded-full bg-emerald-400/70 transition-all duration-75"
+                    />
+                  );
+                })}
+              </div>
+              <span className="text-[11px] font-mono text-zinc-400 whitespace-nowrap">
+                {live.speechRateWpm} wpm
+              </span>
             </div>
-            <span className="text-[11px] font-mono text-zinc-500 whitespace-nowrap">
-              {live.speechRateWpm} wpm
-            </span>
-          </div>
-        ) : (
-          <span className="text-xs text-zinc-500">
-            Transcribed locally via whisper.cpp
-          </span>
-        )}
-      </div>
-
-      {error && (
-        <div className="text-xs text-rose-300">{error}</div>
+          )}
+        </div>
       )}
 
+      {error && <div className="text-xs text-rose-300 text-center">{error}</div>}
+
       {previewUrl && !recording && (
-        <div className="space-y-2 pt-1">
+        <div className="space-y-2.5 pt-1">
           <div className="flex items-center justify-between text-xs text-zinc-400">
             <span className="font-mono text-[11px]">
               Voice captured ({finalProsody?.durationSec ?? elapsedSec}s ·{" "}

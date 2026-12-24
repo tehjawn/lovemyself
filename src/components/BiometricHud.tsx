@@ -9,7 +9,6 @@ import {
   Eye,
   EyeOff,
   Loader2,
-  ScanFace,
   Square,
   Trash2,
 } from "lucide-react";
@@ -430,12 +429,14 @@ export function BiometricHud({
 
   return (
     <div className="space-y-4">
-      {/* Zen Mirror Viewport — clean, borderless calm by default */}
-      <div className="relative overflow-hidden rounded-2xl border border-[#efeae1]/[0.08] bg-[#1a1714]">
+      {/* Warm Sanctuary Mirror Viewport */}
+      <div className="relative overflow-hidden rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
         <div
           className={`relative w-full ${
-            compact ? "min-h-[260px] sm:min-h-[340px]" : "min-h-[320px] sm:min-h-[420px]"
-          } flex items-center justify-center bg-black`}
+            compact ? "min-h-[250px] sm:min-h-[310px]" : "min-h-[320px] sm:min-h-[420px]"
+          } flex items-center justify-center transition-colors duration-300 ${
+            cameraActive ? "bg-[#141210]" : "bg-[var(--bg-surface)]"
+          }`}
         >
           <video
             ref={videoRef}
@@ -452,30 +453,34 @@ export function BiometricHud({
             }`}
           />
 
-          {/* Calm Standby State */}
+          {/* Warm Calm Standby State */}
           {!cameraActive && (
-            <div className="p-10 text-center space-y-4 max-w-sm">
-              <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full border border-white/10 bg-white/[0.03] text-zinc-300">
-                <ScanFace className="h-5 w-5" />
+            <div className="relative p-9 sm:p-11 text-center space-y-4 max-w-md">
+              <div
+                aria-hidden
+                className="pointer-events-none absolute inset-0 m-auto h-40 w-40 rounded-full bg-amber-400/[0.08] blur-2xl"
+              />
+              <div className="relative mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-[var(--border-strong)] bg-white/[0.03] text-zinc-200">
+                <Camera className="h-5 w-5" />
               </div>
-              <div className="space-y-1">
-                <div className="text-sm font-medium text-zinc-200">
-                  Local Camera Mirror
+              <div className="relative space-y-1.5">
+                <div className="font-serif-soft text-lg text-zinc-100">
+                  Talk it through gently
                 </div>
-                <p className="text-xs text-zinc-500 leading-relaxed">
-                  Private 478-point face mesh &amp; gaze check—runs locally on your MacBook with
-                  zero cloud upload.
+                <p className="text-xs text-zinc-400 leading-relaxed">
+                  Speak out loud at your own pace. Your video, voice, and subtle calm cues stay
+                  completely private on your device.
                 </p>
               </div>
               <button
                 type="button"
                 disabled={loadingModel}
                 onClick={startCamera}
-                className="inline-flex items-center gap-2 rounded-full bg-zinc-100 text-zinc-950 px-5 py-2 text-xs font-medium hover:bg-white transition cursor-pointer disabled:opacity-60"
+                className="relative inline-flex items-center gap-2 rounded-full bg-zinc-100 text-zinc-950 px-6 py-2.5 text-xs font-medium hover:bg-white transition cursor-pointer disabled:opacity-60"
               >
                 {loadingModel ? (
                   <>
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" /> Opening Mirror...
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" /> Opening camera...
                   </>
                 ) : (
                   <>
@@ -486,7 +491,7 @@ export function BiometricHud({
             </div>
           )}
 
-          {/* Subtle Floating Bottom Bar (replaces all multi-box corner HUD clutter) */}
+          {/* Subtle Floating Bottom Bar */}
           {cameraActive && (
             <div className="absolute bottom-3.5 inset-x-3.5 flex flex-wrap items-center justify-between gap-2">
               {/* Single calm status pill */}
@@ -511,7 +516,7 @@ export function BiometricHud({
                     <span className="text-zinc-400">{gazeLabel}</span>
                   </span>
                 ) : (
-                  <span className="text-zinc-400">Finding face...</span>
+                  <span className="text-zinc-400">Settling in...</span>
                 )}
               </div>
 
@@ -543,7 +548,7 @@ export function BiometricHud({
                     setShowOverlay((v) => !v);
                     sfx.tick(500);
                   }}
-                  title={showOverlay ? "Hide face mesh" : "Show face mesh"}
+                  title={showOverlay ? "Hide soft overlay" : "Show soft overlay"}
                   className={`rounded-full p-1.5 transition cursor-pointer ${
                     showOverlay
                       ? "text-zinc-100 bg-white/10"
@@ -566,7 +571,7 @@ export function BiometricHud({
                   }`}
                 >
                   <Activity className="h-3 w-3" />
-                  Telemetry
+                  Body cues
                 </button>
 
                 <button
@@ -582,13 +587,13 @@ export function BiometricHud({
           )}
         </div>
 
-        {/* Optional Telemetry Drawer — hidden by default for Zen simplicity */}
+        {/* Optional Body Cues Drawer — hidden by default for calm simplicity */}
         {showTelemetry && (
-          <div className="border-t border-[#efeae1]/[0.07] bg-[#1a1714] p-4 space-y-4">
+          <div className="border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-4">
             <div className="flex items-center justify-between text-[11px] text-zinc-500">
-              <span>Live Somatic Telemetry (correlative indicators, 100% local)</span>
+              <span>Gentle body &amp; voice cues (100% private &amp; local)</span>
               {autoSyncedOnce && (
-                <span className="text-zinc-400 font-mono">Quietly synced to check-in</span>
+                <span className="text-zinc-400 font-mono">Quietly synced to your reflection</span>
               )}
             </div>
 

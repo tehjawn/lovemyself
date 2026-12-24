@@ -9,14 +9,17 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUpRight,
+  Camera,
   Check,
   ChevronDown,
   ChevronUp,
   Loader2,
   Mic,
-  ScanFace,
+  PenLine,
+  Shuffle,
   Sparkles,
   Trash2,
+  Volume2,
 } from "lucide-react";
 import {
   CONTEXT_TAG_OPTIONS,
@@ -71,6 +74,50 @@ const MICRO_PULSE_QUESTIONS = [
   { id: "paused", prompt: "Did you pause for a breath before reacting?" },
 ] as const;
 
+type ReflectionPromptMood = "unwind" | "untangle" | "notice" | "kindness";
+
+const REFLECTION_MOODS: { id: ReflectionPromptMood; label: string }[] = [
+  { id: "unwind", label: "Unwind" },
+  { id: "untangle", label: "Untangle" },
+  { id: "notice", label: "Notice" },
+  { id: "kindness", label: "Self-kindness" },
+];
+
+const REFLECTION_PROMPTS: Record<ReflectionPromptMood, string[]> = {
+  unwind: [
+    "What moment from today is still echoing in your mind?",
+    "If you could set one heavy thing down tonight, what would it be?",
+    "What took the most energy out of you today—and what gave a little back?",
+    "If you drop your shoulders and exhale right now, what do you notice?",
+  ],
+  untangle: [
+    "Did something small sting more than you expected today? What might be underneath it?",
+    "Is there something you wanted to say today, but held back?",
+    "What story is your mind telling about a tense moment—and what's a gentler reading?",
+    "Where did you feel the urge to defend yourself or pull away recently?",
+  ],
+  notice: [
+    "What's one small moment today where you met yourself with patience?",
+    "When did you feel most like yourself over the past couple of days?",
+    "What boundary or pause are you quietly proud of trying lately?",
+    "What do you genuinely need most over the next 24 hours?",
+  ],
+  kindness: [
+    "If a close friend were carrying what you're carrying today, what would you tell them?",
+    "What part of you is working overtime right now to keep you safe?",
+    "What's one small thing you can forgive yourself for from this week?",
+    "What would a slower, gentler version of tomorrow look like?",
+  ],
+};
+
+function getHeavinessLabel(score: number): string {
+  if (score <= 2) return "Light";
+  if (score <= 4) return "Gentle";
+  if (score <= 6) return "Stirred";
+  if (score <= 8) return "Heavy";
+  return "Overwhelming";
+}
+
 function getTimeOfDayGreeting(): string {
   const hour = new Date().getHours();
   if (hour < 12) return "Good morning";
@@ -124,8 +171,10 @@ function DailyContent() {
   const [visitedSoftSpotIds, setVisitedSoftSpotIds] = useState<string[]>([]);
   const advanceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Mode B: Biometric Deep Dive state
-  const [diveCaptureMode, setDiveCaptureMode] = useState<"camera" | "voice">("camera");
+  // Mode B: My Reflection state
+  const [diveCaptureMode, setDiveCaptureMode] = useState<"camera" | "voice" | "write">("camera");
+  const [promptMood, setPromptMood] = useState<ReflectionPromptMood>("unwind");
+  const [promptIdx, setPromptIdx] = useState(0);
   const [anxietyScore, setAnxietyScore] = useState(5);
   const [tensionMap, setTensionMap] = useState<BodyTensionPoint[]>([]);
   const [showBodyMap, setShowBodyMap] = useState(false);
@@ -537,8 +586,8 @@ function DailyContent() {
                 : "text-zinc-400 hover:text-zinc-100"
             }`}
           >
-            <ScanFace className="h-3.5 w-3.5" />
-            Biometric Deep Dive
+            <Sparkles className="h-3.5 w-3.5" />
+            My Reflection
           </button>
         </div>
 
@@ -677,7 +726,7 @@ function DailyContent() {
                         }}
                         className="text-xs text-zinc-500 hover:text-zinc-200 transition cursor-pointer pt-1"
                       >
-                        Or switch to Video / Audio Deep Dive →
+                        Or open My Reflection (camera, voice, or writing) →
                       </button>
                     </div>
                   </motion.div>
@@ -994,184 +1043,286 @@ function DailyContent() {
             </div>
           </motion.div>
         ) : (
-          /* ==================== MODE B: BIOMETRIC DEEP DIVE ==================== */
-          <motion.div
-            key="biometric"
-            initial={{ opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -6 }}
-            transition={{ duration: 0.16 }}
-            className="space-y-7"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h1 className="text-lg font-medium text-zinc-100">
-                  Biometric Video &amp; Audio Reflection
-                </h1>
-                <p className="text-xs text-zinc-500 mt-0.5">
-                  Talk through what&apos;s on your mind—transcribed and reflected 100% privately on your Mac.
-                </p>
-              </div>
+          /* ==================== MODE B: MY REFLECTION ==================== */
+          (() => {
+            const moodPrompts = REFLECTION_PROMPTS[promptMood];
+            const activePrompt = moodPrompts[promptIdx % moodPrompts.length];
 
-              <div className="inline-flex items-center gap-1 rounded-full border border-white/[0.07] bg-white/[0.02] p-0.5 text-xs">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setDiveCaptureMode("camera");
-                    sfx.tick(560);
-                  }}
-                  className={`inline-flex items-center gap-1 rounded-full px-3 py-1 transition cursor-pointer ${
-                    diveCaptureMode === "camera"
-                      ? "bg-white/12 text-zinc-100"
-                      : "text-zinc-500 hover:text-zinc-200"
-                  }`}
-                >
-                  <ScanFace className="h-3 w-3" /> Camera
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setDiveCaptureMode("voice");
-                    sfx.tick(500);
-                  }}
-                  className={`inline-flex items-center gap-1 rounded-full px-3 py-1 transition cursor-pointer ${
-                    diveCaptureMode === "voice"
-                      ? "bg-white/12 text-zinc-100"
-                      : "text-zinc-500 hover:text-zinc-200"
-                  }`}
-                >
-                  <Mic className="h-3 w-3" /> Audio
-                </button>
-              </div>
-            </div>
+            const shufflePrompt = () => {
+              sfx.tick(540);
+              setPromptIdx((i) => (i + 1) % moodPrompts.length);
+            };
 
-            {isWebMode() && (
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-white/[0.02] px-4 py-3 text-xs">
-                <span className="text-zinc-400">
-                  Live face-tension tracking runs privately in your browser. Offline voice
-                  transcription (<span className="text-zinc-300">whisper.cpp</span>) &amp; local AI
-                  reflections (<span className="text-zinc-300">Ollama</span>) unlock when you run
-                  this locally.
-                </span>
-                <a
-                  href="https://github.com/tehjawn/lovemyself#run-fully-offline-on-apple-silicon-mac-full-local-ai-stack"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-emerald-400 hover:text-emerald-300 font-medium shrink-0 transition"
-                >
-                  Run locally on GitHub <ArrowUpRight className="h-3.5 w-3.5" />
-                </a>
-              </div>
-            )}
+            return (
+              <motion.div
+                key="biometric"
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                transition={{ duration: 0.28, ease: STEP_EASE }}
+                className="space-y-7"
+              >
+                {/* Warm Header + Soft 3-Way Mode Toggle */}
+                <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+                  <div className="space-y-1">
+                    <h1 className="text-2xl sm:text-3xl text-zinc-50 leading-tight">
+                      My Reflection
+                    </h1>
+                    <p className="text-sm text-zinc-400">
+                      Talk or write through whatever is sitting with you—unhurried and completely private.
+                    </p>
+                  </div>
 
-            {diveCaptureMode === "camera" ? (
-              <div className="space-y-2">
-                <BiometricHud
-                  compact
-                  onSyncSomatic={applySomaticSync}
-                  onCaptured={({ blob, mediaType: mt, prosody: p }) => {
-                    setMediaBlob(blob);
-                    setMediaType(mt);
-                    setProsody(p);
-                    if (p && p.calmnessIndex !== undefined) {
-                      applySomaticSync({
-                        calmness: p.calmnessIndex,
-                        browTension: p.browTensionAvg ?? 0,
-                        jawBracing: p.jawBracingAvg ?? 0,
-                      });
-                    }
-                  }}
-                />
-                {quietSyncCaption && (
-                  <div className="text-[11px] font-mono text-zinc-500 text-right">
-                    {quietSyncCaption}
+                  <div className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] p-1 text-xs shrink-0 self-start sm:self-auto">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDiveCaptureMode("camera");
+                        sfx.tick(560);
+                      }}
+                      className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 transition cursor-pointer ${
+                        diveCaptureMode === "camera"
+                          ? "bg-white/12 text-zinc-100 font-medium"
+                          : "text-zinc-500 hover:text-zinc-200"
+                      }`}
+                    >
+                      <Camera className="h-3.5 w-3.5" /> Camera
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDiveCaptureMode("voice");
+                        sfx.tick(520);
+                      }}
+                      className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 transition cursor-pointer ${
+                        diveCaptureMode === "voice"
+                          ? "bg-white/12 text-zinc-100 font-medium"
+                          : "text-zinc-500 hover:text-zinc-200"
+                      }`}
+                    >
+                      <Mic className="h-3.5 w-3.5" /> Voice
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDiveCaptureMode("write");
+                        sfx.tick(490);
+                      }}
+                      className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 transition cursor-pointer ${
+                        diveCaptureMode === "write"
+                          ? "bg-white/12 text-zinc-100 font-medium"
+                          : "text-zinc-500 hover:text-zinc-200"
+                      }`}
+                    >
+                      <PenLine className="h-3.5 w-3.5" /> Write
+                    </button>
+                  </div>
+                </div>
+
+                {/* Gentle Reflection Prompt Card */}
+                <div className="mirror-card rounded-3xl p-5 sm:p-6 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {REFLECTION_MOODS.map((m) => {
+                        const active = promptMood === m.id;
+                        return (
+                          <button
+                            key={m.id}
+                            type="button"
+                            onClick={() => {
+                              setPromptMood(m.id);
+                              setPromptIdx(0);
+                              sfx.tick(520);
+                            }}
+                            className={`rounded-full px-3 py-1 text-xs transition cursor-pointer ${
+                              active
+                                ? "bg-amber-500/18 text-amber-200 border border-amber-400/40 font-medium"
+                                : "border border-transparent bg-white/[0.03] text-zinc-400 hover:text-zinc-200"
+                            }`}
+                          >
+                            {m.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div className="flex items-center gap-1.5">
+                      {!isWebMode() && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            audioSanctuary.speak(activePrompt, { force: true })
+                          }
+                          className="rounded-full p-1.5 text-zinc-500 hover:text-zinc-100 hover:bg-white/[0.06] transition cursor-pointer"
+                          title="Read prompt softly"
+                          aria-label="Read prompt aloud"
+                        >
+                          <Volume2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={shufflePrompt}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] hover:bg-white/[0.06] px-3 py-1 text-xs text-zinc-400 hover:text-zinc-100 transition cursor-pointer"
+                      >
+                        <Shuffle className="h-3 w-3" />
+                        Another prompt
+                      </button>
+                    </div>
+                  </div>
+
+                  <AnimatePresence mode="wait">
+                    <motion.p
+                      key={`${promptMood}-${promptIdx}`}
+                      initial={{ opacity: 0, y: 6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -6 }}
+                      transition={{ duration: 0.26, ease: STEP_EASE }}
+                      className="font-serif-soft text-lg sm:text-xl text-zinc-100 leading-snug"
+                    >
+                      &ldquo;{activePrompt}&rdquo;
+                    </motion.p>
+                  </AnimatePresence>
+                </div>
+
+                {isWebMode() && diveCaptureMode !== "write" && (
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-white/[0.02] px-4 py-3 text-xs">
+                    <span className="text-zinc-400">
+                      Gentle face &amp; voice cues run privately in your browser. Offline voice
+                      transcription &amp; local AI reflections unlock when you run LoveMyself on Mac.
+                    </span>
+                    <a
+                      href="https://github.com/tehjawn/lovemyself#run-fully-offline-on-apple-silicon-mac-full-local-ai-stack"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-emerald-400 hover:text-emerald-300 font-medium shrink-0 transition"
+                    >
+                      Run locally on GitHub <ArrowUpRight className="h-3.5 w-3.5" />
+                    </a>
                   </div>
                 )}
-              </div>
-            ) : (
-              <MediaRecorderPanel
-                onCaptured={({ blob, mediaType: mt, prosody: p }) => {
-                  setMediaBlob(blob);
-                  setMediaType(mt);
-                  setProsody(p);
-                }}
-              />
-            )}
 
-            {/* Activation Slider + Collapsible Somatic Body Map */}
-            <div className="space-y-4 border-t border-white/[0.06] pt-6">
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-zinc-300">Stress &amp; tension level</span>
-                <span className="font-mono text-zinc-100">{anxietyScore}/10</span>
-              </div>
-              <input
-                type="range"
-                min={1}
-                max={10}
-                value={anxietyScore}
-                onChange={(e) => {
-                  setAnxietyScore(Number(e.target.value));
-                  sfx.tick(340 + Number(e.target.value) * 30);
-                }}
-                className="mirror-slider w-full"
-              />
-
-              <button
-                type="button"
-                onClick={() => {
-                  setShowBodyMap((v) => !v);
-                  sfx.tick(480);
-                }}
-                className="inline-flex items-center gap-1.5 text-xs text-zinc-400 hover:text-zinc-200 cursor-pointer"
-              >
-                {showBodyMap ? (
-                  <ChevronUp className="h-3.5 w-3.5" />
-                ) : (
-                  <ChevronDown className="h-3.5 w-3.5" />
+                {diveCaptureMode === "camera" && (
+                  <div className="space-y-2">
+                    <BiometricHud
+                      compact
+                      onSyncSomatic={applySomaticSync}
+                      onCaptured={({ blob, mediaType: mt, prosody: p }) => {
+                        setMediaBlob(blob);
+                        setMediaType(mt);
+                        setProsody(p);
+                        if (p && p.calmnessIndex !== undefined) {
+                          applySomaticSync({
+                            calmness: p.calmnessIndex,
+                            browTension: p.browTensionAvg ?? 0,
+                            jawBracing: p.jawBracingAvg ?? 0,
+                          });
+                        }
+                      }}
+                    />
+                    {quietSyncCaption && (
+                      <div className="text-[11px] font-mono text-zinc-500 text-right">
+                        {quietSyncCaption}
+                      </div>
+                    )}
+                  </div>
                 )}
-                Body tension map
-                {tensionMap.length > 0 && (
-                  <span className="font-mono text-zinc-500">({tensionMap.length})</span>
+
+                {diveCaptureMode === "voice" && (
+                  <MediaRecorderPanel
+                    onCaptured={({ blob, mediaType: mt, prosody: p }) => {
+                      setMediaBlob(blob);
+                      setMediaType(mt);
+                      setProsody(p);
+                    }}
+                  />
                 )}
-              </button>
 
-              {showBodyMap && (
-                <BodyTensionMap value={tensionMap} onChange={setTensionMap} />
-              )}
-            </div>
+                {/* Written Reflection Space */}
+                <textarea
+                  rows={diveCaptureMode === "write" ? 6 : 4}
+                  value={journalText}
+                  onChange={(e) => setJournalText(e.target.value)}
+                  placeholder={
+                    diveCaptureMode === "write"
+                      ? "Write freely at your own pace—nothing needs to be polished..."
+                      : "Jot down whatever comes to mind—or simply speak above..."
+                  }
+                  className="w-full rounded-3xl border border-[var(--border-subtle)] bg-white/[0.02] p-5 text-sm leading-relaxed text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-[var(--border-strong)]"
+                />
 
-            {/* Optional Written Journal */}
-            <textarea
-              rows={4}
-              value={journalText}
-              onChange={(e) => setJournalText(e.target.value)}
-              placeholder="Optional written thoughts (or leave blank to analyze your recording alone)..."
-              className="w-full rounded-2xl border border-white/[0.07] bg-white/[0.02] p-4 text-sm leading-relaxed text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-white/20"
-            />
+                {/* Soft Heaviness Slider + Optional Body Tension Check */}
+                <div className="space-y-4 border-t border-[var(--border-subtle)] pt-6">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-zinc-300">How heavy does today feel?</span>
+                    <span className="text-zinc-200">
+                      {getHeavinessLabel(anxietyScore)}{" "}
+                      <span className="font-mono text-zinc-500 ml-1">
+                        ({anxietyScore}/10)
+                      </span>
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={1}
+                    max={10}
+                    value={anxietyScore}
+                    onChange={(e) => {
+                      setAnxietyScore(Number(e.target.value));
+                      sfx.tick(340 + Number(e.target.value) * 30);
+                    }}
+                    className="mirror-slider w-full"
+                  />
 
-            {error && <div className="text-xs text-rose-300">{error}</div>}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowBodyMap((v) => !v);
+                      sfx.tick(480);
+                    }}
+                    className="inline-flex items-center gap-1.5 text-xs text-zinc-400 hover:text-zinc-200 cursor-pointer"
+                  >
+                    {showBodyMap ? (
+                      <ChevronUp className="h-3.5 w-3.5" />
+                    ) : (
+                      <ChevronDown className="h-3.5 w-3.5" />
+                    )}
+                    Where are you holding tension? (optional)
+                    {tensionMap.length > 0 && (
+                      <span className="font-mono text-zinc-500">({tensionMap.length})</span>
+                    )}
+                  </button>
 
-            <div className="flex justify-end border-t border-white/[0.06] pt-5">
-              <button
-                type="button"
-                disabled={saving}
-                onClick={handleSaveDeepDive}
-                className="inline-flex items-center gap-2 rounded-full bg-zinc-100 text-zinc-950 px-6 py-2.5 text-xs font-medium hover:bg-white transition cursor-pointer disabled:opacity-60"
-              >
-                {saving ? (
-                  <>
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    Transcribing &amp; Analyzing...
-                  </>
-                ) : (
-                  <>
-                    <Sparkles className="h-3.5 w-3.5" />
-                    Analyze &amp; Save Deep Dive
-                  </>
-                )}
-              </button>
-            </div>
-          </motion.div>
+                  {showBodyMap && (
+                    <BodyTensionMap value={tensionMap} onChange={setTensionMap} />
+                  )}
+                </div>
+
+                {error && <div className="text-xs text-rose-300">{error}</div>}
+
+                <div className="flex justify-end border-t border-[var(--border-subtle)] pt-5">
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={handleSaveDeepDive}
+                    className="inline-flex items-center gap-2 rounded-full bg-zinc-100 text-zinc-950 px-7 py-2.5 text-sm font-medium hover:bg-white transition cursor-pointer disabled:opacity-60"
+                  >
+                    {saving ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        Saving &amp; reflecting...
+                      </>
+                    ) : (
+                      <>
+                        <Sparkles className="h-4 w-4" />
+                        Save Reflection
+                      </>
+                    )}
+                  </button>
+                </div>
+              </motion.div>
+            );
+          })()
         )}
       </AnimatePresence>
 
