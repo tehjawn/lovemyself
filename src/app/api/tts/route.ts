@@ -1,7 +1,13 @@
 import { NextResponse } from "next/server";
-import { synthesizeSpeechLocally } from "@/lib/tts/kokoro";
+import { synthesizeSpeechLocally, warmupKokoro } from "@/lib/tts/kokoro";
 
 export const dynamic = "force-dynamic";
+
+export async function GET() {
+  // Non-blocking warm-up so Kokoro-82M is ready in RAM before first speech request
+  warmupKokoro();
+  return NextResponse.json({ warming: true });
+}
 
 export async function POST(request: Request) {
   try {

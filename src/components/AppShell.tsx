@@ -118,6 +118,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const isDailyActive =
     pathname.startsWith("/check-in") || pathname.startsWith("/live");
 
+  const isTalkRoute = pathname.startsWith("/talk");
+
   return (
     <div className="relative min-h-screen bg-[var(--bg-obsidian)] text-[var(--text-primary)] overflow-x-clip transition-colors duration-200">
       {/* Subtle warm atmospheric wash */}
@@ -292,8 +294,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </aside>
 
         {/* Main Content Canvas */}
-        <main className="relative z-10 flex-1 min-w-0 pb-12 md:pb-16">
-          <header className="flex md:hidden items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-sidebar)]/95 backdrop-blur-xl px-4 py-3 sticky top-0 z-30">
+        <main
+          className={`relative z-10 flex-1 min-w-0 ${
+            isTalkRoute
+              ? "h-[100dvh] flex flex-col overflow-hidden"
+              : "pb-12 md:pb-16"
+          }`}
+        >
+          <header className="flex md:hidden shrink-0 items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-sidebar)]/95 backdrop-blur-xl px-4 py-3 sticky top-0 z-30">
             <div className="flex items-center gap-2.5">
               <button
                 type="button"
@@ -331,9 +339,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
           </header>
 
-          <div className="mx-auto max-w-6xl px-5 py-7 sm:px-6 sm:py-8 md:px-12 md:py-11">
-            {children}
-          </div>
+          {isTalkRoute ? (
+            <div className="flex-1 min-h-0 flex flex-col mx-auto w-full max-w-4xl px-4 sm:px-6 md:px-10">
+              {children}
+            </div>
+          ) : (
+            <div className="mx-auto max-w-6xl px-5 py-7 sm:px-6 sm:py-8 md:px-12 md:py-11">
+              {children}
+            </div>
+          )}
         </main>
       </div>
 

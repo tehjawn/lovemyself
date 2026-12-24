@@ -1,23 +1,29 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import {
+  ArrowDown,
   ArrowRight,
   ArrowUp,
   ArrowUpRight,
   Check,
+  Copy,
   Download,
   Feather,
   Flower2,
   History,
+  Loader2,
   MessageCircleHeart,
+  Mic,
   Plus,
   Sparkles,
+  Square,
   Trash2,
   Users,
   Volume2,
+  VolumeX,
   X,
 } from "lucide-react";
 import { audioSanctuary } from "@/lib/audioController";
@@ -44,20 +50,38 @@ interface TalkMessage {
   createdAt: string;
 }
 
+const TALK_TTS_KEY = "mirror_talk_tts_enabled_v1";
+const MIN_THINK_PAUSE_MS = 680;
+
+const REFLECT_THINK_PHRASES = [
+  "Taking that in...",
+  "Sitting with that for a moment...",
+  "Finding gentle words...",
+];
+
+const ROLEPLAY_THINK_PHRASES = [
+  "Stepping into the moment...",
+  "Thinking how they might respond...",
+  "Staying in the scene...",
+];
+
 const UNIVERSAL_STARTERS: { label: string; prompt: string; mode: TalkMode }[] = [
   {
     label: "Something from today is still sitting with me",
-    prompt: "Something happened today that's still sitting with me and I want to untangle it.",
+    prompt:
+      "Something happened today that's still sitting with me and I want to untangle it.",
     mode: "reflect",
   },
   {
     label: "Help me figure out what I actually want to say",
-    prompt: "I have something important to bring up with someone, and I want help finding calm, honest words.",
+    prompt:
+      "I have something important to bring up with someone, and I want help finding calm, honest words.",
     mode: "reflect",
   },
   {
     label: "Rehearse a tough conversation",
-    prompt: "I'd like to rehearse a tricky conversation before I have it. Can we role-play it together?",
+    prompt:
+      "I'd like to rehearse a tricky conversation before I have it. Can we role-play it together?",
     mode: "roleplay",
   },
 ];
@@ -73,6 +97,49 @@ function formatShortDate(iso: string): string {
   }
 }
 
+function formatMessageTime(iso: string): string {
+  try {
+    return new Date(iso).toLocaleTimeString(undefined, {
+      hour: "numeric",
+      minute: "2-digit",
+    });
+  } catch {
+    return "";
+  }
+}
+
+function formatSeconds(sec: number): string {
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return `${m}:${s < 10 ? "0" : ""}${s}`;
+}
+
+/**
+ * Extracts completed sentences from a growing text buffer for low-latency
+ * streaming TTS, leaving any incomplete trailing clause in `rest`.
+ */
+function popReadySentences(buffer: string): { sentences: string[]; rest: string } {
+  const sentences: string[] = [];
+  let remaining = buffer;
+
+  // Match sentence end punctuation followed by whitespace or newline
+  const sentenceRegex = /^([\s\S]*?[.!?](?:["')\]]+)?)(?:\s+|\n+)/;
+  while (true) {
+    const match = remaining.match(sentenceRegex);
+    if (!match) break;
+    const candidate = match[1].trim();
+    const after = remaining.slice(match[0].length);
+    // Avoid speaking tiny fragments like "1." or "Oh." alone unless buffer is getting long
+    if (candidate.length < 18 && after.length < 60) {
+      break;
+    }
+    if (candidate) sentences.push(candidate);
+    remaining = after;
+  }
+
+  return { sentences, rest: remaining };
+}
+
 export function TalkView() {
   const webMode = isWebMode();
 
@@ -82,24 +149,111 @@ export function TalkView() {
   const [softSpots, setSoftSpots] = useState<SoftSpotRecord[]>([]);
   const [ollamaReady, setOllamaReady] = useState<boolean | null>(null);
   const [ollamaModel, setOllamaModel] = useState<string>("qwen2.5:14b");
+  const [whisperReady, setWhisperReady] = useState<boolean>(true);
 
   const [mode, setMode] = useState<TalkMode>("reflect");
   const [includeContext, setIncludeContext] = useState(true);
+  const [ttsEnabled, setTtsEnabled] = useState(true);
+  const [speakingMessageId, setSpeakingMessageId] = useState<string | null>(null);
+  const [audioSpeaking, setAudioSpeaking] = useState(false);
+
   const [input, setInput] = useState("");
   const [thinking, setThinking] = useState(false);
+  const [thinkPhraseIdx, setThinkPhraseIdx] = useState(0);
   const [streaming, setStreaming] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showHistory, setShowHistory] = useState(false);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  // Scroll state (Gemini/Claude-style smart autoscroll + Jump to latest)
+  const [showJumpButton, setShowJumpButton] = useState(false);
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+  const isNearBottomRef = useRef(true);
+
+  // Voice input (STT via local whisper.cpp)
+  const [isRecording, setIsRecording] = useState(false);
+  const [recordingSeconds, setRecordingSeconds] = useState(0);
+  const [transcribing, setTranscribing] = useState(false);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const mediaStreamRef = useRef<MediaStream | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
+  const recordingTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const recordingCancelledRef = useRef(false);
 
   // Quick inline save to Small Wins or Soft Spots
   const [quickSaveType, setQuickSaveType] = useState<"win" | "softspot" | null>(null);
   const [quickSaveText, setQuickSaveText] = useState("");
   const [quickSaveDone, setQuickSaveDone] = useState<string | null>(null);
 
-  const scrollEndRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const streamAbortRef = useRef<AbortController | null>(null);
+  const ttsEnabledRef = useRef(true);
 
-  const loadTalkState = async (sessionId?: string | null) => {
+  // Keep TTS ref synced & hydrate preference from localStorage
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      const saved = window.localStorage.getItem(TALK_TTS_KEY);
+      if (saved === "false") {
+        setTtsEnabled(false);
+        ttsEnabledRef.current = false;
+      } else if (saved === "true") {
+        setTtsEnabled(true);
+        ttsEnabledRef.current = true;
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  useEffect(() => {
+    ttsEnabledRef.current = ttsEnabled;
+  }, [ttsEnabled]);
+
+  // Track global audioSanctuary speaking state so Listen/Stop buttons stay accurate
+  useEffect(() => {
+    return audioSanctuary.subscribe((_prefs, isSpeakingNow) => {
+      setAudioSpeaking(isSpeakingNow);
+      if (!isSpeakingNow) {
+        setSpeakingMessageId(null);
+      }
+    });
+  }, []);
+
+  // Rotate gentle thinking phrases while waiting for first token
+  useEffect(() => {
+    if (!thinking) {
+      setThinkPhraseIdx(0);
+      return;
+    }
+    const interval = setInterval(() => {
+      setThinkPhraseIdx((i) => i + 1);
+    }, 2200);
+    return () => clearInterval(interval);
+  }, [thinking]);
+
+  // Auto-resize composer textarea cleanly
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 168)}px`;
+  }, [input]);
+
+  // Cleanup active streams / microphone on unmount
+  useEffect(() => {
+    return () => {
+      streamAbortRef.current?.abort();
+      if (recordingTimerRef.current) clearInterval(recordingTimerRef.current);
+      if (mediaStreamRef.current) {
+        mediaStreamRef.current.getTracks().forEach((t) => t.stop());
+      }
+      audioSanctuary.setRecordingActive(false);
+      audioSanctuary.stopSpeaking();
+    };
+  }, []);
+
+  const loadTalkState = useCallback(async (sessionId?: string | null) => {
     try {
       const qs = sessionId ? `?sessionId=${encodeURIComponent(sessionId)}` : "";
       const res = await fetch(`/api/talk${qs}`, { cache: "no-store" });
@@ -124,116 +278,303 @@ export function TalkView() {
     } catch {
       // ignore
     }
-  };
+  }, []);
 
   useEffect(() => {
     if (webMode) return;
-    loadTalkState();
+    void loadTalkState();
+    audioSanctuary.warmup();
     fetch("/api/soft-spots", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         if (d?.softSpots) setSoftSpots(d.softSpots);
       })
       .catch(() => {});
-  }, [webMode]);
+    fetch("/api/stt", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d && typeof d.ready === "boolean") setWhisperReady(d.ready);
+      })
+      .catch(() => {});
+  }, [webMode, loadTalkState]);
+
+  const scrollToBottom = useCallback((behavior: ScrollBehavior = "smooth") => {
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    el.scrollTo({ top: el.scrollHeight, behavior });
+    isNearBottomRef.current = true;
+    setShowJumpButton(false);
+  }, []);
+
+  const handleScroll = useCallback(() => {
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+    const nearBottom = distanceFromBottom < 96;
+    isNearBottomRef.current = nearBottom;
+    setShowJumpButton(!nearBottom && messages.length > 0);
+  }, [messages.length]);
 
   useEffect(() => {
-    scrollEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [messages, thinking]);
+    if (isNearBottomRef.current) {
+      scrollToBottom(streaming ? "auto" : "smooth");
+    }
+  }, [messages, thinking, streaming, scrollToBottom]);
+
+  const toggleTts = () => {
+    const next = !ttsEnabled;
+    setTtsEnabled(next);
+    ttsEnabledRef.current = next;
+    try {
+      window.localStorage.setItem(TALK_TTS_KEY, String(next));
+    } catch {
+      // ignore
+    }
+    if (!next) {
+      audioSanctuary.stopSpeaking();
+      setSpeakingMessageId(null);
+    } else {
+      audioSanctuary.warmup();
+    }
+    sfx.tick(next ? 600 : 420);
+  };
+
+  // ==================== VOICE RECORDING (LOCAL WHISPER STT) ====================
+  const cleanupMicStream = () => {
+    if (recordingTimerRef.current) {
+      clearInterval(recordingTimerRef.current);
+      recordingTimerRef.current = null;
+    }
+    if (mediaStreamRef.current) {
+      mediaStreamRef.current.getTracks().forEach((t) => t.stop());
+      mediaStreamRef.current = null;
+    }
+    mediaRecorderRef.current = null;
+    audioSanctuary.setRecordingActive(false);
+  };
+
+  const startVoiceRecording = async () => {
+    if (isRecording || transcribing || thinking || streaming) return;
+    setError(null);
+
+    if (
+      typeof navigator === "undefined" ||
+      !navigator.mediaDevices ||
+      !navigator.mediaDevices.getUserMedia
+    ) {
+      setError("Microphone access isn't available in this browser.");
+      return;
+    }
+
+    try {
+      // Pause ambient music & voice output so nothing bleeds into whisper.cpp
+      audioSanctuary.setRecordingActive(true);
+      sfx.tick(560);
+
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      mediaStreamRef.current = stream;
+
+      const mimeType = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
+        ? "audio/webm;codecs=opus"
+        : MediaRecorder.isTypeSupported("audio/webm")
+          ? "audio/webm"
+          : MediaRecorder.isTypeSupported("audio/mp4")
+            ? "audio/mp4"
+            : "";
+
+      const recorder = mimeType
+        ? new MediaRecorder(stream, { mimeType })
+        : new MediaRecorder(stream);
+
+      audioChunksRef.current = [];
+      recordingCancelledRef.current = false;
+
+      recorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) {
+          audioChunksRef.current.push(ev.data);
+        }
+      };
+
+      recorder.onstop = async () => {
+        const wasCancelled = recordingCancelledRef.current;
+        const blobType = recorder.mimeType || "audio/webm";
+        const chunks = [...audioChunksRef.current];
+        audioChunksRef.current = [];
+        cleanupMicStream();
+        setIsRecording(false);
+        setRecordingSeconds(0);
+
+        if (wasCancelled || chunks.length === 0) return;
+
+        const audioBlob = new Blob(chunks, { type: blobType });
+        setTranscribing(true);
+        try {
+          const ext = blobType.includes("mp4") ? "m4a" : "webm";
+          const form = new FormData();
+          form.append("audio", audioBlob, `voice-note.${ext}`);
+
+          const res = await fetch("/api/stt", {
+            method: "POST",
+            body: form,
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            throw new Error(data.error || "Could not transcribe voice note.");
+          }
+          const transcript = (data.transcript || "").trim();
+          if (transcript) {
+            setInput((prev) => (prev.trim() ? `${prev.trim()} ${transcript}` : transcript));
+            sfx.chime();
+            setTimeout(() => textareaRef.current?.focus(), 40);
+          } else {
+            setError("Didn't catch any words - feel free to try again.");
+          }
+        } catch (err) {
+          setError(
+            err instanceof Error ? err.message : "Could not transcribe voice note."
+          );
+        } finally {
+          setTranscribing(false);
+        }
+      };
+
+      mediaRecorderRef.current = recorder;
+      recorder.start(250);
+      setIsRecording(true);
+      setRecordingSeconds(0);
+
+      recordingTimerRef.current = setInterval(() => {
+        setRecordingSeconds((s) => s + 1);
+      }, 1000);
+    } catch {
+      cleanupMicStream();
+      setIsRecording(false);
+      setError("Could not access microphone. Check macOS Microphone permissions.");
+    }
+  };
+
+  const stopVoiceRecording = (cancel = false) => {
+    recordingCancelledRef.current = cancel;
+    sfx.tick(cancel ? 380 : 520);
+    const recorder = mediaRecorderRef.current;
+    if (recorder && recorder.state !== "inactive") {
+      recorder.stop();
+    } else {
+      cleanupMicStream();
+      setIsRecording(false);
+      setRecordingSeconds(0);
+    }
+  };
 
   // ==================== HOSTED WEB MODE PREVIEW ====================
   if (webMode) {
     return (
-      <motion.div
-        initial={{ opacity: 0, y: 6 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="max-w-3xl mx-auto space-y-8 py-4"
-      >
-        <div className="text-center space-y-4">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-emerald-400/30 bg-emerald-500/10 text-emerald-300">
-            <MessageCircleHeart className="h-6 w-6" />
-          </div>
-          <div className="space-y-2">
-            <h1 className="text-3xl text-zinc-50">Talk</h1>
-            <p className="text-sm text-zinc-400 max-w-lg mx-auto leading-relaxed">
-              A quiet, private conversation space powered 100% locally on your Mac via Ollama.
-              Nothing you share ever leaves your device or touches a cloud server.
-            </p>
+      <div className="flex-1 min-h-0 overflow-y-auto py-6">
+        <motion.div
+          initial={{ opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="max-w-3xl mx-auto space-y-8"
+        >
+          <div className="text-center space-y-4">
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-emerald-400/30 bg-emerald-500/10 text-emerald-300">
+              <MessageCircleHeart className="h-6 w-6" />
+            </div>
+            <div className="space-y-2">
+              <h1 className="text-3xl text-zinc-50">Talk</h1>
+              <p className="text-sm text-zinc-400 max-w-lg mx-auto leading-relaxed">
+                A quiet, private conversation space powered 100% locally on your Mac via Ollama,
+                with offline voice input (whisper.cpp) and warm voice replies (Kokoro-82M).
+                Nothing you share ever leaves your device.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+              <a
+                href="https://github.com/tehjawn/lovemyself/releases/latest/download/LoveMyself-macOS.dmg"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-5 py-2.5 text-xs font-medium transition"
+              >
+                <Download className="h-3.5 w-3.5" /> Download Mac App (.dmg)
+              </a>
+              <a
+                href="https://github.com/tehjawn/lovemyself#run-fully-offline-on-apple-silicon-mac-full-local-ai-stack"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] px-5 py-2.5 text-xs text-zinc-200 hover:bg-white/[0.05] transition"
+              >
+                Run locally on GitHub <ArrowUpRight className="h-3.5 w-3.5" />
+              </a>
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
-            <a
-              href="https://github.com/tehjawn/lovemyself/releases/latest/download/LoveMyself-macOS.dmg"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-5 py-2.5 text-xs font-medium transition"
-            >
-              <Download className="h-3.5 w-3.5" /> Download Mac App (.dmg)
-            </a>
-            <a
-              href="https://github.com/tehjawn/lovemyself#run-fully-offline-on-apple-silicon-mac-full-local-ai-stack"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] px-5 py-2.5 text-xs text-zinc-200 hover:bg-white/[0.05] transition"
-            >
-              Run locally on GitHub <ArrowUpRight className="h-3.5 w-3.5" />
-            </a>
-          </div>
-        </div>
+          {/* Calm Preview Card */}
+          <div className="mirror-card rounded-3xl p-6 space-y-5 opacity-90">
+            <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-3 text-xs text-zinc-500">
+              <span className="inline-flex items-center gap-2 text-zinc-300 font-medium">
+                <Sparkles className="h-3.5 w-3.5 text-emerald-400" />
+                Reflect &amp; Role-play modes
+              </span>
+              <span>100% offline · Ollama · Voice</span>
+            </div>
 
-        {/* Calm Preview Card */}
-        <div className="mirror-card rounded-3xl p-6 space-y-5 opacity-90">
-          <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-3 text-xs text-zinc-500">
-            <span className="inline-flex items-center gap-2 text-zinc-300 font-medium">
-              <Sparkles className="h-3.5 w-3.5 text-emerald-400" />
-              Reflect &amp; Role-play modes
-            </span>
-            <span>100% offline · Ollama</span>
-          </div>
-
-          <div className="space-y-4 text-sm">
-            <div className="flex justify-end">
-              <div className="max-w-md rounded-2xl rounded-br-sm bg-white/[0.07] px-4 py-3 text-zinc-100">
-                My friend cancelled dinner last minute and I felt way more stung than I expected.
+            <div className="space-y-4 text-sm">
+              <div className="flex justify-end">
+                <div className="max-w-md rounded-2xl rounded-br-sm bg-white/[0.07] px-4 py-3 text-zinc-100">
+                  My friend cancelled dinner last minute and I felt way more stung than I expected.
+                </div>
+              </div>
+              <div className="max-w-lg space-y-1 text-zinc-300 leading-relaxed font-serif-soft text-base">
+                <p>
+                  That sting makes total sense when you were looking forward to feeling close.
+                  Sometimes a last-minute change taps an older tender spot faster than logic can catch up.
+                </p>
+                <p className="text-zinc-200">
+                  What story went through your head in the first ten seconds after you saw their text?
+                </p>
               </div>
             </div>
-            <div className="max-w-lg space-y-1 text-zinc-300 leading-relaxed">
-              <p>
-                That sting makes total sense when you were looking forward to feeling close.
-                Sometimes a last-minute change taps an older tender spot faster than logic can catch up.
-              </p>
-              <p className="text-zinc-200">
-                What story went through your head in the first ten seconds after you saw their text?
-              </p>
+
+            <div className="flex flex-wrap gap-2 border-t border-[var(--border-subtle)] pt-4 text-xs text-zinc-500">
+              <span className="rounded-full bg-white/[0.03] px-3 py-1">
+                Speak with local whisper.cpp
+              </span>
+              <span className="rounded-full bg-white/[0.03] px-3 py-1">
+                Optional warm voice replies
+              </span>
+              <span className="rounded-full bg-white/[0.03] px-3 py-1">
+                Knows your Soft Spots privately
+              </span>
             </div>
           </div>
-
-          <div className="flex flex-wrap gap-2 border-t border-[var(--border-subtle)] pt-4 text-xs text-zinc-500">
-            <span className="rounded-full bg-white/[0.03] px-3 py-1">
-              Knows your Soft Spots privately
-            </span>
-            <span className="rounded-full bg-white/[0.03] px-3 py-1">
-              Rehearse real conversations
-            </span>
-            <span className="rounded-full bg-white/[0.03] px-3 py-1">
-              Save Small Wins inline
-            </span>
-          </div>
-        </div>
-      </motion.div>
+        </motion.div>
+      </div>
     );
   }
+
+  // ==================== STOP GENERATING ====================
+  const stopGenerating = () => {
+    streamAbortRef.current?.abort();
+    streamAbortRef.current = null;
+    audioSanctuary.stopSpeaking();
+    setSpeakingMessageId(null);
+    setThinking(false);
+    setStreaming(false);
+    sfx.tick(420);
+  };
 
   // ==================== LOCAL STREAMING SEND ====================
   const sendMessage = async (textOverride?: string, modeOverride?: TalkMode) => {
     const text = (textOverride ?? input).trim();
-    if (!text || thinking || streaming) return;
+    if (!text || thinking || streaming || isRecording || transcribing) return;
 
     const activeMode = modeOverride ?? mode;
     if (modeOverride && modeOverride !== mode) {
       setMode(modeOverride);
     }
 
+    audioSanctuary.stopSpeaking();
+    setSpeakingMessageId(null);
     setError(null);
     setInput("");
     setQuickSaveType(null);
@@ -243,7 +584,9 @@ export function TalkView() {
     const tempUserId = `tmp-u-${Date.now()}`;
     const tempAssistantId = `tmp-a-${Date.now()}`;
     const nowIso = new Date().toISOString();
+    const sentAtMs = Date.now();
 
+    isNearBottomRef.current = true;
     setMessages((prev) => [
       ...prev,
       {
@@ -256,10 +599,43 @@ export function TalkView() {
     ]);
     setThinking(true);
 
+    const controller = new AbortController();
+    streamAbortRef.current = controller;
+
+    // Prepare sentence-level streaming TTS if voice reply is ON
+    const speechRunId = ttsEnabledRef.current
+      ? audioSanctuary.beginStreamSpeech()
+      : null;
+    let speechBuffer = "";
+
+    let startedAssistant = false;
+    let pendingPreRevealText = "";
+    let resolvedSessionId = activeSessionId;
+
+    const revealAssistantWithText = (initialText: string) => {
+      startedAssistant = true;
+      setThinking(false);
+      setStreaming(true);
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: tempAssistantId,
+          sessionId: resolvedSessionId || "pending",
+          role: "assistant",
+          content: initialText,
+          createdAt: new Date().toISOString(),
+        },
+      ]);
+      if (speechRunId !== null && ttsEnabledRef.current) {
+        setSpeakingMessageId(tempAssistantId);
+      }
+    };
+
     try {
       const res = await fetch("/api/talk", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
         body: JSON.stringify({
           sessionId: activeSessionId,
           message: text,
@@ -276,8 +652,6 @@ export function TalkView() {
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
       let buffer = "";
-      let startedAssistant = false;
-      let resolvedSessionId = activeSessionId;
 
       while (true) {
         const { value, done } = await reader.read();
@@ -307,38 +681,53 @@ export function TalkView() {
             resolvedSessionId = ev.sessionId;
             setActiveSessionId(ev.sessionId);
           } else if (ev.type === "delta" && ev.text) {
+            // Queue complete sentences for live TTS immediately (even during gentle pause)
+            if (speechRunId !== null && ttsEnabledRef.current) {
+              speechBuffer += ev.text;
+              const { sentences, rest } = popReadySentences(speechBuffer);
+              speechBuffer = rest;
+              for (const s of sentences) {
+                audioSanctuary.enqueueSentence(s, speechRunId, { force: true });
+              }
+            }
+
             if (!startedAssistant) {
-              startedAssistant = true;
-              setThinking(false);
-              setStreaming(true);
-              setMessages((prev) => [
-                ...prev,
-                {
-                  id: tempAssistantId,
-                  sessionId: resolvedSessionId || "pending",
-                  role: "assistant",
-                  content: ev.text || "",
-                  createdAt: new Date().toISOString(),
-                },
-              ]);
+              pendingPreRevealText += ev.text;
+              const elapsed = Date.now() - sentAtMs;
+              if (elapsed < MIN_THINK_PAUSE_MS) {
+                // Keep showing the calm thinking cue briefly so replies feel thoughtful
+                await new Promise((r) =>
+                  setTimeout(r, Math.max(0, MIN_THINK_PAUSE_MS - elapsed))
+                );
+                if (controller.signal.aborted) break;
+              }
+              revealAssistantWithText(pendingPreRevealText);
+              pendingPreRevealText = "";
             } else {
+              const chunk = ev.text;
               setMessages((prev) =>
                 prev.map((m) =>
                   m.id === tempAssistantId
-                    ? { ...m, content: m.content + (ev.text || "") }
+                    ? { ...m, content: m.content + chunk }
                     : m
                 )
               );
             }
           } else if (ev.type === "done") {
+            if (!startedAssistant && pendingPreRevealText) {
+              revealAssistantWithText(pendingPreRevealText);
+              pendingPreRevealText = "";
+            }
             if (ev.sessions) setSessions(ev.sessions);
             if (ev.assistantMessageId) {
+              const finalId = ev.assistantMessageId;
               setMessages((prev) =>
                 prev.map((m) =>
-                  m.id === tempAssistantId
-                    ? { ...m, id: ev.assistantMessageId! }
-                    : m
+                  m.id === tempAssistantId ? { ...m, id: finalId } : m
                 )
+              );
+              setSpeakingMessageId((curr) =>
+                curr === tempAssistantId ? finalId : curr
               );
             }
           } else if (ev.type === "error") {
@@ -346,33 +735,62 @@ export function TalkView() {
           }
         }
       }
+
+      // Flush any trailing text if stream closed before minimum pause elapsed
+      if (!startedAssistant && pendingPreRevealText && !controller.signal.aborted) {
+        revealAssistantWithText(pendingPreRevealText);
+      }
+
+      // Flush final sentence to Kokoro TTS
+      if (
+        speechRunId !== null &&
+        ttsEnabledRef.current &&
+        !controller.signal.aborted &&
+        speechBuffer.trim()
+      ) {
+        audioSanctuary.enqueueSentence(speechBuffer.trim(), speechRunId, {
+          force: true,
+        });
+      }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not send message");
+      if (err instanceof DOMException && err.name === "AbortError") {
+        // User intentionally pressed Stop
+      } else {
+        setError(err instanceof Error ? err.message : "Could not send message");
+      }
     } finally {
+      streamAbortRef.current = null;
       setThinking(false);
       setStreaming(false);
     }
   };
 
   const startNewTalk = () => {
+    streamAbortRef.current?.abort();
     setActiveSessionId(null);
     setMessages([]);
     setError(null);
     setQuickSaveType(null);
     setQuickSaveDone(null);
     setShowHistory(false);
+    setShowJumpButton(false);
     audioSanctuary.stopSpeaking();
+    setSpeakingMessageId(null);
     sfx.tick(500);
-    textareaRef.current?.focus();
+    setTimeout(() => textareaRef.current?.focus(), 40);
   };
 
   const openSession = async (session: TalkSession) => {
+    streamAbortRef.current?.abort();
+    audioSanctuary.stopSpeaking();
+    setSpeakingMessageId(null);
     setShowHistory(false);
     setError(null);
     setQuickSaveType(null);
     setQuickSaveDone(null);
     sfx.tick(520);
     await loadTalkState(session.id);
+    setTimeout(() => scrollToBottom("auto"), 40);
   };
 
   const deleteSession = async (id: string, e: React.MouseEvent) => {
@@ -389,6 +807,31 @@ export function TalkView() {
         setMessages([]);
       }
     }
+  };
+
+  const handleCopyMessage = async (msg: TalkMessage) => {
+    try {
+      await navigator.clipboard.writeText(msg.content);
+      setCopiedId(msg.id);
+      sfx.tick(600);
+      setTimeout(() => {
+        setCopiedId((curr) => (curr === msg.id ? null : curr));
+      }, 1800);
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleSpeakToggleMessage = (msg: TalkMessage) => {
+    if (speakingMessageId === msg.id && audioSpeaking) {
+      audioSanctuary.stopSpeaking();
+      setSpeakingMessageId(null);
+      sfx.tick(420);
+      return;
+    }
+    setSpeakingMessageId(msg.id);
+    sfx.tick(560);
+    void audioSanctuary.speak(msg.content, { force: true });
   };
 
   const handleQuickSave = async (e: React.FormEvent) => {
@@ -423,13 +866,17 @@ export function TalkView() {
     }
   };
 
+  const activePhrases =
+    mode === "roleplay" ? ROLEPLAY_THINK_PHRASES : REFLECT_THINK_PHRASES;
+  const activeThinkPhrase = activePhrases[thinkPhraseIdx % activePhrases.length];
+
   return (
-    <div className="max-w-3xl mx-auto flex flex-col min-h-[calc(100vh-8.5rem)] justify-between gap-6">
-      {/* 1. Calm Top Bar: Mode Switcher + Context Toggle + History */}
-      <div className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="flex flex-1 min-h-0 flex-col w-full max-w-3xl mx-auto">
+      {/* ==================== 1. ANCHORED TOP HEADER ==================== */}
+      <div className="shrink-0 pt-3 sm:pt-5 pb-3 border-b border-[var(--border-subtle)] space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
           {/* Reflect | Role-play Mode Switch */}
-          <div className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] p-1 text-xs">
+          <div className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-white/[0.025] p-1 text-xs">
             <button
               type="button"
               onClick={() => {
@@ -462,7 +909,30 @@ export function TalkView() {
             </button>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+            {/* Voice Reply (TTS) On/Off Toggle */}
+            <button
+              type="button"
+              onClick={toggleTts}
+              title={
+                ttsEnabled
+                  ? "Replies will be read aloud softly as they arrive (click to mute)"
+                  : "Voice replies are muted (click to speak replies aloud)"
+              }
+              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs transition cursor-pointer border ${
+                ttsEnabled
+                  ? "border-emerald-400/35 bg-emerald-500/12 text-emerald-200"
+                  : "border-[var(--border-subtle)] bg-white/[0.02] text-zinc-400 hover:text-zinc-200"
+              }`}
+            >
+              {ttsEnabled ? (
+                <Volume2 className="h-3.5 w-3.5" />
+              ) : (
+                <VolumeX className="h-3.5 w-3.5" />
+              )}
+              <span>Voice {ttsEnabled ? "on" : "off"}</span>
+            </button>
+
             {/* Personal Context Toggle */}
             <button
               type="button"
@@ -473,12 +943,13 @@ export function TalkView() {
               title="Privately include your Soft Spots & Weekly Check-in focus so replies feel tailored to you"
               className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs transition cursor-pointer border ${
                 includeContext
-                  ? "border-emerald-400/35 bg-emerald-500/12 text-emerald-200"
+                  ? "border-amber-400/30 bg-amber-500/10 text-amber-200"
                   : "border-[var(--border-subtle)] bg-white/[0.02] text-zinc-400 hover:text-zinc-200"
               }`}
             >
               <Sparkles className="h-3 w-3" />
-              My context {includeContext ? "on" : "off"}
+              <span className="hidden sm:inline">My context</span>
+              <span>{includeContext ? "on" : "off"}</span>
             </button>
 
             {sessions.length > 0 && (
@@ -490,12 +961,12 @@ export function TalkView() {
                 }}
                 className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs transition cursor-pointer ${
                   showHistory
-                    ? "border-[var(--border-strong)] bg-white/[0.07] text-zinc-100"
+                    ? "border-[var(--border-strong)] bg-white/[0.08] text-zinc-100"
                     : "border-[var(--border-subtle)] bg-white/[0.02] text-zinc-400 hover:text-zinc-100"
                 }`}
               >
                 <History className="h-3.5 w-3.5" />
-                Past ({sessions.length})
+                <span>Past ({sessions.length})</span>
               </button>
             )}
 
@@ -520,7 +991,7 @@ export function TalkView() {
               exit={{ opacity: 0, height: 0 }}
               className="overflow-hidden"
             >
-              <div className="mirror-card rounded-2xl p-3 space-y-1 max-h-60 overflow-y-auto">
+              <div className="mirror-card rounded-2xl p-3 space-y-1 max-h-56 overflow-y-auto">
                 <div className="flex items-center justify-between px-2 py-1 text-xs text-zinc-500">
                   <span>Past private talks</span>
                   <button
@@ -540,7 +1011,7 @@ export function TalkView() {
                       role="button"
                       tabIndex={0}
                       onKeyDown={(e) => {
-                        if (e.key === "Enter" || e.key === " ") openSession(s);
+                        if (e.key === "Enter" || e.key === " ") void openSession(s);
                       }}
                       className={`group flex items-center justify-between gap-3 rounded-xl px-3 py-2 text-xs transition cursor-pointer ${
                         active
@@ -550,14 +1021,14 @@ export function TalkView() {
                     >
                       <div className="min-w-0 flex items-center gap-2">
                         <span className="truncate">{s.title}</span>
-                        <span className="text-[10px] text-zinc-500 shrink-0">
+                        <span className="text-[11px] text-zinc-500 shrink-0">
                           · {s.mode === "roleplay" ? "Role-play" : "Reflect"} ·{" "}
                           {formatShortDate(s.updatedAt)}
                         </span>
                       </div>
                       <button
                         type="button"
-                        onClick={(e) => deleteSession(s.id, e)}
+                        onClick={(e) => void deleteSession(s.id, e)}
                         className="opacity-0 group-hover:opacity-100 rounded-md p-1 text-zinc-500 hover:text-rose-300 transition cursor-pointer shrink-0"
                         title="Delete talk"
                         aria-label="Delete talk"
@@ -573,7 +1044,7 @@ export function TalkView() {
         </AnimatePresence>
 
         {ollamaReady === false && (
-          <div className="rounded-2xl border border-amber-400/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-200 flex flex-wrap items-center justify-between gap-2">
+          <div className="rounded-2xl border border-amber-400/30 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-200 flex flex-wrap items-center justify-between gap-2">
             <span>
               Local Ollama ({ollamaModel}) is currently paused or offline. Start Ollama to chat privately.
             </span>
@@ -584,168 +1055,289 @@ export function TalkView() {
         )}
       </div>
 
-      {/* 2. Conversation Thread OR Calm Breathing Arrival */}
-      <div className="flex-1 flex flex-col justify-center">
-        {messages.length === 0 && !thinking ? (
-          <motion.div
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="text-center space-y-8 py-6"
-          >
-            {/* Breathing Presence Orb */}
-            <div className="relative mx-auto flex h-20 w-20 items-center justify-center">
-              <motion.div
-                aria-hidden
-                animate={{
-                  scale: [1, 1.18, 1],
-                  opacity: [0.3, 0.6, 0.3],
-                }}
-                transition={{ duration: 4.8, repeat: Infinity, ease: "easeInOut" }}
-                className="absolute inset-0 rounded-full bg-emerald-400/20 blur-xl"
-              />
-              <motion.div
-                aria-hidden
-                animate={{ scale: [1, 1.06, 1] }}
-                transition={{ duration: 4.8, repeat: Infinity, ease: "easeInOut" }}
-                className="h-12 w-12 rounded-full border border-emerald-400/35 bg-emerald-400/12 flex items-center justify-center"
-              >
-                <div className="h-3 w-3 rounded-full bg-emerald-300/85" />
-              </motion.div>
-            </div>
-
-            <div className="space-y-2 max-w-md mx-auto">
-              <h1 className="text-3xl text-zinc-50 leading-tight">
-                {mode === "roleplay"
-                  ? "Who do you want to practice with?"
-                  : "What's on your mind?"}
-              </h1>
-              <p className="text-sm text-zinc-400 leading-relaxed">
-                {mode === "roleplay"
-                  ? "Describe the person and moment, and we'll walk through it together at your pace."
-                  : "No rush and no judgment - just a quiet space to untangle what you're feeling."}
-              </p>
-            </div>
-
-            {/* Soft Spot Quick Starters */}
-            {softSpots.length > 0 && (
-              <div className="space-y-2.5 max-w-xl mx-auto">
-                <div className="text-xs text-zinc-500">From your Soft Spots</div>
-                <div className="flex flex-wrap justify-center gap-2">
-                  {softSpots.slice(0, 4).map((spot) => (
-                    <button
-                      key={spot.id}
-                      type="button"
-                      onClick={() =>
-                        sendMessage(
-                          mode === "roleplay"
-                            ? `I want to role-play a moment involving my soft spot: "${spot.title}". Can you help set up a realistic scene?`
-                            : `My soft spot "${spot.title}" has been coming up lately. Can we talk through it gently?`
-                        )
-                      }
-                      className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/25 bg-amber-500/[0.08] hover:bg-amber-500/[0.15] px-3.5 py-1.5 text-xs text-amber-200 transition cursor-pointer"
-                    >
-                      <Feather className="h-3 w-3 shrink-0" />
-                      <span className="truncate max-w-[260px]">{spot.title}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* Universal Gentle Starters */}
-            <div className="flex flex-wrap justify-center gap-2 max-w-xl mx-auto">
-              {UNIVERSAL_STARTERS.map((st) => (
-                <button
-                  key={st.label}
-                  type="button"
-                  onClick={() => sendMessage(st.prompt, st.mode)}
-                  className="rounded-full border border-[var(--border-subtle)] bg-white/[0.025] hover:bg-white/[0.06] hover:border-[var(--border-strong)] px-4 py-2 text-xs text-zinc-300 hover:text-zinc-50 transition cursor-pointer"
-                >
-                  {st.label}
-                </button>
-              ))}
-            </div>
-          </motion.div>
-        ) : (
-          <div className="flex-1 space-y-6 py-4 overflow-y-auto">
-            {messages.map((msg) => {
-              const isUser = msg.role === "user";
-              return (
+      {/* ==================== 2. INTERNAL SCROLLING CHAT WINDOW ==================== */}
+      <div className="relative flex-1 min-h-0 flex flex-col">
+        <div
+          ref={scrollContainerRef}
+          onScroll={handleScroll}
+          className="flex-1 min-h-0 overflow-y-auto px-1 sm:px-2 py-6"
+        >
+          {messages.length === 0 && !thinking ? (
+            <motion.div
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="min-h-full flex flex-col items-center justify-center text-center space-y-7 py-4"
+            >
+              {/* Breathing Presence Orb */}
+              <div className="relative flex h-20 w-20 items-center justify-center">
                 <motion.div
-                  key={msg.id}
-                  initial={{ opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.2 }}
-                  className={`flex ${isUser ? "justify-end" : "justify-start"}`}
+                  aria-hidden
+                  animate={{
+                    scale: [1, 1.18, 1],
+                    opacity: [0.3, 0.6, 0.3],
+                  }}
+                  transition={{ duration: 4.8, repeat: Infinity, ease: "easeInOut" }}
+                  className="absolute inset-0 rounded-full bg-emerald-400/20 blur-xl"
+                />
+                <motion.div
+                  aria-hidden
+                  animate={{ scale: [1, 1.06, 1] }}
+                  transition={{ duration: 4.8, repeat: Infinity, ease: "easeInOut" }}
+                  className="h-12 w-12 rounded-full border border-emerald-400/35 bg-emerald-400/12 flex items-center justify-center"
                 >
-                  {isUser ? (
-                    <div className="max-w-[85%] sm:max-w-[78%] rounded-3xl rounded-br-md border border-[var(--border-subtle)] bg-white/[0.06] px-5 py-3.5 text-sm text-zinc-100 leading-relaxed whitespace-pre-wrap">
-                      {msg.content}
-                    </div>
-                  ) : (
-                    <div className="group max-w-[92%] sm:max-w-[85%] space-y-2">
-                      <div className="text-base text-zinc-100 leading-relaxed whitespace-pre-wrap font-serif-soft">
-                        {msg.content}
-                      </div>
-                      {!streaming && msg.content && (
-                        <div className="flex items-center gap-2 opacity-60 group-hover:opacity-100 transition">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              audioSanctuary.speak(msg.content, { force: true })
-                            }
-                            className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.05] transition cursor-pointer"
-                            title="Listen softly"
-                          >
-                            <Volume2 className="h-3 w-3" /> Listen
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  )}
+                  <div className="h-3 w-3 rounded-full bg-emerald-300/85" />
                 </motion.div>
-              );
-            })}
+              </div>
 
-            {/* Soft Breathing Thinking Indicator */}
-            {thinking && (
-              <motion.div
-                initial={{ opacity: 0, y: 4 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="flex items-center gap-3 text-xs text-zinc-400 py-2"
-              >
-                <div className="flex items-center gap-1.5">
-                  {[0, 1, 2].map((i) => (
-                    <motion.span
-                      key={i}
-                      animate={{
-                        opacity: [0.3, 1, 0.3],
-                        scale: [0.85, 1.15, 0.85],
-                      }}
-                      transition={{
-                        duration: 1.4,
-                        repeat: Infinity,
-                        delay: i * 0.22,
-                        ease: "easeInOut",
-                      }}
-                      className="h-2 w-2 rounded-full bg-emerald-400/80"
-                    />
-                  ))}
+              <div className="space-y-2 max-w-md mx-auto">
+                <h1 className="text-3xl text-zinc-50 leading-tight">
+                  {mode === "roleplay"
+                    ? "Who do you want to practice with?"
+                    : "What's on your mind?"}
+                </h1>
+                <p className="text-sm text-zinc-400 leading-relaxed">
+                  {mode === "roleplay"
+                    ? "Describe the person and moment, and we'll walk through it together at your pace."
+                    : "No rush and no judgment - type or speak freely to untangle what you're feeling."}
+                </p>
+              </div>
+
+              {/* Soft Spot Quick Starters */}
+              {softSpots.length > 0 && (
+                <div className="space-y-2.5 max-w-xl mx-auto">
+                  <div className="text-xs text-zinc-500">From your Soft Spots</div>
+                  <div className="flex flex-wrap justify-center gap-2">
+                    {softSpots.slice(0, 4).map((spot) => (
+                      <button
+                        key={spot.id}
+                        type="button"
+                        onClick={() =>
+                          void sendMessage(
+                            mode === "roleplay"
+                              ? `I want to role-play a moment involving my soft spot: "${spot.title}". Can you help set up a realistic scene?`
+                              : `My soft spot "${spot.title}" has been coming up lately. Can we talk through it gently?`
+                          )
+                        }
+                        className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/25 bg-amber-500/[0.08] hover:bg-amber-500/[0.15] px-3.5 py-1.5 text-xs text-amber-200 transition cursor-pointer"
+                      >
+                        <Feather className="h-3 w-3 shrink-0" />
+                        <span className="truncate max-w-[260px]">{spot.title}</span>
+                      </button>
+                    ))}
+                  </div>
                 </div>
-                <span>{mode === "roleplay" ? "Responding..." : "Listening gently..."}</span>
-              </motion.div>
-            )}
+              )}
 
-            <div ref={scrollEndRef} />
-          </div>
-        )}
+              {/* Universal Gentle Starters */}
+              <div className="flex flex-wrap justify-center gap-2 max-w-xl mx-auto">
+                {UNIVERSAL_STARTERS.map((st) => (
+                  <button
+                    key={st.label}
+                    type="button"
+                    onClick={() => void sendMessage(st.prompt, st.mode)}
+                    className="rounded-full border border-[var(--border-subtle)] bg-white/[0.025] hover:bg-white/[0.06] hover:border-[var(--border-strong)] px-4 py-2 text-xs text-zinc-300 hover:text-zinc-50 transition cursor-pointer"
+                  >
+                    {st.label}
+                  </button>
+                ))}
+              </div>
+            </motion.div>
+          ) : (
+            <div className="space-y-7 pb-4">
+              {messages.map((msg, idx) => {
+                const isUser = msg.role === "user";
+                const isLastMessage = idx === messages.length - 1;
+                const isActivelyStreamingThis = !isUser && streaming && isLastMessage;
+                const isSpeakingThis = speakingMessageId === msg.id && audioSpeaking;
+
+                return (
+                  <motion.div
+                    key={msg.id}
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.22 }}
+                    className={`flex ${isUser ? "justify-end" : "justify-start"}`}
+                  >
+                    {isUser ? (
+                      <div className="max-w-[85%] sm:max-w-[74%] space-y-1">
+                        <div className="rounded-3xl rounded-br-md border border-[var(--border-subtle)] bg-white/[0.065] px-5 py-3.5 text-[15px] text-zinc-100 leading-relaxed whitespace-pre-wrap">
+                          {msg.content}
+                        </div>
+                        <div className="text-right pr-2 text-[11px] text-zinc-500">
+                          {formatMessageTime(msg.createdAt)}
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="group max-w-[94%] sm:max-w-[86%] space-y-2.5">
+                        {/* Subtle calm presence label */}
+                        <div className="flex items-center gap-2 text-[11px] text-zinc-500">
+                          <span
+                            className={`h-2 w-2 rounded-full ${
+                              isActivelyStreamingThis || isSpeakingThis
+                                ? "bg-emerald-400 animate-pulse"
+                                : "bg-emerald-400/55"
+                            }`}
+                          />
+                          <span>
+                            {mode === "roleplay" ? "Practice partner" : "LoveMyself"}
+                          </span>
+                          {!isActivelyStreamingThis && (
+                            <span className="text-zinc-600">
+                              · {formatMessageTime(msg.createdAt)}
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="text-[17px] text-zinc-100 leading-[1.72] whitespace-pre-wrap font-serif-soft">
+                          {msg.content}
+                          {isActivelyStreamingThis && (
+                            <span
+                              aria-hidden
+                              className="inline-block ml-1 h-4 w-1.5 rounded-full bg-emerald-300/75 align-middle animate-pulse"
+                            />
+                          )}
+                        </div>
+
+                        {/* Subtle Gemini/Claude-style action row */}
+                        {!isActivelyStreamingThis && msg.content && (
+                          <div className="flex items-center gap-1 pt-0.5 opacity-70 group-hover:opacity-100 transition">
+                            <button
+                              type="button"
+                              onClick={() => handleSpeakToggleMessage(msg)}
+                              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] transition cursor-pointer ${
+                                isSpeakingThis
+                                  ? "bg-emerald-500/15 text-emerald-200"
+                                  : "text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.05]"
+                              }`}
+                              title={isSpeakingThis ? "Stop reading" : "Listen softly"}
+                            >
+                              {isSpeakingThis ? (
+                                <>
+                                  <Square className="h-2.5 w-2.5 fill-current" /> Stop
+                                </>
+                              ) : (
+                                <>
+                                  <Volume2 className="h-3 w-3" /> Listen
+                                </>
+                              )}
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => void handleCopyMessage(msg)}
+                              className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.05] transition cursor-pointer"
+                              title="Copy message"
+                            >
+                              {copiedId === msg.id ? (
+                                <>
+                                  <Check className="h-3 w-3 text-emerald-300" /> Copied
+                                </>
+                              ) : (
+                                <>
+                                  <Copy className="h-3 w-3" /> Copy
+                                </>
+                              )}
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </motion.div>
+                );
+              })}
+
+              {/* Calm, Natural Thinking Indicator */}
+              <AnimatePresence>
+                {thinking && (
+                  <motion.div
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -2 }}
+                    className="flex items-start gap-3 py-2"
+                  >
+                    <div className="relative mt-0.5 flex h-6 w-6 items-center justify-center shrink-0">
+                      <motion.span
+                        animate={{ scale: [1, 1.35, 1], opacity: [0.35, 0.75, 0.35] }}
+                        transition={{
+                          duration: 2.1,
+                          repeat: Infinity,
+                          ease: "easeInOut",
+                        }}
+                        className="absolute inset-0 rounded-full bg-emerald-400/25 blur-sm"
+                      />
+                      <span className="h-2.5 w-2.5 rounded-full bg-emerald-300/90" />
+                    </div>
+                    <div className="space-y-1.5">
+                      <div className="flex items-center gap-2 text-xs text-zinc-300">
+                        <AnimatePresence mode="wait">
+                          <motion.span
+                            key={activeThinkPhrase}
+                            initial={{ opacity: 0, y: 3 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={{ opacity: 0, y: -3 }}
+                            transition={{ duration: 0.25 }}
+                          >
+                            {activeThinkPhrase}
+                          </motion.span>
+                        </AnimatePresence>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        {[0, 1, 2].map((i) => (
+                          <motion.span
+                            key={i}
+                            animate={{
+                              opacity: [0.25, 0.9, 0.25],
+                              y: [0, -2.5, 0],
+                            }}
+                            transition={{
+                              duration: 1.35,
+                              repeat: Infinity,
+                              delay: i * 0.2,
+                              ease: "easeInOut",
+                            }}
+                            className="h-1.5 w-1.5 rounded-full bg-zinc-400"
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+          )}
+        </div>
+
+        {/* Floating "Jump to latest" pill when scrolled up */}
+        <AnimatePresence>
+          {showJumpButton && (
+            <motion.button
+              type="button"
+              initial={{ opacity: 0, y: 8, scale: 0.95 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 8, scale: 0.95 }}
+              onClick={() => scrollToBottom("smooth")}
+              className="absolute bottom-3 left-1/2 -translate-x-1/2 z-10 inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--bg-elevated)]/95 backdrop-blur-md px-3.5 py-1.5 text-xs text-zinc-200 shadow-lg hover:bg-white/[0.1] transition cursor-pointer"
+            >
+              <ArrowDown className="h-3.5 w-3.5" />
+              Jump to latest
+            </motion.button>
+          )}
+        </AnimatePresence>
       </div>
 
-      {/* 3. Composer + Gentle Wrap-Up Pills */}
-      <div className="space-y-3 pt-2">
+      {/* ==================== 3. ANCHORED BOTTOM COMPOSER ==================== */}
+      <div className="shrink-0 pt-2 pb-4 sm:pb-6 space-y-2.5 border-t border-[var(--border-subtle)]/60">
         {error && (
-          <div className="rounded-2xl border border-rose-500/25 bg-rose-500/10 px-4 py-2.5 text-xs text-rose-200">
-            {error}
+          <div className="rounded-2xl border border-rose-500/25 bg-rose-500/10 px-4 py-2.5 text-xs text-rose-200 flex items-center justify-between gap-2">
+            <span>{error}</span>
+            <button
+              type="button"
+              onClick={() => setError(null)}
+              className="text-rose-200/70 hover:text-rose-100 cursor-pointer"
+              aria-label="Dismiss error"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
           </div>
         )}
 
@@ -757,7 +1349,7 @@ export function TalkView() {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: 4 }}
               onSubmit={handleQuickSave}
-              className="mirror-card rounded-2xl p-3 flex items-center gap-2"
+              className="mirror-card rounded-2xl p-2.5 pl-3.5 flex items-center gap-2"
             >
               <input
                 type="text"
@@ -769,7 +1361,7 @@ export function TalkView() {
                     ? "Name a small win from this talk..."
                     : "Name a soft spot you just noticed..."
                 }
-                className="flex-1 bg-transparent px-2 text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none"
+                className="flex-1 bg-transparent px-1 text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none"
               />
               <button
                 type="submit"
@@ -791,14 +1383,14 @@ export function TalkView() {
         </AnimatePresence>
 
         {/* Subtle Helper Actions once talking */}
-        {messages.length >= 2 && !thinking && !streaming && (
+        {messages.length >= 2 && !thinking && !streaming && !isRecording && (
           <div className="flex flex-wrap items-center justify-between gap-2 px-1">
             <div className="flex flex-wrap items-center gap-2">
               {mode === "roleplay" && (
                 <button
                   type="button"
                   onClick={() =>
-                    sendMessage(
+                    void sendMessage(
                       "Pause character for a moment and coach me - what are two calm, honest ways I could respond here?"
                     )
                   }
@@ -845,41 +1437,114 @@ export function TalkView() {
           </div>
         )}
 
-        {/* Calm Message Input */}
+        {/* Calm Anchored Message Composer (with Voice STT + Stop Generating) */}
         <form
           onSubmit={(e) => {
             e.preventDefault();
             void sendMessage();
           }}
-          className="mirror-card rounded-3xl p-2.5 pl-4 flex items-end gap-2 focus-within:border-[var(--border-strong)] transition"
+          className={`mirror-card rounded-3xl p-2.5 pl-4 transition ${
+            isRecording
+              ? "border-rose-400/45 bg-rose-500/[0.06]"
+              : "focus-within:border-[var(--border-strong)]"
+          }`}
         >
-          <textarea
-            ref={textareaRef}
-            rows={1}
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) {
-                e.preventDefault();
-                void sendMessage();
-              }
-            }}
-            placeholder={
-              mode === "roleplay"
-                ? "Say what you'd reply, or describe the situation..."
-                : "Write freely... (Enter to send)"
-            }
-            disabled={thinking || streaming}
-            className="flex-1 resize-none bg-transparent py-2 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none max-h-40 leading-relaxed"
-          />
-          <button
-            type="submit"
-            disabled={!input.trim() || thinking || streaming}
-            aria-label="Send message"
-            className="flex h-10 w-10 items-center justify-center rounded-full bg-zinc-100 text-zinc-950 hover:bg-white transition cursor-pointer disabled:opacity-35 shrink-0"
-          >
-            <ArrowUp className="h-4 w-4" />
-          </button>
+          {isRecording ? (
+            <div className="flex items-center justify-between gap-3 py-1.5 pr-1">
+              <div className="flex items-center gap-3 min-w-0">
+                <span className="relative flex h-3 w-3 shrink-0">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-65" />
+                  <span className="relative inline-flex rounded-full h-3 w-3 bg-rose-400" />
+                </span>
+                <span className="text-sm text-zinc-100">Listening to you...</span>
+                <span className="text-xs font-mono text-zinc-400">
+                  {formatSeconds(recordingSeconds)}
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => stopVoiceRecording(true)}
+                  className="rounded-full border border-[var(--border-subtle)] bg-white/[0.04] hover:bg-white/[0.08] px-3 py-1.5 text-xs text-zinc-300 transition cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => stopVoiceRecording(false)}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-3.5 py-1.5 text-xs font-medium transition cursor-pointer"
+                >
+                  <Check className="h-3.5 w-3.5" /> Done
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="flex items-end gap-2">
+              <textarea
+                ref={textareaRef}
+                rows={1}
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.shiftKey) {
+                    e.preventDefault();
+                    void sendMessage();
+                  }
+                }}
+                placeholder={
+                  transcribing
+                    ? "Transcribing your voice softly..."
+                    : mode === "roleplay"
+                      ? "Say what you'd reply, or describe the situation..."
+                      : "Write or speak freely... (Enter to send)"
+                }
+                disabled={thinking || streaming || transcribing}
+                className="flex-1 resize-none bg-transparent py-2 text-[15px] text-zinc-100 placeholder:text-zinc-500 focus:outline-none max-h-[168px] leading-relaxed"
+              />
+
+              {/* Voice Input (Local whisper.cpp STT) */}
+              <button
+                type="button"
+                onClick={() => void startVoiceRecording()}
+                disabled={thinking || streaming || transcribing || !whisperReady}
+                aria-label="Speak your message"
+                title={
+                  whisperReady
+                    ? "Speak naturally (transcribed 100% locally via whisper.cpp)"
+                    : "Local whisper.cpp isn't ready yet - check Settings"
+                }
+                className="flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-white/[0.03] text-zinc-300 hover:bg-white/[0.08] hover:text-zinc-50 transition cursor-pointer disabled:opacity-35 shrink-0"
+              >
+                {transcribing ? (
+                  <Loader2 className="h-4 w-4 animate-spin text-emerald-300" />
+                ) : (
+                  <Mic className="h-4 w-4" />
+                )}
+              </button>
+
+              {/* Stop Generating OR Send Button */}
+              {thinking || streaming ? (
+                <button
+                  type="button"
+                  onClick={stopGenerating}
+                  aria-label="Stop response"
+                  title="Stop generating"
+                  className="flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border-strong)] bg-white/[0.09] text-zinc-100 hover:bg-white/[0.15] transition cursor-pointer shrink-0"
+                >
+                  <Square className="h-3.5 w-3.5 fill-current" />
+                </button>
+              ) : (
+                <button
+                  type="submit"
+                  disabled={!input.trim() || transcribing}
+                  aria-label="Send message"
+                  className="flex h-10 w-10 items-center justify-center rounded-full bg-zinc-100 text-zinc-950 hover:bg-white transition cursor-pointer disabled:opacity-35 shrink-0"
+                >
+                  <ArrowUp className="h-4 w-4" />
+                </button>
+              )}
+            </div>
+          )}
         </form>
 
         <p className="text-center text-[11px] text-zinc-500">

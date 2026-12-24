@@ -23,16 +23,52 @@ export const KOKORO_VOICES: {
 
 const VALID_VOICES = new Set<string>(KOKORO_VOICES.map((v) => v.id));
 
+interface KokoroAudioOutput {
+  toBlob?: () => Blob;
+  toWav?: () => ArrayBuffer | Uint8Array;
+  save: (filePath: string) => Promise<void>;
+}
+
 interface KokoroInstance {
   generate: (
     text: string,
     options?: { voice?: string; speed?: number }
-  ) => Promise<{ toBlob?: () => Blob; save: (filePath: string) => Promise<void> }>;
+  ) => Promise<KokoroAudioOutput>;
 }
 
 declare global {
   // eslint-disable-next-line no-var
   var __mirrorKokoroPromise: Promise<KokoroInstance> | undefined;
+  // eslint-disable-next-line no-var
+  var __mirrorTtsMemCache: Map<string, Buffer> | undefined;
+  // eslint-disable-next-line no-var
+  var __mirrorTtsInFlight: Map<string, Promise<{ wavBuffer: Buffer; engine: "kokoro-82m" | "macos-say" }>> | undefined;
+}
+
+const MAX_MEM_CACHE_ENTRIES = 64;
+
+function getMemCache(): Map<string, Buffer> {
+  if (!globalThis.__mirrorTtsMemCache) {
+    globalThis.__mirrorTtsMemCache = new Map();
+  }
+  return globalThis.__mirrorTtsMemCache;
+}
+
+function getInFlight(): Map<string, Promise<{ wavBuffer: Buffer; engine: "kokoro-82m" | "macos-say" }>> {
+  if (!globalThis.__mirrorTtsInFlight) {
+    globalThis.__mirrorTtsInFlight = new Map();
+  }
+  return globalThis.__mirrorTtsInFlight;
+}
+
+function putMemCache(key: string, buf: Buffer) {
+  const cache = getMemCache();
+  if (cache.has(key)) cache.delete(key);
+  cache.set(key, buf);
+  if (cache.size > MAX_MEM_CACHE_ENTRIES) {
+    const oldest = cache.keys().next().value;
+    if (oldest) cache.delete(oldest);
+  }
 }
 
 function getAudioCacheDir(): string {
@@ -76,6 +112,14 @@ async function getKokoro(): Promise<KokoroInstance> {
   return globalThis.__mirrorKokoroPromise;
 }
 
+/**
+ * Quietly pre-warms Kokoro-82M into RAM so the user's very first spoken line
+ * doesn't wait for ONNX model initialization.
+ */
+export function warmupKokoro(): void {
+  void getKokoro().catch(() => {});
+}
+
 async function fallbackMacOsSayToWav(text: string, outWavPath: string): Promise<boolean> {
   const tmpAiff = path.join(os.tmpdir(), `mirror-tts-${Date.now()}.aiff`);
   try {
@@ -111,49 +155,80 @@ export async function synthesizeSpeechLocally(
       ? (voiceInput as KokoroVoiceId)
       : "af_nicole";
 
-  const cacheDir = getAudioCacheDir();
   const hash = crypto
     .createHash("sha256")
     .update(`kokoro-v1:${voice}:${cleanText}`)
     .digest("hex")
     .slice(0, 24);
-  const cachePath = path.join(cacheDir, `${hash}.wav`);
 
-  if (fs.existsSync(cachePath)) {
-    return {
-      wavBuffer: fs.readFileSync(cachePath),
-      engine: "kokoro-82m",
-      cached: true,
-    };
+  // 1. Instant RAM hit (< 1ms)
+  const memHit = getMemCache().get(hash);
+  if (memHit) {
+    return { wavBuffer: memHit, engine: "kokoro-82m", cached: true };
   }
 
+  // 2. Fast disk cache hit (~2ms)
+  const cacheDir = getAudioCacheDir();
+  const cachePath = path.join(cacheDir, `${hash}.wav`);
+  if (fs.existsSync(cachePath)) {
+    const buf = fs.readFileSync(cachePath);
+    putMemCache(hash, buf);
+    return { wavBuffer: buf, engine: "kokoro-82m", cached: true };
+  }
+
+  // 3. Deduplicate concurrent requests for the same sentence (e.g. prefetch + speak)
+  const inFlight = getInFlight();
+  const existingJob = inFlight.get(hash);
+  if (existingJob) {
+    const res = await existingJob;
+    return { ...res, cached: true };
+  }
+
+  const job = (async (): Promise<{ wavBuffer: Buffer; engine: "kokoro-82m" | "macos-say" }> => {
+    try {
+      const tts = await getKokoro();
+      // Gently slower speed (0.94) gives an unhurried, calming cadence
+      const audio = await tts.generate(cleanText, { voice, speed: 0.94 });
+
+      let wavBuffer: Buffer;
+      if (typeof audio.toBlob === "function") {
+        const blob = audio.toBlob();
+        wavBuffer = Buffer.from(await blob.arrayBuffer());
+        // Write to disk cache asynchronously so HTTP response isn't blocked on disk I/O
+        void fs.promises.writeFile(cachePath, wavBuffer).catch(() => {});
+      } else if (typeof audio.toWav === "function") {
+        const wav = audio.toWav();
+        wavBuffer = Buffer.from(wav instanceof Uint8Array ? wav : new Uint8Array(wav));
+        void fs.promises.writeFile(cachePath, wavBuffer).catch(() => {});
+      } else {
+        await audio.save(cachePath);
+        wavBuffer = fs.readFileSync(cachePath);
+      }
+
+      putMemCache(hash, wavBuffer);
+      return { wavBuffer, engine: "kokoro-82m" };
+    } catch {
+      const fallbackPath = path.join(cacheDir, `say-${hash}.wav`);
+      if (fs.existsSync(fallbackPath)) {
+        const buf = fs.readFileSync(fallbackPath);
+        putMemCache(hash, buf);
+        return { wavBuffer: buf, engine: "macos-say" };
+      }
+      const ok = await fallbackMacOsSayToWav(cleanText, fallbackPath);
+      if (!ok) {
+        throw new Error("Offline TTS synthesis unavailable");
+      }
+      const buf = fs.readFileSync(fallbackPath);
+      putMemCache(hash, buf);
+      return { wavBuffer: buf, engine: "macos-say" };
+    }
+  })();
+
+  inFlight.set(hash, job);
   try {
-    const tts = await getKokoro();
-    // Gently slower speed (0.94) gives an unhurried, calming cadence
-    const audio = await tts.generate(cleanText, { voice, speed: 0.94 });
-    await audio.save(cachePath);
-    return {
-      wavBuffer: fs.readFileSync(cachePath),
-      engine: "kokoro-82m",
-      cached: false,
-    };
-  } catch {
-    const fallbackPath = path.join(cacheDir, `say-${hash}.wav`);
-    if (fs.existsSync(fallbackPath)) {
-      return {
-        wavBuffer: fs.readFileSync(fallbackPath),
-        engine: "macos-say",
-        cached: true,
-      };
-    }
-    const ok = await fallbackMacOsSayToWav(cleanText, fallbackPath);
-    if (!ok) {
-      throw new Error("Offline TTS synthesis unavailable");
-    }
-    return {
-      wavBuffer: fs.readFileSync(fallbackPath),
-      engine: "macos-say",
-      cached: false,
-    };
+    const result = await job;
+    return { ...result, cached: false };
+  } finally {
+    inFlight.delete(hash);
   }
 }

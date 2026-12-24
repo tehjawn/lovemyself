@@ -262,7 +262,8 @@ export function AssessmentFlow() {
     }
   }, [currentIndex]);
 
-  // Auto-speak current Weekly Quiz question gently when Voice Guide is enabled
+  // Auto-speak current Weekly Quiz question gently when Voice Guide is enabled,
+  // and pre-synthesize the next question in the background for 0ms latency.
   useEffect(() => {
     if (stage !== "quiz") {
       audioSanctuary.stopSpeaking();
@@ -271,6 +272,10 @@ export function AssessmentFlow() {
     const q = ASSESSMENT_QUESTIONS[currentIndex];
     if (q) {
       audioSanctuary.speak(q.text);
+    }
+    const nextQ = ASSESSMENT_QUESTIONS[currentIndex + 1];
+    if (nextQ) {
+      audioSanctuary.prefetch(nextQ.text);
     }
   }, [stage, currentIndex]);
 

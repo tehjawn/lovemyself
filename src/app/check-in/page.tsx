@@ -255,11 +255,21 @@ function DailyContent() {
       audioSanctuary.stopSpeaking();
       return;
     }
-    if (pulseStep === 1) {
+    if (pulseStep === 0) {
+      // Quietly pre-synthesize Step 1 while the user breathes on the arrival screen
+      audioSanctuary.prefetch("How do you feel right now?");
+    } else if (pulseStep === 1) {
       audioSanctuary.speak("How do you feel right now?");
+      audioSanctuary.prefetch(MICRO_PULSE_QUESTIONS[0].prompt);
     } else if (pulseStep >= 2 && pulseStep <= 4) {
       const q = MICRO_PULSE_QUESTIONS[pulseStep - 2];
       if (q) audioSanctuary.speak(q.prompt);
+      const nextQ = MICRO_PULSE_QUESTIONS[pulseStep - 1];
+      if (nextQ) {
+        audioSanctuary.prefetch(nextQ.prompt);
+      } else {
+        audioSanctuary.prefetch("Anything else you'd like to leave here today?");
+      }
     } else if (pulseStep === 5) {
       audioSanctuary.speak("Anything else you'd like to leave here today?");
     }

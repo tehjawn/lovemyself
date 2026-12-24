@@ -60,11 +60,17 @@ class MirrorAudioController {
   private ambientRunning = false;
   private micMuted = false;
 
-  // Voice Guide playback
+  // Voice Guide playback + client LRU cache + pipelined sentence queue
   private currentAudio: HTMLAudioElement | null = null;
   private currentObjectUrl: string | null = null;
   private abortController: AbortController | null = null;
   private speaking = false;
+  private warmedUp = false;
+  private clipCache = new Map<string, Blob>();
+  private clipInFlight = new Map<string, Promise<Blob | null>>();
+  private speakRunId = 0;
+  private streamQueue: { text: string; voice: VoiceId; runId: number }[] = [];
+  private streamDraining = false;
 
   constructor() {
     if (typeof window !== "undefined") {
@@ -82,7 +88,126 @@ class MirrorAudioController {
       if (this.prefs.ambientOn) {
         this.armAmbientAutoStart();
       }
+
+      // Quietly pre-warm Kokoro-82M in RAM in local Mac mode
+      if (!isWebMode()) {
+        setTimeout(() => this.warmup(), 1200);
+      }
     }
+  }
+
+  /** Pre-warms the local Kokoro-82M ONNX engine in RAM so first speech starts fast */
+  warmup() {
+    if (typeof window === "undefined" || isWebMode() || this.warmedUp) return;
+    this.warmedUp = true;
+    fetch("/api/tts", { method: "GET", cache: "no-store" }).catch(() => {});
+  }
+
+  private cacheKey(voice: VoiceId, text: string): string {
+    return `${voice}::${text.replace(/\s+/g, " ").trim().slice(0, 480)}`;
+  }
+
+  private fetchClip(
+    text: string,
+    voice: VoiceId,
+    signal?: AbortSignal
+  ): Promise<Blob | null> {
+    const cleaned = text.replace(/\s+/g, " ").trim().slice(0, 480);
+    if (!cleaned || isWebMode()) return Promise.resolve(null);
+
+    const key = this.cacheKey(voice, cleaned);
+    const cached = this.clipCache.get(key);
+    if (cached) return Promise.resolve(cached);
+
+    const existing = this.clipInFlight.get(key);
+    if (existing) return existing;
+
+    const promise = (async () => {
+      try {
+        const res = await fetch("/api/tts", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          signal,
+          body: JSON.stringify({ text: cleaned, voice }),
+        });
+        if (!res.ok) return null;
+        const blob = await res.blob();
+        if (this.clipCache.size >= 32) {
+          const oldest = this.clipCache.keys().next().value;
+          if (oldest) this.clipCache.delete(oldest);
+        }
+        this.clipCache.set(key, blob);
+        return blob;
+      } catch {
+        return null;
+      } finally {
+        this.clipInFlight.delete(key);
+      }
+    })();
+
+    this.clipInFlight.set(key, promise);
+    return promise;
+  }
+
+  /**
+   * Pre-synthesizes upcoming text quietly in the background (e.g. next quiz question
+   * or upcoming streaming sentence) so playback starts with 0ms delay.
+   */
+  prefetch(text: string, voice?: VoiceId) {
+    if (typeof window === "undefined" || isWebMode()) return;
+    if (!this.prefs.voiceGuideOn) return;
+    const chunks = this.splitIntoSentences(text);
+    if (chunks.length === 0) return;
+    const v = voice || this.prefs.voiceId;
+    // Prefetch first sentence (highest priority for instant start)
+    void this.fetchClip(chunks[0], v);
+  }
+
+  private splitIntoSentences(text: string): string[] {
+    const cleaned = text.replace(/\s+/g, " ").trim();
+    if (!cleaned) return [];
+    // Short text doesn't need splitting
+    if (cleaned.length <= 130) return [cleaned];
+    const parts = cleaned
+      .split(/(?<=[.!?])\s+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (parts.length <= 1) return [cleaned];
+
+    // Merge tiny trailing fragments (< 25 chars) into their neighbor for natural cadence
+    const merged: string[] = [];
+    for (const part of parts) {
+      if (merged.length > 0 && part.length < 28 && merged[merged.length - 1].length < 150) {
+        merged[merged.length - 1] = `${merged[merged.length - 1]} ${part}`;
+      } else {
+        merged.push(part);
+      }
+    }
+    return merged;
+  }
+
+  private playBlob(blob: Blob, runId: number): Promise<void> {
+    return new Promise((resolve) => {
+      if (this.speakRunId !== runId || this.micMuted) {
+        resolve();
+        return;
+      }
+      if (this.currentObjectUrl) {
+        URL.revokeObjectURL(this.currentObjectUrl);
+        this.currentObjectUrl = null;
+      }
+      const url = URL.createObjectURL(blob);
+      this.currentObjectUrl = url;
+      const audio = new Audio(url);
+      this.currentAudio = audio;
+      const finish = () => {
+        if (this.currentAudio === audio) this.currentAudio = null;
+        resolve();
+      };
+      audio.onended = finish;
+      audio.onerror = finish;
+      audio.play().catch(finish);
+    });
   }
 
   /** Starts the meditative ambient soundscape cleanly on the first user gesture */
@@ -359,6 +484,9 @@ class MirrorAudioController {
   }
 
   stopSpeaking() {
+    this.speakRunId++;
+    this.streamQueue = [];
+    this.streamDraining = false;
     if (this.abortController) {
       this.abortController.abort();
       this.abortController = null;
@@ -386,8 +514,72 @@ class MirrorAudioController {
   }
 
   /**
+   * Starts a fresh streaming speech session (e.g. for /talk live LLM replies)
+   * and returns a runId to pass into enqueueSentence().
+   */
+  beginStreamSpeech(): number {
+    this.stopSpeaking();
+    return this.speakRunId;
+  }
+
+  /**
+   * Queues a newly completed sentence during live LLM streaming.
+   * Immediately kicks off Kokoro synthesis in parallel while prior sentences play,
+   * so the reply starts speaking as soon as Sentence 1 finishes generating.
+   */
+  enqueueSentence(
+    sentence: string,
+    runId: number,
+    options?: { force?: boolean; voice?: VoiceId }
+  ) {
+    if (typeof window === "undefined" || isWebMode() || this.micMuted) return;
+    if (!options?.force && !this.prefs.voiceGuideOn) return;
+    if (this.speakRunId !== runId) return;
+
+    const cleaned = sentence.replace(/\s+/g, " ").trim();
+    if (!cleaned) return;
+
+    const voice = options?.voice || this.prefs.voiceId;
+    // Start synthesis immediately in background!
+    void this.fetchClip(cleaned, voice);
+
+    this.streamQueue.push({ text: cleaned, voice, runId });
+    if (!this.streamDraining) {
+      void this.drainStreamQueue();
+    }
+  }
+
+  private async drainStreamQueue() {
+    if (this.streamDraining) return;
+    this.streamDraining = true;
+
+    while (this.streamQueue.length > 0) {
+      const next = this.streamQueue.shift()!;
+      if (this.speakRunId !== next.runId || this.micMuted) break;
+
+      if (!this.speaking) {
+        this.speaking = true;
+        this.setDuck(true);
+        this.emit();
+      }
+
+      const blob = await this.fetchClip(next.text, next.voice);
+      if (!blob || this.speakRunId !== next.runId || this.micMuted) break;
+      await this.playBlob(blob, next.runId);
+    }
+
+    this.streamDraining = false;
+    if (this.streamQueue.length === 0 && this.speaking) {
+      this.speaking = false;
+      this.setDuck(false);
+      this.emit();
+    }
+  }
+
+  /**
    * Speaks text through local offline Kokoro-82M neural TTS (/api/tts) on Mac.
-   * Disabled in hosted web mode so users never hear robotic browser voices.
+   * Splits multi-sentence text into pipelined chunks: plays Sentence 1 right away
+   * while Sentence 2 synthesizes in the background for minimal perceived latency.
    */
   async speak(text: string, options?: { force?: boolean; voice?: VoiceId }) {
     if (typeof window === "undefined") return;
@@ -395,10 +587,13 @@ class MirrorAudioController {
     if (!options?.force && !this.prefs.voiceGuideOn) return;
     if (this.micMuted) return;
 
-    const cleaned = text.trim();
-    if (!cleaned) return;
+    const chunks = this.splitIntoSentences(text);
+    if (chunks.length === 0) return;
 
     this.stopSpeaking();
+    const runId = this.speakRunId;
+    const voice = options?.voice || this.prefs.voiceId;
+
     this.speaking = true;
     this.setDuck(true);
     this.emit();
@@ -407,30 +602,21 @@ class MirrorAudioController {
     this.abortController = controller;
 
     try {
-      const res = await fetch("/api/tts", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        signal: controller.signal,
-        body: JSON.stringify({
-          text: cleaned,
-          voice: options?.voice || this.prefs.voiceId,
-        }),
-      });
-      if (!res.ok) throw new Error("TTS request failed");
+      for (let i = 0; i < chunks.length; i++) {
+        if (this.speakRunId !== runId || controller.signal.aborted) return;
 
-      const blob = await res.blob();
-      if (controller.signal.aborted) return;
+        // Pre-fetch the next sentence in parallel while we fetch/play this one
+        if (i + 1 < chunks.length) {
+          void this.fetchClip(chunks[i + 1], voice);
+        }
 
-      const url = URL.createObjectURL(blob);
-      this.currentObjectUrl = url;
-      const audio = new Audio(url);
-      this.currentAudio = audio;
+        const blob = await this.fetchClip(chunks[i], voice, controller.signal);
+        if (!blob || this.speakRunId !== runId || controller.signal.aborted) return;
 
-      audio.onended = () => this.stopSpeaking();
-      audio.onerror = () => this.stopSpeaking();
-      await audio.play();
-    } catch {
-      if (!controller.signal.aborted) {
+        await this.playBlob(blob, runId);
+      }
+    } finally {
+      if (this.speakRunId === runId) {
         this.stopSpeaking();
       }
     }
