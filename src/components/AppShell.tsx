@@ -31,7 +31,7 @@ const NAV_ITEMS = [
   { href: "/", label: "Summary", mobileLabel: "Summary", icon: LayoutGrid },
   { href: "/check-in", label: "Today", mobileLabel: "Today", icon: PlusCircle },
   { href: "/wins", label: "Small Wins", mobileLabel: "Wins", icon: Flower2 },
-  { href: "/soft-spots", label: "Soft Spots", mobileLabel: "Soft", icon: Feather },
+  { href: "/patterns", label: "Patterns", mobileLabel: "Patterns", icon: Feather },
   { href: "/assessment", label: "Weekly Check-in", mobileLabel: "Check-in", icon: ClipboardCheck },
   { href: "/practice", label: "Practice", mobileLabel: "Practice", icon: Dumbbell },
   { href: "/talk", label: "Talk", mobileLabel: "Talk", icon: MessageCircleHeart },

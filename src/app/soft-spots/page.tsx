@@ -1,5 +1,5 @@
-import { SoftSpotsView } from "@/modules/soft-spots/SoftSpotsView";
+import { redirect } from "next/navigation";
 
-export default function SoftSpotsPage() {
-  return <SoftSpotsView />;
+export default function LegacySoftSpotsRedirect() {
+  redirect("/patterns");
 }

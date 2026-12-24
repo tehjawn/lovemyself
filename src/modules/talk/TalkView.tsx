@@ -527,7 +527,7 @@ export function TalkView() {
               <div className="max-w-lg space-y-1 text-zinc-300 leading-relaxed font-serif-soft text-base">
                 <p>
                   That sting makes total sense when you were looking forward to feeling close.
-                  Sometimes a last-minute change taps an older tender spot faster than logic can catch up.
+                  Sometimes a last-minute change sets off an old pattern faster than logic can catch up.
                 </p>
                 <p className="text-zinc-200">
                   What story went through your head in the first ten seconds after you saw their text?
@@ -543,7 +543,7 @@ export function TalkView() {
                 Optional warm voice replies
               </span>
               <span className="rounded-full bg-white/[0.03] px-3 py-1">
-                Knows your Soft Spots privately
+                Remembers your saved patterns locally
               </span>
             </div>
           </div>
@@ -859,7 +859,7 @@ export function TalkView() {
       });
       if (res.ok) {
         sfx.chime();
-        setQuickSaveDone("Saved to Soft Spots");
+        setQuickSaveDone("Saved to Patterns");
         setQuickSaveText("");
         setQuickSaveType(null);
       }
@@ -940,7 +940,7 @@ export function TalkView() {
                 setIncludeContext((v) => !v);
                 sfx.tick(500);
               }}
-              title="Privately include your Soft Spots & Weekly Check-in focus so replies feel tailored to you"
+              title="Include your saved Patterns & Weekly Check-in focus so replies stay tailored to you"
               className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs transition cursor-pointer border ${
                 includeContext
                   ? "border-amber-400/30 bg-amber-500/10 text-amber-200"
@@ -1102,10 +1102,10 @@ export function TalkView() {
                 </p>
               </div>
 
-              {/* Soft Spot Quick Starters */}
+              {/* Saved Pattern Quick Starters */}
               {softSpots.length > 0 && (
                 <div className="space-y-2.5 max-w-xl mx-auto">
-                  <div className="text-xs text-zinc-500">From your Soft Spots</div>
+                  <div className="text-xs text-zinc-500">From your Patterns</div>
                   <div className="flex flex-wrap justify-center gap-2">
                     {softSpots.slice(0, 4).map((spot) => (
                       <button
@@ -1114,8 +1114,8 @@ export function TalkView() {
                         onClick={() =>
                           void sendMessage(
                             mode === "roleplay"
-                              ? `I want to role-play a moment involving my soft spot: "${spot.title}". Can you help set up a realistic scene?`
-                              : `My soft spot "${spot.title}" has been coming up lately. Can we talk through it gently?`
+                              ? `I want to role-play a moment involving a pattern I'm working on: "${spot.title}". Can you help set up a realistic scene?`
+                              : `A pattern I'm working on ("${spot.title}") has been coming up lately. Can we talk through it?`
                           )
                         }
                         className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/25 bg-amber-500/[0.08] hover:bg-amber-500/[0.15] px-3.5 py-1.5 text-xs text-amber-200 transition cursor-pointer"
@@ -1359,7 +1359,7 @@ export function TalkView() {
                 placeholder={
                   quickSaveType === "win"
                     ? "Name a small win from this talk..."
-                    : "Name a soft spot you just noticed..."
+                    : "Name a pattern you just noticed..."
                 }
                 className="flex-1 bg-transparent px-1 text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none"
               />
@@ -1419,7 +1419,7 @@ export function TalkView() {
                 }}
                 className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] hover:bg-white/[0.05] px-3 py-1 text-xs text-zinc-400 hover:text-zinc-100 transition cursor-pointer"
               >
-                <Feather className="h-3 w-3 text-rose-300" /> Add a Soft Spot
+                <Feather className="h-3 w-3 text-rose-300" /> Save a Pattern
               </button>
             </div>
 
@@ -1427,7 +1427,7 @@ export function TalkView() {
               <span className="inline-flex items-center gap-1 text-xs text-emerald-300">
                 <Check className="h-3.5 w-3.5" /> {quickSaveDone}
                 <Link
-                  href={quickSaveDone.includes("Win") ? "/wins" : "/soft-spots"}
+                  href={quickSaveDone.includes("Win") ? "/wins" : "/patterns"}
                   className="ml-1 inline-flex items-center gap-0.5 underline"
                 >
                   View <ArrowRight className="h-3 w-3" />

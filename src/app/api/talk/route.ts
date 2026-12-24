@@ -92,12 +92,12 @@ function buildPersonalContextBlock(): string {
       .all() as Record<string, unknown>[];
     if (spots.length > 0) {
       parts.push(
-        "User's current Soft Spots (patterns they are gently working through):\n" +
+        "User's saved Patterns (recurring loops they are working through):\n" +
           spots
             .map(
               (s) =>
                 `- ${String(s.title)} [${String(s.stage)}]${
-                  s.gentle_anchor ? ` | Anchor: ${String(s.gentle_anchor)}` : ""
+                  s.gentle_anchor ? ` | What helps: ${String(s.gentle_anchor)}` : ""
                 }`
             )
             .join("\n")

@@ -1043,7 +1043,7 @@ export function PracticeStudio() {
                         Build a Custom Scenario
                       </h2>
                       <p className="text-xs text-zinc-400">
-                        Describe a real moment you want to rehearse, or pick one of your Soft Spots.
+                        Describe a real moment you want to rehearse, or pick one of your Patterns.
                       </p>
                     </div>
                     <button
@@ -1100,7 +1100,7 @@ export function PracticeStudio() {
                       {softSpots.length > 0 && (
                         <div className="space-y-2">
                           <div className="text-xs text-zinc-500">
-                            Or start from a Soft Spot
+                            Or start from a Pattern
                           </div>
                           <div className="flex flex-wrap gap-1.5">
                             {softSpots.slice(0, 6).map((spot) => {

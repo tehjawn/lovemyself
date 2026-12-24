@@ -22,7 +22,7 @@ export async function PATCH(
       .get(id) as Record<string, unknown> | undefined;
 
     if (!existing) {
-      return NextResponse.json({ error: "Soft spot not found" }, { status: 404 });
+      return NextResponse.json({ error: "Pattern not found" }, { status: 404 });
     }
 
     const body = (await request.json()) as {
@@ -141,7 +141,7 @@ export async function PATCH(
     return NextResponse.json({ softSpot: updated, softSpots });
   } catch (err) {
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Failed to update soft spot" },
+      { error: err instanceof Error ? err.message : "Failed to update pattern" },
       { status: 500 }
     );
   }
@@ -158,7 +158,7 @@ export async function DELETE(
     return NextResponse.json({ deleted: true, id, softSpots: listSoftSpots() });
   } catch (err) {
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Failed to delete soft spot" },
+      { error: err instanceof Error ? err.message : "Failed to delete pattern" },
       { status: 500 }
     );
   }

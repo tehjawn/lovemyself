@@ -936,7 +936,7 @@ export function webBuildExport(format: "json" | "markdown"): {
           `- **${w.winDate}** - ${w.title}${w.note ? ` _(${w.note})_` : ""}`
       ),
       ``,
-      `## Soft Spots (${softSpots.length})`,
+      `## Patterns (${softSpots.length})`,
       ...softSpots.map(
         (s) =>
           `- **${s.title}** [${s.stage}]${s.gentleAnchor ? ` - Anchor: ${s.gentleAnchor}` : ""}${s.protecting ? ` _(${s.protecting})_` : ""}`

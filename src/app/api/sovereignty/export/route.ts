@@ -76,10 +76,10 @@ export async function GET(request: Request) {
           (w) => `- **${w.winDate}** - ${w.title}${w.note ? ` _(${w.note})_` : ""}`
         ),
         ``,
-        `## Soft Spots (${softSpots.length})`,
+        `## Patterns (${softSpots.length})`,
         ...softSpots.map(
           (s) =>
-            `- **${s.title}** [${s.stage}]${s.gentleAnchor ? ` - Anchor: ${s.gentleAnchor}` : ""}${s.protecting ? ` _(${s.protecting})_` : ""}`
+            `- **${s.title}** [${s.stage}]${s.gentleAnchor ? ` - What helps: ${s.gentleAnchor}` : ""}${s.protecting ? ` _(${s.protecting})_` : ""}`
         ),
         ``,
         `## 20 Signs of Emotional Maturity`,

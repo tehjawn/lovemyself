@@ -16,7 +16,7 @@ export async function GET() {
     return NextResponse.json({ softSpots: listSoftSpots() });
   } catch (err) {
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Failed to load soft spots" },
+      { error: err instanceof Error ? err.message : "Failed to load patterns" },
       { status: 500 }
     );
   }
@@ -38,7 +38,7 @@ export async function POST(request: Request) {
     const title = String(body.title || "").trim().slice(0, 180);
     if (!title) {
       return NextResponse.json(
-        { error: "Give this soft spot a brief name first." },
+        { error: "Give this pattern a brief name first." },
         { status: 400 }
       );
     }
@@ -93,7 +93,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ softSpot: created, softSpots }, { status: 201 });
   } catch (err) {
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Failed to save soft spot" },
+      { error: err instanceof Error ? err.message : "Failed to save pattern" },
       { status: 500 }
     );
   }

@@ -142,8 +142,8 @@ export async function POST(request: Request) {
       const settings = getLocalSettings();
       const focusContext = [
         situation ? `Specific real-life situation the user wants to rehearse: "${situation}"` : "",
-        softSpotTitle ? `Soft Spot to handle gently: "${softSpotTitle}"` : "",
-        softSpotAnchor ? `User's gentle anchor to weave into calm choices when helpful: "${softSpotAnchor}"` : "",
+        softSpotTitle ? `Pattern to handle calmly: "${softSpotTitle}"` : "",
+        softSpotAnchor ? `User's calming anchor to weave into steady choices when helpful: "${softSpotAnchor}"` : "",
       ]
         .filter(Boolean)
         .join("\n");

@@ -57,8 +57,8 @@ const STAGE_META: {
 }[] = [
   {
     id: "tender",
-    label: "Tender",
-    cue: "Still stings quickly - handle with extra care",
+    label: "Active",
+    cue: "Still catches me off guard - worth extra care",
     pillActive: "bg-rose-500/18 text-rose-200 border-rose-400/45",
     dotColor: "bg-rose-400",
   },
@@ -71,8 +71,8 @@ const STAGE_META: {
   },
   {
     id: "softening",
-    label: "Softening",
-    cue: "Visits less often and passes much faster",
+    label: "Steadier",
+    cue: "Comes up less often and passes much faster",
     pillActive: "bg-emerald-500/18 text-emerald-200 border-emerald-400/45",
     dotColor: "bg-emerald-400",
   },
@@ -449,10 +449,10 @@ export function SoftSpotsView() {
   };
 
   const handleCelebrateAsWin = async (spot: SoftSpotRecord) => {
-    const winTitle = `Met "${spot.title}" with calm care`;
+    const winTitle = `Handled "${spot.title}" calmly`;
     const winNote = spot.gentleAnchor
-      ? `Gentle anchor: ${spot.gentleAnchor}`
-      : "Noticed a soft spot and chose a gentler response.";
+      ? `What helped: ${spot.gentleAnchor}`
+      : "Noticed an old pattern and chose a steadier response.";
 
     if (isWebMode()) {
       webAddWin({
@@ -517,10 +517,10 @@ export function SoftSpotsView() {
           </div>
           <div className="space-y-0.5">
             <h1 className="text-2xl sm:text-3xl text-zinc-50 leading-tight">
-              Soft Spots
+              Patterns
             </h1>
             <p className="text-sm text-zinc-400">
-              Tender places learning a calmer rhythm - tap any one to open its care card.
+              Recurring loops you&apos;re untangling - tap any one to open its note card.
             </p>
           </div>
         </div>
@@ -534,10 +534,10 @@ export function SoftSpotsView() {
                 ? "border border-amber-400/40 bg-amber-500/12 text-amber-200"
                 : "border border-[var(--border-subtle)] bg-white/[0.02] text-zinc-400 hover:text-zinc-200 hover:border-[var(--border-strong)]"
             }`}
-            title="Softly blur titles until hovered"
+            title="Blur pattern titles until hovered"
           >
             {veilOn ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-            {veilOn ? "Soft Veil on" : "Soft Veil"}
+            {veilOn ? "Privacy blur on" : "Privacy blur"}
           </button>
 
           {spots.length > 0 && (
@@ -555,7 +555,7 @@ export function SoftSpotsView() {
               className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-4 py-2 text-xs font-medium transition cursor-pointer"
             >
               <Plus className="h-3.5 w-3.5" />
-              {composerOpen && !editingId ? "Close form" : "Add Soft Spot"}
+              {composerOpen && !editingId ? "Close form" : "Add Pattern"}
             </button>
           )}
         </div>
@@ -627,7 +627,7 @@ export function SoftSpotsView() {
                 type="text"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="Name a soft spot or pattern (e.g., Slow replies stir up worry)..."
+                placeholder="Name a recurring pattern or trigger (e.g., Slow replies stir up worry)..."
                 maxLength={180}
                 className="w-full rounded-2xl border border-[var(--border-subtle)] bg-white/[0.02] px-4 py-3 text-base text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-[var(--border-strong)]"
               />
@@ -635,7 +635,7 @@ export function SoftSpotsView() {
                 type="text"
                 value={gentleAnchor}
                 onChange={(e) => setGentleAnchor(e.target.value)}
-                placeholder="My gentle anchor for next time (optional - e.g., Wait 15 min & take 3 slow breaths)..."
+                placeholder="What helps next time (optional - e.g., Wait 15 min & take 3 slow breaths)..."
                 maxLength={320}
                 className="w-full rounded-2xl border border-[var(--border-subtle)] bg-white/[0.015] px-4 py-2.5 text-sm text-zinc-200 placeholder:text-zinc-500 focus:outline-none focus:border-[var(--border-strong)]"
               />
@@ -792,7 +792,7 @@ export function SoftSpotsView() {
                   className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-5 py-2 text-xs font-medium transition cursor-pointer disabled:opacity-40"
                 >
                   <Plus className="h-3.5 w-3.5" />
-                  {editingId ? "Save changes" : "Save Soft Spot"}
+                  {editingId ? "Save changes" : "Save Pattern"}
                 </button>
               </div>
             </div>
@@ -806,7 +806,7 @@ export function SoftSpotsView() {
           <div className="flex items-center justify-between px-1">
             <span className="text-xs text-zinc-400">
               {spots.length === 0
-                ? "Not sure where to start? Tap a common soft spot to personalize it:"
+                ? "Not sure where to start? Tap a common pattern to personalize it:"
                 : "Tap any starter to pre-fill and make it your own:"}
             </span>
           </div>
@@ -879,7 +879,7 @@ export function SoftSpotsView() {
               {totalHandled > 0 && (
                 <div className="hidden sm:inline-flex items-center gap-1.5 text-xs text-emerald-300/90">
                   <Feather className="h-3.5 w-3.5" />
-                  {totalHandled} met gently
+                  {totalHandled} handled calmly
                 </div>
               )}
 
@@ -1002,7 +1002,7 @@ export function SoftSpotsView() {
                     <div className="flex items-center gap-3 shrink-0">
                       {spot.handledCount > 0 && (
                         <span className="hidden sm:inline text-xs text-emerald-400/90">
-                          {spot.handledCount} gentle
+                          {spot.handledCount} calm
                         </span>
                       )}
                       <span
@@ -1074,11 +1074,11 @@ export function SoftSpotsView() {
                           <div className="flex flex-wrap items-center gap-1.5 text-xs text-zinc-500">
                             {lastHandled && (
                               <span className="text-emerald-400/90">
-                                Met gently · {lastHandled}
+                                Handled calmly · {lastHandled}
                               </span>
                             )}
                             {lastHandled && lastVisited && <span>·</span>}
-                            {lastVisited && <span>Visited · {lastVisited}</span>}
+                            {lastVisited && <span>Came up · {lastVisited}</span>}
                             {!lastHandled && !lastVisited && (
                               <span>
                                 Added {formatRelativeDate(spot.createdAt) ?? "recently"}
@@ -1125,11 +1125,11 @@ export function SoftSpotsView() {
                       <p className="text-xs text-zinc-500">{stageMeta.cue}</p>
                     </div>
 
-                    {/* Gentle Anchor */}
+                    {/* What helps next time */}
                     {spot.gentleAnchor && (
                       <div className="rounded-2xl border border-[var(--border-subtle)] bg-white/[0.025] px-4 py-3.5 space-y-1">
                         <div className="text-[11px] uppercase tracking-[0.12em] text-emerald-400/90 font-medium">
-                          My gentle anchor
+                          What helps next time
                         </div>
                         <p className="text-sm text-zinc-100 leading-relaxed">
                           {spot.gentleAnchor}
@@ -1195,7 +1195,7 @@ export function SoftSpotsView() {
                           ) : (
                             <>
                               <span className="text-emerald-200">
-                                You met this gently - save to Small Wins?
+                                You handled this calmly - save to Small Wins?
                               </span>
                               <button
                                 type="button"
@@ -1217,7 +1217,7 @@ export function SoftSpotsView() {
                         onClick={() => handleTouch(spot, "visited")}
                         className="rounded-full border border-[var(--border-subtle)] bg-white/[0.025] hover:bg-white/[0.06] px-4 py-2 text-xs text-zinc-300 hover:text-zinc-100 transition cursor-pointer"
                       >
-                        Visited today
+                        Came up today
                         {spot.visitedCount > 0 && (
                           <span className="ml-1.5 font-mono text-zinc-400">
                             ({spot.visitedCount})
@@ -1229,7 +1229,7 @@ export function SoftSpotsView() {
                         onClick={() => handleTouch(spot, "handled")}
                         className="rounded-full border border-emerald-400/35 bg-emerald-500/12 hover:bg-emerald-500/20 px-4 py-2 text-xs text-emerald-200 font-medium transition cursor-pointer"
                       >
-                        Handled gently
+                        Handled calmly
                         {spot.handledCount > 0 && (
                           <span className="ml-1.5 font-mono text-emerald-300">
                             ({spot.handledCount})

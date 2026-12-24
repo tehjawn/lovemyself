@@ -349,7 +349,7 @@ function DailyContent() {
 
       const triggerParts: string[] = [];
       if (frictions.length) triggerParts.push(`Daily pulse friction: ${frictions.join(", ")}`);
-      if (visitedNames.length) triggerParts.push(`Soft spots visited: ${visitedNames.join("; ")}`);
+      if (visitedNames.length) triggerParts.push(`Patterns noticed: ${visitedNames.join("; ")}`);
 
       const payload = {
         entryDate,
@@ -1046,7 +1046,7 @@ function DailyContent() {
                       {softSpots.length > 0 && (
                         <div className="space-y-2 pt-1">
                           <div className="text-xs text-zinc-500">
-                            Did any soft spot visit today?
+                            Did any pattern come up today?
                           </div>
                           <div className="flex flex-wrap gap-1.5">
                             {softSpots.slice(0, 8).map((spot) => {
