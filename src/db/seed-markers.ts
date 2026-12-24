@@ -10,7 +10,7 @@ export interface SeedMarker {
 }
 
 /**
- * The 20 Signs of Emotional Maturity — seeded with a clean, neutral starting state
+ * The 20 Signs of Emotional Maturity - seeded with a clean, neutral starting state
  * so every person can customize their own journey privately.
  */
 export const DEFAULT_MATURITY_MARKERS: SeedMarker[] = [

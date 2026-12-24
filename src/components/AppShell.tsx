@@ -113,7 +113,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </div>
 
       <div className="relative z-10 flex min-h-screen w-full">
-        {/* Quiet Warm Stone Sidebar — flush to left edge like a native Mac app */}
+        {/* Quiet Warm Stone Sidebar - flush to left edge like a native Mac app */}
         <aside className="hidden md:flex md:w-60 md:flex-col md:justify-between border-r border-[var(--border-subtle)] bg-[var(--bg-sidebar)] px-5 py-8 sticky top-0 h-screen shrink-0 z-40 transition-colors duration-200">
           <div className="space-y-9">
             <Link

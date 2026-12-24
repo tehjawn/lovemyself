@@ -248,7 +248,7 @@ final class LoveMyselfApp: NSObject, NSApplicationDelegate, WKNavigationDelegate
             if action == "test" {
                 let content = UNMutableNotificationContent()
                 content.title = "LoveMyself"
-                content.body = "Take a quiet breath — your gentle reminders are active."
+                content.body = "Take a quiet breath - your gentle reminders are active."
                 content.sound = .default
                 let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 1, repeats: false)
                 let req = UNNotificationRequest(identifier: "lovemyself.test", content: content, trigger: trigger)

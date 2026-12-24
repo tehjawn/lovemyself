@@ -288,7 +288,7 @@ export default function VaultPage() {
           Vault &amp; Setup
         </h1>
         <p className="text-xs text-zinc-400 mt-1">
-          Everything stays privately in one folder on your MacBook—zero cloud sync, zero external
+          Everything stays privately in one folder on your MacBook - zero cloud sync, zero external
           tracking.
         </p>
       </div>
@@ -313,7 +313,7 @@ export default function VaultPage() {
               Oura Ring Integration
             </h2>
             <p className="text-xs text-zinc-500">
-              Optional — turn on to import local Oura CSV/JSON sleep &amp; HRV exports and show
+              Optional - turn on to import local Oura CSV/JSON sleep &amp; HRV exports and show
               sleep correlation charts in Trends.
             </p>
           </div>
@@ -467,8 +467,8 @@ export default function VaultPage() {
                   Latest stored: {biometrics.length} day(s)
                   {biometrics[0] && (
                     <span className="block font-mono text-zinc-400 mt-0.5">
-                      {biometrics[0].date} · Sleep {biometrics[0].sleepScore ?? "—"} · HRV{" "}
-                      {biometrics[0].hrvMs ?? "—"}ms
+                      {biometrics[0].date} · Sleep {biometrics[0].sleepScore ?? "-"} · HRV{" "}
+                      {biometrics[0].hrvMs ?? "-"}ms
                     </span>
                   )}
                 </div>
@@ -698,7 +698,7 @@ export default function VaultPage() {
       </section>
       )}
 
-      {/* Section 3: Data Sovereignty — Single Folder, Export, Demo Toggle, Secure Wipe */}
+      {/* Section 3: Data Sovereignty - Single Folder, Export, Demo Toggle, Secure Wipe */}
       <section className="mirror-card rounded-3xl p-6 space-y-5">
         <div className="flex items-center gap-2.5">
           <FolderLock className="h-5 w-5 text-violet-400" />

@@ -587,7 +587,7 @@ export function BiometricHud({
           )}
         </div>
 
-        {/* Optional Body Cues Drawer — hidden by default for calm simplicity */}
+        {/* Optional Body Cues Drawer - hidden by default for calm simplicity */}
         {showTelemetry && (
           <div className="border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-4">
             <div className="flex items-center justify-between text-[11px] text-zinc-500">

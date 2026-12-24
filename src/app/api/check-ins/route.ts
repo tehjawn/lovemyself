@@ -85,7 +85,7 @@ export async function POST(request: Request) {
       ? "manual"
       : "none";
 
-    // Instant SQLite save — heavy whisper.cpp & Ollama parsing runs deferred/on-demand via POST /api/check-ins/[id]
+    // Instant SQLite save - heavy whisper.cpp & Ollama parsing runs deferred/on-demand via POST /api/check-ins/[id]
     sqlite
       .prepare(
         `

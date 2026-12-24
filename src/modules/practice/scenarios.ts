@@ -21,7 +21,7 @@ export const FEATURED_SCENARIOS: ScenarioChain[] = [
         choices: [
           {
             id: "a",
-            label: '"I\'ve been in meetings all day—you could have washed them too."',
+            label: '"I\'ve been in meetings all day - you could have washed them too."',
             quality: "reactive",
             points: 0,
             partnerReaction:
@@ -43,11 +43,11 @@ export const FEATURED_SCENARIOS: ScenarioChain[] = [
           },
           {
             id: "c",
-            label: '"Got it—need space to cook? I can clear those in two minutes."',
+            label: '"Got it - need space to cook? I can clear those in two minutes."',
             quality: "grounded",
             points: 100,
             partnerReaction:
-              'They relax immediately: "Thanks, yeah—I was about to chop veggies. Long day?"',
+              'They relax immediately: "Thanks, yeah - I was about to chop veggies. Long day?"',
             insight:
               "Assuming neutral intent keeps you calm and prevents unnecessary friction.",
             nextNodeId: "t2-calm",
@@ -73,7 +73,7 @@ export const FEATURED_SCENARIOS: ScenarioChain[] = [
           {
             id: "b",
             label:
-              '"You\'re right—I\'m wiped out and took it personally when you just needed space to cook. My bad."',
+              '"You\'re right - I\'m wiped out and took it personally when you just needed space to cook. My bad."',
             quality: "grounded",
             points: 100,
             partnerReaction:
@@ -102,7 +102,7 @@ export const FEATURED_SCENARIOS: ScenarioChain[] = [
           {
             id: "a",
             label:
-              '"Makes sense—having a clear counter before cooking would help a lot. I\'ll clear it by 6."',
+              '"Makes sense - having a clear counter before cooking would help a lot. I\'ll clear it by 6."',
             quality: "grounded",
             points: 100,
             partnerReaction:
@@ -117,7 +117,7 @@ export const FEATURED_SCENARIOS: ScenarioChain[] = [
             quality: "mixed",
             points: 50,
             partnerReaction:
-              'They nod slowly: "I know you\'re busy—I just feel like I end up clearing it most evenings."',
+              'They nod slowly: "I know you\'re busy - I just feel like I end up clearing it most evenings."',
             insight:
               "Leading with excuses before acknowledging their frustration can feel dismissive.",
             nextNodeId: "t3",
@@ -141,7 +141,7 @@ export const FEATURED_SCENARIOS: ScenarioChain[] = [
         choices: [
           {
             id: "a",
-            label: '"Yeah, we\'re good. Thanks for just telling me—I appreciate it."',
+            label: '"Yeah, we\'re good. Thanks for just telling me - I appreciate it."',
             quality: "grounded",
             points: 100,
             partnerReaction: "Warmth returns right away. You eat together relaxed and close.",
@@ -160,10 +160,10 @@ export const FEATURED_SCENARIOS: ScenarioChain[] = [
           {
             id: "c",
             label:
-              '"A little tired, still unwinding—give me ten minutes and I\'ll be fully here."',
+              '"A little tired, still unwinding - give me ten minutes and I\'ll be fully here."',
             quality: "grounded",
             points: 100,
-            partnerReaction: '"Take your time—I\'ll pour us some water."',
+            partnerReaction: '"Take your time - I\'ll pour us some water."',
             insight: "Honest self-awareness beats pretending you're fine or pulling away.",
             nextNodeId: null,
           },
@@ -190,7 +190,7 @@ export const FEATURED_SCENARIOS: ScenarioChain[] = [
         choices: [
           {
             id: "a",
-            label: "Wait for them to speak first—they started it last night.",
+            label: "Wait for them to speak first - they started it last night.",
             quality: "reactive",
             points: 0,
             partnerReaction:
@@ -205,7 +205,7 @@ export const FEATURED_SCENARIOS: ScenarioChain[] = [
             quality: "grounded",
             points: 100,
             partnerReaction:
-              'They exhale visibly: "Me too. Yeah, let\'s talk in a bit—last night felt rough."',
+              'They exhale visibly: "Me too. Yeah, let\'s talk in a bit - last night felt rough."',
             insight: "Reaching out with warmth softens the tension before revisiting what happened.",
             nextNodeId: "t2-warm",
           },
@@ -265,7 +265,7 @@ export const FEATURED_SCENARIOS: ScenarioChain[] = [
           {
             id: "a",
             label:
-              '"I hear you—I got defensive and missed what you were trying to say. Tell me how it felt on your end."',
+              '"I hear you - I got defensive and missed what you were trying to say. Tell me how it felt on your end."',
             quality: "grounded",
             points: 100,
             partnerReaction: "They soften completely and share what mattered underneath.",
@@ -361,11 +361,11 @@ export const FEATURED_SCENARIOS: ScenarioChain[] = [
           {
             id: "b",
             label:
-              '"Mostly, yeah—though honestly, that over-planning joke at dinner stung a little."',
+              '"Mostly, yeah - though honestly, that over-planning joke at dinner stung a little."',
             quality: "grounded",
             points: 100,
             partnerReaction:
-              'They stop walking: "Oh—I didn\'t realize that landed hard. I\'m really sorry."',
+              'They stop walking: "Oh - I didn\'t realize that landed hard. I\'m really sorry."',
             insight: "Simple, honest words without blame invite care instead of defensiveness.",
             nextNodeId: "t2-open",
           },
@@ -399,7 +399,7 @@ export const FEATURED_SCENARIOS: ScenarioChain[] = [
           {
             id: "b",
             label:
-              '"Sorry for going quiet—honestly, that joke at dinner embarrassed me a bit."',
+              '"Sorry for going quiet - honestly, that joke at dinner embarrassed me a bit."',
             quality: "grounded",
             points: 100,
             partnerReaction:
@@ -422,12 +422,12 @@ export const FEATURED_SCENARIOS: ScenarioChain[] = [
         id: "t2-open",
         stepNumber: 2,
         context: "They're listening warmly and clearly care.",
-        speakerLine: '"I meant it affectionately, I swear—what would feel better next time?"',
+        speakerLine: '"I meant it affectionately, I swear - what would feel better next time?"',
         choices: [
           {
             id: "a",
             label:
-              '"I know you didn\'t mean anything by it. Teasing me when it\'s just us is fine—I just feel self-conscious in front of a group."',
+              '"I know you didn\'t mean anything by it. Teasing me when it\'s just us is fine - I just feel self-conscious in front of a group."',
             quality: "grounded",
             points: 100,
             partnerReaction: '"Easy. Done. Thanks for just telling me straight."',
@@ -439,7 +439,7 @@ export const FEATURED_SCENARIOS: ScenarioChain[] = [
             label: '"It\'s fine, I\'m probably just being too sensitive."',
             quality: "mixed",
             points: 50,
-            partnerReaction: "They shrug gently—your real boundary stays blurry.",
+            partnerReaction: "They shrug gently - your real boundary stays blurry.",
             insight: "Dismissing your own feelings undercuts an otherwise honest moment.",
             nextNodeId: "t3-warm",
           },
@@ -462,7 +462,7 @@ export const FEATURED_SCENARIOS: ScenarioChain[] = [
         choices: [
           {
             id: "a",
-            label: '"Me too—it felt way lighter saying it out loud."',
+            label: '"Me too - it felt way lighter saying it out loud."',
             quality: "grounded",
             points: 100,
             partnerReaction: "Warm hug. Trust just grew a little deeper.",
@@ -480,7 +480,7 @@ export const FEATURED_SCENARIOS: ScenarioChain[] = [
           },
           {
             id: "c",
-            label: '"Thanks for really listening—it means a lot."',
+            label: '"Thanks for really listening - it means a lot."',
             quality: "grounded",
             points: 100,
             partnerReaction: "You both head inside smiling and relaxed.",
@@ -493,16 +493,16 @@ export const FEATURED_SCENARIOS: ScenarioChain[] = [
         id: "t3-retry",
         stepNumber: 3,
         context: "Twenty minutes later, you're both getting ready for bed and the room still feels cold.",
-        speakerLine: '"Hey—I really don\'t want to go to bed tense. Can you tell me what happened?"',
+        speakerLine: '"Hey - I really don\'t want to go to bed tense. Can you tell me what happened?"',
         choices: [
           {
             id: "a",
             label:
-              '"Okay—I shut down earlier, sorry. The joke about my over-planning at dinner stung more than I expected."',
+              '"Okay - I shut down earlier, sorry. The joke about my over-planning at dinner stung more than I expected."',
             quality: "grounded",
             points: 100,
             partnerReaction:
-              'They exhale with relief: "Oh—thank you for telling me. I\'m really sorry about that."',
+              'They exhale with relief: "Oh - thank you for telling me. I\'m really sorry about that."',
             insight: "It's never too late to trade quiet withdrawal for one plain, honest sentence.",
             nextNodeId: null,
           },
@@ -520,8 +520,8 @@ export const FEATURED_SCENARIOS: ScenarioChain[] = [
             label: '"I\'m too tired to get into it tonight, but I do want to tell you tomorrow."',
             quality: "mixed",
             points: 50,
-            partnerReaction: '"Okay—I appreciate you saying that. Let\'s talk in the morning."',
-            insight: "Naming that you need a moment—and promising to return—beats shutting down completely.",
+            partnerReaction: '"Okay - I appreciate you saying that. Let\'s talk in the morning."',
+            insight: "Naming that you need a moment - and promising to return - beats shutting down completely.",
             nextNodeId: null,
           },
         ],
@@ -584,7 +584,7 @@ export const FEATURED_SCENARIOS: ScenarioChain[] = [
         stepNumber: 2,
         context: "They finally reply warmly, then mention tonight's plans.",
         speakerLine:
-          '"Hey! Wild workday. Honestly I\'m drained and want a solo night to recharge—good for tomorrow?"',
+          '"Hey! Wild workday. Honestly I\'m drained and want a solo night to recharge - good for tomorrow?"',
         choices: [
           {
             id: "a",
@@ -592,13 +592,13 @@ export const FEATURED_SCENARIOS: ScenarioChain[] = [
             quality: "mixed",
             points: 50,
             partnerReaction:
-              'They sigh gently: "Truly nothing—I just need a quiet night to read."',
+              'They sigh gently: "Truly nothing - I just need a quiet night to read."',
             insight: "Treating their need for rest as a bad sign adds quiet pressure.",
             nextNodeId: "t3",
           },
           {
             id: "b",
-            label: '"Totally—enjoy the rest! I\'ll have a cozy night in and see you tomorrow."',
+            label: '"Totally - enjoy the rest! I\'ll have a cozy night in and see you tomorrow."',
             quality: "grounded",
             points: 100,
             partnerReaction: '"You\'re the best. Can\'t wait for tomorrow."',
@@ -620,11 +620,11 @@ export const FEATURED_SCENARIOS: ScenarioChain[] = [
         id: "t2-grounded",
         stepNumber: 2,
         context: "You feel steadier. They mention wanting a quiet solo evening tonight.",
-        speakerLine: '"Crazy day—thinking of taking a solo night to reset. Tomorrow still on?"',
+        speakerLine: '"Crazy day - thinking of taking a solo night to reset. Tomorrow still on?"',
         choices: [
           {
             id: "a",
-            label: '"Sounds great—I\'ll enjoy a quiet night too. Looking forward to tomorrow."',
+            label: '"Sounds great - I\'ll enjoy a quiet night too. Looking forward to tomorrow."',
             quality: "grounded",
             points: 100,
             partnerReaction: '"Love that. Sleep well tonight!"',
@@ -633,7 +633,7 @@ export const FEATURED_SCENARIOS: ScenarioChain[] = [
           },
           {
             id: "b",
-            label: '"Sure—I\'ll wait up just in case you change your mind."',
+            label: '"Sure - I\'ll wait up just in case you change your mind."',
             quality: "mixed",
             points: 50,
             partnerReaction: "You stay on standby instead of actually enjoying your own night.",
@@ -710,7 +710,7 @@ export const FEATURED_SCENARIOS: ScenarioChain[] = [
         choices: [
           {
             id: "a",
-            label: '"Don\'t yell at me—you\'re the one being impossible right now!"',
+            label: '"Don\'t yell at me - you\'re the one being impossible right now!"',
             quality: "reactive",
             points: 0,
             partnerReaction:
@@ -730,7 +730,7 @@ export const FEATURED_SCENARIOS: ScenarioChain[] = [
           {
             id: "c",
             label:
-              '"Hey—we\'re both tired and getting heated. Can we pause for tonight and talk fresh over coffee tomorrow morning?"',
+              '"Hey - we\'re both tired and getting heated. Can we pause for tonight and talk fresh over coffee tomorrow morning?"',
             quality: "grounded",
             points: 100,
             partnerReaction:
@@ -785,7 +785,7 @@ export const FEATURED_SCENARIOS: ScenarioChain[] = [
           {
             id: "a",
             label:
-              '"Same—glad we waited. Walk me through what matters most to you about your family\'s dates."',
+              '"Same - glad we waited. Walk me through what matters most to you about your family\'s dates."',
             quality: "grounded",
             points: 100,
             partnerReaction:
@@ -821,10 +821,10 @@ export const FEATURED_SCENARIOS: ScenarioChain[] = [
         choices: [
           {
             id: "a",
-            label: '"Let\'s make a deal—no heavy planning talks after 9:30 PM."',
+            label: '"Let\'s make a deal - no heavy planning talks after 9:30 PM."',
             quality: "grounded",
             points: 100,
-            partnerReaction: '"Agreed—best rule we\'ve made all year."',
+            partnerReaction: '"Agreed - best rule we\'ve made all year."',
             insight: "A simple habit you both agree on beats relying on willpower when exhausted.",
             nextNodeId: null,
           },
@@ -839,7 +839,7 @@ export const FEATURED_SCENARIOS: ScenarioChain[] = [
           },
           {
             id: "c",
-            label: '"Glad we sorted it—ready for a good day together."',
+            label: '"Glad we sorted it - ready for a good day together."',
             quality: "grounded",
             points: 100,
             partnerReaction: "Warmth and ease are completely back.",
@@ -901,7 +901,7 @@ export const FEATURED_SCENARIOS: ScenarioChain[] = [
         stepNumber: 1,
         context:
           '6:10 PM. Your inbox blew up all afternoon. Your partner asks cheerfully what you want for dinner, and you snap: "Can you just decide for once?!"',
-        speakerLine: 'They blink, hurt: "Whoa—what was that for?"',
+        speakerLine: 'They blink, hurt: "Whoa - what was that for?"',
         choices: [
           {
             id: "a",
@@ -916,17 +916,17 @@ export const FEATURED_SCENARIOS: ScenarioChain[] = [
           {
             id: "b",
             label:
-              '"Wait—I\'m sorry. That wasn\'t about you. My workday fried me and I snapped."',
+              '"Wait - I\'m sorry. That wasn\'t about you. My workday fried me and I snapped."',
             quality: "grounded",
             points: 100,
             partnerReaction:
-              'They soften instantly: "Oof, rough afternoon? Come sit down—I\'ll pick dinner."',
+              'They soften instantly: "Oof, rough afternoon? Come sit down - I\'ll pick dinner."',
             insight: "Fast, excuse-free ownership stops stress from turning into an argument.",
             nextNodeId: "t2-own",
           },
           {
             id: "c",
-            label: '"Sorry, I\'m just stressed—but you could have checked the fridge first."',
+            label: '"Sorry, I\'m just stressed - but you could have checked the fridge first."',
             quality: "mixed",
             points: 50,
             partnerReaction: 'The "but" erases the apology; they stay guarded.',
@@ -944,10 +944,10 @@ export const FEATURED_SCENARIOS: ScenarioChain[] = [
           {
             id: "a",
             label:
-              'Walk over: "Hey—I owe you a real apology. I took my work stress out on you and I\'m really sorry."',
+              'Walk over: "Hey - I owe you a real apology. I took my work stress out on you and I\'m really sorry."',
             quality: "grounded",
             points: 100,
-            partnerReaction: 'They hug you back: "Thank you for saying that—I appreciate it."',
+            partnerReaction: 'They hug you back: "Thank you for saying that - I appreciate it."',
             insight: "A sincere second-chance apology still repairs trust completely.",
             nextNodeId: "t3",
           },
@@ -998,7 +998,7 @@ export const FEATURED_SCENARIOS: ScenarioChain[] = [
           {
             id: "c",
             label:
-              '"Honestly I feel overwhelmed and embarrassed for snapping—thanks for being kind."',
+              '"Honestly I feel overwhelmed and embarrassed for snapping - thanks for being kind."',
             quality: "grounded",
             points: 100,
             partnerReaction: '"Always. Glad you caught it."',
@@ -1016,7 +1016,7 @@ export const FEATURED_SCENARIOS: ScenarioChain[] = [
           {
             id: "a",
             label:
-              'Walk in and say upfront: "Rough day—my patience is low, give me 15 minutes to reset."',
+              'Walk in and say upfront: "Rough day - my patience is low, give me 15 minutes to reset."',
             quality: "grounded",
             points: 100,
             partnerReaction: "Zero snaps, zero hurt feelings, immediate warmth.",

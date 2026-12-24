@@ -19,7 +19,7 @@ const FRICTION_PATTERNS: Record<
   ownership: {
     title: "Carrying Stress Outward",
     description:
-      "When stress piles up, it's easy for tension to spill onto people nearby—a brief pause helps you separate your mood from the moment.",
+      "When stress piles up, it's easy for tension to spill onto people nearby - a brief pause helps you separate your mood from the moment.",
   },
   autonomy: {
     title: "Reading Space as Distance",
@@ -39,7 +39,7 @@ const FRICTION_PATTERNS: Record<
   direct_expression: {
     title: "Holding Hurt Quietly",
     description:
-      "When something stings, going quiet feels safer in the moment—even though plain, gentle words bring relief much faster.",
+      "When something stings, going quiet feels safer in the moment - even though plain, gentle words bring relief much faster.",
   },
   repair: {
     title: "Waiting Out the Distance",
@@ -53,13 +53,13 @@ const PLAYBOOK_BY_DIMENSION: Record<DimensionId, Omit<PlaybookScript, "id" | "di
     {
       situation: "When you're already carrying stress",
       script:
-        '"I\'m feeling irritable tonight. That\'s mine to settle—I don\'t want to put it on you."',
+        '"I\'m feeling irritable tonight. That\'s mine to settle - I don\'t want to put it on you."',
       whyItWorks: "Separates your internal weather from the people around you in one calm sentence.",
     },
     {
       situation: "Offering a clean apology without 'but'",
       script:
-        '"I see how my tone landed harshly earlier. I\'m sorry for snapping—I want to handle that calmer next time."',
+        '"I see how my tone landed harshly earlier. I\'m sorry for snapping - I want to handle that calmer next time."',
       whyItWorks: "Owning your part without excuses immediately restores safety and trust.",
     },
   ],
@@ -67,7 +67,7 @@ const PLAYBOOK_BY_DIMENSION: Record<DimensionId, Omit<PlaybookScript, "id" | "di
     {
       situation: "When space or slow replies stir worry",
       script:
-        '"Enjoy your night—I\'m going to spend the evening on my own project and catch up with you tomorrow."',
+        '"Enjoy your night - I\'m going to spend the evening on my own project and catch up with you tomorrow."',
       whyItWorks: "Builds self-trust and treats personal space as healthy rather than threatening.",
     },
     {
@@ -87,7 +87,7 @@ const PLAYBOOK_BY_DIMENSION: Record<DimensionId, Omit<PlaybookScript, "id" | "di
     {
       situation: "Slowing the pace early",
       script:
-        '"Hold on—we\'re both speeding up. Can we slow down and take this one point at a time?"',
+        '"Hold on - we\'re both speeding up. Can we slow down and take this one point at a time?"',
       whyItWorks: "Gently names the pace without blaming either person.",
     },
   ],
@@ -95,13 +95,13 @@ const PLAYBOOK_BY_DIMENSION: Record<DimensionId, Omit<PlaybookScript, "id" | "di
     {
       situation: "Before replying to feedback or a concern",
       script:
-        '"Let me make sure I heard you right—you\'re feeling overwhelmed and want more reliability from me. Did I get that?"',
+        '"Let me make sure I heard you right - you\'re feeling overwhelmed and want more reliability from me. Did I get that?"',
       whyItWorks: "Checking understanding keeps you curious instead of defensive.",
     },
     {
       situation: "When a neutral comment feels sharp",
       script:
-        '"My first reflex was to hear criticism there, so let me check—are you just flagging logistics, or is something heavier on your mind?"',
+        '"My first reflex was to hear criticism there, so let me check - are you just flagging logistics, or is something heavier on your mind?"',
       whyItWorks: "Replaces guessing with calm curiosity right away.",
     },
   ],
@@ -115,7 +115,7 @@ const PLAYBOOK_BY_DIMENSION: Record<DimensionId, Omit<PlaybookScript, "id" | "di
     {
       situation: "Opening a tender topic (boundaries, money, plans)",
       script:
-        '"There\'s a topic I usually put off because it feels tender—can we pick a calm time this weekend to talk through it together?"',
+        '"There\'s a topic I usually put off because it feels tender - can we pick a calm time this weekend to talk through it together?"',
       whyItWorks: "Invites honesty when you're both rested and unhurried.",
     },
   ],
@@ -123,7 +123,7 @@ const PLAYBOOK_BY_DIMENSION: Record<DimensionId, Omit<PlaybookScript, "id" | "di
     {
       situation: "Reaching out first after tension",
       script:
-        '"I hate feeling distant from you. Whenever you\'re ready, let\'s talk through what happened—I care about us."',
+        '"I hate feeling distant from you. Whenever you\'re ready, let\'s talk through what happened - I care about us."',
       whyItWorks: "Restores warmth and connection before revisiting the details.",
     },
     {
@@ -143,14 +143,14 @@ function deriveArchetype(
   if (overallScore >= 82) {
     return {
       name: "Calm Connector",
-      tagline: "Grounded and present—you bring clarity, warmth, and steady repair to hard moments.",
+      tagline: "Grounded and present - you bring clarity, warmth, and steady repair to hard moments.",
       tone: "emerald",
     };
   }
   if (overallScore >= 68) {
     return {
       name: "Self-Aware Responder",
-      tagline: `Steady foundation—nurturing your ${lowest.shortLabel.toLowerCase()} will bring even more ease.`,
+      tagline: `Steady foundation - nurturing your ${lowest.shortLabel.toLowerCase()} will bring even more ease.`,
       tone: "emerald",
     };
   }
@@ -158,34 +158,34 @@ function deriveArchetype(
   if (lowSet.has("direct_expression") && lowSet.has("repair")) {
     return {
       name: "Thoughtful Peacekeeper",
-      tagline: "Protects harmony by stepping back—gentle honesty and earlier check-ins bring even more closeness.",
+      tagline: "Protects harmony by stepping back - gentle honesty and earlier check-ins bring even more closeness.",
       tone: "amber",
     };
   }
   if (lowSet.has("non_reactive") && (lowSet.has("deescalation") || lowSet.has("ownership"))) {
     return {
       name: "Careful Defender",
-      tagline: "Quick to brace when things feel sharp—a brief breath before answering softens the whole room.",
+      tagline: "Quick to brace when things feel sharp - a brief breath before answering softens the whole room.",
       tone: "amber",
     };
   }
   if (lowSet.has("autonomy")) {
     return {
       name: "Deeply Attuned",
-      tagline: "Highly responsive to connection—anchoring in your own calm makes closeness feel lighter.",
+      tagline: "Highly responsive to connection - anchoring in your own calm makes closeness feel lighter.",
       tone: "amber",
     };
   }
   if (lowSet.has("non_reactive") || lowSet.has("repair")) {
     return {
       name: "Guarded Protector",
-      tagline: "Careful under tension—small moments of openness and early repair build lasting trust.",
+      tagline: "Careful under tension - small moments of openness and early repair build lasting trust.",
       tone: "rose",
     };
   }
   return {
     name: "Growing Anchor",
-    tagline: `Building solid habits—small reps in ${lowest.shortLabel.toLowerCase()} and ${secondLowest.shortLabel.toLowerCase()} will compound quickly.`,
+    tagline: `Building solid habits - small reps in ${lowest.shortLabel.toLowerCase()} and ${secondLowest.shortLabel.toLowerCase()} will compound quickly.`,
     tone: "zinc",
   };
 }
@@ -332,10 +332,10 @@ export function formatAssessmentMarkdown(
     d === null ? "" : d > 0 ? ` (+${d}%)` : d < 0 ? ` (${d}%)` : " (0%)";
 
   const lines = [
-    `# Emotional Maturity Check-In — ${date}`,
+    `# Emotional Maturity Check-In - ${date}`,
     "",
     `**Overall Score:** ${evaluation.overallScore}%${deltaFmt(overallDelta)}  `,
-    `**Archetype:** ${evaluation.archetype.name} — _${evaluation.archetype.tagline}_`,
+    `**Archetype:** ${evaluation.archetype.name} - _${evaluation.archetype.tagline}_`,
     "",
     "## 6 Dimension Scores",
     ...evaluation.dimensions.map((d) => {
@@ -355,7 +355,7 @@ export function formatAssessmentMarkdown(
         `${idx + 1}. **${s.situation}** _(${s.dimensionLabel})_\n   > ${s.script}\n   _${s.whyItWorks}_`
     ),
     "",
-    "_Self-reflection snapshot captured locally in Mirror — not a clinical diagnosis._",
+    "_Self-reflection snapshot captured locally in Mirror - not a clinical diagnosis._",
   ];
 
   return lines.join("\n");

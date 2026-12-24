@@ -366,7 +366,7 @@ export default function MarkersPage() {
                     {selectedHistory.map((h) => (
                       <div key={h.id} className="flex items-center justify-between">
                         <span>
-                          {h.recordedAt.slice(0, 10)} — {h.note}
+                          {h.recordedAt.slice(0, 10)} - {h.note}
                         </span>
                         <span className="font-mono text-zinc-300">
                           {h.previousStatus} → {h.newStatus}

@@ -23,7 +23,7 @@ export const DEFAULT_AUDIO_PREFS: AudioSanctuaryPrefs = {
   sfxOn: true,
 };
 
-// Warm open D Major 9 pentatonic palette (Hz) — weightless, lully, zero tension
+// Warm open D Major 9 pentatonic palette (Hz) - weightless, lully, zero tension
 const LULLY_NOTES_HZ = [
   146.83, // D3
   220.0, // A3

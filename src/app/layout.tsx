@@ -10,9 +10,9 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: "LoveMyself — Private Emotional Maturity Mirror",
+  title: "LoveMyself - Private Emotional Maturity Mirror",
   description:
-    "A calm, private emotional maturity mirror. Track your 6 dimensions, daily pulses, and practice reps—100% stored on your own device.",
+    "A calm, private emotional maturity mirror. Track your 6 dimensions, daily pulses, and practice reps - 100% stored on your own device.",
   manifest: "/manifest.webmanifest",
   icons: {
     icon: [

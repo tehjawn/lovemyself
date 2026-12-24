@@ -150,12 +150,12 @@ export async function sendTestReminder(): Promise<string> {
   const perm = await requestBrowserNotificationPermission();
   if (perm === "granted") {
     new Notification("LoveMyself", {
-      body: "Take a quiet breath — your reminders are ready.",
+      body: "Take a quiet breath - your reminders are ready.",
       icon: "/icons/icon-192.png",
     });
     return "Test notification sent.";
   }
-  return "Browser notifications are blocked — use Add to Calendar (.ics) below for system alerts.";
+  return "Browser notifications are blocked - use Add to Calendar (.ics) below for system alerts.";
 }
 
 /**

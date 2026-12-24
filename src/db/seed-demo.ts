@@ -108,7 +108,7 @@ export function seedDemoDataset(sqlite: Database.Database) {
       fear: "Losing closeness if I hold a boundary",
       restraint: "Called a pause at 11pm and agreed to talk after breakfast instead of texting through it",
       journal:
-        "After two drinks and barely 6 hours of sleep I was way too raw. I almost sent a sharp message because it felt like they never listen when I bring up something small. Thankfully I remembered rule #6—wait until sober, rested, fed, and calm. Morning me was completely glad I did not hit send.",
+        "After two drinks and barely 6 hours of sleep I was way too raw. I almost sent a sharp message because it felt like they never listen when I bring up something small. Thankfully I remembered rule #6 - wait until sober, rested, fed, and calm. Morning me was completely glad I did not hit send.",
       tags: ["alcohol", "poor_sleep", "conflict"],
       markers: [6, 18, 7],
       sleep: 58,
@@ -125,7 +125,7 @@ export function seedDemoDataset(sqlite: Database.Database) {
         },
         {
           dimension: "restraint",
-          quote: "remembered rule #6—wait until sober, rested, fed, and calm",
+          quote: "remembered rule #6 - wait until sober, rested, fed, and calm",
           rationale: "Explicit invocation of somatic regulation before engaging in conflict.",
         },
       ],
@@ -168,7 +168,7 @@ export function seedDemoDataset(sqlite: Database.Database) {
       fear: "Repeating old patterns of self-punishment",
       restraint: "Stayed present with the grief instead of intellectualizing or changing the subject",
       journal:
-        "Hard session today. Noticed how quickly I turn accountability into self-punishment—still confusing owning a past mistake with beating myself up forever. Leaving space for inner-child work without rushing to 'fix' it by next Tuesday. Grabbed a quiet coffee in the sun afterward and actually tasted it.",
+        "Hard session today. Noticed how quickly I turn accountability into self-punishment - still confusing owning a past mistake with beating myself up forever. Leaving space for inner-child work without rushing to 'fix' it by next Tuesday. Grabbed a quiet coffee in the sun afterward and actually tasted it.",
       tags: ["therapy", "solitude"],
       markers: [5, 13, 14, 15],
       sleep: 77,
@@ -416,7 +416,7 @@ export function seedDemoDataset(sqlite: Database.Database) {
           {
             title: "Clean Accountability Without Armor (Marker #17)",
             detail:
-              "Held steady during direct peer criticism—wrote down feedback and thanked them without justifying constraints.",
+              "Held steady during direct peer criticism - wrote down feedback and thanked them without justifying constraints.",
             markerId: 17,
           },
           {
@@ -430,7 +430,7 @@ export function seedDemoDataset(sqlite: Database.Database) {
           {
             title: "Two-Sentence Cap When Anxious",
             protocol:
-              "When anxiety is >= 6 and you want to text/clarify, cap your message to 2 plain sentences—or delay 90 minutes until jaw/chest tension drops.",
+              "When anxiety is >= 6 and you want to text/clarify, cap your message to 2 plain sentences - or delay 90 minutes until jaw/chest tension drops.",
             targetMarkerId: 2,
           },
           {

@@ -422,7 +422,7 @@ export function generatePatternReviewLocally(
   if (count === 0) {
     return {
       engine: "local-heuristic",
-      headline: "No check-ins logged in this window yet—capture a few daily logs to reveal longitudinal patterns.",
+      headline: "No check-ins logged in this window yet - capture a few daily logs to reveal longitudinal patterns.",
       blindSpots: [],
       progressMarkers: [],
       skillReps: [

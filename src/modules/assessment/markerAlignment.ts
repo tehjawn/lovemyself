@@ -55,16 +55,16 @@ export function computeMarkerAlignments(
       let rationale = `Aligned with ${dim.shortLabel} (${dim.percent}%).`;
 
       if (marker.status === "therapy") {
-        rationale = `Kept in Therapy — ${dim.shortLabel} scored ${dim.percent}%.`;
+        rationale = `Kept in Therapy - ${dim.shortLabel} scored ${dim.percent}%.`;
       } else if (dim.percent < 50 && marker.status !== "focus") {
         suggestedStatus = "focus";
-        rationale = `${dim.shortLabel} scored ${dim.percent}% — worth spotlighting as Focus.`;
+        rationale = `${dim.shortLabel} scored ${dim.percent}% - worth spotlighting as Focus.`;
       } else if (dim.percent >= 82 && marker.status !== "strong") {
         suggestedStatus = "strong";
-        rationale = `${dim.shortLabel} scored ${dim.percent}% — ready to promote to Strong.`;
+        rationale = `${dim.shortLabel} scored ${dim.percent}% - ready to promote to Strong.`;
       } else if (dim.percent >= 65 && dim.percent < 82 && marker.status === "focus") {
         suggestedStatus = "building";
-        rationale = `${dim.shortLabel} climbed to ${dim.percent}% — ready to move to Building.`;
+        rationale = `${dim.shortLabel} climbed to ${dim.percent}% - ready to move to Building.`;
       }
 
       recommendations.push({

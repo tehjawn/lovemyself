@@ -206,7 +206,7 @@ export function ScorecardView() {
                   opacity={0.7}
                 />
               </svg>
-              <span className="absolute font-serif-soft text-2xl text-zinc-500">—</span>
+              <span className="absolute font-serif-soft text-2xl text-zinc-500"> - </span>
             </div>
 
             <div className="space-y-1.5">
@@ -219,7 +219,7 @@ export function ScorecardView() {
                 everyday scripts.
               </p>
               <p className="text-[11px] text-zinc-500 pt-1">
-                100% private — everything you enter stays only on your device.
+                100% private - everything you enter stays only on your device.
               </p>
             </div>
           </div>
@@ -273,7 +273,7 @@ export function ScorecardView() {
                       <span>{dim.shortLabel}</span>
                     </TermTooltip>
                   </span>
-                  <span>—</span>
+                  <span> - </span>
                 </div>
                 <div className="h-[5px] w-full rounded-full bg-white/[0.06]" />
               </div>
@@ -322,7 +322,7 @@ export function ScorecardView() {
       transition={{ duration: 0.25 }}
       className="max-w-5xl mx-auto space-y-12"
     >
-      {/* 1. SERENE HERO — Visual Ring + Soft Serif Archetype + 2 Calm CTAs */}
+      {/* 1. SERENE HERO - Visual Ring + Soft Serif Archetype + 2 Calm CTAs */}
       <section className="flex flex-col sm:flex-row sm:items-center justify-between gap-6 pb-8 border-b border-[var(--border-subtle)]">
         <div className="flex items-center gap-6">
           <MaturityRing score={evaluation.overallScore} delta={overallDelta} />
@@ -361,7 +361,7 @@ export function ScorecardView() {
         </div>
       </section>
 
-      {/* 2. VISUAL CORE — 6-Axis Radar + Clean Hairline Bars (Minimal Words!) */}
+      {/* 2. VISUAL CORE - 6-Axis Radar + Clean Hairline Bars (Minimal Words!) */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
         {/* Visual Radar */}
         <div className="lg:col-span-5 h-72 sm:h-80">
@@ -410,7 +410,7 @@ export function ScorecardView() {
           </ResponsiveContainer>
         </div>
 
-        {/* 6 Crisp Scannable Bars — Tap any bar to peek its 1-line cue */}
+        {/* 6 Crisp Scannable Bars - Tap any bar to peek its 1-line cue */}
         <div className="lg:col-span-7 space-y-4">
           {evaluation.dimensions.map((dim) => {
             const band = getDimensionBand(dim.percent);
@@ -632,7 +632,7 @@ export function ScorecardView() {
             <span className="text-sm text-zinc-300 group-hover:text-zinc-100 transition">
               14 Psychological Lenses &amp; Scripts
             </span>
-            {/* Visual dot summary — zero clutter */}
+            {/* Visual dot summary - zero clutter */}
             <span className="inline-flex items-center gap-2 text-[11px] text-zinc-500">
               <span className="inline-flex items-center gap-1">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
@@ -671,7 +671,7 @@ export function ScorecardView() {
               className="overflow-hidden"
             >
               <div className="pt-6 space-y-8">
-                {/* 14 Lenses — Subtle Meaningful Icons + Dotted-Underline Hover Tooltips */}
+                {/* 14 Lenses - Subtle Meaningful Icons + Dotted-Underline Hover Tooltips */}
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-x-6 gap-y-4">
                   {evaluation.frameworks.map((fw) => (
                     <div key={fw.id} className="space-y-1">

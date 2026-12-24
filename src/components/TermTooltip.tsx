@@ -12,7 +12,7 @@ interface Props {
 
 /**
  * Whisper-subtle dotted underline with a portaled, viewport-clamped floating tooltip
- * on hover or keyboard focus — immune to overflow-hidden drawer/card clipping.
+ * on hover or keyboard focus - immune to overflow-hidden drawer/card clipping.
  */
 export function TermTooltip({ children, definition, title, className = "" }: Props) {
   const [open, setOpen] = useState(false);

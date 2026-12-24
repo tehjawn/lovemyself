@@ -15,7 +15,7 @@ Visit **[love-thyself.vercel.app](https://love-thyself.vercel.app)** from any de
 
 ## Install on macOS (Apple Silicon)
 
-### Option A: Native Mac App (`.dmg`, ~1 MB — Menu Bar + Native Notifications)
+### Option A: Native Mac App (`.dmg`, ~1 MB - Menu Bar + Native Notifications)
 
 Download **`LoveMyself-macOS.dmg`** from [GitHub Releases](https://github.com/tehjawn/lovemyself/releases/latest), drag **LoveMyself** into **Applications**, and open it.
 
@@ -25,7 +25,7 @@ Download **`LoveMyself-macOS.dmg`** from [GitHub Releases](https://github.com/te
 
 ### Option B: Run Fully Offline on Apple Silicon Mac (Full Local AI Stack)
 
-Want offline **neural Voice Guide (`Kokoro-82M` — Nicole, Bella, Sky, Emma)**, local **audio/video transcription (`whisper.cpp` Metal)**, local **LLM reflections (`Ollama` + `Qwen 2.5`)**, and a single local **SQLite** vault folder?
+Want offline **neural Voice Guide (`Kokoro-82M` - Nicole, Bella, Sky, Emma)**, local **audio/video transcription (`whisper.cpp` Metal)**, local **LLM reflections (`Ollama` + `Qwen 2.5`)**, and a single local **SQLite** vault folder?
 
 Run one command on your Mac:
 
@@ -52,13 +52,13 @@ pnpm start
 
 ## What's Inside
 
-- **Scorecard (`/`)** — Visual 6-dimension radar, hairline bars, archetype, weekly focus script, and 14 psychological lenses with hover tooltips.
-- **Daily (`/check-in`)** — 20-second Daily Pulse (Calm → Overwhelmed + 3 reflections) and Biometric Video/Audio Deep Dive with local MediaPipe face mesh.
-- **Weekly Quiz (`/assessment`)** — 30 intuitive behavioral-frequency questions across 6 dimensions with a tactile 5-circle scale and helpful scripts.
-- **Practice (`/practice`)** — 60-second branching everyday conversations to rehearse calm, honest responses.
-- **Trends (`/insights`)** — Growth charts, 20 Signs of Emotional Maturity, Oura sleep/HRV correlation, and local Pattern Reviews.
-- **Vault & Setup (`/vault`)** — Oura CSV/JSON import, one-click JSON/Markdown backup, and full local erase.
+- **Scorecard (`/`)** - Visual 6-dimension radar, hairline bars, archetype, weekly focus script, and 14 psychological lenses with hover tooltips.
+- **Daily (`/check-in`)** - 20-second Daily Pulse (Calm → Overwhelmed + 3 reflections) and Biometric Video/Audio Deep Dive with local MediaPipe face mesh.
+- **Weekly Quiz (`/assessment`)** - 30 intuitive behavioral-frequency questions across 6 dimensions with a tactile 5-circle scale and helpful scripts.
+- **Practice (`/practice`)** - 60-second branching everyday conversations to rehearse calm, honest responses.
+- **Trends (`/insights`)** - Growth charts, 20 Signs of Emotional Maturity, Oura sleep/HRV correlation, and local Pattern Reviews.
+- **Vault & Setup (`/vault`)** - Oura CSV/JSON import, one-click JSON/Markdown backup, and full local erase.
 
 ---
 
-*Note: LoveMyself is a private self-reflection tool for personal growth—not a clinical diagnosis or substitute for professional therapy.*
+*Note: LoveMyself is a private self-reflection tool for personal growth - not a clinical diagnosis or substitute for professional therapy.*

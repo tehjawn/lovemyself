@@ -369,7 +369,7 @@ export function AssessmentFlow() {
           </div>
           <h1 className="text-3xl text-zinc-50">Weekly Quiz</h1>
           <p className="text-sm text-zinc-400">
-            Answer honestly for how you usually feel and respond—no right or wrong answers.
+            Answer honestly for how you usually feel and respond - no right or wrong answers.
           </p>
         </div>
 
@@ -778,7 +778,7 @@ export function AssessmentFlow() {
             14 Psychological Lenses
           </h2>
           <p className="text-xs text-zinc-500 mt-0.5">
-            Different research-backed perspectives on your 6 dimensions—hover any name to learn more
+            Different research-backed perspectives on your 6 dimensions - hover any name to learn more
           </p>
         </div>
 
@@ -963,7 +963,7 @@ export function AssessmentFlow() {
                 Aligned with Your 20 Maturity Markers
               </h2>
               <p className="text-xs text-zinc-500 mt-0.5">
-                How today&apos;s quiz scores line up with your live marker statuses—sync any shift in
+                How today&apos;s quiz scores line up with your live marker statuses - sync any shift in
                 one click
               </p>
             </div>
@@ -1066,7 +1066,7 @@ export function AssessmentFlow() {
       {/* Non-Clinical Disclaimer */}
       <p className="text-[11px] text-zinc-600 leading-relaxed">
         Note: This assessment is a private self-reflection tool designed to highlight relational
-        habits over time—it is not a clinical diagnosis or substitute for professional therapy.
+        habits over time - it is not a clinical diagnosis or substitute for professional therapy.
       </p>
     </motion.div>
   );

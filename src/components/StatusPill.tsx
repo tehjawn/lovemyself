@@ -17,7 +17,7 @@ export const STATUS_META: Record<
     dotClass: "bg-emerald-400",
     pillClass: "bg-emerald-500/12 text-emerald-200 border-emerald-400/25",
     hex: "#9ba88e",
-    description: "Locked in — reliable baseline strength",
+    description: "Locked in - reliable baseline strength",
   },
   building: {
     label: "Building",

@@ -58,7 +58,7 @@ const STAGE_META: {
   {
     id: "tender",
     label: "Tender",
-    cue: "Still stings quickly—handle with extra care",
+    cue: "Still stings quickly - handle with extra care",
     pillActive: "bg-rose-500/18 text-rose-200 border-rose-400/45",
     dotColor: "bg-rose-400",
   },
@@ -146,7 +146,7 @@ const STARTER_PEBBLES: StarterPebble[] = [
   {
     title: "Shutting down when my feelings are hurt",
     emblem: "cloud",
-    gentleAnchor: "Trade silence for one plain sentence: 'That stung a little—can we talk?'",
+    gentleAnchor: "Trade silence for one plain sentence: 'That stung a little - can we talk?'",
     protecting: "This part of me worries that speaking up will push people away.",
     bodyCues: ["Tense jaw", "Going numb"],
     oldReflexes: ["Go quiet"],
@@ -155,7 +155,7 @@ const STARTER_PEBBLES: StarterPebble[] = [
   {
     title: "Lingering distance after an argument",
     emblem: "pebble",
-    gentleAnchor: "Reach out with one warm line first—closeness matters more than pride.",
+    gentleAnchor: "Reach out with one warm line first - closeness matters more than pride.",
     protecting: "This part of me hates feeling rejected if I reach out first.",
     bodyCues: ["Tight chest", "Knot in stomach"],
     oldReflexes: ["Go quiet", "Pull away"],
@@ -520,7 +520,7 @@ export function SoftSpotsView() {
               Soft Spots
             </h1>
             <p className="text-sm text-zinc-400">
-              Tender places learning a calmer rhythm—tap any one to open its care card.
+              Tender places learning a calmer rhythm - tap any one to open its care card.
             </p>
           </div>
         </div>
@@ -635,7 +635,7 @@ export function SoftSpotsView() {
                 type="text"
                 value={gentleAnchor}
                 onChange={(e) => setGentleAnchor(e.target.value)}
-                placeholder="My gentle anchor for next time (optional — e.g., Wait 15 min & take 3 slow breaths)..."
+                placeholder="My gentle anchor for next time (optional - e.g., Wait 15 min & take 3 slow breaths)..."
                 maxLength={320}
                 className="w-full rounded-2xl border border-[var(--border-subtle)] bg-white/[0.015] px-4 py-2.5 text-sm text-zinc-200 placeholder:text-zinc-500 focus:outline-none focus:border-[var(--border-strong)]"
               />
@@ -1195,7 +1195,7 @@ export function SoftSpotsView() {
                           ) : (
                             <>
                               <span className="text-emerald-200">
-                                You met this gently—save to Small Wins?
+                                You met this gently - save to Small Wins?
                               </span>
                               <button
                                 type="button"

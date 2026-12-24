@@ -157,7 +157,7 @@ export const ASSESSMENT_QUESTIONS: AssessmentQuestion[] = [
   {
     id: 27,
     dimension: "deescalation",
-    text: "I notice my body getting tense—like a tight jaw or racing chest—before I react out loud.",
+    text: "I notice my body getting tense - like a tight jaw or racing chest - before I react out loud.",
     reverse: false,
   },
 
@@ -203,7 +203,7 @@ export const ASSESSMENT_QUESTIONS: AssessmentQuestion[] = [
   {
     id: 18,
     dimension: "direct_expression",
-    text: "I put off uncomfortable conversations—like boundaries, money, or the future—hoping they'll resolve on their own.",
+    text: "I put off uncomfortable conversations - like boundaries, money, or the future - hoping they'll resolve on their own.",
     reverse: true,
   },
   {

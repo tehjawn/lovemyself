@@ -87,13 +87,13 @@ const REFLECTION_PROMPTS: Record<ReflectionPromptMood, string[]> = {
   unwind: [
     "What moment from today is still echoing in your mind?",
     "If you could set one heavy thing down tonight, what would it be?",
-    "What took the most energy out of you today—and what gave a little back?",
+    "What took the most energy out of you today - and what gave a little back?",
     "If you drop your shoulders and exhale right now, what do you notice?",
   ],
   untangle: [
     "Did something small sting more than you expected today? What might be underneath it?",
     "Is there something you wanted to say today, but held back?",
-    "What story is your mind telling about a tense moment—and what's a gentler reading?",
+    "What story is your mind telling about a tense moment - and what's a gentler reading?",
     "Where did you feel the urge to defend yourself or pull away recently?",
   ],
   notice: [
@@ -212,7 +212,7 @@ function DailyContent() {
       }
       loadRecent();
     } catch {
-      // non-fatal — check-in is already safely stored in SQLite
+      // non-fatal - check-in is already safely stored in SQLite
     } finally {
       setReflectingId((curr) => (curr === checkInId ? null : curr));
     }
@@ -524,8 +524,8 @@ function DailyContent() {
             <div className="inline-flex items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-white/[0.03] px-3.5 py-1.5 text-xs text-zinc-400">
               <Loader2 className="h-3.5 w-3.5 animate-spin text-emerald-400" />
               {savedRecord.mediaPath && !savedRecord.transcript
-                ? "Transcribing & reflecting quietly in the background—feel free to leave anytime"
-                : "Deepening reflection quietly on your Mac—feel free to leave anytime"}
+                ? "Transcribing & reflecting quietly in the background - feel free to leave anytime"
+                : "Deepening reflection quietly on your Mac - feel free to leave anytime"}
             </div>
           )}
           {!isWebMode() && !isReflectingThis && !hasOllamaReflection && (
@@ -997,7 +997,7 @@ function DailyContent() {
                         Anything you&apos;d like to leave here?
                       </h1>
                       <p className="text-xs text-zinc-500">
-                        Everything below is optional—save whenever you&apos;re ready.
+                        Everything below is optional - save whenever you&apos;re ready.
                       </p>
                     </div>
 
@@ -1129,7 +1129,7 @@ function DailyContent() {
                       My Reflection
                     </h1>
                     <p className="text-sm text-zinc-400">
-                      Talk or write through whatever is sitting with you—unhurried and completely private.
+                      Talk or write through whatever is sitting with you - unhurried and completely private.
                     </p>
                   </div>
 
@@ -1305,8 +1305,8 @@ function DailyContent() {
                   onChange={(e) => setJournalText(e.target.value)}
                   placeholder={
                     diveCaptureMode === "write"
-                      ? "Write freely at your own pace—nothing needs to be polished..."
-                      : "Jot down whatever comes to mind—or simply speak above..."
+                      ? "Write freely at your own pace - nothing needs to be polished..."
+                      : "Jot down whatever comes to mind - or simply speak above..."
                   }
                   className="w-full rounded-3xl border border-[var(--border-subtle)] bg-white/[0.02] p-5 text-sm leading-relaxed text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-[var(--border-strong)]"
                 />

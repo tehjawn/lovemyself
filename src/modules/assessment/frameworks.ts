@@ -56,7 +56,7 @@ const FRAMEWORK_DEFS: FrameworkDef[] = [
     id: "attachment",
     name: "Attachment Theory",
     tooltip:
-      "How safe your nervous system feels with closeness vs. space—secure, anxious (closeness worry), or avoidant (pulling back).",
+      "How safe your nervous system feels with closeness vs. space - secure, anxious (closeness worry), or avoidant (pulling back).",
     primary: "autonomy",
     secondary: "direct_expression",
     strong: "Earned Secure Base",
@@ -78,7 +78,7 @@ const FRAMEWORK_DEFS: FrameworkDef[] = [
     id: "nvc",
     name: "NVC (Nonviolent)",
     tooltip:
-      "Nonviolent Communication: naming an observation, a feeling, a need, and a clear request—without blame or mind-reading.",
+      "Nonviolent Communication: naming an observation, a feeling, a need, and a clear request - without blame or mind-reading.",
     primary: "direct_expression",
     secondary: "non_reactive",
     strong: "Clear Needs & Requests",
@@ -121,7 +121,7 @@ const FRAMEWORK_DEFS: FrameworkDef[] = [
     id: "cbt",
     name: "CBT",
     tooltip:
-      "Cognitive Behavioral Therapy: gently checking automatic assumptions—like mind-reading or assuming neutral remarks are criticism.",
+      "Cognitive Behavioral Therapy: gently checking automatic assumptions - like mind-reading or assuming neutral remarks are criticism.",
     primary: "non_reactive",
     secondary: "direct_expression",
     strong: "Reality-Checks Assumptions",
@@ -154,7 +154,7 @@ const FRAMEWORK_DEFS: FrameworkDef[] = [
     id: "mbt",
     name: "Mentalization (MBT)",
     tooltip:
-      "Holding both your own inner experience and the other person's perspective in mind at the same time—even when upset.",
+      "Holding both your own inner experience and the other person's perspective in mind at the same time - even when upset.",
     primary: "non_reactive",
     secondary: "ownership",
     strong: "Holds Both Perspectives Clearly",
@@ -268,7 +268,7 @@ export function getDimensionCue(dimension: DimensionId, percent: number): string
         ? "Grounded on your own; space feels safe and restorative"
         : mod
           ? "Solid solo grounding; mild sensitivity to slow replies"
-          : "Slow replies or space can stir worry—anchoring routines help";
+          : "Slow replies or space can stir worry - anchoring routines help";
     case "deescalation":
       return strong
         ? "Calls calm, clear pauses before heat builds"
@@ -280,19 +280,19 @@ export function getDimensionCue(dimension: DimensionId, percent: number): string
         ? "Listens with curiosity and checks understanding first"
         : mod
           ? "Mostly steady; occasional instinct to defend first"
-          : "Easy to hear hidden criticism—pausing to clarify helps soften tension";
+          : "Easy to hear hidden criticism - pausing to clarify helps soften tension";
     case "direct_expression":
       return strong
         ? "Names needs and tender feelings plainly without blame"
         : mod
           ? "Clear on everyday topics; a little quieter on tender ones"
-          : "Tends to hold hurt quietly—small, plain sentences build ease";
+          : "Tends to hold hurt quietly - small, plain sentences build ease";
     case "repair":
       return strong
         ? "Restores warmth quickly and gently after tension"
         : mod
           ? "Reconnects reliably after a short cool-off"
-          : "Tends to hold distance and wait—small warm check-ins bridge the gap";
+          : "Tends to hold distance and wait - small warm check-ins bridge the gap";
   }
 }
 
@@ -304,7 +304,7 @@ export const DIMENSION_TOOLTIPS: Record<DimensionId, string> = {
   deescalation:
     "Catching rising heat early and calling a calm, time-boxed pause before sharp words land.",
   non_reactive:
-    "Listening to understand before defending—checking assumptions instead of hearing hidden attacks.",
+    "Listening to understand before defending - checking assumptions instead of hearing hidden attacks.",
   direct_expression:
     "Naming hurt, boundaries, and sensitive topics plainly instead of going quiet or hoping they guess.",
   repair:

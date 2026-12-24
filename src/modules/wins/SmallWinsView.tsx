@@ -160,7 +160,7 @@ export function SmallWinsView() {
               My small wins
             </h1>
             <p className="text-sm text-zinc-400">
-              Big or tiny—every quiet step counts.
+              Big or tiny - every quiet step counts.
             </p>
           </div>
         </div>
@@ -180,7 +180,7 @@ export function SmallWinsView() {
         onSubmit={handleAdd}
         className="mirror-card rounded-3xl p-5 sm:p-6 space-y-5"
       >
-        {/* Hand-drawn Sticker Picker Row — flex-wrap with breathing padding so scale never clips */}
+        {/* Hand-drawn Sticker Picker Row - flex-wrap with breathing padding so scale never clips */}
         <div className="flex flex-wrap items-center gap-2.5 py-1.5 px-1">
           {WIN_STICKERS.map((st) => {
             const active = sticker === st.id;
@@ -217,7 +217,7 @@ export function SmallWinsView() {
             type="text"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder="What went well—big or tiny?"
+            placeholder="What went well - big or tiny?"
             maxLength={220}
             className="flex-1 rounded-2xl border border-[var(--border-subtle)] bg-white/[0.025] px-4 py-3 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-[var(--border-strong)] transition"
           />
@@ -359,7 +359,7 @@ export function SmallWinsView() {
               A quiet jar for moments you&apos;re proud of
             </h2>
             <p className="text-xs text-zinc-500 leading-relaxed">
-              Finished a chore you dreaded, held a gentle boundary, drank water, or tried again—add
+              Finished a chore you dreaded, held a gentle boundary, drank water, or tried again - add
               your first one above.
             </p>
           </div>

@@ -1,8 +1,8 @@
 @import "tailwindcss";
 
-/* Cozy Neutrals — Soft, Warm, Soothing Palette & Editorial Typography (100% Offline) */
+/* Cozy Neutrals - Soft, Warm, Soothing Palette & Editorial Typography (100% Offline) */
 @theme {
-  /* Default Dark Mode (Cozy Umber) — Softer, low-glare warm ink & stone */
+  /* Default Dark Mode (Cozy Umber) - Softer, low-glare warm ink & stone */
   --color-zinc-50: #ece6dc;
   --color-zinc-100: #e2dad0;
   --color-zinc-200: #d1c7ba;
@@ -94,7 +94,7 @@ html[data-theme="dark"] {
   color-scheme: dark;
 }
 
-/* Cozy Linen — Soft Warm Light Sanctuary (gentle driftwood ink on cotton linen) */
+/* Cozy Linen - Soft Warm Light Sanctuary (gentle driftwood ink on cotton linen) */
 html[data-theme="light"] {
   --bg-obsidian: #f5f1ea;
   --bg-sidebar: #ede7dd;
@@ -262,7 +262,7 @@ input[type="range"].mirror-slider::-webkit-slider-thumb:hover {
   transform: scale(1.1);
 }
 
-/* Warm stone surface — soft & breathable */
+/* Warm stone surface - soft & breathable */
 .mirror-card {
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);

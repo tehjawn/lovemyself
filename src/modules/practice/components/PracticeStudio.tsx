@@ -80,7 +80,7 @@ const POST_PRACTICE_FEELINGS: {
   {
     id: "tender",
     label: "Tender",
-    note: "Be gentle with yourself—showing up to practice counts.",
+    note: "Be gentle with yourself - showing up to practice counts.",
     icon: Heart,
     activeRing: "border-rose-400/55 bg-rose-500/14 text-rose-100",
     iconTone: "text-rose-400",
@@ -198,7 +198,7 @@ export function PracticeStudio() {
       return;
     }
 
-    // Finished chain — persist score locally
+    // Finished chain - persist score locally
     setCompleted(true);
     setPickedChoice(null);
     sfx.chime();
@@ -488,7 +488,7 @@ export function PracticeStudio() {
               How did you feel about that?
             </h2>
             <p className="text-xs text-zinc-500">
-              Tap whatever fits—just a gentle check-in with yourself.
+              Tap whatever fits - just a gentle check-in with yourself.
             </p>
           </div>
 

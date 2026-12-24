@@ -138,7 +138,7 @@ export async function POST(request: Request) {
           "/usr/bin/osascript",
           [
             "-e",
-            'display notification "Take a quiet breath — your LoveMyself reminders are active." with title "LoveMyself" sound name "Glass"',
+            'display notification "Take a quiet breath - your LoveMyself reminders are active." with title "LoveMyself" sound name "Glass"',
           ],
           { timeout: 5000 }
         );

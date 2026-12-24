@@ -208,9 +208,9 @@ function analyzeTextInBrowser(input: {
 
   const summary =
     restraint >= 75
-      ? "Strong calm and self-regulation—you noticed tension and met it with steadiness."
+      ? "Strong calm and self-regulation - you noticed tension and met it with steadiness."
       : defensiveness >= 50 || overExplaining >= 55
-        ? "A bit of protective or explaining energy showed up under stress—two plain, gentle sentences can make things feel lighter."
+        ? "A bit of protective or explaining energy showed up under stress - two plain, gentle sentences can make things feel lighter."
         : "Thoughtful, grounded reflection with honest awareness of how you're feeling.";
 
   return {
@@ -524,7 +524,7 @@ export function webGenerateReview(periodType: "weekly" | "monthly"): {
     nums.length ? Math.round(nums.reduce((a, b) => a + b, 0) / nums.length) : 0;
 
   let headline =
-    "No check-ins logged in this window yet—capture a few Daily Pulses to see your patterns emerge.";
+    "No check-ins logged in this window yet - capture a few Daily Pulses to see your patterns emerge.";
   const blindSpots: ReviewBlindSpot[] = [];
   const progressMarkers: ReviewProgressMarker[] = [];
   const skillReps: ReviewSkillRep[] = [];
@@ -927,24 +927,24 @@ export function webBuildExport(format: "json" | "markdown"): {
 
   if (format === "markdown") {
     const lines = [
-      `# LoveMyself — Private Emotional Maturity Export`,
+      `# LoveMyself - Private Emotional Maturity Export`,
       `Exported: ${new Date().toISOString()}`,
       ``,
       `## My Small Wins (${wins.length})`,
       ...wins.map(
         (w) =>
-          `- **${w.winDate}** — ${w.title}${w.note ? ` _(${w.note})_` : ""}`
+          `- **${w.winDate}** - ${w.title}${w.note ? ` _(${w.note})_` : ""}`
       ),
       ``,
       `## Soft Spots (${softSpots.length})`,
       ...softSpots.map(
         (s) =>
-          `- **${s.title}** [${s.stage}]${s.gentleAnchor ? ` — Anchor: ${s.gentleAnchor}` : ""}${s.protecting ? ` _(${s.protecting})_` : ""}`
+          `- **${s.title}** [${s.stage}]${s.gentleAnchor ? ` - Anchor: ${s.gentleAnchor}` : ""}${s.protecting ? ` _(${s.protecting})_` : ""}`
       ),
       ``,
       `## Weekly Quiz History (${assessments.length})`,
       ...assessments.map(
-        (a) => `- **${a.createdAt.slice(0, 10)}** — ${a.overallScore}% (${a.archetypeName})`
+        (a) => `- **${a.createdAt.slice(0, 10)}** - ${a.overallScore}% (${a.archetypeName})`
       ),
       ``,
       `## 20 Signs of Emotional Maturity`,
@@ -956,7 +956,7 @@ export function webBuildExport(format: "json" | "markdown"): {
       ``,
       `## Reflections (${checkIns.length})`,
       ...checkIns.map(
-        (c) => `### ${c.entryDate} — Stress ${c.anxietyScore}/10\n${c.journalText || "(no note)"}\n`
+        (c) => `### ${c.entryDate} - Stress ${c.anxietyScore}/10\n${c.journalText || "(no note)"}\n`
       ),
     ];
     return {

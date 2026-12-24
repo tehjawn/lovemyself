@@ -144,8 +144,8 @@ export default function AnalyticsPage() {
         </h1>
         <p className="text-sm text-zinc-400 mt-1.5">
           {ouraEnabled
-            ? "Private trends from your check-ins, weekly quizzes, and sleep data—all computed locally."
-            : "Private trends from your check-ins and weekly quizzes—all computed locally on your device."}
+            ? "Private trends from your check-ins, weekly quizzes, and sleep data - all computed locally."
+            : "Private trends from your check-ins and weekly quizzes - all computed locally on your device."}
         </p>
       </div>
 

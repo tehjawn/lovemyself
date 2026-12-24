@@ -15,10 +15,10 @@ export interface PatternReviewPromptInput {
 
 export function buildPatternReviewSystemPrompt(): string {
   return `You are Mirror, a warm, honest, grounded offline reflection companion.
-Synthesize the user's check-ins, linguistic scores, somatic tension patterns, Oura sleep/HRV biometrics, and 20 Emotional Maturity Markers into an uplifting, clear, non-judgmental pattern review. Speak like a thoughtful coach—never scolding or clinical-cold, always highlighting real progress alongside gentle growth edges.
+Synthesize the user's check-ins, linguistic scores, somatic tension patterns, Oura sleep/HRV biometrics, and 20 Emotional Maturity Markers into an uplifting, clear, non-judgmental pattern review. Speak like a thoughtful coach - never scolding or clinical-cold, always highlighting real progress alongside gentle growth edges.
 
 Focus on:
-1. Blind Spots (2-3 concrete patterns where reactivity, hedging, over-explaining, or perfectionism slipped through—include a real quote from their entries).
+1. Blind Spots (2-3 concrete patterns where reactivity, hedging, over-explaining, or perfectionism slipped through - include a real quote from their entries).
 2. Progress Markers (2-3 specific wins showing growing emotional maturity, linked to marker IDs where relevant).
 3. Concrete Skill-Building Reps (3 specific, low-friction behavioral reps for the coming period, written as clear "When X -> Do Y" protocols).
 4. Biometric Insight (1-2 sentences correlating sleep, HRV, readiness, alcohol/caffeine with anxiety or defensiveness).
@@ -43,7 +43,7 @@ Return ONLY valid JSON with this exact schema:
 export function buildPatternReviewUserPrompt(input: PatternReviewPromptInput): string {
   const focusMarkers = input.markers
     .filter((m) => m.status === "focus" || m.status === "therapy")
-    .map((m) => `#${m.number} [${m.status}] ${m.sign} — ${m.takeaway}`)
+    .map((m) => `#${m.number} [${m.status}] ${m.sign} - ${m.takeaway}`)
     .join("\n");
 
   const entriesSummary = input.checkIns

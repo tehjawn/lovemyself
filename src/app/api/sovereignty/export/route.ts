@@ -68,18 +68,18 @@ export async function GET(request: Request) {
 
     if (format === "markdown") {
       const lines: string[] = [
-        `# LoveMyself — Local Psyche & Emotional Maturity Export`,
+        `# LoveMyself - Local Psyche & Emotional Maturity Export`,
         `Exported: ${new Date().toISOString()}`,
         ``,
         `## My Small Wins (${wins.length})`,
         ...wins.map(
-          (w) => `- **${w.winDate}** — ${w.title}${w.note ? ` _(${w.note})_` : ""}`
+          (w) => `- **${w.winDate}** - ${w.title}${w.note ? ` _(${w.note})_` : ""}`
         ),
         ``,
         `## Soft Spots (${softSpots.length})`,
         ...softSpots.map(
           (s) =>
-            `- **${s.title}** [${s.stage}]${s.gentleAnchor ? ` — Anchor: ${s.gentleAnchor}` : ""}${s.protecting ? ` _(${s.protecting})_` : ""}`
+            `- **${s.title}** [${s.stage}]${s.gentleAnchor ? ` - Anchor: ${s.gentleAnchor}` : ""}${s.protecting ? ` _(${s.protecting})_` : ""}`
         ),
         ``,
         `## 20 Signs of Emotional Maturity`,
@@ -91,7 +91,7 @@ export async function GET(request: Request) {
         ``,
         `## Pattern Reviews (${reviews.length})`,
         ...reviews.flatMap((r) => [
-          `### ${r.periodType.toUpperCase()} (${r.startDate} to ${r.endDate}) — ${r.engine}`,
+          `### ${r.periodType.toUpperCase()} (${r.startDate} to ${r.endDate}) - ${r.engine}`,
           `**${r.headline}**`,
           ``,
           r.markdownReport,
@@ -99,7 +99,7 @@ export async function GET(request: Request) {
         ]),
         `## Daily Check-Ins (${checkIns.length})`,
         ...checkIns.flatMap((c) => [
-          `### ${c.entryDate} — Anxiety ${c.anxietyScore}/10 · Groundedness ${c.moodScore}/10`,
+          `### ${c.entryDate} - Anxiety ${c.anxietyScore}/10 · Groundedness ${c.moodScore}/10`,
           c.contextTags.length ? `Tags: ${c.contextTags.join(", ")}` : "",
           c.triggerText ? `- **Trigger:** ${c.triggerText}` : "",
           c.underlyingFear ? `- **Underlying Fear:** ${c.underlyingFear}` : "",

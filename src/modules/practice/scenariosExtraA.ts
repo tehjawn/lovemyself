@@ -19,12 +19,12 @@ export const EXTRA_SCENARIOS_A: ScenarioChain[] = [
         stepNumber: 1,
         context:
           "10:05 AM. Five minutes into a team check-in, your coworker opens the deck and sees yesterday's old numbers.",
-        speakerLine: '"Wait—I thought you were swapping in the updated figures before this call?"',
+        speakerLine: '"Wait - I thought you were swapping in the updated figures before this call?"',
         choices: [
           {
             id: "a",
             label:
-              '"My fault completely—I got pulled into another task and forgot to upload it. Give me two minutes and I\'ll drop the right link in chat."',
+              '"My fault completely - I got pulled into another task and forgot to upload it. Give me two minutes and I\'ll drop the right link in chat."',
             quality: "grounded",
             points: 100,
             partnerReaction:
@@ -44,7 +44,7 @@ export const EXTRA_SCENARIOS_A: ScenarioChain[] = [
           },
           {
             id: "c",
-            label: '"Oh no, I\'m the worst—I\'m so sorry, I always mess this stuff up."',
+            label: '"Oh no, I\'m the worst - I\'m so sorry, I always mess this stuff up."',
             quality: "mixed",
             points: 50,
             partnerReaction:
@@ -62,7 +62,7 @@ export const EXTRA_SCENARIOS_A: ScenarioChain[] = [
         choices: [
           {
             id: "a",
-            label: '"Yeah, a little stretched—I\'m going to block 15 minutes before calls so I don\'t drop handoffs."',
+            label: '"Yeah, a little stretched - I\'m going to block 15 minutes before calls so I don\'t drop handoffs."',
             quality: "grounded",
             points: 100,
             partnerReaction: '"Smart move. Let me know if you want to split prep next week."',
@@ -107,10 +107,10 @@ export const EXTRA_SCENARIOS_A: ScenarioChain[] = [
           {
             id: "b",
             label:
-              'Send a quick note: "Hey, sorry for getting flustered on the call—that handoff was on me. Thanks for rolling with it."',
+              'Send a quick note: "Hey, sorry for getting flustered on the call - that handoff was on me. Thanks for rolling with it."',
             quality: "grounded",
             points: 100,
-            partnerReaction: '"Totally appreciate you saying that—we\'re all good!"',
+            partnerReaction: '"Totally appreciate you saying that - we\'re all good!"',
             insight: "A brief follow-up clears the air and builds more trust than pretending it didn't happen.",
             nextNodeId: "t3",
           },
@@ -146,7 +146,7 @@ export const EXTRA_SCENARIOS_A: ScenarioChain[] = [
             quality: "mixed",
             points: 50,
             partnerReaction: "You end the evening drained and resentful over a five-minute slip.",
-            insight: "Punishing yourself isn't accountability—it just breeds burnout.",
+            insight: "Punishing yourself isn't accountability - it just breeds burnout.",
             nextNodeId: null,
           },
           {
@@ -180,21 +180,21 @@ export const EXTRA_SCENARIOS_A: ScenarioChain[] = [
         choices: [
           {
             id: "a",
-            label: '"Oh—you didn\'t text me a reminder before I left work, so it slipped my mind."',
+            label: '"Oh - you didn\'t text me a reminder before I left work, so it slipped my mind."',
             quality: "reactive",
             points: 0,
             partnerReaction:
-              'They look deflated: "I asked you this morning—I shouldn\'t have to manage your reminders."',
+              'They look deflated: "I asked you this morning - I shouldn\'t have to manage your reminders."',
             insight: "Making your memory their responsibility turns a simple slip into a trust chip.",
             nextNodeId: "t2-friction",
           },
           {
             id: "b",
-            label: '"Ugh, I totally spaced—I\'m sorry. Let me check when they close and head right back out."',
+            label: '"Ugh, I totally spaced - I\'m sorry. Let me check when they close and head right back out."',
             quality: "grounded",
             points: 100,
             partnerReaction:
-              'They exhale: "They\'re open till 8. Thank you for going back—I really need it tonight."',
+              'They exhale: "They\'re open till 8. Thank you for going back - I really need it tonight."',
             insight: "Admitting the miss and taking care of it immediately keeps warmth intact.",
             nextNodeId: "t2-smooth",
           },
@@ -213,11 +213,11 @@ export const EXTRA_SCENARIOS_A: ScenarioChain[] = [
         id: "t2-smooth",
         stepNumber: 2,
         context: "You grab your keys. They appreciate you heading straight back out.",
-        speakerLine: '"Sorry to send you back into traffic—want me to start dinner while you go?"',
+        speakerLine: '"Sorry to send you back into traffic - want me to start dinner while you go?"',
         choices: [
           {
             id: "a",
-            label: '"No need to apologize, I promised I\'d grab it. Dinner sounds amazing—be back in 20."',
+            label: '"No need to apologize, I promised I\'d grab it. Dinner sounds amazing - be back in 20."',
             quality: "grounded",
             points: 100,
             partnerReaction: 'They smile warmly: "Drive safe, see you in a bit."',
@@ -252,7 +252,7 @@ export const EXTRA_SCENARIOS_A: ScenarioChain[] = [
         choices: [
           {
             id: "a",
-            label: '"No, wait—I shouldn\'t have pushed that back on you. Sit down, I\'ll go grab it right now."',
+            label: '"No, wait - I shouldn\'t have pushed that back on you. Sit down, I\'ll go grab it right now."',
             quality: "grounded",
             points: 100,
             partnerReaction: 'They pause and soften: "Okay... thank you. I appreciate that."',
@@ -273,7 +273,7 @@ export const EXTRA_SCENARIOS_A: ScenarioChain[] = [
             label: '"You don\'t have to be mad, it was an honest mistake."',
             quality: "reactive",
             points: 0,
-            partnerReaction: '"I\'m not mad you forgot—I\'m annoyed you blamed me for not reminding you."',
+            partnerReaction: '"I\'m not mad you forgot - I\'m annoyed you blamed me for not reminding you."',
             insight: "Telling someone how to feel misses the real reason they're frustrated.",
             nextNodeId: "t3",
           },
@@ -330,21 +330,21 @@ export const EXTRA_SCENARIOS_A: ScenarioChain[] = [
         stepNumber: 1,
         context:
           "7:20 PM. Your friend has been sitting at the table since 7:00. This is the second time in a row you've run late.",
-        speakerLine: '"Hey. Glad you made it—I was starting to wonder if we had the right night."',
+        speakerLine: '"Hey. Glad you made it - I was starting to wonder if we had the right night."',
         choices: [
           {
             id: "a",
             label: '"Parking around here is always a nightmare, I circled for ages."',
             quality: "mixed",
             points: 50,
-            partnerReaction: 'They sip their water: "Yeah, it\'s tough—I just wish you\'d texted earlier."',
+            partnerReaction: 'They sip their water: "Yeah, it\'s tough - I just wish you\'d texted earlier."',
             insight: "Leading with logistics before apologizing makes them feel like their time came second.",
             nextNodeId: "t2-cool",
           },
           {
             id: "b",
             label:
-              '"I\'m really sorry I kept you waiting again. I cut it too close leaving the house—thanks for holding the table."',
+              '"I\'m really sorry I kept you waiting again. I cut it too close leaving the house - thanks for holding the table."',
             quality: "grounded",
             points: 100,
             partnerReaction: 'Their tension eases right away: "Appreciate you saying that. Let\'s order!"',
@@ -353,7 +353,7 @@ export const EXTRA_SCENARIOS_A: ScenarioChain[] = [
           },
           {
             id: "c",
-            label: '"Come on, it\'s only twenty minutes—you know how my evenings get."',
+            label: '"Come on, it\'s only twenty minutes - you know how my evenings get."',
             quality: "reactive",
             points: 0,
             partnerReaction: 'They look away: "Sure, it\'s just frustrating feeling like my time doesn\'t count."',
@@ -366,7 +366,7 @@ export const EXTRA_SCENARIOS_A: ScenarioChain[] = [
         id: "t2-warm",
         stepNumber: 2,
         context: "Menus are open and the warmth is back. They share one honest request.",
-        speakerLine: '"I love hanging out—just shoot me a heads-up if you\'re running behind so I can grab a coffee first."',
+        speakerLine: '"I love hanging out - just shoot me a heads-up if you\'re running behind so I can grab a coffee first."',
         choices: [
           {
             id: "a",
@@ -391,7 +391,7 @@ export const EXTRA_SCENARIOS_A: ScenarioChain[] = [
             label: '"Next time let\'s just meet near my place so it\'s easier."',
             quality: "mixed",
             points: 50,
-            partnerReaction: '"Maybe—though I still like trying spots in the middle."',
+            partnerReaction: '"Maybe - though I still like trying spots in the middle."',
             insight: "Shifting the inconvenience onto them sidesteps owning your timing.",
             nextNodeId: "t3",
           },
@@ -401,11 +401,11 @@ export const EXTRA_SCENARIOS_A: ScenarioChain[] = [
         id: "t2-cool",
         stepNumber: 2,
         context: "You've ordered drinks, and the table still feels a little stiff.",
-        speakerLine: '"Honestly, it\'s not just tonight—it feels like I\'m always waiting around when we meet up."',
+        speakerLine: '"Honestly, it\'s not just tonight - it feels like I\'m always waiting around when we meet up."',
         choices: [
           {
             id: "a",
-            label: '"You\'re right, I\'ve been sloppy with time lately and it\'s unfair to you. I\'m sorry—I want to do better."',
+            label: '"You\'re right, I\'ve been sloppy with time lately and it\'s unfair to you. I\'m sorry - I want to do better."',
             quality: "grounded",
             points: 100,
             partnerReaction: 'They visibly relax: "Thanks for hearing me. I just didn\'t want it to build up."',
@@ -426,7 +426,7 @@ export const EXTRA_SCENARIOS_A: ScenarioChain[] = [
             label: '"Okay, okay, I\'ll get the check tonight to make up for it."',
             quality: "mixed",
             points: 50,
-            partnerReaction: '"You don\'t need to buy dinner—I just want to feel respected."',
+            partnerReaction: '"You don\'t need to buy dinner - I just want to feel respected."',
             insight: "Trying to buy past a moment skips the simple accountability they actually wanted.",
             nextNodeId: "t3",
           },
@@ -491,7 +491,7 @@ export const EXTRA_SCENARIOS_A: ScenarioChain[] = [
             label: '"Go have a blast! I\'d actually love a quiet weekend at home to catch up on my own stuff."',
             quality: "grounded",
             points: 100,
-            partnerReaction: 'They beam: "Really? You\'re the best—I\'ll miss you, and let\'s do a nice dinner Sunday night."',
+            partnerReaction: 'They beam: "Really? You\'re the best - I\'ll miss you, and let\'s do a nice dinner Sunday night."',
             insight: "Being happy for each other's separate plans makes coming back together even sweeter.",
             nextNodeId: "t2-clear",
           },
@@ -506,10 +506,10 @@ export const EXTRA_SCENARIOS_A: ScenarioChain[] = [
           },
           {
             id: "c",
-            label: '"Sure, go ahead—I guess I\'ll just sit around here by myself."',
+            label: '"Sure, go ahead - I guess I\'ll just sit around here by myself."',
             quality: "reactive",
             points: 0,
-            partnerReaction: 'Their excitement drops: "Wait—I don\'t have to go if you don\'t want me to."',
+            partnerReaction: 'Their excitement drops: "Wait - I don\'t have to go if you don\'t want me to."',
             insight: "Guilt-tinged permission turns healthy independence into a lose-lose.",
             nextNodeId: "t2-tug",
           },
@@ -554,12 +554,12 @@ export const EXTRA_SCENARIOS_A: ScenarioChain[] = [
         id: "t2-tug",
         stepNumber: 2,
         context: "The next morning, they check in gently because they sensed hesitation.",
-        speakerLine: '"Hey, be honest with me—what do you actually want to do next weekend?"',
+        speakerLine: '"Hey, be honest with me - what do you actually want to do next weekend?"',
         choices: [
           {
             id: "a",
             label:
-              '"Honestly, I\'m pretty tired and would love a solo recharge weekend here—and I really do want you to go enjoy your friends."',
+              '"Honestly, I\'m pretty tired and would love a solo recharge weekend here - and I really do want you to go enjoy your friends."',
             quality: "grounded",
             points: 100,
             partnerReaction: 'They hug you: "Thank you for telling me straight. That actually sounds great for both of us."',
@@ -577,7 +577,7 @@ export const EXTRA_SCENARIOS_A: ScenarioChain[] = [
           },
           {
             id: "c",
-            label: '"Whatever makes you happy—I\'ll go along with whatever."',
+            label: '"Whatever makes you happy - I\'ll go along with whatever."',
             quality: "mixed",
             points: 50,
             partnerReaction: "They still aren't sure what you genuinely want.",
@@ -594,7 +594,7 @@ export const EXTRA_SCENARIOS_A: ScenarioChain[] = [
         choices: [
           {
             id: "a",
-            label: '"Really nice—I rested, saw a friend, and I\'m excited to hear all about the lake."',
+            label: '"Really nice - I rested, saw a friend, and I\'m excited to hear all about the lake."',
             quality: "grounded",
             points: 100,
             partnerReaction: "You both reconnect with fresh stories and genuine warmth.",
@@ -654,7 +654,7 @@ export const EXTRA_SCENARIOS_A: ScenarioChain[] = [
               '"I wish I could, but I\'m completely wiped out and need Saturday to recover. Could I bring dinner over Sunday night while you unpack?"',
             quality: "grounded",
             points: 100,
-            partnerReaction: '"Totally get it—you\'ve been working nonstop. Sunday dinner sounds amazing!"',
+            partnerReaction: '"Totally get it - you\'ve been working nonstop. Sunday dinner sounds amazing!"',
             insight: "A warm, clear no protects your energy while still showing you care.",
             nextNodeId: "t2-boundary",
           },
@@ -690,7 +690,7 @@ export const EXTRA_SCENARIOS_A: ScenarioChain[] = [
             quality: "grounded",
             points: 100,
             partnerReaction: "You relax, protect your Saturday rest, and feel ready to show up warmly next time you see them.",
-            insight: "Healthy boundaries often feel slightly uncomfortable at first—that doesn't mean they're wrong.",
+            insight: "Healthy boundaries often feel slightly uncomfortable at first - that doesn't mean they're wrong.",
             nextNodeId: "t3",
           },
           {
@@ -713,10 +713,10 @@ export const EXTRA_SCENARIOS_A: ScenarioChain[] = [
           {
             id: "a",
             label:
-              '"Hey, I jumped to yes too fast yesterday—I\'m honestly running on empty this week. Can I help for two hours in the afternoon, or bring you dinner Sunday instead?"',
+              '"Hey, I jumped to yes too fast yesterday - I\'m honestly running on empty this week. Can I help for two hours in the afternoon, or bring you dinner Sunday instead?"',
             quality: "grounded",
             points: 100,
-            partnerReaction: '"Honestly thank you for telling me now—Sunday dinner is plenty, get some rest!"',
+            partnerReaction: '"Honestly thank you for telling me now - Sunday dinner is plenty, get some rest!"',
             insight: "Correcting an automatic yes early is far kinder than showing up drained and irritable.",
             nextNodeId: "t3",
           },
@@ -799,7 +799,7 @@ export const EXTRA_SCENARIOS_A: ScenarioChain[] = [
             quality: "reactive",
             points: 0,
             partnerReaction:
-              'They rub their temples: "No, it\'s just work—now I feel like I have to reassure you while I\'m exhausted."',
+              'They rub their temples: "No, it\'s just work - now I feel like I have to reassure you while I\'m exhausted."',
             insight: "Assuming every quiet mood is about you pulls their bad day onto your shoulders.",
             nextNodeId: "t2-tense",
           },
@@ -831,7 +831,7 @@ export const EXTRA_SCENARIOS_A: ScenarioChain[] = [
         choices: [
           {
             id: "a",
-            label: "Stay in your own good mood—put on a podcast and start something you enjoy.",
+            label: "Stay in your own good mood - put on a podcast and start something you enjoy.",
             quality: "grounded",
             points: 100,
             partnerReaction: "They come out twenty minutes later smiling, clearly relieved by the calm vibe.",
@@ -862,11 +862,11 @@ export const EXTRA_SCENARIOS_A: ScenarioChain[] = [
         id: "t2-tense",
         stepNumber: 2,
         context: "Half an hour later, they come back into the kitchen looking a little lighter.",
-        speakerLine: '"Sorry for being gloomy earlier—my boss dumped a last-minute fire on me."',
+        speakerLine: '"Sorry for being gloomy earlier - my boss dumped a last-minute fire on me."',
         choices: [
           {
             id: "a",
-            label: '"That sounds exhausting—glad it\'s over. Want to just order something easy tonight?"',
+            label: '"That sounds exhausting - glad it\'s over. Want to just order something easy tonight?"',
             quality: "grounded",
             points: 100,
             partnerReaction: '"Yes please. Thanks for being patient with me."',
@@ -878,7 +878,7 @@ export const EXTRA_SCENARIOS_A: ScenarioChain[] = [
             label: '"I really thought you were upset with me for a minute there."',
             quality: "mixed",
             points: 50,
-            partnerReaction: '"Not at all—I just didn\'t have words yet."',
+            partnerReaction: '"Not at all - I just didn\'t have words yet."',
             insight: "It's okay to share that softly, while remembering it's still your job to steady that first assumption.",
             nextNodeId: "t3",
           },
@@ -914,7 +914,7 @@ export const EXTRA_SCENARIOS_A: ScenarioChain[] = [
             quality: "mixed",
             points: 50,
             partnerReaction: "You feel less anxious, though warmth fades when they actually need a hug.",
-            insight: "Autonomy isn't coldness—it's staying warm while staying grounded in yourself.",
+            insight: "Autonomy isn't coldness - it's staying warm while staying grounded in yourself.",
             nextNodeId: null,
           },
           {
@@ -958,11 +958,11 @@ export const EXTRA_SCENARIOS_A: ScenarioChain[] = [
           },
           {
             id: "b",
-            label: '"Yeah, I missed it—traffic\'s making both of us tense. Let\'s take a breath, GPS says it adds six minutes."',
+            label: '"Yeah, I missed it - traffic\'s making both of us tense. Let\'s take a breath, GPS says it adds six minutes."',
             quality: "grounded",
             points: 100,
             partnerReaction: 'They sit back and exhale: "Ugh, you\'re right. Six minutes is nothing."',
-            insight: "Naming the real culprit—stress and traffic—turns 'me vs. you' back into 'us vs. traffic.'",
+            insight: "Naming the real culprit - stress and traffic - turns 'me vs. you' back into 'us vs. traffic.'",
             nextNodeId: "t2-calm",
           },
           {
@@ -980,11 +980,11 @@ export const EXTRA_SCENARIOS_A: ScenarioChain[] = [
         id: "t2-calm",
         stepNumber: 2,
         context: "You take the next exit. The car feels noticeably lighter.",
-        speakerLine: '"Sorry I snapped—being late always stresses me out. Want me to call the restaurant?"',
+        speakerLine: '"Sorry I snapped - being late always stresses me out. Want me to call the restaurant?"',
         choices: [
           {
             id: "a",
-            label: '"That\'d be awesome, thank you—and sorry I zoned out on the exit."',
+            label: '"That\'d be awesome, thank you - and sorry I zoned out on the exit."',
             quality: "grounded",
             points: 100,
             partnerReaction: 'They smile and call ahead: "All set, they\'re holding our table."',
@@ -1020,7 +1020,7 @@ export const EXTRA_SCENARIOS_A: ScenarioChain[] = [
           {
             id: "a",
             label:
-              'Lower your voice and tap the steering wheel lightly: "Hey—let\'s not ruin dinner over a missed exit. Can we hit reset for two minutes?"',
+              'Lower your voice and tap the steering wheel lightly: "Hey - let\'s not ruin dinner over a missed exit. Can we hit reset for two minutes?"',
             quality: "grounded",
             points: 100,
             partnerReaction: 'They let out a long breath: "...Yeah. I don\'t want to fight all night."',
@@ -1051,11 +1051,11 @@ export const EXTRA_SCENARIOS_A: ScenarioChain[] = [
         id: "t3-smooth",
         stepNumber: 3,
         context: "You park the car. You've got thirty seconds before walking into the restaurant.",
-        speakerLine: '"Alright—ready to actually enjoy tonight?"',
+        speakerLine: '"Alright - ready to actually enjoy tonight?"',
         choices: [
           {
             id: "a",
-            label: '"100%. Traffic stays in the car—let\'s go eat."',
+            label: '"100%. Traffic stays in the car - let\'s go eat."',
             quality: "grounded",
             points: 100,
             partnerReaction: "You both laugh and walk in hand in hand.",
@@ -1090,7 +1090,7 @@ export const EXTRA_SCENARIOS_A: ScenarioChain[] = [
         choices: [
           {
             id: "a",
-            label: '"I do—I hate that we got so worked up over traffic. Give me a hug and let\'s start fresh inside?"',
+            label: '"I do - I hate that we got so worked up over traffic. Give me a hug and let\'s start fresh inside?"',
             quality: "grounded",
             points: 100,
             partnerReaction: 'They soften: "Yeah... let\'s do that. Sorry I came in hot."',
@@ -1173,7 +1173,7 @@ export const EXTRA_SCENARIOS_A: ScenarioChain[] = [
         choices: [
           {
             id: "a",
-            label: '"Totally different times—I know you just want me to do well. Tell me how your garden\'s doing?"',
+            label: '"Totally different times - I know you just want me to do well. Tell me how your garden\'s doing?"',
             quality: "grounded",
             points: 100,
             partnerReaction: "They light up talking about their tomatoes. Crisis completely averted.",
@@ -1182,7 +1182,7 @@ export const EXTRA_SCENARIOS_A: ScenarioChain[] = [
           },
           {
             id: "b",
-            label: '"Well, times changed—you wouldn\'t understand."',
+            label: '"Well, times changed - you wouldn\'t understand."',
             quality: "reactive",
             points: 0,
             partnerReaction: "They bristle and double down louder.",
@@ -1226,7 +1226,7 @@ export const EXTRA_SCENARIOS_A: ScenarioChain[] = [
           },
           {
             id: "c",
-            label: '"Whatever—let\'s just drop it." (tight voice)',
+            label: '"Whatever - let\'s just drop it." (tight voice)',
             quality: "mixed",
             points: 50,
             partnerReaction: "The topic stops, though the air stays noticeably stiff.",
@@ -1243,7 +1243,7 @@ export const EXTRA_SCENARIOS_A: ScenarioChain[] = [
         choices: [
           {
             id: "a",
-            label: "Notice that their discomfort with change is theirs—not proof you're making a mistake.",
+            label: "Notice that their discomfort with change is theirs - not proof you're making a mistake.",
             quality: "grounded",
             points: 100,
             partnerReaction: "You get home calm and clear-headed instead of carrying dinner into Monday.",
@@ -1286,7 +1286,7 @@ export const EXTRA_SCENARIOS_A: ScenarioChain[] = [
         stepNumber: 1,
         context:
           "2:15 PM. Fifteen people are in the project channel. Your teammate tags you directly after a handoff slipped.",
-        speakerLine: '"@you Still waiting on this since yesterday—not sure why we\'re always blocked here."',
+        speakerLine: '"@you Still waiting on this since yesterday - not sure why we\'re always blocked here."',
         choices: [
           {
             id: "a",
@@ -1300,7 +1300,7 @@ export const EXTRA_SCENARIOS_A: ScenarioChain[] = [
           {
             id: "b",
             label:
-              'Post one calm line publicly ("Shipping by 4 PM—DMing you now to align on the last piece"), then message them privately.',
+              'Post one calm line publicly ("Shipping by 4 PM - DMing you now to align on the last piece"), then message them privately.',
             quality: "grounded",
             points: 100,
             partnerReaction: "The channel stays professional, and their tone softens right away in DMs.",
@@ -1322,14 +1322,14 @@ export const EXTRA_SCENARIOS_A: ScenarioChain[] = [
         id: "t2-dm",
         stepNumber: 2,
         context: "You open a quick direct chat or 3-minute huddle with them.",
-        speakerLine: '"Sorry if that came off sharp—leadership keeps pinging me for a date and I\'m stressed."',
+        speakerLine: '"Sorry if that came off sharp - leadership keeps pinging me for a date and I\'m stressed."',
         choices: [
           {
             id: "a",
-            label: '"Totally get the pressure. Here\'s where it stands—and next time ping me directly first so we can unblock faster?"',
+            label: '"Totally get the pressure. Here\'s where it stands - and next time ping me directly first so we can unblock faster?"',
             quality: "grounded",
             points: 100,
-            partnerReaction: '"Deal—will definitely DM first. Thanks for being cool about it."',
+            partnerReaction: '"Deal - will definitely DM first. Thanks for being cool about it."',
             insight: "Empathy plus one clear boundary turns a tense coworker into an ally.",
             nextNodeId: "t3",
           },
@@ -1338,7 +1338,7 @@ export const EXTRA_SCENARIOS_A: ScenarioChain[] = [
             label: '"Yeah, calling me out in front of everyone wasn\'t cool."',
             quality: "mixed",
             points: 50,
-            partnerReaction: '"Fair—I said sorry though." Conversation ends a bit stiffly.',
+            partnerReaction: '"Fair - I said sorry though." Conversation ends a bit stiffly.',
             insight: "You can name the boundary cleanly without keeping them on the defensive.",
             nextNodeId: "t3",
           },
@@ -1361,10 +1361,10 @@ export const EXTRA_SCENARIOS_A: ScenarioChain[] = [
         choices: [
           {
             id: "a",
-            label: '"Same here—sorry for letting the thread get heated. Want to hop on a quick 5-minute call to clear the blocker?"',
+            label: '"Same here - sorry for letting the thread get heated. Want to hop on a quick 5-minute call to clear the blocker?"',
             quality: "grounded",
             points: 100,
-            partnerReaction: '"Yes, please—hopping on now." The friction drops immediately.',
+            partnerReaction: '"Yes, please - hopping on now." The friction drops immediately.',
             insight: "Switching from text to a brief voice call dissolves 90% of workplace friction.",
             nextNodeId: "t3",
           },
@@ -1399,7 +1399,7 @@ export const EXTRA_SCENARIOS_A: ScenarioChain[] = [
             label: "Message them early with a realistic time so there are zero surprises.",
             quality: "grounded",
             points: 100,
-            partnerReaction: '"Appreciate the early heads-up—I\'ll adjust my afternoon!"',
+            partnerReaction: '"Appreciate the early heads-up - I\'ll adjust my afternoon!"',
             insight: "Calm communication ahead of time prevents most flare-ups before they start.",
             nextNodeId: null,
           },
