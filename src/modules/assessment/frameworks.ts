@@ -221,7 +221,7 @@ export function evaluateClinicalFrameworks(
 }
 
 export function getDimensionBand(percent: number): {
-  label: "Strong" | "Steady" | "Growing" | "Focus Area";
+  label: "Strong" | "Steady" | "Growing" | "Tender";
   colorClass: string;
   barClass: string;
 } {
@@ -247,7 +247,7 @@ export function getDimensionBand(percent: number): {
     };
   }
   return {
-    label: "Focus Area",
+    label: "Tender",
     colorClass: "text-rose-400",
     barClass: "bg-rose-400/80",
   };

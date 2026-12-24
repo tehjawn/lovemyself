@@ -210,12 +210,12 @@ export function ScorecardView() {
             </div>
 
             <div className="space-y-1.5">
-              <div className="text-xs text-zinc-500">Emotional Maturity Scorecard</div>
+              <div className="text-xs text-zinc-500">Summary</div>
               <h1 className="text-2xl sm:text-3xl text-zinc-50 leading-tight">
-                Begin your baseline
+                Begin your starting point
               </h1>
               <p className="text-sm text-zinc-400 max-w-md">
-                Take a calm 4-minute Weekly Quiz to see your strengths, growth areas, and
+                Take a calm 4-minute Weekly Check-in to see your strengths, growing areas, and
                 everyday scripts.
               </p>
               <p className="text-[11px] text-zinc-500 pt-1">
@@ -230,7 +230,7 @@ export function ScorecardView() {
               onClick={() => sfx.tick(580)}
               className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 px-5 py-2.5 text-xs font-medium hover:bg-white transition"
             >
-              Take Weekly Quiz <ArrowRight className="h-3.5 w-3.5" />
+              Weekly Check-in <ArrowRight className="h-3.5 w-3.5" />
             </Link>
             <Link
               href="/check-in"
@@ -331,7 +331,7 @@ export function ScorecardView() {
             <div className="text-xs text-zinc-500">
               {latestAttempt
                 ? `Updated ${latestAttempt.createdAt.slice(0, 10)}`
-                : "Starter baseline"}
+                : "Starting point"}
             </div>
             <h1 className="text-2xl sm:text-3xl text-zinc-50 leading-tight">
               {evaluation.archetype.name}
@@ -356,7 +356,7 @@ export function ScorecardView() {
             onClick={() => sfx.tick(540)}
             className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] px-4 py-2.5 text-xs text-zinc-300 hover:text-zinc-50 hover:bg-white/[0.04] transition"
           >
-            {latestAttempt ? "Retake Quiz" : "Weekly Quiz"}
+            {latestAttempt ? "Check in" : "Weekly Check-in"}
           </Link>
         </div>
       </section>
@@ -544,7 +544,7 @@ export function ScorecardView() {
               onClick={() => sfx.tick(560)}
               className="inline-flex items-center gap-1 text-zinc-200 hover:text-zinc-50 transition"
             >
-              Practice rep <ArrowRight className="h-3.5 w-3.5" />
+              Practice <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </div>
         </div>
@@ -557,7 +557,7 @@ export function ScorecardView() {
               href="/insights"
               className="text-zinc-400 hover:text-zinc-100 inline-flex items-center gap-1 transition"
             >
-              Trends <ArrowRight className="h-3 w-3" />
+              Journey <ArrowRight className="h-3 w-3" />
             </Link>
           </div>
 
@@ -599,26 +599,20 @@ export function ScorecardView() {
               </ResponsiveContainer>
             ) : (
               <div className="flex h-full items-center justify-center text-xs text-zinc-600">
-                Your growth curve will appear after your first check-in or quiz.
+                Your growth curve will appear after your first check-in.
               </div>
             )}
           </div>
 
           <div className="flex items-center gap-4 text-[11px] text-zinc-500">
-            <span>{analytics?.summary.totalCheckIns ?? 0} logs</span>
+            <span>{analytics?.summary.totalCheckIns ?? 0} notes</span>
             <span>·</span>
-            <span>{practiceSessions.length} reps</span>
-            {analytics?.summary.avgSleepScore ? (
-              <>
-                <span>·</span>
-                <span>Sleep {analytics.summary.avgSleepScore}</span>
-              </>
-            ) : null}
+            <span>{practiceSessions.length} practiced</span>
           </div>
         </div>
       </section>
 
-      {/* 4. QUIET EXPANDABLE DRAWER: 14 Clinical Frameworks + Full Playbook */}
+      {/* 4. QUIET EXPANDABLE DRAWER: 14 Lenses + Scripts */}
       <section className="border-t border-[var(--border-subtle)] pt-6">
         <button
           type="button"
@@ -630,7 +624,7 @@ export function ScorecardView() {
         >
           <div className="flex flex-wrap items-center gap-3">
             <span className="text-sm text-zinc-300 group-hover:text-zinc-100 transition">
-              14 Psychological Lenses &amp; Scripts
+              14 Lenses &amp; Scripts
             </span>
             {/* Visual dot summary - zero clutter */}
             <span className="inline-flex items-center gap-2 text-[11px] text-zinc-500">

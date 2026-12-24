@@ -594,7 +594,7 @@ function DailyContent() {
             onClick={() => sfx.tick(500)}
             className="rounded-full bg-zinc-100 text-zinc-950 px-5 py-2 text-xs font-medium hover:bg-white transition"
           >
-            Back to Scorecard
+            Back to Summary
           </Link>
           <Link
             href="/practice"
@@ -1397,7 +1397,7 @@ function DailyContent() {
             }}
             className="flex w-full items-center justify-between text-xs text-zinc-500 hover:text-zinc-200 cursor-pointer"
           >
-            <span>{`Recent logs (${recentLogs.length})`}</span>
+            <span>{`Past notes (${recentLogs.length})`}</span>
             {showRecent ? (
               <ChevronUp className="h-3.5 w-3.5" />
             ) : (
@@ -1412,10 +1412,10 @@ function DailyContent() {
                   <div className="flex items-center justify-between text-xs">
                     <div className="flex items-center gap-3 font-mono text-zinc-400">
                       <span>{c.entryDate}</span>
-                      <span>Stress {c.anxietyScore}/10</span>
+                      <span>Heaviness {c.anxietyScore}/10</span>
                       {c.analysis && (
                         <span className="text-emerald-400">
-                          Restraint {c.analysis.restraint}
+                          Steadiness {c.analysis.restraint}
                         </span>
                       )}
                     </div>

@@ -144,20 +144,20 @@ export default function AnalyticsPage() {
         </h1>
         <p className="text-sm text-zinc-400 mt-1.5">
           {ouraEnabled
-            ? "Private trends from your check-ins, weekly quizzes, and sleep data - all computed locally."
-            : "Private trends from your check-ins and weekly quizzes - all computed locally on your device."}
+            ? "Private trends from your check-ins, weekly reflections, and sleep data - all computed locally."
+            : "Private trends from your check-ins and weekly reflections - all computed locally on your device."}
         </p>
       </div>
 
-      {/* Row 0: Emotional Maturity Quiz Score Trajectory Over Time */}
+      {/* Row 0: Weekly Check-in Trajectory Over Time */}
       <div className="mirror-card rounded-3xl p-6 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-base font-medium text-zinc-100">
-              Weekly Quiz Progress
+              Weekly Check-in
             </h2>
             <p className="text-xs text-zinc-500 mt-0.5">
-              How your 6 dimensions evolve across check-ins
+              How your 6 skills shift over time
             </p>
           </div>
           <Link
@@ -165,8 +165,8 @@ export default function AnalyticsPage() {
             className="rounded-full border border-[var(--border-strong)] px-3.5 py-1.5 text-xs text-zinc-200 hover:bg-white/[0.06] transition"
           >
             {data.assessmentTimeline && data.assessmentTimeline.length > 0
-              ? `${data.assessmentTimeline.length} attempt(s) · Retake →`
-              : "Take 4-min Quiz →"}
+              ? `${data.assessmentTimeline.length} check-in${data.assessmentTimeline.length === 1 ? "" : "s"} · Check in →`
+              : "Weekly Check-in →"}
           </Link>
         </div>
 
@@ -224,21 +224,20 @@ export default function AnalyticsPage() {
           </div>
         ) : (
           <div className="flex h-28 items-center justify-center text-xs text-zinc-500">
-            Complete your first Emotional Maturity Quiz to begin tracking 6-dimension trends over
-            time.
+            Complete your first Weekly Check-in to begin tracking trends over time.
           </div>
         )}
       </div>
 
-      {/* Row 1: Maturity vs Reactivity + 5 Linguistic Dimensions */}
+      {/* Row 1: Calm vs Tension + Expression */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="mirror-card rounded-3xl p-6 space-y-5">
           <div>
             <h2 className="text-base font-medium text-zinc-100">
-              Calmness vs. Reactivity
+              Calm vs. Tension
             </h2>
             <p className="text-xs text-zinc-500 mt-0.5">
-              Watch your groundedness rise as reactive stress eases
+              Watch your steadiness rise as tension eases
             </p>
           </div>
           <div className="h-72">
@@ -283,10 +282,10 @@ export default function AnalyticsPage() {
         <div className="mirror-card rounded-3xl p-6 space-y-5">
           <div>
             <h2 className="text-base font-medium text-zinc-100">
-              Linguistic Patterns Over Time
+              Expression
             </h2>
             <p className="text-xs text-zinc-500 mt-0.5">
-              Defensiveness, hedging, over-explaining, blame-shifting vs. restraint
+              Defensiveness, hedging, over-explaining, blame-shifting vs. steadiness
             </p>
           </div>
           <div className="h-72">
@@ -377,7 +376,7 @@ export default function AnalyticsPage() {
         <div className="lg:col-span-7 mirror-card rounded-2xl p-5 space-y-4">
           <div>
             <h2 className="text-sm font-semibold text-zinc-100">
-              Trigger & Context Tag Heatmap
+              Context &amp; Triggers
             </h2>
             <p className="text-xs text-zinc-500">
               Average anxiety, defensiveness, and restraint by passive context tag

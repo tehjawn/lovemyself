@@ -367,7 +367,7 @@ export function AssessmentFlow() {
           <div className="text-xs text-zinc-500">
             {ASSESSMENT_QUESTIONS.length} questions · ~4 min
           </div>
-          <h1 className="text-3xl text-zinc-50">Weekly Quiz</h1>
+          <h1 className="text-3xl text-zinc-50">Weekly Check-in</h1>
           <p className="text-sm text-zinc-400">
             Answer honestly for how you usually feel and respond - no right or wrong answers.
           </p>
@@ -396,7 +396,7 @@ export function AssessmentFlow() {
               onClick={viewLastResults}
               className="text-xs text-zinc-400 hover:text-zinc-100 inline-flex items-center gap-1 transition cursor-pointer"
             >
-              Last results <ArrowRight className="h-3.5 w-3.5" />
+              Last summary <ArrowRight className="h-3.5 w-3.5" />
             </button>
           </div>
         )}
@@ -420,7 +420,7 @@ export function AssessmentFlow() {
             onClick={() => sfx.tick(440)}
             className="text-xs text-zinc-500 hover:text-zinc-200 inline-flex items-center gap-1.5 transition"
           >
-            <ArrowLeft className="h-3.5 w-3.5" /> Scorecard
+            <ArrowLeft className="h-3.5 w-3.5" /> Summary
           </Link>
 
           <button
@@ -428,7 +428,7 @@ export function AssessmentFlow() {
             onClick={startNewQuiz}
             className="inline-flex items-center gap-2 rounded-full bg-zinc-100 text-zinc-950 px-6 py-2.5 text-xs font-medium hover:bg-white transition cursor-pointer"
           >
-            Start <ArrowRight className="h-3.5 w-3.5" />
+            Begin <ArrowRight className="h-3.5 w-3.5" />
           </button>
         </div>
       </motion.div>
@@ -638,7 +638,7 @@ export function AssessmentFlow() {
       <section className="flex flex-col sm:flex-row sm:items-end justify-between gap-6 border-b border-white/[0.06] pb-8">
         <div className="space-y-3">
           <div className="text-[11px] font-mono text-zinc-500">
-            EMOTIONAL MATURITY CHECK-IN · {formatShortDate(activeAttempt.createdAt).toUpperCase()}
+            WEEKLY CHECK-IN · {formatShortDate(activeAttempt.createdAt).toUpperCase()}
           </div>
           <div className="flex flex-wrap items-baseline gap-4">
             <span className="font-mono text-5xl font-medium tracking-tight text-zinc-50">
@@ -771,11 +771,11 @@ export function AssessmentFlow() {
         </div>
       </section>
 
-      {/* 14 Psychological Lenses */}
+      {/* 14 Lenses */}
       <section className="space-y-4 border-t border-white/[0.06] pt-8">
         <div>
           <h2 className="text-sm font-medium text-zinc-200">
-            14 Psychological Lenses
+            14 Lenses
           </h2>
           <p className="text-xs text-zinc-500 mt-0.5">
             Different research-backed perspectives on your 6 dimensions - hover any name to learn more
@@ -814,10 +814,10 @@ export function AssessmentFlow() {
         </div>
       </section>
 
-      {/* Habits to Notice */}
+      {/* Patterns */}
       <section className="space-y-4 border-t border-white/[0.06] pt-8">
         <div>
-          <h2 className="text-sm font-medium text-zinc-200">Habits to Notice</h2>
+          <h2 className="text-sm font-medium text-zinc-200">Patterns</h2>
           <p className="text-xs text-zinc-500 mt-0.5">
             Your clearest opportunities for growth right now
           </p>
@@ -842,10 +842,10 @@ export function AssessmentFlow() {
         </div>
       </section>
 
-      {/* Helpful Scripts */}
+      {/* Scripts to try */}
       <section className="space-y-4 border-t border-white/[0.06] pt-8">
         <div>
-          <h2 className="text-sm font-medium text-zinc-200">Helpful Scripts</h2>
+          <h2 className="text-sm font-medium text-zinc-200">Scripts to try</h2>
           <p className="text-xs text-zinc-500 mt-0.5">
             Simple, ready-to-use words tailored to your two focus areas
           </p>
@@ -888,14 +888,14 @@ export function AssessmentFlow() {
         </div>
       </section>
 
-      {/* Longitudinal Score Trend Over Time (when 2+ attempts saved) */}
+      {/* Over time (when 2+ check-ins saved) */}
       {trendData.length >= 2 && (
         <section className="space-y-4 border-t border-white/[0.06] pt-8">
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="text-sm font-medium text-zinc-200">Score Trend Over Time</h2>
+              <h2 className="text-sm font-medium text-zinc-200">Over time</h2>
               <p className="text-xs text-zinc-500 mt-0.5">
-                {trendData.length} saved check-ins stored locally in your vault
+                {trendData.length} saved check-ins stored privately on your device
               </p>
             </div>
             <Link
@@ -903,7 +903,7 @@ export function AssessmentFlow() {
               onClick={() => sfx.tick(500)}
               className="text-xs text-zinc-500 hover:text-zinc-200 inline-flex items-center gap-1 transition"
             >
-              Full Insights <ArrowRight className="h-3 w-3" />
+              Journey <ArrowRight className="h-3 w-3" />
             </Link>
           </div>
 
@@ -960,10 +960,10 @@ export function AssessmentFlow() {
           <div className="flex items-center justify-between gap-2">
             <div>
               <h2 className="text-sm font-medium text-zinc-200">
-                Aligned with Your 20 Maturity Markers
+                Aligned with Your 20 Markers
               </h2>
               <p className="text-xs text-zinc-500 mt-0.5">
-                How today&apos;s quiz scores line up with your live marker statuses - sync any shift in
+                How today&apos;s check-in lines up with your live marker statuses - sync any shift in
                 one click
               </p>
             </div>
@@ -1034,7 +1034,7 @@ export function AssessmentFlow() {
             onClick={startNewQuiz}
             className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-4 py-2 text-xs text-zinc-200 hover:bg-white/[0.05] transition cursor-pointer"
           >
-            <RotateCcw className="h-3.5 w-3.5" /> Retake
+            <RotateCcw className="h-3.5 w-3.5" /> Check in again
           </button>
 
           <button
@@ -1048,7 +1048,7 @@ export function AssessmentFlow() {
               </>
             ) : (
               <>
-                <Copy className="h-3.5 w-3.5" /> Copy Summary as Markdown
+                <Copy className="h-3.5 w-3.5" /> Copy Summary
               </>
             )}
           </button>
@@ -1059,7 +1059,7 @@ export function AssessmentFlow() {
           onClick={() => sfx.tick(520)}
           className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 px-5 py-2 text-xs font-medium hover:bg-white transition"
         >
-          View Full Scorecard
+          View Summary
         </Link>
       </section>
 

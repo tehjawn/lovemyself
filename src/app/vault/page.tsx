@@ -285,7 +285,7 @@ export default function VaultPage() {
     <div className="space-y-7">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight text-zinc-50">
-          Vault &amp; Setup
+          Settings
         </h1>
         <p className="text-xs text-zinc-400 mt-1">
           Everything stays privately in one folder on your MacBook - zero cloud sync, zero external
@@ -557,7 +557,7 @@ export default function VaultPage() {
             <Cpu className="h-5 w-5 text-emerald-400" />
             <div>
               <h2 className="text-base font-semibold text-zinc-100">
-                Local Apple Silicon AI Engines
+                Local AI
               </h2>
               <p className="text-xs text-zinc-500">
                 Endpoints are strictly locked to <code className="text-zinc-300">127.0.0.1</code> /{" "}
@@ -704,7 +704,7 @@ export default function VaultPage() {
           <FolderLock className="h-5 w-5 text-violet-400" />
           <div>
             <h2 className="text-base font-semibold text-zinc-100">
-              Data Sovereignty & One-Click Backup
+              Data &amp; Backups
             </h2>
             <p className="text-xs text-zinc-500">
               Back up the single directory below via Time Machine or encrypted SSD.
@@ -812,7 +812,7 @@ export default function VaultPage() {
         <div className="rounded-2xl border border-rose-500/20 bg-rose-500/[0.04] p-4 space-y-3">
           <div className="flex items-center gap-2 text-xs font-semibold text-rose-300">
             <ShieldAlert className="h-4 w-4" />
-            Secure Local Wipe
+            Erase Data
           </div>
           <p className="text-xs text-zinc-400">
             Overwrites all local audio/video captures and exports with random bytes before unlinking,

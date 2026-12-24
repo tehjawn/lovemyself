@@ -32,7 +32,7 @@ export default function InsightsPage() {
                 : "text-zinc-400 hover:text-zinc-100"
             }`}
           >
-            Growth &amp; Charts
+            Charts
           </button>
           <button
             type="button"
@@ -60,7 +60,7 @@ export default function InsightsPage() {
                 : "text-zinc-400 hover:text-zinc-100"
             }`}
           >
-            Pattern Review
+            Reflections
           </button>
         </div>
 

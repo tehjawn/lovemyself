@@ -23,13 +23,13 @@ import { sfx } from "@/lib/sfx";
 import { isWebMode } from "@/lib/webStore";
 
 const NAV_ITEMS = [
-  { href: "/", label: "Scorecard", mobileLabel: "Scorecard", icon: LayoutGrid },
-  { href: "/check-in", label: "Daily", mobileLabel: "Daily", icon: PlusCircle },
+  { href: "/", label: "Summary", mobileLabel: "Summary", icon: LayoutGrid },
+  { href: "/check-in", label: "Today", mobileLabel: "Today", icon: PlusCircle },
   { href: "/wins", label: "Small Wins", mobileLabel: "Wins", icon: Flower2 },
   { href: "/soft-spots", label: "Soft Spots", mobileLabel: "Soft", icon: Feather },
-  { href: "/assessment", label: "Weekly Quiz", mobileLabel: "Quiz", icon: ClipboardCheck },
+  { href: "/assessment", label: "Weekly Check-in", mobileLabel: "Check-in", icon: ClipboardCheck },
   { href: "/practice", label: "Practice", mobileLabel: "Practice", icon: Dumbbell },
-  { href: "/insights", label: "Trends", mobileLabel: "Trends", icon: BarChart3 },
+  { href: "/insights", label: "Journey", mobileLabel: "Journey", icon: BarChart3 },
 ];
 
 interface HealthSummary {
@@ -205,12 +205,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               title={
                 allLocalReady
                   ? "100% Offline: SQLite, Ollama (qwen2.5:14b), and whisper.cpp ready"
-                  : "Open Local Vault & Engine Settings"
+                  : "Open Privacy & Settings"
               }
             >
               <span className="flex items-center gap-2">
                 <SlidersHorizontal className="h-3.5 w-3.5" />
-                Vault &amp; Setup
+                Settings
               </span>
               <span
                 className={`h-1.5 w-1.5 rounded-full ${
@@ -275,7 +275,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Link
                 href="/vault"
                 className="rounded-lg p-2 text-zinc-500 hover:text-zinc-100"
-                aria-label="Local Vault"
+                aria-label="Settings"
               >
                 <SlidersHorizontal className="h-4 w-4" />
               </Link>

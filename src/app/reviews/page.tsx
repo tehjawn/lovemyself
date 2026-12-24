@@ -186,7 +186,7 @@ export default function PatternReviewPage() {
               <div className="flex items-start gap-2.5 rounded-2xl bg-indigo-500/[0.08] border border-indigo-400/20 p-3.5 text-xs text-indigo-100">
                 <HeartPulse className="h-4 w-4 text-indigo-300 shrink-0 mt-0.5" />
                 <div>
-                  <span className="font-semibold text-indigo-200">Biometric Correlation: </span>
+                  <span className="font-semibold text-indigo-200">Sleep &amp; Rest: </span>
                   {active.biometricInsight}
                 </div>
               </div>
@@ -199,7 +199,7 @@ export default function PatternReviewPage() {
             <div className="mirror-card rounded-2xl p-5 space-y-3.5">
               <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-rose-300">
                 <AlertTriangle className="h-4 w-4" />
-                Gentle Blind Spots
+                Blind Spots
               </div>
               <div className="space-y-3">
                 {active.blindSpots.map((b, i) => (

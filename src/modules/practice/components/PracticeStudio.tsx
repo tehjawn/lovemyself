@@ -407,10 +407,10 @@ export function PracticeStudio() {
                     }
                   >
                     {pickedChoice.quality === "grounded"
-                      ? "GROUNDED · +100"
+                      ? "CALM"
                       : pickedChoice.quality === "mixed"
-                        ? "HALFWAY THERE · +50"
-                        : "REACTIVE REFLEX · +0"}
+                        ? "CLOSER"
+                        : "OLD HABIT"}
                   </span>
                 </div>
                 <p className="text-sm text-zinc-200 leading-relaxed">
@@ -426,7 +426,7 @@ export function PracticeStudio() {
                     onClick={handleAdvance}
                     className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 px-5 py-2 text-xs font-medium hover:bg-white transition cursor-pointer"
                   >
-                    {pickedChoice.nextNodeId ? "Next turn" : "Finish rep"}
+                    {pickedChoice.nextNodeId ? "Next turn" : "Finish"}
                     <ArrowRight className="h-3.5 w-3.5" />
                   </button>
                 </div>
@@ -545,10 +545,10 @@ export function PracticeStudio() {
                   }
                 >
                   {h.choice.quality === "grounded"
-                    ? "Grounded"
+                    ? "Calm"
                     : h.choice.quality === "mixed"
-                      ? "Halfway there"
-                      : "Reactive reflex"}
+                      ? "Closer"
+                      : "Old habit"}
                 </span>
               </div>
               <div className="text-xs text-zinc-200">{h.choice.label}</div>
@@ -570,7 +570,7 @@ export function PracticeStudio() {
             onClick={() => startScenario(activeScenario)}
             className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-4 py-2 text-xs text-zinc-200 hover:bg-white/[0.05] cursor-pointer"
           >
-            <RotateCcw className="h-3.5 w-3.5" /> Replay chain
+            <RotateCcw className="h-3.5 w-3.5" /> Try again
           </button>
           <button
             type="button"
@@ -583,7 +583,7 @@ export function PracticeStudio() {
             href="/"
             className="px-3 py-2 text-xs text-zinc-500 hover:text-zinc-200"
           >
-            Back to Scorecard
+            Summary
           </Link>
         </div>
       </motion.div>
@@ -689,15 +689,15 @@ export function PracticeStudio() {
       {sessions.length > 0 && (
         <div className="flex flex-wrap items-center gap-6 border-y border-white/[0.06] py-4 text-xs">
           <div>
-            <span className="text-zinc-500 mr-2">Completed reps</span>
+            <span className="text-zinc-500 mr-2">Practiced</span>
             <span className="font-mono text-zinc-100">{sessions.length}</span>
           </div>
           <div>
-            <span className="text-zinc-500 mr-2">Average score</span>
+            <span className="text-zinc-500 mr-2">Calm avg</span>
             <span className="font-mono text-emerald-300">{avgPracticeScore}%</span>
           </div>
           <div>
-            <span className="text-zinc-500 mr-2">Last rep</span>
+            <span className="text-zinc-500 mr-2">Last</span>
             <span className="text-zinc-300">
               {sessions[0].scenarioTitle} ({sessions[0].score}%)
             </span>
@@ -711,7 +711,7 @@ export function PracticeStudio() {
           <h2 className="text-xs uppercase tracking-[0.14em] text-zinc-500 font-medium">
             Featured Scenarios
           </h2>
-          <span className="text-xs text-zinc-500">1 core rep per dimension</span>
+          <span className="text-xs text-zinc-500">1 per skill</span>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -759,7 +759,7 @@ export function PracticeStudio() {
 
                 <div className="flex items-center justify-between pt-2 text-xs text-zinc-500 border-t border-[var(--border-subtle)]">
                   <span className="font-mono text-[11px]">
-                    {bestScore !== undefined ? `Best ${bestScore}%` : scenario.durationLabel}
+                    {bestScore !== undefined ? `${bestScore}% calm` : scenario.durationLabel}
                   </span>
                   <span className="inline-flex items-center gap-1 text-zinc-200 font-medium transition">
                     Start{" "}
@@ -780,7 +780,7 @@ export function PracticeStudio() {
               More Scenarios
             </h2>
             <p className="text-xs text-zinc-500">
-              {MORE_SCENARIOS.length} extra everyday reps, grouped by dimension.
+              {MORE_SCENARIOS.length} more by skill.
             </p>
           </div>
 
