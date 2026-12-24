@@ -1,21 +1,26 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowRight,
   Check,
   ChevronDown,
+  ChevronRight,
   ChevronUp,
   Eye,
   EyeOff,
   Feather,
   Flower2,
+  LayoutGrid,
+  List,
   Pencil,
   Plus,
   Sparkles,
   Trash2,
+  X,
 } from "lucide-react";
 import { DimensionIcon } from "@/components/SemanticIcons";
 import {
@@ -41,30 +46,35 @@ import type {
 } from "@/types/mirror";
 
 const VEIL_STORAGE_KEY = "lovemyself_soft_veil_v1";
+const VIEW_MODE_KEY = "lovemyself_soft_spots_view_v1";
 
 const STAGE_META: {
   id: SoftSpotStage;
   label: string;
   cue: string;
   pillActive: string;
+  dotColor: string;
 }[] = [
   {
     id: "tender",
     label: "Tender",
     cue: "Still stings quickly—handle with extra care",
     pillActive: "bg-rose-500/18 text-rose-200 border-rose-400/45",
+    dotColor: "bg-rose-400",
   },
   {
     id: "noticing",
     label: "Noticing",
     cue: "Catching it sooner and pausing more often",
     pillActive: "bg-amber-500/18 text-amber-200 border-amber-400/45",
+    dotColor: "bg-amber-400",
   },
   {
     id: "softening",
     label: "Softening",
     cue: "Visits less often and passes much faster",
     pillActive: "bg-emerald-500/18 text-emerald-200 border-emerald-400/45",
+    dotColor: "bg-emerald-400",
   },
 ];
 
@@ -173,8 +183,14 @@ export function SoftSpotsView() {
   const [spots, setSpots] = useState<SoftSpotRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [veilOn, setVeilOn] = useState(false);
+  const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
+  const [mounted, setMounted] = useState(false);
 
-  // Composer / Edit state
+  // Master/Detail modal state
+  const [selectedSpotId, setSelectedSpotId] = useState<string | null>(null);
+
+  // Composer / Edit modal or collapsible state
+  const [composerOpen, setComposerOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [title, setTitle] = useState("");
   const [emblem, setEmblem] = useState<SoftSpotEmblemId>("pebble");
@@ -194,14 +210,21 @@ export function SoftSpotsView() {
   const [savedWinSpotIds, setSavedWinSpotIds] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
+    setMounted(true);
     try {
       setVeilOn(window.localStorage.getItem(VEIL_STORAGE_KEY) === "1");
+      const savedView = window.localStorage.getItem(VIEW_MODE_KEY);
+      if (savedView === "grid" || savedView === "list") {
+        setViewMode(savedView);
+      }
     } catch {
       // ignore
     }
 
     if (isWebMode()) {
-      setSpots(webListSoftSpots());
+      const list = webListSoftSpots();
+      setSpots(list);
+      setComposerOpen(list.length === 0);
       setLoading(false);
       return;
     }
@@ -209,10 +232,24 @@ export function SoftSpotsView() {
     fetch("/api/soft-spots", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
-        if (d?.softSpots) setSpots(d.softSpots);
+        const list: SoftSpotRecord[] = d?.softSpots || [];
+        setSpots(list);
+        setComposerOpen(list.length === 0);
       })
       .finally(() => setLoading(false));
   }, []);
+
+  // Close detail modal on Escape
+  useEffect(() => {
+    if (!selectedSpotId) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setSelectedSpotId(null);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [selectedSpotId]);
 
   const toggleVeil = () => {
     const next = !veilOn;
@@ -225,7 +262,17 @@ export function SoftSpotsView() {
     }
   };
 
-  const resetComposer = () => {
+  const changeViewMode = (next: "grid" | "list") => {
+    setViewMode(next);
+    sfx.tick(520);
+    try {
+      window.localStorage.setItem(VIEW_MODE_KEY, next);
+    } catch {
+      // ignore
+    }
+  };
+
+  const resetComposer = (closeAfter = false) => {
     setEditingId(null);
     setTitle("");
     setGentleAnchor("");
@@ -237,6 +284,7 @@ export function SoftSpotsView() {
     setShowDeeper(false);
     const idx = SOFT_SPOT_EMBLEMS.findIndex((e) => e.id === emblem);
     setEmblem(SOFT_SPOT_EMBLEMS[(idx + 1) % SOFT_SPOT_EMBLEMS.length].id);
+    if (closeAfter) setComposerOpen(false);
   };
 
   const applyStarter = (starter: StarterPebble) => {
@@ -250,11 +298,13 @@ export function SoftSpotsView() {
     setOldReflexes(starter.oldReflexes);
     setDimension(starter.dimension);
     setShowDeeper(true);
+    setComposerOpen(true);
     sfx.tick(560);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const startEditing = (spot: SoftSpotRecord) => {
+    setSelectedSpotId(null);
     setEditingId(spot.id);
     setTitle(spot.title);
     setEmblem(spot.emblem);
@@ -272,6 +322,7 @@ export function SoftSpotsView() {
           spot.dimension
       )
     );
+    setComposerOpen(true);
     sfx.tick(520);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
@@ -334,7 +385,7 @@ export function SoftSpotsView() {
       }
 
       sfx.chime();
-      resetComposer();
+      resetComposer(true);
     } finally {
       setSaving(false);
     }
@@ -427,7 +478,8 @@ export function SoftSpotsView() {
 
   const handleDelete = async (id: string) => {
     sfx.tick(340);
-    if (editingId === id) resetComposer();
+    if (selectedSpotId === id) setSelectedSpotId(null);
+    if (editingId === id) resetComposer(true);
     if (isWebMode()) {
       setSpots(webDeleteSoftSpot(id));
       return;
@@ -441,6 +493,10 @@ export function SoftSpotsView() {
   const visibleSpots =
     stageFilter === "all" ? spots : spots.filter((s) => s.stage === stageFilter);
 
+  const selectedSpot = selectedSpotId
+    ? spots.find((s) => s.id === selectedSpotId) ?? null
+    : null;
+
   const totalHandled = spots.reduce((sum, s) => sum + s.handledCount, 0);
   const veilTextClass = veilOn
     ? "blur-[6px] group-hover/veil:blur-0 focus-within:blur-0 transition duration-200 select-none group-hover/veil:select-auto"
@@ -451,9 +507,9 @@ export function SoftSpotsView() {
       initial={{ opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.25 }}
-      className="max-w-5xl mx-auto space-y-9"
+      className="max-w-5xl mx-auto space-y-8"
     >
-      {/* 1. Calm Visual Header + Soft Veil Toggle */}
+      {/* 1. Calm Visual Header + Add + Soft Veil */}
       <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div className="flex items-center gap-3.5">
           <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-400/10 border border-[var(--border-subtle)] shrink-0">
@@ -464,12 +520,12 @@ export function SoftSpotsView() {
               Soft Spots
             </h1>
             <p className="text-sm text-zinc-400">
-              Tender places learning a calmer rhythm—nothing here is broken.
+              Tender places learning a calmer rhythm—tap any one to open its care card.
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={toggleVeil}
@@ -478,252 +534,273 @@ export function SoftSpotsView() {
                 ? "border border-amber-400/40 bg-amber-500/12 text-amber-200"
                 : "border border-[var(--border-subtle)] bg-white/[0.02] text-zinc-400 hover:text-zinc-200 hover:border-[var(--border-strong)]"
             }`}
-            title="Softly blur personal titles and notes until hovered"
+            title="Softly blur titles until hovered"
           >
             {veilOn ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
             {veilOn ? "Soft Veil on" : "Soft Veil"}
           </button>
-        </div>
-      </header>
 
-      {/* 2. Gentle Quick Composer */}
-      <form
-        onSubmit={handleSubmit}
-        className="mirror-card rounded-3xl p-5 sm:p-6 space-y-4"
-      >
-        {/* Emblem Picker (wrapping cleanly, zero clipping) */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2 py-1.5 px-1">
-            {SOFT_SPOT_EMBLEMS.map((item) => {
-              const selected = emblem === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => {
-                    setEmblem(item.id);
-                    sfx.tick(540);
-                  }}
-                  title={item.label}
-                  aria-label={`Choose ${item.label} emblem`}
-                  className={`flex h-11 w-11 items-center justify-center rounded-2xl transition cursor-pointer ${
-                    selected
-                      ? `${item.bgClass} ring-2 ring-amber-400/60 scale-105`
-                      : "bg-white/[0.025] hover:bg-white/[0.06] opacity-75 hover:opacity-100"
-                  }`}
-                >
-                  <SoftSpotEmblem id={item.id} className="h-8 w-8" />
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Healing Stage Selector */}
-          <div className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] p-1 text-xs">
-            {STAGE_META.map((s) => {
-              const active = stage === s.id;
-              return (
-                <button
-                  key={s.id}
-                  type="button"
-                  onClick={() => {
-                    setStage(s.id);
-                    sfx.tick(520);
-                  }}
-                  title={s.cue}
-                  className={`rounded-full px-3 py-1 transition cursor-pointer border ${
-                    active
-                      ? `${s.pillActive} font-medium`
-                      : "border-transparent text-zinc-500 hover:text-zinc-200"
-                  }`}
-                >
-                  {s.label}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Name + Gentle Anchor Inputs */}
-        <div className="space-y-3">
-          <input
-            type="text"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            placeholder="Name a soft spot or pattern (e.g., Slow replies stir up worry)..."
-            maxLength={180}
-            className="w-full rounded-2xl border border-[var(--border-subtle)] bg-white/[0.02] px-4 py-3 text-base text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-[var(--border-strong)]"
-          />
-          <input
-            type="text"
-            value={gentleAnchor}
-            onChange={(e) => setGentleAnchor(e.target.value)}
-            placeholder="My gentle anchor for next time (optional — e.g., Wait 15 min & take 3 slow breaths)..."
-            maxLength={320}
-            className="w-full rounded-2xl border border-[var(--border-subtle)] bg-white/[0.015] px-4 py-2.5 text-sm text-zinc-200 placeholder:text-zinc-500 focus:outline-none focus:border-[var(--border-strong)]"
-          />
-        </div>
-
-        {/* Collapsible Deeper Reflection Drawer */}
-        <AnimatePresence initial={false}>
-          {showDeeper && (
-            <motion.div
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: "auto" }}
-              exit={{ opacity: 0, height: 0 }}
-              className="overflow-hidden"
-            >
-              <div className="space-y-4 border-t border-[var(--border-subtle)] pt-4">
-                <div className="space-y-2">
-                  <div className="text-xs text-zinc-500">How it shows up in my body</div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {BODY_CUE_OPTIONS.map((cue) => {
-                      const active = bodyCues.includes(cue);
-                      return (
-                        <button
-                          key={cue}
-                          type="button"
-                          onClick={() => toggleChip(cue, setBodyCues)}
-                          className={`rounded-full px-3 py-1 text-xs transition cursor-pointer ${
-                            active
-                              ? "bg-amber-500/20 text-amber-200 border border-amber-400/45"
-                              : "bg-white/[0.03] text-zinc-400 hover:text-zinc-200 border border-transparent"
-                          }`}
-                        >
-                          {cue}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <div className="text-xs text-zinc-500">My old protective reflex</div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {OLD_REFLEX_OPTIONS.map((reflex) => {
-                      const active = oldReflexes.includes(reflex);
-                      return (
-                        <button
-                          key={reflex}
-                          type="button"
-                          onClick={() => toggleChip(reflex, setOldReflexes)}
-                          className={`rounded-full px-3 py-1 text-xs transition cursor-pointer ${
-                            active
-                              ? "bg-rose-500/18 text-rose-200 border border-rose-400/45"
-                              : "bg-white/[0.03] text-zinc-400 hover:text-zinc-200 border border-transparent"
-                          }`}
-                        >
-                          {reflex}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <div className="space-y-1.5">
-                  <div className="text-xs text-zinc-500">
-                    What this part of me is trying to protect (optional)
-                  </div>
-                  <input
-                    type="text"
-                    value={protecting}
-                    onChange={(e) => setProtecting(e.target.value)}
-                    placeholder="e.g., This part of me just wants to feel safe, heard, and chosen..."
-                    maxLength={320}
-                    className="w-full rounded-xl border border-[var(--border-subtle)] bg-white/[0.015] px-3.5 py-2 text-sm text-zinc-200 placeholder:text-zinc-500 focus:outline-none focus:border-[var(--border-strong)]"
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <div className="text-xs text-zinc-500">
-                    Link to a Practice skill (optional)
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {ASSESSMENT_DIMENSIONS.map((dim) => {
-                      const active = dimension === dim.id;
-                      return (
-                        <button
-                          key={dim.id}
-                          type="button"
-                          onClick={() => {
-                            setDimension(active ? null : dim.id);
-                            sfx.tick(540);
-                          }}
-                          className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs transition cursor-pointer ${
-                            active
-                              ? "bg-emerald-500/20 text-emerald-200 border border-emerald-400/45"
-                              : "bg-white/[0.03] text-zinc-400 hover:text-zinc-200 border border-transparent"
-                          }`}
-                        >
-                          <DimensionIcon dimension={dim.id} className="h-3 w-3" />
-                          {dim.shortLabel}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        {/* Composer Footer */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-          <div className="flex flex-wrap items-center gap-4">
+          {spots.length > 0 && (
             <button
               type="button"
               onClick={() => {
-                setShowDeeper((v) => !v);
-                sfx.tick(500);
+                if (composerOpen && !editingId) {
+                  setComposerOpen(false);
+                } else {
+                  resetComposer(false);
+                  setComposerOpen(true);
+                }
+                sfx.tick(540);
               }}
-              className="inline-flex items-center gap-1.5 text-xs text-zinc-400 hover:text-zinc-200 transition cursor-pointer"
-            >
-              {showDeeper ? (
-                <ChevronUp className="h-3.5 w-3.5" />
-              ) : (
-                <ChevronDown className="h-3.5 w-3.5" />
-              )}
-              {showDeeper ? "Hide deeper details" : "Explore a little deeper"}
-            </button>
-
-            {spots.length > 0 && (
-              <button
-                type="button"
-                onClick={() => {
-                  setShowStarters((v) => !v);
-                  sfx.tick(500);
-                }}
-                className="inline-flex items-center gap-1 text-xs text-zinc-500 hover:text-zinc-200 transition cursor-pointer"
-              >
-                <Sparkles className="h-3 w-3" />
-                {showStarters ? "Hide starter ideas" : "Starter ideas"}
-              </button>
-            )}
-          </div>
-
-          <div className="flex items-center gap-2">
-            {editingId && (
-              <button
-                type="button"
-                onClick={resetComposer}
-                className="rounded-full border border-[var(--border-subtle)] px-4 py-2 text-xs text-zinc-400 hover:text-zinc-200 transition cursor-pointer"
-              >
-                Cancel
-              </button>
-            )}
-            <button
-              type="submit"
-              disabled={!title.trim() || saving}
-              className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-5 py-2 text-xs font-medium transition cursor-pointer disabled:opacity-40"
+              className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-4 py-2 text-xs font-medium transition cursor-pointer"
             >
               <Plus className="h-3.5 w-3.5" />
-              {editingId ? "Save changes" : "Add Soft Spot"}
+              {composerOpen && !editingId ? "Close form" : "Add Soft Spot"}
             </button>
-          </div>
+          )}
         </div>
-      </form>
+      </header>
 
-      {/* 3. Starter Pebbles (Shown automatically when empty, or toggled anytime) */}
+      {/* 2. Collapsible Quick Composer */}
+      <AnimatePresence initial={false}>
+        {composerOpen && (
+          <motion.form
+            initial={{ opacity: 0, y: -6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            onSubmit={handleSubmit}
+            className="mirror-card rounded-3xl p-5 sm:p-6 space-y-4"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2 py-1.5 px-1">
+                {SOFT_SPOT_EMBLEMS.map((item) => {
+                  const selected = emblem === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        setEmblem(item.id);
+                        sfx.tick(540);
+                      }}
+                      title={item.label}
+                      aria-label={`Choose ${item.label} emblem`}
+                      className={`flex h-11 w-11 items-center justify-center rounded-2xl transition cursor-pointer ${
+                        selected
+                          ? `${item.bgClass} ring-2 ring-amber-400/60 scale-105`
+                          : "bg-white/[0.025] hover:bg-white/[0.06] opacity-75 hover:opacity-100"
+                      }`}
+                    >
+                      <SoftSpotEmblem id={item.id} className="h-8 w-8" />
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] p-1 text-xs">
+                {STAGE_META.map((s) => {
+                  const active = stage === s.id;
+                  return (
+                    <button
+                      key={s.id}
+                      type="button"
+                      onClick={() => {
+                        setStage(s.id);
+                        sfx.tick(520);
+                      }}
+                      title={s.cue}
+                      className={`rounded-full px-3 py-1 transition cursor-pointer border ${
+                        active
+                          ? `${s.pillActive} font-medium`
+                          : "border-transparent text-zinc-500 hover:text-zinc-200"
+                      }`}
+                    >
+                      {s.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              <input
+                type="text"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="Name a soft spot or pattern (e.g., Slow replies stir up worry)..."
+                maxLength={180}
+                className="w-full rounded-2xl border border-[var(--border-subtle)] bg-white/[0.02] px-4 py-3 text-base text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-[var(--border-strong)]"
+              />
+              <input
+                type="text"
+                value={gentleAnchor}
+                onChange={(e) => setGentleAnchor(e.target.value)}
+                placeholder="My gentle anchor for next time (optional — e.g., Wait 15 min & take 3 slow breaths)..."
+                maxLength={320}
+                className="w-full rounded-2xl border border-[var(--border-subtle)] bg-white/[0.015] px-4 py-2.5 text-sm text-zinc-200 placeholder:text-zinc-500 focus:outline-none focus:border-[var(--border-strong)]"
+              />
+            </div>
+
+            <AnimatePresence initial={false}>
+              {showDeeper && (
+                <motion.div
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: "auto" }}
+                  exit={{ opacity: 0, height: 0 }}
+                  className="overflow-hidden"
+                >
+                  <div className="space-y-4 border-t border-[var(--border-subtle)] pt-4">
+                    <div className="space-y-2">
+                      <div className="text-xs text-zinc-500">How it shows up in my body</div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {BODY_CUE_OPTIONS.map((cue) => {
+                          const active = bodyCues.includes(cue);
+                          return (
+                            <button
+                              key={cue}
+                              type="button"
+                              onClick={() => toggleChip(cue, setBodyCues)}
+                              className={`rounded-full px-3 py-1 text-xs transition cursor-pointer ${
+                                active
+                                  ? "bg-amber-500/20 text-amber-200 border border-amber-400/45"
+                                  : "bg-white/[0.03] text-zinc-400 hover:text-zinc-200 border border-transparent"
+                              }`}
+                            >
+                              {cue}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="space-y-2">
+                      <div className="text-xs text-zinc-500">My old protective reflex</div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {OLD_REFLEX_OPTIONS.map((reflex) => {
+                          const active = oldReflexes.includes(reflex);
+                          return (
+                            <button
+                              key={reflex}
+                              type="button"
+                              onClick={() => toggleChip(reflex, setOldReflexes)}
+                              className={`rounded-full px-3 py-1 text-xs transition cursor-pointer ${
+                                active
+                                  ? "bg-rose-500/18 text-rose-200 border border-rose-400/45"
+                                  : "bg-white/[0.03] text-zinc-400 hover:text-zinc-200 border border-transparent"
+                              }`}
+                            >
+                              {reflex}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <div className="text-xs text-zinc-500">
+                        What this part of me is trying to protect (optional)
+                      </div>
+                      <input
+                        type="text"
+                        value={protecting}
+                        onChange={(e) => setProtecting(e.target.value)}
+                        placeholder="e.g., This part of me just wants to feel safe, heard, and chosen..."
+                        maxLength={320}
+                        className="w-full rounded-xl border border-[var(--border-subtle)] bg-white/[0.015] px-3.5 py-2 text-sm text-zinc-200 placeholder:text-zinc-500 focus:outline-none focus:border-[var(--border-strong)]"
+                      />
+                    </div>
+
+                    <div className="space-y-2">
+                      <div className="text-xs text-zinc-500">
+                        Link to a Practice skill (optional)
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {ASSESSMENT_DIMENSIONS.map((dim) => {
+                          const active = dimension === dim.id;
+                          return (
+                            <button
+                              key={dim.id}
+                              type="button"
+                              onClick={() => {
+                                setDimension(active ? null : dim.id);
+                                sfx.tick(540);
+                              }}
+                              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs transition cursor-pointer ${
+                                active
+                                  ? "bg-emerald-500/20 text-emerald-200 border border-emerald-400/45"
+                                  : "bg-white/[0.03] text-zinc-400 hover:text-zinc-200 border border-transparent"
+                              }`}
+                            >
+                              <DimensionIcon dimension={dim.id} className="h-3 w-3" />
+                              {dim.shortLabel}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+              <div className="flex flex-wrap items-center gap-4">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowDeeper((v) => !v);
+                    sfx.tick(500);
+                  }}
+                  className="inline-flex items-center gap-1.5 text-xs text-zinc-400 hover:text-zinc-200 transition cursor-pointer"
+                >
+                  {showDeeper ? (
+                    <ChevronUp className="h-3.5 w-3.5" />
+                  ) : (
+                    <ChevronDown className="h-3.5 w-3.5" />
+                  )}
+                  {showDeeper ? "Hide deeper details" : "Explore a little deeper"}
+                </button>
+
+                {spots.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowStarters((v) => !v);
+                      sfx.tick(500);
+                    }}
+                    className="inline-flex items-center gap-1 text-xs text-zinc-500 hover:text-zinc-200 transition cursor-pointer"
+                  >
+                    <Sparkles className="h-3 w-3" />
+                    {showStarters ? "Hide starter ideas" : "Starter ideas"}
+                  </button>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2">
+                {(editingId || spots.length > 0) && (
+                  <button
+                    type="button"
+                    onClick={() => resetComposer(true)}
+                    className="rounded-full border border-[var(--border-subtle)] px-4 py-2 text-xs text-zinc-400 hover:text-zinc-200 transition cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                )}
+                <button
+                  type="submit"
+                  disabled={!title.trim() || saving}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-5 py-2 text-xs font-medium transition cursor-pointer disabled:opacity-40"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  {editingId ? "Save changes" : "Save Soft Spot"}
+                </button>
+              </div>
+            </div>
+          </motion.form>
+        )}
+      </AnimatePresence>
+
+      {/* 3. Starter Pebbles (Shown when empty or toggled) */}
       {(!loading && spots.length === 0) || showStarters ? (
         <section className="space-y-3">
           <div className="flex items-center justify-between px-1">
@@ -756,9 +833,9 @@ export function SoftSpotsView() {
         </section>
       ) : null}
 
-      {/* 4. Filter Strip & Soft Spot Cards */}
+      {/* 4. Master View: Compact Titles Only + Filter Pills + Grid/List Toggle */}
       {spots.length > 0 && (
-        <section className="space-y-5">
+        <section className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-1.5">
               <button
@@ -798,90 +875,234 @@ export function SoftSpotsView() {
               })}
             </div>
 
-            {totalHandled > 0 && (
-              <div className="text-xs text-emerald-300/90 inline-flex items-center gap-1.5">
-                <Feather className="h-3.5 w-3.5" />
-                {totalHandled} moment{totalHandled === 1 ? "" : "s"} met gently
+            <div className="flex items-center gap-3">
+              {totalHandled > 0 && (
+                <div className="hidden sm:inline-flex items-center gap-1.5 text-xs text-emerald-300/90">
+                  <Feather className="h-3.5 w-3.5" />
+                  {totalHandled} met gently
+                </div>
+              )}
+
+              {/* Grid / List View Toggle */}
+              <div className="inline-flex items-center rounded-full border border-[var(--border-subtle)] bg-white/[0.02] p-0.5">
+                <button
+                  type="button"
+                  onClick={() => changeViewMode("grid")}
+                  aria-label="Grid view"
+                  title="Compact grid view"
+                  className={`rounded-full p-1.5 transition cursor-pointer ${
+                    viewMode === "grid"
+                      ? "bg-zinc-100 text-zinc-950"
+                      : "text-zinc-400 hover:text-zinc-200"
+                  }`}
+                >
+                  <LayoutGrid className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => changeViewMode("list")}
+                  aria-label="List view"
+                  title="Compact list view"
+                  className={`rounded-full p-1.5 transition cursor-pointer ${
+                    viewMode === "list"
+                      ? "bg-zinc-100 text-zinc-950"
+                      : "text-zinc-400 hover:text-zinc-200"
+                  }`}
+                >
+                  <List className="h-3.5 w-3.5" />
+                </button>
               </div>
-            )}
+            </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <AnimatePresence>
+          {/* Compact Master Grid OR Compact Master List */}
+          {viewMode === "grid" ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
               {visibleSpots.map((spot) => {
                 const emblemMeta =
                   SOFT_SPOT_EMBLEMS.find((e) => e.id === spot.emblem) ??
                   SOFT_SPOT_EMBLEMS[0];
-                const dimMeta = spot.dimension
-                  ? ASSESSMENT_DIMENSIONS.find((d) => d.id === spot.dimension)
-                  : null;
-                const lastHandled = formatRelativeDate(spot.lastHandledAt);
-                const lastVisited = formatRelativeDate(spot.lastVisitedAt);
-                const showCelebrate = celebrateSpotId === spot.id;
-                const winSaved = Boolean(savedWinSpotIds[spot.id]);
+                const stageMeta =
+                  STAGE_META.find((s) => s.id === spot.stage) ?? STAGE_META[0];
 
                 return (
+                  <button
+                    key={spot.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedSpotId(spot.id);
+                      setCelebrateSpotId(null);
+                      sfx.tick(540);
+                    }}
+                    className="group group/veil mirror-card rounded-2xl p-4 sm:p-5 text-left hover:border-[var(--border-strong)] transition cursor-pointer flex flex-col justify-between gap-4"
+                  >
+                    <div className="flex items-start gap-3">
+                      <div
+                        className={`flex h-10 w-10 items-center justify-center rounded-xl shrink-0 ${emblemMeta.bgClass}`}
+                      >
+                        <SoftSpotEmblem id={spot.emblem} className="h-7 w-7" />
+                      </div>
+                      <h2
+                        className={`font-serif-soft text-base text-zinc-100 group-hover:text-zinc-50 leading-snug ${veilTextClass}`}
+                      >
+                        {spot.title}
+                      </h2>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 pt-1">
+                      <span
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${stageMeta.pillActive}`}
+                      >
+                        <span className={`h-1.5 w-1.5 rounded-full ${stageMeta.dotColor}`} />
+                        {stageMeta.label}
+                      </span>
+
+                      <span className="inline-flex items-center gap-1 text-xs text-zinc-500 group-hover:text-zinc-200 transition">
+                        {spot.handledCount > 0 ? `${spot.handledCount} calm` : "Open"}
+                        <ChevronRight className="h-3.5 w-3.5 group-hover:translate-x-0.5 transition-transform" />
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="mirror-card rounded-2xl divide-y divide-[var(--border-subtle)] overflow-hidden">
+              {visibleSpots.map((spot) => {
+                const emblemMeta =
+                  SOFT_SPOT_EMBLEMS.find((e) => e.id === spot.emblem) ??
+                  SOFT_SPOT_EMBLEMS[0];
+                const stageMeta =
+                  STAGE_META.find((s) => s.id === spot.stage) ?? STAGE_META[0];
+
+                return (
+                  <button
+                    key={spot.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedSpotId(spot.id);
+                      setCelebrateSpotId(null);
+                      sfx.tick(540);
+                    }}
+                    className="group group/veil w-full px-4 sm:px-5 py-3.5 text-left hover:bg-white/[0.03] transition flex items-center justify-between gap-4 cursor-pointer"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div
+                        className={`flex h-9 w-9 items-center justify-center rounded-xl shrink-0 ${emblemMeta.bgClass}`}
+                      >
+                        <SoftSpotEmblem id={spot.emblem} className="h-6 w-6" />
+                      </div>
+                      <span
+                        className={`font-serif-soft text-base text-zinc-100 group-hover:text-zinc-50 truncate ${veilTextClass}`}
+                      >
+                        {spot.title}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-3 shrink-0">
+                      {spot.handledCount > 0 && (
+                        <span className="hidden sm:inline text-xs text-emerald-400/90">
+                          {spot.handledCount} gentle
+                        </span>
+                      )}
+                      <span
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${stageMeta.pillActive}`}
+                      >
+                        <span className={`h-1.5 w-1.5 rounded-full ${stageMeta.dotColor}`} />
+                        {stageMeta.label}
+                      </span>
+                      <ChevronRight className="h-4 w-4 text-zinc-500 group-hover:text-zinc-200 group-hover:translate-x-0.5 transition" />
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* 5. Master/Detail Care Modal (Portaled to document.body above all stacking contexts) */}
+      {mounted &&
+        createPortal(
+          <AnimatePresence>
+            {selectedSpot && (() => {
+              const spot = selectedSpot;
+              const emblemMeta =
+                SOFT_SPOT_EMBLEMS.find((e) => e.id === spot.emblem) ??
+                SOFT_SPOT_EMBLEMS[0];
+              const stageMeta =
+                STAGE_META.find((s) => s.id === spot.stage) ?? STAGE_META[0];
+              const dimMeta = spot.dimension
+                ? ASSESSMENT_DIMENSIONS.find((d) => d.id === spot.dimension)
+                : null;
+              const lastHandled = formatRelativeDate(spot.lastHandledAt);
+              const lastVisited = formatRelativeDate(spot.lastVisitedAt);
+              const showCelebrate = celebrateSpotId === spot.id;
+              const winSaved = Boolean(savedWinSpotIds[spot.id]);
+
+              return (
+                <motion.div
+                  key="soft-spot-modal-backdrop"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.18 }}
+                  onClick={() => setSelectedSpotId(null)}
+                  className="fixed inset-0 z-[95] flex items-center justify-center bg-black/55 backdrop-blur-sm p-4 sm:p-6 overflow-y-auto"
+                >
                   <motion.div
                     key={spot.id}
-                    layout
-                    initial={{ opacity: 0, y: 8 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, scale: 0.98 }}
-                    className="group/veil mirror-card rounded-3xl p-5 sm:p-6 flex flex-col justify-between gap-4"
+                    initial={{ opacity: 0, y: 12, scale: 0.98 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: 8, scale: 0.98 }}
+                    transition={{ duration: 0.22 }}
+                    onClick={(e) => e.stopPropagation()}
+                    className="w-full max-w-xl rounded-3xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-6 sm:p-7 shadow-2xl space-y-5 my-auto"
                   >
-                    <div className="space-y-4">
-                      {/* Card Top Row */}
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="flex items-start gap-3 min-w-0">
-                          <div
-                            className={`flex h-11 w-11 items-center justify-center rounded-2xl shrink-0 ${emblemMeta.bgClass}`}
-                          >
-                            <SoftSpotEmblem id={spot.emblem} className="h-8 w-8" />
-                          </div>
-                          <div className="min-w-0 space-y-1">
-                            <h2
-                              className={`font-serif-soft text-lg text-zinc-50 leading-snug ${veilTextClass}`}
-                            >
-                              {spot.title}
-                            </h2>
-                            <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-zinc-500">
-                              {lastHandled && (
-                                <span className="text-emerald-400/90">
-                                  Met gently · {lastHandled}
-                                </span>
-                              )}
-                              {lastHandled && lastVisited && <span>·</span>}
-                              {lastVisited && <span>Visited · {lastVisited}</span>}
-                              {!lastHandled && !lastVisited && (
-                                <span>Added {formatRelativeDate(spot.createdAt) ?? "recently"}</span>
-                              )}
-                            </div>
-                          </div>
+                    {/* Modal Header */}
+                    <div className="flex items-start justify-between gap-4">
+                      <div className="flex items-start gap-3.5 min-w-0">
+                        <div
+                          className={`flex h-12 w-12 items-center justify-center rounded-2xl shrink-0 ${emblemMeta.bgClass}`}
+                        >
+                          <SoftSpotEmblem id={spot.emblem} className="h-9 w-9" />
                         </div>
-
-                        <div className="flex items-center gap-1 shrink-0">
-                          <button
-                            type="button"
-                            onClick={() => startEditing(spot)}
-                            className="rounded-lg p-1.5 text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.05] transition cursor-pointer"
-                            title="Edit soft spot"
-                            aria-label="Edit soft spot"
-                          >
-                            <Pencil className="h-3.5 w-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDelete(spot.id)}
-                            className="rounded-lg p-1.5 text-zinc-500 hover:text-rose-300 hover:bg-rose-500/10 transition cursor-pointer"
-                            title="Remove soft spot"
-                            aria-label="Remove soft spot"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
+                        <div className="min-w-0 space-y-1">
+                          <h2 className="font-serif-soft text-xl text-zinc-50 leading-snug">
+                            {spot.title}
+                          </h2>
+                          <div className="flex flex-wrap items-center gap-1.5 text-xs text-zinc-500">
+                            {lastHandled && (
+                              <span className="text-emerald-400/90">
+                                Met gently · {lastHandled}
+                              </span>
+                            )}
+                            {lastHandled && lastVisited && <span>·</span>}
+                            {lastVisited && <span>Visited · {lastVisited}</span>}
+                            {!lastHandled && !lastVisited && (
+                              <span>
+                                Added {formatRelativeDate(spot.createdAt) ?? "recently"}
+                              </span>
+                            )}
+                          </div>
                         </div>
                       </div>
 
-                      {/* Healing Stage Switcher */}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedSpotId(null);
+                          sfx.tick(440);
+                        }}
+                        aria-label="Close detail"
+                        className="rounded-full p-2 text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] transition cursor-pointer shrink-0"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    </div>
+
+                    {/* Healing Stage Switcher */}
+                    <div className="space-y-2">
                       <div className="flex flex-wrap items-center gap-1.5">
                         {STAGE_META.map((s) => {
                           const active = spot.stage === s.id;
@@ -890,11 +1111,10 @@ export function SoftSpotsView() {
                               key={s.id}
                               type="button"
                               onClick={() => handleStageChange(spot, s.id)}
-                              title={s.cue}
-                              className={`rounded-full px-2.5 py-1 text-[11px] border transition cursor-pointer ${
+                              className={`rounded-full px-3 py-1 text-xs border transition cursor-pointer ${
                                 active
                                   ? `${s.pillActive} font-medium`
-                                  : "border-transparent bg-white/[0.025] text-zinc-500 hover:text-zinc-200"
+                                  : "border-transparent bg-white/[0.03] text-zinc-400 hover:text-zinc-200"
                               }`}
                             >
                               {s.label}
@@ -902,74 +1122,74 @@ export function SoftSpotsView() {
                           );
                         })}
                       </div>
-
-                      {/* Gentle Anchor */}
-                      {spot.gentleAnchor && (
-                        <div
-                          className={`rounded-2xl border border-[var(--border-subtle)] bg-white/[0.02] px-4 py-3 space-y-1 ${veilTextClass}`}
-                        >
-                          <div className="text-[10px] uppercase tracking-[0.14em] text-emerald-400/90 font-medium">
-                            My gentle anchor
-                          </div>
-                          <p className="text-sm text-zinc-200 leading-relaxed">
-                            {spot.gentleAnchor}
-                          </p>
-                        </div>
-                      )}
-
-                      {/* Compassionate Reframe + Body/Reflex Cues */}
-                      {(spot.protecting ||
-                        spot.bodyCues.length > 0 ||
-                        spot.oldReflexes.length > 0) && (
-                        <div className={`space-y-2.5 ${veilTextClass}`}>
-                          {spot.protecting && (
-                            <p className="text-xs text-zinc-400 italic leading-relaxed border-l-2 border-amber-400/35 pl-3">
-                              {spot.protecting}
-                            </p>
-                          )}
-                          {(spot.bodyCues.length > 0 || spot.oldReflexes.length > 0) && (
-                            <div className="flex flex-wrap gap-1.5">
-                              {spot.bodyCues.map((c) => (
-                                <span
-                                  key={`b-${c}`}
-                                  className="rounded-full bg-amber-500/10 text-amber-300/90 px-2.5 py-0.5 text-[11px]"
-                                >
-                                  {c}
-                                </span>
-                              ))}
-                              {spot.oldReflexes.map((r) => (
-                                <span
-                                  key={`r-${r}`}
-                                  className="rounded-full bg-white/[0.04] text-zinc-400 px-2.5 py-0.5 text-[11px]"
-                                >
-                                  {r}
-                                </span>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                      )}
+                      <p className="text-xs text-zinc-500">{stageMeta.cue}</p>
                     </div>
 
-                    {/* Small Wins Celebration Bridge (after tapping Handled gently or Softening) */}
+                    {/* Gentle Anchor */}
+                    {spot.gentleAnchor && (
+                      <div className="rounded-2xl border border-[var(--border-subtle)] bg-white/[0.025] px-4 py-3.5 space-y-1">
+                        <div className="text-[11px] uppercase tracking-[0.12em] text-emerald-400/90 font-medium">
+                          My gentle anchor
+                        </div>
+                        <p className="text-sm text-zinc-100 leading-relaxed">
+                          {spot.gentleAnchor}
+                        </p>
+                      </div>
+                    )}
+
+                    {/* Compassionate Reframe + Body & Reflex Cues */}
+                    {(spot.protecting ||
+                      spot.bodyCues.length > 0 ||
+                      spot.oldReflexes.length > 0) && (
+                      <div className="space-y-3">
+                        {spot.protecting && (
+                          <p className="text-sm text-zinc-300 italic leading-relaxed border-l-2 border-amber-400/40 pl-3.5">
+                            {spot.protecting}
+                          </p>
+                        )}
+                        {(spot.bodyCues.length > 0 || spot.oldReflexes.length > 0) && (
+                          <div className="flex flex-wrap gap-1.5">
+                            {spot.bodyCues.map((c) => (
+                              <span
+                                key={`mb-${c}`}
+                                className="rounded-full bg-amber-500/12 text-amber-300/95 px-3 py-1 text-xs"
+                              >
+                                {c}
+                              </span>
+                            ))}
+                            {spot.oldReflexes.map((r) => (
+                              <span
+                                key={`mr-${r}`}
+                                className="rounded-full bg-white/[0.04] text-zinc-300 px-3 py-1 text-xs"
+                              >
+                                {r}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Small Wins Celebration Bridge */}
                     <AnimatePresence>
                       {showCelebrate && (
                         <motion.div
                           initial={{ opacity: 0, y: 4 }}
                           animate={{ opacity: 1, y: 0 }}
                           exit={{ opacity: 0, y: -4 }}
-                          className="rounded-2xl border border-emerald-400/30 bg-emerald-500/10 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs"
+                          className="rounded-2xl border border-emerald-400/30 bg-emerald-500/10 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs"
                         >
                           {winSaved ? (
                             <>
                               <span className="inline-flex items-center gap-1.5 text-emerald-200">
-                                <Check className="h-3.5 w-3.5" /> Saved to Small Wins
+                                <Check className="h-4 w-4" /> Saved to Small Wins
                               </span>
                               <Link
                                 href="/wins"
+                                onClick={() => setSelectedSpotId(null)}
                                 className="text-emerald-300 hover:text-emerald-200 font-medium inline-flex items-center gap-1"
                               >
-                                View <ArrowRight className="h-3 w-3" />
+                                View <ArrowRight className="h-3.5 w-3.5" />
                               </Link>
                             </>
                           ) : (
@@ -980,9 +1200,9 @@ export function SoftSpotsView() {
                               <button
                                 type="button"
                                 onClick={() => handleCelebrateAsWin(spot)}
-                                className="inline-flex items-center gap-1.5 rounded-full bg-emerald-400/20 hover:bg-emerald-400/30 text-emerald-100 px-3 py-1 font-medium transition cursor-pointer"
+                                className="inline-flex items-center gap-1.5 rounded-full bg-emerald-400/20 hover:bg-emerald-400/30 text-emerald-100 px-3.5 py-1 font-medium transition cursor-pointer"
                               >
-                                <Flower2 className="h-3 w-3" /> Save win
+                                <Flower2 className="h-3.5 w-3.5" /> Save win
                               </button>
                             </>
                           )}
@@ -990,54 +1210,76 @@ export function SoftSpotsView() {
                       )}
                     </AnimatePresence>
 
-                    {/* Productive Card Actions */}
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-3.5">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => handleTouch(spot, "visited")}
-                          className="rounded-full border border-[var(--border-subtle)] bg-white/[0.02] hover:bg-white/[0.06] px-3 py-1.5 text-xs text-zinc-400 hover:text-zinc-100 transition cursor-pointer"
-                        >
-                          Visited today
-                          {spot.visitedCount > 0 && (
-                            <span className="ml-1.5 font-mono text-[11px] text-zinc-500">
-                              {spot.visitedCount}
-                            </span>
-                          )}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleTouch(spot, "handled")}
-                          className="rounded-full border border-emerald-400/30 bg-emerald-500/10 hover:bg-emerald-500/18 px-3 py-1.5 text-xs text-emerald-200 font-medium transition cursor-pointer"
-                        >
-                          Handled gently
-                          {spot.handledCount > 0 && (
-                            <span className="ml-1.5 font-mono text-[11px] text-emerald-300">
-                              {spot.handledCount}
-                            </span>
-                          )}
-                        </button>
+                    {/* Primary Care Actions */}
+                    <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => handleTouch(spot, "visited")}
+                        className="rounded-full border border-[var(--border-subtle)] bg-white/[0.025] hover:bg-white/[0.06] px-4 py-2 text-xs text-zinc-300 hover:text-zinc-100 transition cursor-pointer"
+                      >
+                        Visited today
+                        {spot.visitedCount > 0 && (
+                          <span className="ml-1.5 font-mono text-zinc-400">
+                            ({spot.visitedCount})
+                          </span>
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleTouch(spot, "handled")}
+                        className="rounded-full border border-emerald-400/35 bg-emerald-500/12 hover:bg-emerald-500/20 px-4 py-2 text-xs text-emerald-200 font-medium transition cursor-pointer"
+                      >
+                        Handled gently
+                        {spot.handledCount > 0 && (
+                          <span className="ml-1.5 font-mono text-emerald-300">
+                            ({spot.handledCount})
+                          </span>
+                        )}
+                      </button>
+                    </div>
+
+                    {/* Modal Footer: Practice link + Edit + Delete */}
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)] pt-4">
+                      <div>
+                        {dimMeta && (
+                          <Link
+                            href={`/practice?dimension=${dimMeta.id}`}
+                            onClick={() => {
+                              setSelectedSpotId(null);
+                              sfx.tick(560);
+                            }}
+                            className="inline-flex items-center gap-1.5 text-xs text-emerald-300 hover:text-emerald-200 font-medium transition"
+                          >
+                            Practice {dimMeta.shortLabel}
+                            <ArrowRight className="h-3.5 w-3.5" />
+                          </Link>
+                        )}
                       </div>
 
-                      {dimMeta && (
-                        <Link
-                          href={`/practice?dimension=${dimMeta.id}`}
-                          onClick={() => sfx.tick(560)}
-                          className="inline-flex items-center gap-1 text-xs text-zinc-400 hover:text-zinc-100 transition"
-                          title={`Practice ${dimMeta.shortLabel} scenarios`}
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => startEditing(spot)}
+                          className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] px-3.5 py-1.5 text-xs text-zinc-300 hover:text-zinc-100 hover:bg-white/[0.05] transition cursor-pointer"
                         >
-                          Practice {dimMeta.shortLabel}
-                          <ArrowRight className="h-3 w-3" />
-                        </Link>
-                      )}
+                          <Pencil className="h-3.5 w-3.5" /> Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(spot.id)}
+                          className="inline-flex items-center gap-1.5 rounded-full border border-rose-500/25 px-3.5 py-1.5 text-xs text-rose-300 hover:bg-rose-500/10 transition cursor-pointer"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" /> Remove
+                        </button>
+                      </div>
                     </div>
                   </motion.div>
-                );
-              })}
-            </AnimatePresence>
-          </div>
-        </section>
-      )}
+                </motion.div>
+              );
+            })()}
+          </AnimatePresence>,
+          document.body
+        )}
     </motion.div>
   );
 }

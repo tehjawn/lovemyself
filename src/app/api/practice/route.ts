@@ -4,9 +4,20 @@ import { getSqlite } from "@/db";
 import { getLocalSettings } from "@/lib/settings";
 import { checkOllamaHealth } from "@/lib/llm/ollama";
 import type { DimensionId } from "@/modules/assessment/types";
-import type { PracticeSessionRecord, ScenarioChain } from "@/modules/practice/types";
+import type {
+  PracticeFeeling,
+  PracticeSessionRecord,
+  ScenarioChain,
+} from "@/modules/practice/types";
 
 export const dynamic = "force-dynamic";
+
+const VALID_FEELINGS = new Set<PracticeFeeling>([
+  "steadier",
+  "clearer",
+  "challenging",
+  "tender",
+]);
 
 function ensureTable() {
   const sqlite = getSqlite();
@@ -19,9 +30,15 @@ function ensureTable() {
       score INTEGER NOT NULL,
       grounded_choices INTEGER NOT NULL,
       total_steps INTEGER NOT NULL,
+      feeling TEXT,
       created_at TEXT NOT NULL
     );
   `);
+  try {
+    sqlite.exec("ALTER TABLE practice_sessions ADD COLUMN feeling TEXT");
+  } catch {
+    // column already exists
+  }
   return sqlite;
 }
 
@@ -39,6 +56,10 @@ function listSessions(): PracticeSessionRecord[] {
     score: Number(r.score),
     groundedChoices: Number(r.grounded_choices),
     totalSteps: Number(r.total_steps),
+    feeling:
+      typeof r.feeling === "string" && VALID_FEELINGS.has(r.feeling as PracticeFeeling)
+        ? (r.feeling as PracticeFeeling)
+        : null,
     createdAt: String(r.created_at),
   }));
 }
@@ -191,10 +212,34 @@ Return ONLY valid JSON:
         createdAt
       );
 
-    return NextResponse.json({ sessions: listSessions() }, { status: 201 });
+    return NextResponse.json({ id, sessions: listSessions() }, { status: 201 });
   } catch (err) {
     return NextResponse.json(
       { error: err instanceof Error ? err.message : "Practice action failed" },
+      { status: 500 }
+    );
+  }
+}
+
+export async function PATCH(request: Request) {
+  try {
+    const body = (await request.json()) as {
+      id?: string;
+      feeling?: PracticeFeeling;
+    };
+    const id = String(body.id || "").trim();
+    const feeling = body.feeling;
+    if (!id || !feeling || !VALID_FEELINGS.has(feeling)) {
+      return NextResponse.json({ error: "Invalid session or feeling" }, { status: 400 });
+    }
+    const sqlite = ensureTable();
+    sqlite
+      .prepare("UPDATE practice_sessions SET feeling = ? WHERE id = ?")
+      .run(feeling, id);
+    return NextResponse.json({ id, feeling, sessions: listSessions() });
+  } catch (err) {
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : "Failed to save feeling" },
       { status: 500 }
     );
   }

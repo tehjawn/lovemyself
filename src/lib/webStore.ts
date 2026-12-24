@@ -12,7 +12,10 @@ import type {
   DimensionId,
   LikertValue,
 } from "@/modules/assessment/types";
-import type { PracticeSessionRecord } from "@/modules/practice/types";
+import type {
+  PracticeFeeling,
+  PracticeSessionRecord,
+} from "@/modules/practice/types";
 import type {
   BiometricRecord,
   BodyTensionPoint,
@@ -331,7 +334,7 @@ export function webSavePractice(input: {
   score: number;
   groundedChoices: number;
   totalSteps: number;
-}): PracticeSessionRecord[] {
+}): { session: PracticeSessionRecord; sessions: PracticeSessionRecord[] } {
   const session: PracticeSessionRecord = {
     id: uid("prac"),
     scenarioId: input.scenarioId,
@@ -340,9 +343,21 @@ export function webSavePractice(input: {
     score: input.score,
     groundedChoices: input.groundedChoices,
     totalSteps: input.totalSteps,
+    feeling: null,
     createdAt: new Date().toISOString(),
   };
   const updated = [session, ...webListPractice()].slice(0, 100);
+  writeJson(KEYS.practice, updated);
+  return { session, sessions: updated };
+}
+
+export function webSetPracticeFeeling(
+  id: string,
+  feeling: PracticeFeeling
+): PracticeSessionRecord[] {
+  const updated = webListPractice().map((s) =>
+    s.id === id ? { ...s, feeling } : s
+  );
   writeJson(KEYS.practice, updated);
   return updated;
 }

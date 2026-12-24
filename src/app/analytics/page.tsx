@@ -19,6 +19,7 @@ import {
 } from "recharts";
 import { BODY_REGIONS } from "@/types/mirror";
 import { StatusPill } from "@/components/StatusPill";
+import { getOuraEnabled, subscribeOuraEnabled } from "@/lib/ouraPreference";
 import { isWebMode, webComputeAnalytics } from "@/lib/webStore";
 import type { MarkerStatus } from "@/types/mirror";
 
@@ -101,11 +102,15 @@ const TOOLTIP_STYLE = {
 
 export default function AnalyticsPage() {
   const [data, setData] = useState<AnalyticsData | null>(null);
+  const [ouraEnabled, setOuraEnabled] = useState(false);
 
   useEffect(() => {
+    setOuraEnabled(getOuraEnabled());
+    const unsub = subscribeOuraEnabled(setOuraEnabled);
+
     if (isWebMode()) {
       setData(webComputeAnalytics());
-      return;
+      return unsub;
     }
     fetch("/api/analytics")
       .then((r) => (r.ok ? r.json() : null))
@@ -113,6 +118,7 @@ export default function AnalyticsPage() {
         if (d) setData(d);
       })
       .catch(() => {});
+    return unsub;
   }, []);
 
   if (!data) {
@@ -137,8 +143,9 @@ export default function AnalyticsPage() {
           Your Growth Over Time
         </h1>
         <p className="text-sm text-zinc-400 mt-1.5">
-          Private trends from your check-ins, weekly quizzes, and sleep data—all computed locally on
-          your Mac.
+          {ouraEnabled
+            ? "Private trends from your check-ins, weekly quizzes, and sleep data—all computed locally."
+            : "Private trends from your check-ins and weekly quizzes—all computed locally on your device."}
         </p>
       </div>
 
@@ -301,7 +308,8 @@ export default function AnalyticsPage() {
         </div>
       </div>
 
-      {/* Row 2: Sleep & HRV vs Reactivity Correlation */}
+      {/* Row 2: Sleep & HRV vs Reactivity Correlation (only shown when Oura is enabled in Vault) */}
+      {ouraEnabled && (
       <div className="mirror-card rounded-3xl p-6 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -361,6 +369,7 @@ export default function AnalyticsPage() {
           )}
         </div>
       </div>
+      )}
 
       {/* Row 3: Trigger/Context Heatmap + Somatic Tension Heatmap */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">

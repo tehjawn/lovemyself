@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import type { PatternReviewRecord } from "@/types/mirror";
 import { sfx } from "@/lib/sfx";
+import { getOuraEnabled, subscribeOuraEnabled } from "@/lib/ouraPreference";
 import { isWebMode, webGenerateReview, webListReviews } from "@/lib/webStore";
 
 export default function PatternReviewPage() {
@@ -24,6 +25,7 @@ export default function PatternReviewPage() {
   const [activeId, setActiveId] = useState<string | null>(null);
   const [generating, setGenerating] = useState<"weekly" | "monthly" | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [ouraEnabled, setOuraEnabled] = useState(false);
 
   const load = async () => {
     if (isWebMode()) {
@@ -44,7 +46,10 @@ export default function PatternReviewPage() {
   };
 
   useEffect(() => {
+    setOuraEnabled(getOuraEnabled());
+    const unsub = subscribeOuraEnabled(setOuraEnabled);
     load();
+    return unsub;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -177,7 +182,7 @@ export default function PatternReviewPage() {
             <h2 className="text-lg md:text-xl font-semibold text-zinc-50 leading-snug">
               {active.headline}
             </h2>
-            {active.biometricInsight && (
+            {ouraEnabled && active.biometricInsight && (
               <div className="flex items-start gap-2.5 rounded-2xl bg-indigo-500/[0.08] border border-indigo-400/20 p-3.5 text-xs text-indigo-100">
                 <HeartPulse className="h-4 w-4 text-indigo-300 shrink-0 mt-0.5" />
                 <div>

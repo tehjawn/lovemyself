@@ -60,6 +60,18 @@
   --color-indigo-300: #b2bec5;
   --color-indigo-400: #9aa8b0;
   --color-indigo-500: #829199;
+
+  /* Larger, easier-on-the-eyes typography scale across every screen */
+  --text-xs: 0.875rem;
+  --text-xs--line-height: 1.5;
+  --text-sm: 0.965rem;
+  --text-sm--line-height: 1.55;
+  --text-base: 1.0625rem;
+  --text-base--line-height: 1.6;
+  --text-lg: 1.2rem;
+  --text-lg--line-height: 1.45;
+  --text-xl: 1.375rem;
+  --text-xl--line-height: 1.35;
 }
 
 :root,
@@ -155,19 +167,30 @@ html[data-theme="light"] {
 }
 
 html {
-  font-size: 16px;
+  font-size: 16.5px;
 }
 
 @media (min-width: 1024px) {
   html {
-    font-size: 17px;
+    font-size: 17.5px;
   }
 }
 
 @media (min-width: 1440px) {
   html {
-    font-size: 17.5px;
+    font-size: 18px;
   }
+}
+
+/* Gentle readability floor so micro-labels never feel squinty */
+.text-\[10px\] {
+  font-size: 0.78rem !important;
+  line-height: 1.35 !important;
+}
+
+.text-\[11px\] {
+  font-size: 0.835rem !important;
+  line-height: 1.4 !important;
 }
 
 html,

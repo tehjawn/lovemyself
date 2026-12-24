@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import type { BiometricRecord, LocalSettings } from "@/types/mirror";
 import { sfx } from "@/lib/sfx";
+import { getOuraEnabled, setOuraEnabled } from "@/lib/ouraPreference";
 import {
   isWebMode,
   webBuildExport,
@@ -69,6 +70,7 @@ export default function VaultPage() {
   const [biometrics, setBiometrics] = useState<BiometricRecord[]>([]);
   const [sampleCsv, setSampleCsv] = useState("");
 
+  const [ouraEnabled, setOuraEnabledState] = useState(false);
   const [ouraText, setOuraText] = useState("");
   const [ouraFormat, setOuraFormat] = useState<"csv" | "json">("csv");
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
@@ -108,8 +110,16 @@ export default function VaultPage() {
   };
 
   useEffect(() => {
+    setOuraEnabledState(getOuraEnabled());
     loadAll();
   }, []);
+
+  const toggleOura = () => {
+    const next = !ouraEnabled;
+    setOuraEnabledState(next);
+    setOuraEnabled(next);
+    sfx.tick(next ? 600 : 460);
+  };
 
   const flash = (msg: string) => {
     setErrorMsg(null);
@@ -295,147 +305,177 @@ export default function VaultPage() {
         </div>
       )}
 
-      {/* Section 1: Oura Ring CSV / JSON Ingestion */}
+      {/* Section 1: Optional Oura Ring Integration Toggle & Importer */}
       <section className="mirror-card rounded-3xl p-6 space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="space-y-0.5">
             <h2 className="text-base font-semibold text-zinc-100">
-              Sleep &amp; Recovery Import (Oura CSV / JSON)
+              Oura Ring Integration
             </h2>
             <p className="text-xs text-zinc-500">
-              Import local Oura exports to see how sleep, readiness, and HRV support your calm.
+              Optional — turn on to import local Oura CSV/JSON sleep &amp; HRV exports and show
+              sleep correlation charts in Trends.
             </p>
           </div>
           <button
             type="button"
-            onClick={() => {
-              setOuraFormat("csv");
-              setOuraText(sampleCsv);
-              sfx.tick(560);
-            }}
-            className="rounded-xl border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs text-zinc-200 hover:bg-white/[0.08] transition cursor-pointer"
+            role="switch"
+            aria-checked={ouraEnabled}
+            onClick={toggleOura}
+            className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition cursor-pointer ${
+              ouraEnabled
+                ? "border-emerald-400/50 bg-emerald-500/30"
+                : "border-[var(--border-strong)] bg-white/[0.04]"
+            }`}
           >
-            Load Sample Oura CSV
+            <span
+              className={`inline-block h-5 w-5 rounded-full transition-transform ${
+                ouraEnabled
+                  ? "translate-x-6 bg-emerald-300"
+                  : "translate-x-1 bg-zinc-400"
+              }`}
+            />
           </button>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <div className="lg:col-span-7 space-y-3">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <label className="inline-flex items-center gap-2 rounded-xl border border-dashed border-white/20 bg-white/[0.02] hover:bg-white/[0.05] px-4 py-2 text-xs text-zinc-200 cursor-pointer transition">
-                <Upload className="h-3.5 w-3.5 text-emerald-400" />
-                Choose Oura CSV / JSON File
-                <input
-                  type="file"
-                  accept=".csv,.json,text/csv,application/json"
-                  onChange={handleOuraFile}
-                  className="hidden"
-                />
-              </label>
+        {ouraEnabled && (
+          <div className="space-y-5 border-t border-[var(--border-subtle)] pt-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="text-xs text-zinc-400">
+                Sleep &amp; Recovery Import (Oura CSV / JSON)
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setOuraFormat("csv");
+                  setOuraText(sampleCsv);
+                  sfx.tick(560);
+                }}
+                className="rounded-xl border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs text-zinc-200 hover:bg-white/[0.08] transition cursor-pointer"
+              >
+                Load Sample Oura CSV
+              </button>
+            </div>
 
-              <div className="inline-flex rounded-xl border border-white/10 bg-black/40 p-0.5 text-xs">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+              <div className="lg:col-span-7 space-y-3">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <label className="inline-flex items-center gap-2 rounded-xl border border-dashed border-white/20 bg-white/[0.02] hover:bg-white/[0.05] px-4 py-2 text-xs text-zinc-200 cursor-pointer transition">
+                    <Upload className="h-3.5 w-3.5 text-emerald-400" />
+                    Choose Oura CSV / JSON File
+                    <input
+                      type="file"
+                      accept=".csv,.json,text/csv,application/json"
+                      onChange={handleOuraFile}
+                      className="hidden"
+                    />
+                  </label>
+
+                  <div className="inline-flex rounded-xl border border-white/10 bg-black/40 p-0.5 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => setOuraFormat("csv")}
+                      className={`rounded-lg px-2.5 py-1 cursor-pointer ${
+                        ouraFormat === "csv" ? "bg-zinc-100 text-zinc-950 font-medium" : "text-zinc-500"
+                      }`}
+                    >
+                      CSV
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setOuraFormat("json")}
+                      className={`rounded-lg px-2.5 py-1 cursor-pointer ${
+                        ouraFormat === "json" ? "bg-zinc-100 text-zinc-950 font-medium" : "text-zinc-500"
+                      }`}
+                    >
+                      JSON
+                    </button>
+                  </div>
+                </div>
+
+                <textarea
+                  rows={5}
+                  value={ouraText}
+                  onChange={(e) => setOuraText(e.target.value)}
+                  placeholder="Paste Oura CSV or JSON export here, or select a file above..."
+                  className="w-full rounded-2xl border border-white/[0.08] bg-black/45 p-3 font-mono text-[11px] text-zinc-200 placeholder:text-zinc-600 focus:outline-none focus:border-white/25"
+                />
+
                 <button
                   type="button"
-                  onClick={() => setOuraFormat("csv")}
-                  className={`rounded-lg px-2.5 py-1 cursor-pointer ${
-                    ouraFormat === "csv" ? "bg-zinc-100 text-zinc-950 font-medium" : "text-zinc-500"
-                  }`}
+                  disabled={!ouraText.trim() || busy}
+                  onClick={importOura}
+                  className="rounded-xl bg-emerald-400 text-zinc-950 px-4 py-2 text-xs font-semibold hover:bg-emerald-300 transition cursor-pointer disabled:opacity-40"
                 >
-                  CSV
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setOuraFormat("json")}
-                  className={`rounded-lg px-2.5 py-1 cursor-pointer ${
-                    ouraFormat === "json" ? "bg-zinc-100 text-zinc-950 font-medium" : "text-zinc-500"
-                  }`}
-                >
-                  JSON
+                  Import into Local SQLite
                 </button>
               </div>
-            </div>
 
-            <textarea
-              rows={5}
-              value={ouraText}
-              onChange={(e) => setOuraText(e.target.value)}
-              placeholder="Paste Oura CSV or JSON export here, or select a file above..."
-              className="w-full rounded-2xl border border-white/[0.08] bg-black/45 p-3 font-mono text-[11px] text-zinc-200 placeholder:text-zinc-600 focus:outline-none focus:border-white/25"
-            />
+              {/* Quick Manual Daily Biometric Input */}
+              <div className="lg:col-span-5 rounded-2xl border border-white/[0.07] bg-white/[0.02] p-4 space-y-3">
+                <div className="text-xs font-semibold text-zinc-200">
+                  Quick Manual Day Entry
+                </div>
+                <div className="grid grid-cols-2 gap-2.5 text-xs">
+                  <label className="space-y-1">
+                    <span className="text-[11px] text-zinc-500">Date</span>
+                    <input
+                      type="date"
+                      value={manualDate}
+                      onChange={(e) => setManualDate(e.target.value)}
+                      className="w-full rounded-xl border border-white/10 bg-black/40 px-2.5 py-1.5 font-mono text-zinc-100"
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="text-[11px] text-zinc-500">Sleep Score</span>
+                    <input
+                      type="number"
+                      value={manualSleep}
+                      onChange={(e) => setManualSleep(e.target.value)}
+                      className="w-full rounded-xl border border-white/10 bg-black/40 px-2.5 py-1.5 font-mono text-zinc-100"
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="text-[11px] text-zinc-500">Readiness</span>
+                    <input
+                      type="number"
+                      value={manualReadiness}
+                      onChange={(e) => setManualReadiness(e.target.value)}
+                      className="w-full rounded-xl border border-white/10 bg-black/40 px-2.5 py-1.5 font-mono text-zinc-100"
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="text-[11px] text-zinc-500">HRV (ms)</span>
+                    <input
+                      type="number"
+                      value={manualHrv}
+                      onChange={(e) => setManualHrv(e.target.value)}
+                      className="w-full rounded-xl border border-white/10 bg-black/40 px-2.5 py-1.5 font-mono text-zinc-100"
+                    />
+                  </label>
+                </div>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={saveManualBio}
+                  className="w-full rounded-xl border border-white/12 bg-white/[0.05] py-2 text-xs font-medium text-zinc-100 hover:bg-white/[0.1] transition cursor-pointer"
+                >
+                  Save Biometric Day
+                </button>
 
-            <button
-              type="button"
-              disabled={!ouraText.trim() || busy}
-              onClick={importOura}
-              className="rounded-xl bg-emerald-400 text-zinc-950 px-4 py-2 text-xs font-semibold hover:bg-emerald-300 transition cursor-pointer disabled:opacity-40"
-            >
-              Import into Local SQLite
-            </button>
-          </div>
-
-          {/* Quick Manual Daily Biometric Input */}
-          <div className="lg:col-span-5 rounded-2xl border border-white/[0.07] bg-white/[0.02] p-4 space-y-3">
-            <div className="text-xs font-semibold text-zinc-200">
-              Quick Manual Day Entry
-            </div>
-            <div className="grid grid-cols-2 gap-2.5 text-xs">
-              <label className="space-y-1">
-                <span className="text-[11px] text-zinc-500">Date</span>
-                <input
-                  type="date"
-                  value={manualDate}
-                  onChange={(e) => setManualDate(e.target.value)}
-                  className="w-full rounded-xl border border-white/10 bg-black/40 px-2.5 py-1.5 font-mono text-zinc-100"
-                />
-              </label>
-              <label className="space-y-1">
-                <span className="text-[11px] text-zinc-500">Sleep Score</span>
-                <input
-                  type="number"
-                  value={manualSleep}
-                  onChange={(e) => setManualSleep(e.target.value)}
-                  className="w-full rounded-xl border border-white/10 bg-black/40 px-2.5 py-1.5 font-mono text-zinc-100"
-                />
-              </label>
-              <label className="space-y-1">
-                <span className="text-[11px] text-zinc-500">Readiness</span>
-                <input
-                  type="number"
-                  value={manualReadiness}
-                  onChange={(e) => setManualReadiness(e.target.value)}
-                  className="w-full rounded-xl border border-white/10 bg-black/40 px-2.5 py-1.5 font-mono text-zinc-100"
-                />
-              </label>
-              <label className="space-y-1">
-                <span className="text-[11px] text-zinc-500">HRV (ms)</span>
-                <input
-                  type="number"
-                  value={manualHrv}
-                  onChange={(e) => setManualHrv(e.target.value)}
-                  className="w-full rounded-xl border border-white/10 bg-black/40 px-2.5 py-1.5 font-mono text-zinc-100"
-                />
-              </label>
-            </div>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={saveManualBio}
-              className="w-full rounded-xl border border-white/12 bg-white/[0.05] py-2 text-xs font-medium text-zinc-100 hover:bg-white/[0.1] transition cursor-pointer"
-            >
-              Save Biometric Day
-            </button>
-
-            <div className="pt-2 border-t border-white/[0.06] text-[11px] text-zinc-500">
-              Latest stored: {biometrics.length} day(s)
-              {biometrics[0] && (
-                <span className="block font-mono text-zinc-400 mt-0.5">
-                  {biometrics[0].date} · Sleep {biometrics[0].sleepScore ?? "—"} · HRV{" "}
-                  {biometrics[0].hrvMs ?? "—"}ms
-                </span>
-              )}
+                <div className="pt-2 border-t border-white/[0.06] text-[11px] text-zinc-500">
+                  Latest stored: {biometrics.length} day(s)
+                  {biometrics[0] && (
+                    <span className="block font-mono text-zinc-400 mt-0.5">
+                      {biometrics[0].date} · Sleep {biometrics[0].sleepScore ?? "—"} · HRV{" "}
+                      {biometrics[0].hrvMs ?? "—"}ms
+                    </span>
+                  )}
+                </div>
+              </div>
             </div>
           </div>
-        </div>
+        )}
       </section>
 
       {/* Section 2: Local AI Engines (Mac) or Run Offline on Mac Guide (Web) */}

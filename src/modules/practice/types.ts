@@ -34,6 +34,8 @@ export interface ScenarioChain {
   nodes: ScenarioNode[];
 }
 
+export type PracticeFeeling = "steadier" | "clearer" | "challenging" | "tender";
+
 export interface PracticeSessionRecord {
   id: string;
   scenarioId: string;
@@ -42,5 +44,6 @@ export interface PracticeSessionRecord {
   score: number; // 0-100
   groundedChoices: number;
   totalSteps: number;
+  feeling?: PracticeFeeling | null;
   createdAt: string;
 }

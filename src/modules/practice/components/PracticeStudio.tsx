@@ -8,15 +8,24 @@ import {
   ArrowRight,
   ArrowUpRight,
   Check,
+  Feather,
+  Heart,
   Loader2,
   RotateCcw,
   Shuffle,
   Sparkles,
+  Sun,
   Volume2,
+  Wind,
 } from "lucide-react";
 import { audioSanctuary } from "@/lib/audioController";
 import { sfx } from "@/lib/sfx";
-import { isWebMode, webListPractice, webSavePractice } from "@/lib/webStore";
+import {
+  isWebMode,
+  webListPractice,
+  webSavePractice,
+  webSetPracticeFeeling,
+} from "@/lib/webStore";
 import { DimensionIcon } from "@/components/SemanticIcons";
 import { TermTooltip } from "@/components/TermTooltip";
 import { DIMENSION_TOOLTIPS } from "@/modules/assessment/frameworks";
@@ -30,10 +39,53 @@ import {
   PRACTICE_SCENARIOS,
 } from "../scenarios";
 import type {
+  PracticeFeeling,
   PracticeSessionRecord,
   ScenarioChain,
   ScenarioChoice,
 } from "../types";
+
+const POST_PRACTICE_FEELINGS: {
+  id: PracticeFeeling;
+  label: string;
+  note: string;
+  icon: typeof Feather;
+  activeRing: string;
+  iconTone: string;
+}[] = [
+  {
+    id: "steadier",
+    label: "Steadier",
+    note: "That calm muscle gets stronger every time you rehearse it.",
+    icon: Feather,
+    activeRing: "border-emerald-400/60 bg-emerald-500/14 text-emerald-100",
+    iconTone: "text-emerald-400",
+  },
+  {
+    id: "clearer",
+    label: "Clearer",
+    note: "Seeing what lands makes real-life conversations feel much lighter.",
+    icon: Sun,
+    activeRing: "border-amber-400/55 bg-amber-500/14 text-amber-100",
+    iconTone: "text-amber-400",
+  },
+  {
+    id: "challenging",
+    label: "Challenging",
+    note: "The tricky moments are where the deepest growth lives.",
+    icon: Wind,
+    activeRing: "border-cyan-400/55 bg-cyan-500/14 text-cyan-100",
+    iconTone: "text-cyan-400",
+  },
+  {
+    id: "tender",
+    label: "Tender",
+    note: "Be gentle with yourself—showing up to practice counts.",
+    icon: Heart,
+    activeRing: "border-rose-400/55 bg-rose-500/14 text-rose-100",
+    iconTone: "text-rose-400",
+  },
+];
 
 export function PracticeStudio() {
   const [sessions, setSessions] = useState<PracticeSessionRecord[]>([]);
@@ -48,6 +100,8 @@ export function PracticeStudio() {
     { step: number; choice: ScenarioChoice }[]
   >([]);
   const [completed, setCompleted] = useState(false);
+  const [lastSessionId, setLastSessionId] = useState<string | null>(null);
+  const [postFeeling, setPostFeeling] = useState<PracticeFeeling | null>(null);
 
   // Optional local Ollama custom scenario generation
   const [generating, setGenerating] = useState(false);
@@ -108,6 +162,8 @@ export function PracticeStudio() {
     setPickedChoice(null);
     setStepHistory([]);
     setCompleted(false);
+    setLastSessionId(null);
+    setPostFeeling(null);
     setGenError(null);
     sfx.tick(560);
   };
@@ -156,7 +212,7 @@ export function PracticeStudio() {
 
     try {
       if (isWebMode()) {
-        const updated = webSavePractice({
+        const { session, sessions: updated } = webSavePractice({
           scenarioId: activeScenario.id,
           scenarioTitle: activeScenario.title,
           dimension: activeScenario.dimension,
@@ -164,6 +220,7 @@ export function PracticeStudio() {
           groundedChoices: groundedCount,
           totalSteps: nextHistory.length,
         });
+        setLastSessionId(session.id);
         setSessions(updated);
       } else {
         const res = await fetch("/api/practice", {
@@ -180,7 +237,31 @@ export function PracticeStudio() {
         });
         if (res.ok) {
           const data = await res.json();
+          if (data.id) setLastSessionId(data.id);
           setSessions(data.sessions || []);
+        }
+      }
+    } catch {
+      // non-fatal
+    }
+  };
+
+  const handleSelectPostFeeling = async (feeling: PracticeFeeling) => {
+    setPostFeeling(feeling);
+    sfx.tick(feeling === "steadier" ? 640 : feeling === "clearer" ? 590 : 510);
+    if (!lastSessionId) return;
+    try {
+      if (isWebMode()) {
+        setSessions(webSetPracticeFeeling(lastSessionId, feeling));
+      } else {
+        const res = await fetch("/api/practice", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id: lastSessionId, feeling }),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (data.sessions) setSessions(data.sessions);
         }
       }
     } catch {
@@ -398,6 +479,55 @@ export function PracticeStudio() {
             {groundedCount} of {stepHistory.length} calm choices · Saved privately to your
             practice log
           </p>
+        </div>
+
+        {/* Icon-Forward Post-Practice Reflection */}
+        <div className="mirror-card rounded-3xl p-5 sm:p-6 text-center space-y-4">
+          <div className="space-y-1">
+            <h2 className="font-serif-soft text-lg text-zinc-100">
+              How did you feel about that?
+            </h2>
+            <p className="text-xs text-zinc-500">
+              Tap whatever fits—just a gentle check-in with yourself.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            {POST_PRACTICE_FEELINGS.map((item) => {
+              const Icon = item.icon;
+              const active = postFeeling === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => handleSelectPostFeeling(item.id)}
+                  className={`flex flex-col items-center justify-center gap-2 rounded-2xl border px-3 py-4 transition-all duration-200 cursor-pointer ${
+                    active
+                      ? `${item.activeRing} scale-[1.02]`
+                      : "border-[var(--border-subtle)] bg-white/[0.02] text-zinc-300 hover:border-[var(--border-strong)] hover:bg-white/[0.04]"
+                  }`}
+                >
+                  <span
+                    className={`flex h-10 w-10 items-center justify-center rounded-full bg-white/[0.04] ${item.iconTone}`}
+                  >
+                    <Icon className="h-5 w-5" />
+                  </span>
+                  <span className="text-xs font-medium">{item.label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {postFeeling && (
+            <motion.p
+              key={postFeeling}
+              initial={{ opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="text-xs text-zinc-300 pt-1"
+            >
+              {POST_PRACTICE_FEELINGS.find((f) => f.id === postFeeling)?.note}
+            </motion.p>
+          )}
         </div>
 
         <div className="divide-y divide-white/[0.06] border-y border-white/[0.06]">
