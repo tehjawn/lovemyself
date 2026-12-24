@@ -4,8 +4,7 @@ import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { getSqlite, ensureDataDirectories } from "@/db";
 import { listCheckIns, listMarkers } from "@/lib/repo";
-import { analyzeCheckInLinguistics } from "@/lib/llm/ollama";
-import { transcribeMediaLocally } from "@/lib/stt/whisper";
+import { analyzeLocallyHeuristic } from "@/lib/llm/ollama";
 import type { BodyTensionPoint, ProsodyMetrics } from "@/types/mirror";
 
 export const dynamic = "force-dynamic";
@@ -48,7 +47,6 @@ export async function POST(request: Request) {
     };
 
     let savedMediaFilename: string | null = null;
-    let savedMediaAbsPath: string | null = null;
 
     if (contentType.includes("multipart/form-data")) {
       const formData = await request.formData();
@@ -71,7 +69,7 @@ export async function POST(request: Request) {
               ? "wav"
               : "webm";
         savedMediaFilename = `mirror-${Date.now()}-${crypto.randomBytes(4).toString("hex")}.${ext}`;
-        savedMediaAbsPath = path.join(paths.mediaDir, savedMediaFilename);
+        const savedMediaAbsPath = path.join(paths.mediaDir, savedMediaFilename);
         const buffer = Buffer.from(await mediaFile.arrayBuffer());
         fs.writeFileSync(savedMediaAbsPath, buffer, { mode: 0o600 });
       }
@@ -82,24 +80,12 @@ export async function POST(request: Request) {
     const now = new Date().toISOString();
     const id = crypto.randomUUID();
     const entryDate = payload.entryDate || now.slice(0, 10);
-
-    // Offline whisper.cpp transcription if audio/video was recorded
-    let transcript = payload.transcript?.trim() || "";
-    let transcriptSource: "whisper.cpp" | "manual" | "none" = transcript
+    const transcript = payload.transcript?.trim() || "";
+    const transcriptSource: "whisper.cpp" | "manual" | "none" = transcript
       ? "manual"
       : "none";
-    let transcriptionNote: string | undefined;
 
-    if (savedMediaAbsPath && !transcript) {
-      const sttResult = await transcribeMediaLocally(savedMediaAbsPath);
-      if (sttResult.success && sttResult.transcript) {
-        transcript = sttResult.transcript;
-        transcriptSource = "whisper.cpp";
-      } else {
-        transcriptionNote = sttResult.message;
-      }
-    }
-
+    // Instant SQLite save — heavy whisper.cpp & Ollama parsing runs deferred/on-demand via POST /api/check-ins/[id]
     sqlite
       .prepare(
         `
@@ -134,9 +120,9 @@ export async function POST(request: Request) {
         payload.prosody ? JSON.stringify(payload.prosody) : null
       );
 
-    // Automatic local linguistic pass (Ollama if available, otherwise local heuristic)
+    // Instant (<1ms) local heuristic baseline so charts & saved view update immediately
     const markers = listMarkers();
-    const analysis = await analyzeCheckInLinguistics({
+    const quickAnalysis = analyzeLocallyHeuristic({
       anxietyScore: payload.anxietyScore ?? 5,
       moodScore: payload.moodScore ?? 6,
       triggerText: payload.triggerText || "",
@@ -149,7 +135,6 @@ export async function POST(request: Request) {
       markers,
     });
 
-    const analysisId = crypto.randomUUID();
     sqlite
       .prepare(
         `
@@ -161,28 +146,27 @@ export async function POST(request: Request) {
     `
       )
       .run(
-        analysisId,
+        crypto.randomUUID(),
         id,
         now,
-        analysis.engine,
-        analysis.defensiveness,
-        analysis.hedging,
-        analysis.overExplaining,
-        analysis.blameShifting,
-        analysis.restraint,
-        analysis.emotionalMaturitySignal,
-        JSON.stringify(analysis.evidence),
-        analysis.summary,
-        JSON.stringify(analysis.suggestedMarkers),
-        analysis.rawResponse || null
+        quickAnalysis.engine,
+        quickAnalysis.defensiveness,
+        quickAnalysis.hedging,
+        quickAnalysis.overExplaining,
+        quickAnalysis.blameShifting,
+        quickAnalysis.restraint,
+        quickAnalysis.emotionalMaturitySignal,
+        JSON.stringify(quickAnalysis.evidence),
+        quickAnalysis.summary,
+        JSON.stringify(quickAnalysis.suggestedMarkers),
+        null
       );
 
-    // Auto-link AI-detected maturity markers if the user skipped manual tagging (zero cognitive load)
     if (
       (!payload.linkedMarkerIds || payload.linkedMarkerIds.length === 0) &&
-      analysis.suggestedMarkers.length > 0
+      quickAnalysis.suggestedMarkers.length > 0
     ) {
-      const autoIds = analysis.suggestedMarkers.map((m) => m.markerId);
+      const autoIds = quickAnalysis.suggestedMarkers.map((m) => m.markerId);
       sqlite
         .prepare("UPDATE check_ins SET linked_marker_ids_json = ? WHERE id = ?")
         .run(JSON.stringify(autoIds), id);
@@ -193,7 +177,7 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         checkIn: created,
-        transcriptionNote,
+        deferredAvailable: true,
       },
       { status: 201 }
     );

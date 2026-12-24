@@ -5,6 +5,7 @@ import { NextResponse } from "next/server";
 import { getSqlite, getMirrorPaths } from "@/db";
 import { listCheckIns, listMarkers } from "@/lib/repo";
 import { analyzeCheckInLinguistics } from "@/lib/llm/ollama";
+import { transcribeMediaLocally } from "@/lib/stt/whisper";
 
 export const dynamic = "force-dynamic";
 
@@ -44,12 +45,36 @@ export async function POST(
   _request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
-  // Re-run local Ollama / heuristic analysis on an existing check-in
+  // Deferred / on-demand local whisper.cpp transcription + Ollama reflection
   try {
     const { id } = await context.params;
     const checkIn = listCheckIns({ limit: 300 }).find((c) => c.id === id);
     if (!checkIn) {
       return NextResponse.json({ error: "Check-in not found" }, { status: 404 });
+    }
+
+    const sqlite = getSqlite();
+    let transcript = checkIn.transcript || "";
+    let transcriptionNote: string | undefined;
+
+    if (checkIn.mediaPath && !transcript) {
+      const absMediaPath = path.join(
+        getMirrorPaths().mediaDir,
+        path.basename(checkIn.mediaPath)
+      );
+      if (fs.existsSync(absMediaPath)) {
+        const sttResult = await transcribeMediaLocally(absMediaPath);
+        if (sttResult.success && sttResult.transcript) {
+          transcript = sttResult.transcript;
+          sqlite
+            .prepare(
+              "UPDATE check_ins SET transcript = ?, transcript_source = 'whisper.cpp', updated_at = ? WHERE id = ?"
+            )
+            .run(transcript, new Date().toISOString(), id);
+        } else {
+          transcriptionNote = sttResult.message;
+        }
+      }
     }
 
     const analysis = await analyzeCheckInLinguistics({
@@ -59,13 +84,12 @@ export async function POST(
       underlyingFear: checkIn.underlyingFear,
       restraintWin: checkIn.restraintWin,
       journalText: checkIn.journalText,
-      transcript: checkIn.transcript,
+      transcript: transcript || null,
       contextTags: checkIn.contextTags,
       prosody: checkIn.prosody,
       markers: listMarkers(),
     });
 
-    const sqlite = getSqlite();
     const now = new Date().toISOString();
     sqlite
       .prepare(
@@ -94,10 +118,22 @@ export async function POST(
         analysis.rawResponse || null
       );
 
-    return NextResponse.json({ analysis });
+    if (analysis.suggestedMarkers.length > 0 && checkIn.linkedMarkerIds.length === 0) {
+      sqlite
+        .prepare("UPDATE check_ins SET linked_marker_ids_json = ? WHERE id = ?")
+        .run(JSON.stringify(analysis.suggestedMarkers.map((m) => m.markerId)), id);
+    }
+
+    const updated = listCheckIns({ limit: 300 }).find((c) => c.id === id) ?? checkIn;
+
+    return NextResponse.json({
+      checkIn: updated,
+      analysis: updated.analysis,
+      transcriptionNote,
+    });
   } catch (err) {
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Failed to re-analyze check-in" },
+      { error: err instanceof Error ? err.message : "Failed to reflect on check-in" },
       { status: 500 }
     );
   }

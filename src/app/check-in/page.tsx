@@ -186,11 +186,37 @@ function DailyContent() {
 
   // Shared persistence & recent history
   const [saving, setSaving] = useState(false);
+  const [reflectingId, setReflectingId] = useState<string | null>(null);
   const [savedRecord, setSavedRecord] = useState<CheckInRecord | null>(null);
   const [transcriptionNote, setTranscriptionNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [recentLogs, setRecentLogs] = useState<CheckInRecord[]>([]);
   const [showRecent, setShowRecent] = useState(false);
+
+  const runDeferredReflection = async (checkInId: string) => {
+    if (isWebMode()) return;
+    setReflectingId(checkInId);
+    try {
+      const res = await fetch(`/api/check-ins/${checkInId}`, {
+        method: "POST",
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data.transcriptionNote) {
+        setTranscriptionNote(data.transcriptionNote);
+      }
+      if (data.checkIn) {
+        setSavedRecord((curr) =>
+          curr && curr.id === checkInId ? data.checkIn : curr
+        );
+      }
+      loadRecent();
+    } catch {
+      // non-fatal — check-in is already safely stored in SQLite
+    } finally {
+      setReflectingId((curr) => (curr === checkInId ? null : curr));
+    }
+  };
 
   const loadRecent = () => {
     if (isWebMode()) {
@@ -419,12 +445,18 @@ function DailyContent() {
       }
 
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Could not save deep dive");
+      if (!res.ok) throw new Error(data.error || "Could not save reflection");
 
       sfx.chime();
       setSavedRecord(data.checkIn);
-      setTranscriptionNote(data.transcriptionNote || null);
+      setTranscriptionNote(null);
       loadRecent();
+
+      // Defer heavy whisper.cpp transcription & Ollama parsing in the background
+      // so the user gets immediate "Saved privately" feedback without waiting.
+      if (data.checkIn?.id && (mediaBlob || journalText.trim().length > 20)) {
+        void runDeferredReflection(data.checkIn.id);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Save failed");
     } finally {
@@ -466,6 +498,11 @@ function DailyContent() {
   };
 
   if (savedRecord) {
+    const isReflectingThis = reflectingId === savedRecord.id;
+    const hasOllamaReflection = Boolean(
+      savedRecord.analysis?.engine?.startsWith("ollama:")
+    );
+
     return (
       <motion.div
         initial={{ opacity: 0, y: 8 }}
@@ -478,10 +515,33 @@ function DailyContent() {
           </div>
           <h1 className="text-xl font-medium text-zinc-50">Saved privately</h1>
           <p className="text-xs text-zinc-500">
-            Reflected locally on your Mac and added to your timeline.
+            Stored safely on your device and added to your timeline.
           </p>
           {transcriptionNote && (
             <p className="text-xs text-amber-300/80">{transcriptionNote}</p>
+          )}
+          {!isWebMode() && isReflectingThis && (
+            <div className="inline-flex items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-white/[0.03] px-3.5 py-1.5 text-xs text-zinc-400">
+              <Loader2 className="h-3.5 w-3.5 animate-spin text-emerald-400" />
+              {savedRecord.mediaPath && !savedRecord.transcript
+                ? "Transcribing & reflecting quietly in the background—feel free to leave anytime"
+                : "Deepening reflection quietly on your Mac—feel free to leave anytime"}
+            </div>
+          )}
+          {!isWebMode() && !isReflectingThis && !hasOllamaReflection && (
+            <div className="pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  sfx.tick(560);
+                  void runDeferredReflection(savedRecord.id);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.025] hover:bg-white/[0.06] px-4 py-1.5 text-xs text-zinc-300 hover:text-zinc-50 transition cursor-pointer"
+              >
+                <Sparkles className="h-3.5 w-3.5 text-emerald-400" />
+                Reflect deeper with local AI
+              </button>
+            </div>
           )}
         </div>
 
@@ -1310,7 +1370,7 @@ function DailyContent() {
                     {saving ? (
                       <>
                         <Loader2 className="h-4 w-4 animate-spin" />
-                        Saving &amp; reflecting...
+                        Saving...
                       </>
                     ) : (
                       <>
@@ -1359,13 +1419,36 @@ function DailyContent() {
                         </span>
                       )}
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => deleteLog(c.id)}
-                      className="text-zinc-600 hover:text-rose-300 cursor-pointer"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
+                    <div className="flex items-center gap-2">
+                      {!isWebMode() && !c.analysis?.engine?.startsWith("ollama:") && (
+                        <button
+                          type="button"
+                          disabled={reflectingId === c.id}
+                          onClick={() => {
+                            sfx.tick(540);
+                            void runDeferredReflection(c.id);
+                          }}
+                          className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] px-2.5 py-0.5 text-[11px] text-zinc-400 hover:text-zinc-100 hover:border-[var(--border-strong)] transition cursor-pointer disabled:opacity-60"
+                        >
+                          {reflectingId === c.id ? (
+                            <>
+                              <Loader2 className="h-3 w-3 animate-spin" /> Reflecting...
+                            </>
+                          ) : (
+                            <>
+                              <Sparkles className="h-3 w-3 text-emerald-400" /> Reflect with AI
+                            </>
+                          )}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => deleteLog(c.id)}
+                        className="text-zinc-600 hover:text-rose-300 cursor-pointer"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
                   </div>
                   {c.journalText && (
                     <p className="text-xs text-zinc-300 leading-relaxed">{c.journalText}</p>
