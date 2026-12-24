@@ -1,11 +1,13 @@
 "use client";
 
-import React, { Suspense, useEffect, useState } from "react";
+import React, { Suspense, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import {
+  ArrowLeft,
+  ArrowRight,
   ArrowUpRight,
   Check,
   ChevronDown,
@@ -24,6 +26,7 @@ import {
   type SoftSpotRecord,
 } from "@/types/mirror";
 import { LinguisticScoreCard } from "@/components/LinguisticScoreCard";
+import { audioSanctuary } from "@/lib/audioController";
 import { sfx } from "@/lib/sfx";
 import {
   isWebMode,
@@ -68,6 +71,35 @@ const MICRO_PULSE_QUESTIONS = [
   { id: "paused", prompt: "Did you pause for a breath before reacting?" },
 ] as const;
 
+function getTimeOfDayGreeting(): string {
+  const hour = new Date().getHours();
+  if (hour < 12) return "Good morning";
+  if (hour < 18) return "Good afternoon";
+  return "Good evening";
+}
+
+const STEP_EASE = [0.22, 1, 0.36, 1] as const;
+
+const stepVariants = {
+  enter: (direction: number) => ({
+    opacity: 0,
+    y: direction >= 0 ? 14 : -12,
+    filter: "blur(4px)",
+  }),
+  center: {
+    opacity: 1,
+    y: 0,
+    filter: "blur(0px)",
+    transition: { duration: 0.42, ease: STEP_EASE },
+  },
+  exit: (direction: number) => ({
+    opacity: 0,
+    y: direction >= 0 ? -10 : 12,
+    filter: "blur(3px)",
+    transition: { duration: 0.24, ease: STEP_EASE },
+  }),
+};
+
 function DailyContent() {
   const searchParams = useSearchParams();
   const initialMode = searchParams.get("mode") === "biometric" ? "biometric" : "pulse";
@@ -75,17 +107,22 @@ function DailyContent() {
   const [mode, setMode] = useState<"pulse" | "biometric">(initialMode);
   const [entryDate, setEntryDate] = useState(new Date().toISOString().slice(0, 10));
 
-  // Mode A: 20s Daily Pulse state
-  const [feelingId, setFeelingId] = useState<(typeof FEELING_STATES)[number]["id"]>("steady");
-  const [pulseAnswers, setPulseAnswers] = useState<Record<string, TriChoice>>({
-    grounded: "yes",
-    plain: "partly",
-    paused: "yes",
-  });
+  // Mode A: Guided Step-by-Step 20s Daily Pulse state
+  // 0 = calming arrival intro, 1 = feeling, 2..4 = 3 reflections, 5 = optional note & context
+  const [pulseStep, setPulseStep] = useState(0);
+  const [stepDirection, setStepDirection] = useState(1);
+  const [greeting, setGreeting] = useState("Take a quiet breath");
+  const [feelingId, setFeelingId] = useState<
+    (typeof FEELING_STATES)[number]["id"] | null
+  >(null);
+  const [pulseAnswers, setPulseAnswers] = useState<
+    Partial<Record<string, TriChoice>>
+  >({});
   const [quickNote, setQuickNote] = useState("");
   const [contextTags, setContextTags] = useState<string[]>([]);
   const [softSpots, setSoftSpots] = useState<SoftSpotRecord[]>([]);
   const [visitedSoftSpotIds, setVisitedSoftSpotIds] = useState<string[]>([]);
+  const advanceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Mode B: Biometric Deep Dive state
   const [diveCaptureMode, setDiveCaptureMode] = useState<"camera" | "voice">("camera");
@@ -120,6 +157,7 @@ function DailyContent() {
   };
 
   useEffect(() => {
+    setGreeting(getTimeOfDayGreeting());
     loadRecent();
     if (isWebMode()) {
       setSoftSpots(webListSoftSpots());
@@ -131,7 +169,44 @@ function DailyContent() {
         })
         .catch(() => {});
     }
+    return () => {
+      if (advanceTimerRef.current) clearTimeout(advanceTimerRef.current);
+      audioSanctuary.stopSpeaking();
+    };
   }, []);
+
+  useEffect(() => {
+    if (mode !== "pulse" || savedRecord) {
+      audioSanctuary.stopSpeaking();
+      return;
+    }
+    if (pulseStep === 1) {
+      audioSanctuary.speak("How do you feel right now?");
+    } else if (pulseStep >= 2 && pulseStep <= 4) {
+      const q = MICRO_PULSE_QUESTIONS[pulseStep - 2];
+      if (q) audioSanctuary.speak(q.prompt);
+    } else if (pulseStep === 5) {
+      audioSanctuary.speak("Anything else you'd like to leave here today?");
+    }
+  }, [mode, pulseStep, savedRecord]);
+
+  const goToStep = (next: number) => {
+    if (advanceTimerRef.current) {
+      clearTimeout(advanceTimerRef.current);
+      advanceTimerRef.current = null;
+    }
+    setStepDirection(next >= pulseStep ? 1 : -1);
+    setPulseStep(next);
+  };
+
+  const scheduleNextStep = (next: number, delayMs = 360) => {
+    if (advanceTimerRef.current) clearTimeout(advanceTimerRef.current);
+    advanceTimerRef.current = setTimeout(() => {
+      setStepDirection(1);
+      setPulseStep(next);
+      advanceTimerRef.current = null;
+    }, delayMs);
+  };
 
   useEffect(() => {
     if (searchParams.get("mode") === "biometric") {
@@ -320,8 +395,16 @@ function DailyContent() {
   };
 
   const reset = () => {
+    if (advanceTimerRef.current) {
+      clearTimeout(advanceTimerRef.current);
+      advanceTimerRef.current = null;
+    }
     setSavedRecord(null);
     setTranscriptionNote(null);
+    setPulseStep(0);
+    setStepDirection(1);
+    setFeelingId(null);
+    setPulseAnswers({});
     setQuickNote("");
     setJournalText("");
     setMediaBlob(null);
@@ -468,88 +551,269 @@ function DailyContent() {
       </div>
 
       <AnimatePresence mode="wait">
-        {/* ==================== MODE A: 20s DAILY PULSE ==================== */}
+        {/* ==================== MODE A: STEP-BY-STEP 20s DAILY PULSE ==================== */}
         {mode === "pulse" ? (
           <motion.div
             key="pulse"
-            initial={{ opacity: 0, y: 6 }}
+            initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -6 }}
-            transition={{ duration: 0.16 }}
-            className="space-y-8"
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.28, ease: STEP_EASE }}
+            className="space-y-6"
           >
-            {/* 1. General Feeling — Calm 5-circle spectrum (Still ◯ ○ • ○ ◯ Flooded) */}
-            <div className="space-y-5 text-center py-2">
-              <h1 className="text-3xl text-zinc-100">How do you feel right now?</h1>
-              <div className="space-y-3.5">
-                <div className="flex items-center justify-center gap-3.5 sm:gap-6">
-                  <span className="text-sm text-zinc-400 w-24 text-right select-none shrink-0">
-                    Calm
-                  </span>
-                  <div className="flex items-center justify-center gap-4 sm:gap-5">
-                    {FEELING_STATES.map((st, idx) => {
-                      const active = feelingId === st.id;
-                      const sizeClass =
-                        idx === 0 || idx === 4
-                          ? "h-14 w-14"
-                          : idx === 1 || idx === 3
-                            ? "h-11 w-11"
-                            : "h-8 w-8";
-                      const activeTone =
-                        idx <= 1
-                          ? "border-emerald-400 bg-emerald-400/85 scale-105"
-                          : idx === 2
-                            ? "border-zinc-400 bg-zinc-400/75 scale-105"
-                            : idx === 3
-                              ? "border-amber-400 bg-amber-400/80 scale-105"
-                              : "border-rose-400 bg-rose-400/85 scale-105";
-                      return (
+            {/* Quiet Progress Dots (Steps 1-5) */}
+            {pulseStep > 0 && (
+              <motion.div
+                initial={{ opacity: 0, y: -4 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.35, ease: STEP_EASE }}
+                className="flex items-center justify-center gap-2 pt-1"
+                aria-label={`Step ${pulseStep} of 5`}
+              >
+                {[1, 2, 3, 4, 5].map((dot) => {
+                  const isActive = pulseStep === dot;
+                  const isDone = pulseStep > dot;
+                  return (
+                    <button
+                      key={dot}
+                      type="button"
+                      onClick={() => {
+                        if (dot < pulseStep) {
+                          sfx.tick(460);
+                          goToStep(dot);
+                        }
+                      }}
+                      disabled={dot >= pulseStep}
+                      aria-label={`Step ${dot}`}
+                      className={`h-1.5 rounded-full transition-all duration-300 ${
+                        isActive
+                          ? "w-7 bg-zinc-200"
+                          : isDone
+                            ? "w-2 bg-emerald-400/75 hover:bg-emerald-300 cursor-pointer"
+                            : "w-1.5 bg-white/[0.12]"
+                      }`}
+                    />
+                  );
+                })}
+              </motion.div>
+            )}
+
+            {/* Centered Calming Step Stage */}
+            <div className="min-h-[370px] flex flex-col justify-center py-4">
+              <AnimatePresence mode="wait" custom={stepDirection}>
+                {/* STEP 0: CALMING BREATHING ARRIVAL INTRO */}
+                {pulseStep === 0 && (
+                  <motion.div
+                    key="step-0"
+                    custom={stepDirection}
+                    variants={stepVariants}
+                    initial="enter"
+                    animate="center"
+                    exit="exit"
+                    className="flex flex-col items-center text-center space-y-7 py-6"
+                  >
+                    {/* Softly Breathing Halo Orb */}
+                    <div className="relative flex h-24 w-24 items-center justify-center">
+                      <motion.div
+                        aria-hidden
+                        animate={{
+                          scale: [1, 1.18, 1],
+                          opacity: [0.32, 0.62, 0.32],
+                        }}
+                        transition={{
+                          duration: 4.8,
+                          repeat: Infinity,
+                          ease: "easeInOut",
+                        }}
+                        className="absolute inset-0 rounded-full bg-emerald-400/20 blur-xl"
+                      />
+                      <motion.div
+                        aria-hidden
+                        animate={{
+                          scale: [1, 1.07, 1],
+                          opacity: [0.55, 0.9, 0.55],
+                        }}
+                        transition={{
+                          duration: 4.8,
+                          repeat: Infinity,
+                          ease: "easeInOut",
+                        }}
+                        className="h-14 w-14 rounded-full border border-emerald-400/35 bg-emerald-400/12 flex items-center justify-center"
+                      >
+                        <div className="h-3.5 w-3.5 rounded-full bg-emerald-300/85" />
+                      </motion.div>
+                    </div>
+
+                    <div className="space-y-2.5 max-w-md">
+                      <div className="text-xs uppercase tracking-[0.16em] text-zinc-500">
+                        Daily Pulse · 20 seconds
+                      </div>
+                      <h1 className="text-3xl sm:text-4xl text-zinc-50 leading-tight">
+                        {greeting}.
+                      </h1>
+                      <p className="text-sm text-zinc-400 leading-relaxed">
+                        Take one slow breath. Five quiet taps to notice how you&apos;re feeling right now.
+                      </p>
+                    </div>
+
+                    <div className="flex flex-col items-center gap-3 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          sfx.tick(560);
+                          goToStep(1);
+                        }}
+                        className="inline-flex items-center gap-2 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-7 py-3 text-sm font-medium transition cursor-pointer"
+                      >
+                        Begin check-in
+                        <ArrowRight className="h-4 w-4" />
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMode("biometric");
+                          sfx.tick(540);
+                        }}
+                        className="text-xs text-zinc-500 hover:text-zinc-200 transition cursor-pointer pt-1"
+                      >
+                        Or switch to Video / Audio Deep Dive →
+                      </button>
+                    </div>
+                  </motion.div>
+                )}
+
+                {/* STEP 1: GENERAL FEELING (5-CIRCLE SPECTRUM) */}
+                {pulseStep === 1 && (
+                  <motion.div
+                    key="step-1"
+                    custom={stepDirection}
+                    variants={stepVariants}
+                    initial="enter"
+                    animate="center"
+                    exit="exit"
+                    className="space-y-8 text-center py-4"
+                  >
+                    <div className="space-y-2">
+                      <div className="text-xs text-zinc-500">Step 1 of 5</div>
+                      <h1 className="text-3xl sm:text-4xl text-zinc-50 leading-tight">
+                        How do you feel right now?
+                      </h1>
+                    </div>
+
+                    <div className="space-y-4">
+                      <div className="flex items-center justify-center gap-3.5 sm:gap-6">
+                        <span className="text-sm text-zinc-400 w-24 text-right select-none shrink-0">
+                          Calm
+                        </span>
+                        <div className="flex items-center justify-center gap-4 sm:gap-5">
+                          {FEELING_STATES.map((st, idx) => {
+                            const active = feelingId === st.id;
+                            const sizeClass =
+                              idx === 0 || idx === 4
+                                ? "h-14 w-14"
+                                : idx === 1 || idx === 3
+                                  ? "h-11 w-11"
+                                  : "h-8 w-8";
+                            const activeTone =
+                              idx <= 1
+                                ? "border-emerald-400 bg-emerald-400/85 scale-110"
+                                : idx === 2
+                                  ? "border-zinc-400 bg-zinc-400/75 scale-110"
+                                  : idx === 3
+                                    ? "border-amber-400 bg-amber-400/80 scale-110"
+                                    : "border-rose-400 bg-rose-400/85 scale-110";
+                            return (
+                              <button
+                                key={st.id}
+                                type="button"
+                                onClick={() => {
+                                  setFeelingId(st.id);
+                                  sfx.tick(460 + st.mood * 25);
+                                  scheduleNextStep(2, 380);
+                                }}
+                                aria-label={st.label}
+                                className={`rounded-full border-2 transition-all duration-200 cursor-pointer flex items-center justify-center ${sizeClass} ${
+                                  active
+                                    ? activeTone
+                                    : "border-[var(--border-strong)] bg-transparent hover:border-zinc-400 hover:scale-105"
+                                }`}
+                              >
+                                {active && (
+                                  <span className="h-2 w-2 rounded-full bg-[var(--bg-obsidian)]/60" />
+                                )}
+                              </button>
+                            );
+                          })}
+                        </div>
+                        <span className="text-sm text-zinc-400 w-24 text-left select-none shrink-0">
+                          Overwhelmed
+                        </span>
+                      </div>
+
+                      <div className="h-5 text-sm text-zinc-300">
+                        {feelingId
+                          ? FEELING_STATES.find((f) => f.id === feelingId)?.label
+                          : "Tap the circle that fits best"}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between max-w-md mx-auto pt-4">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          sfx.tick(440);
+                          goToStep(0);
+                        }}
+                        className="inline-flex items-center gap-1.5 text-xs text-zinc-500 hover:text-zinc-200 transition cursor-pointer"
+                      >
+                        <ArrowLeft className="h-3.5 w-3.5" /> Back
+                      </button>
+
+                      {feelingId ? (
                         <button
-                          key={st.id}
                           type="button"
                           onClick={() => {
-                            setFeelingId(st.id);
-                            sfx.tick(460 + st.mood * 25);
+                            sfx.tick(540);
+                            goToStep(2);
                           }}
-                          aria-label={st.label}
-                          className={`rounded-full border-2 transition-all duration-200 cursor-pointer flex items-center justify-center ${sizeClass} ${
-                            active
-                              ? activeTone
-                              : "border-[var(--border-strong)] bg-transparent hover:border-zinc-400 hover:scale-105"
-                          }`}
+                          className="inline-flex items-center gap-1 text-xs text-zinc-300 hover:text-zinc-50 transition cursor-pointer"
                         >
-                          {active && (
-                            <span className="h-2 w-2 rounded-full bg-[var(--bg-obsidian)]/60" />
-                          )}
+                          Continue <ArrowRight className="h-3.5 w-3.5" />
                         </button>
-                      );
-                    })}
-                  </div>
-                  <span className="text-sm text-zinc-400 w-24 text-left select-none shrink-0">
-                    Overwhelmed
-                  </span>
-                </div>
-                <div className="text-sm text-zinc-300">
-                  {FEELING_STATES.find((f) => f.id === feelingId)?.label}
-                </div>
-              </div>
-            </div>
+                      ) : (
+                        <span />
+                      )}
+                    </div>
+                  </motion.div>
+                )}
 
-            {/* 2. Super-Concise 3-Question Micro-Quiz */}
-            <div className="space-y-3 border-t border-white/[0.06] pt-7">
-              <div className="text-xs text-zinc-500">
-                Three quick reflections
-              </div>
-              <div className="divide-y divide-white/[0.05]">
-                {MICRO_PULSE_QUESTIONS.map((q) => {
+                {/* STEPS 2, 3, 4: ONE GENTLE REFLECTION AT A TIME */}
+                {pulseStep >= 2 && pulseStep <= 4 && (() => {
+                  const qIndex = pulseStep - 2;
+                  const q = MICRO_PULSE_QUESTIONS[qIndex];
                   const val = pulseAnswers[q.id];
+                  const nextStep = pulseStep + 1;
                   return (
-                    <div
-                      key={q.id}
-                      className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    <motion.div
+                      key={`step-${pulseStep}`}
+                      custom={stepDirection}
+                      variants={stepVariants}
+                      initial="enter"
+                      animate="center"
+                      exit="exit"
+                      className="space-y-9 text-center py-4 max-w-xl mx-auto w-full"
                     >
-                      <span className="text-sm text-zinc-200">{q.prompt}</span>
-                      <div className="inline-flex items-center gap-1 shrink-0">
+                      <div className="space-y-3">
+                        <div className="text-xs text-zinc-500">
+                          Reflection {qIndex + 1} of 3
+                        </div>
+                        <h1 className="text-2xl sm:text-3xl text-zinc-50 leading-snug">
+                          {q.prompt}
+                        </h1>
+                      </div>
+
+                      <div className="flex items-center justify-center gap-3 sm:gap-4">
                         {(["yes", "partly", "no"] as TriChoice[]).map((opt) => {
                           const selected = val === opt;
                           return (
@@ -558,16 +822,19 @@ function DailyContent() {
                               type="button"
                               onClick={() => {
                                 setPulseAnswers((prev) => ({ ...prev, [q.id]: opt }));
-                                sfx.tick(opt === "yes" ? 600 : opt === "partly" ? 500 : 400);
+                                sfx.tick(
+                                  opt === "yes" ? 600 : opt === "partly" ? 510 : 420
+                                );
+                                scheduleNextStep(nextStep, 340);
                               }}
-                              className={`rounded-full px-3 py-1 text-xs capitalize transition cursor-pointer ${
+                              className={`min-w-[92px] sm:min-w-[108px] rounded-full px-6 py-3 text-sm capitalize transition-all duration-200 cursor-pointer border ${
                                 selected
                                   ? opt === "yes"
-                                    ? "bg-emerald-500/25 text-emerald-100 border border-emerald-400/60 font-medium"
+                                    ? "bg-emerald-500/22 text-emerald-100 border-emerald-400/60 font-medium scale-105"
                                     : opt === "partly"
-                                      ? "bg-zinc-100 text-zinc-950 border border-zinc-100 font-medium"
-                                      : "bg-rose-500/20 text-rose-100 border border-rose-400/55 font-medium"
-                                  : "bg-white/[0.03] text-zinc-500 hover:text-zinc-200 border border-transparent"
+                                      ? "bg-zinc-100 text-zinc-950 border-zinc-100 font-medium scale-105"
+                                      : "bg-rose-500/20 text-rose-100 border-rose-400/55 font-medium scale-105"
+                                  : "bg-white/[0.025] text-zinc-300 border-[var(--border-subtle)] hover:border-[var(--border-strong)] hover:bg-white/[0.05]"
                               }`}
                             >
                               {opt}
@@ -575,106 +842,155 @@ function DailyContent() {
                           );
                         })}
                       </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
 
-            {/* 3. Optional 1-Line Note & Context */}
-            <div className="space-y-4 border-t border-white/[0.06] pt-6">
-              <input
-                type="text"
-                value={quickNote}
-                onChange={(e) => setQuickNote(e.target.value)}
-                placeholder="Optional one-line note..."
-                className="w-full rounded-xl border border-white/[0.07] bg-white/[0.02] px-4 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-white/20"
-              />
-
-              <div className="flex flex-wrap gap-1.5">
-                {CONTEXT_TAG_OPTIONS.slice(0, 7).map((tag) => {
-                  const selected = contextTags.includes(tag.id);
-                  return (
-                    <button
-                      key={tag.id}
-                      type="button"
-                      onClick={() => toggleTag(tag.id)}
-                      className={`rounded-full px-3 py-1 text-[11px] transition cursor-pointer ${
-                        selected
-                          ? "bg-zinc-100 text-zinc-950 font-medium"
-                          : "bg-white/[0.03] text-zinc-500 hover:text-zinc-200"
-                      }`}
-                    >
-                      {tag.label}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {softSpots.length > 0 && (
-                <div className="space-y-2 pt-2">
-                  <div className="text-xs text-zinc-500">
-                    Did any soft spot visit today?{" "}
-                    <span className="text-zinc-600">(optional)</span>
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {softSpots.slice(0, 8).map((spot) => {
-                      const selected = visitedSoftSpotIds.includes(spot.id);
-                      return (
+                      <div className="flex items-center justify-between max-w-md mx-auto pt-4">
                         <button
-                          key={spot.id}
                           type="button"
                           onClick={() => {
-                            sfx.tick(520);
-                            setVisitedSoftSpotIds((prev) =>
-                              prev.includes(spot.id)
-                                ? prev.filter((id) => id !== spot.id)
-                                : [...prev, spot.id]
-                            );
+                            sfx.tick(440);
+                            goToStep(pulseStep - 1);
                           }}
-                          className={`rounded-full px-3 py-1 text-[11px] transition cursor-pointer border ${
-                            selected
-                              ? "border-amber-400/50 bg-amber-500/18 text-amber-100 font-medium"
-                              : "border-transparent bg-white/[0.03] text-zinc-400 hover:text-zinc-200"
-                          }`}
+                          className="inline-flex items-center gap-1.5 text-xs text-zinc-500 hover:text-zinc-200 transition cursor-pointer"
                         >
-                          {spot.title}
+                          <ArrowLeft className="h-3.5 w-3.5" /> Back
                         </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-            </div>
 
-            {error && <div className="text-xs text-rose-300">{error}</div>}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            sfx.tick(480);
+                            goToStep(nextStep);
+                          }}
+                          className="inline-flex items-center gap-1 text-xs text-zinc-500 hover:text-zinc-200 transition cursor-pointer"
+                        >
+                          {val ? "Continue" : "Skip"}
+                          <ArrowRight className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </motion.div>
+                  );
+                })()}
 
-            <div className="flex items-center justify-between border-t border-white/[0.06] pt-5">
-              <button
-                type="button"
-                onClick={() => {
-                  setMode("biometric");
-                  sfx.tick(560);
-                }}
-                className="text-xs text-zinc-500 hover:text-zinc-200 transition cursor-pointer"
-              >
-                Want to go deeper? Switch to Video/Audio →
-              </button>
+                {/* STEP 5: OPTIONAL NOTE, CONTEXT & SOFT SPOTS + SAVE */}
+                {pulseStep === 5 && (
+                  <motion.div
+                    key="step-5"
+                    custom={stepDirection}
+                    variants={stepVariants}
+                    initial="enter"
+                    animate="center"
+                    exit="exit"
+                    className="space-y-7 max-w-xl mx-auto w-full py-2"
+                  >
+                    <div className="text-center space-y-2">
+                      <div className="text-xs text-zinc-500">Step 5 of 5 · Optional</div>
+                      <h1 className="text-2xl sm:text-3xl text-zinc-50 leading-tight">
+                        Anything you&apos;d like to leave here?
+                      </h1>
+                      <p className="text-xs text-zinc-500">
+                        Everything below is optional—save whenever you&apos;re ready.
+                      </p>
+                    </div>
 
-              <button
-                type="button"
-                disabled={saving}
-                onClick={handleSavePulse}
-                className="inline-flex items-center gap-2 rounded-full bg-zinc-100 text-zinc-950 px-6 py-2.5 text-xs font-medium hover:bg-white transition cursor-pointer disabled:opacity-60"
-              >
-                {saving ? (
-                  <>
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" /> Saving...
-                  </>
-                ) : (
-                  "Save Pulse"
+                    <div className="space-y-5">
+                      <input
+                        type="text"
+                        value={quickNote}
+                        onChange={(e) => setQuickNote(e.target.value)}
+                        placeholder="Optional one-line note..."
+                        className="w-full rounded-2xl border border-[var(--border-subtle)] bg-white/[0.02] px-4 py-3 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-[var(--border-strong)]"
+                      />
+
+                      <div className="space-y-2">
+                        <div className="text-xs text-zinc-500">Context today</div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {CONTEXT_TAG_OPTIONS.slice(0, 7).map((tag) => {
+                            const selected = contextTags.includes(tag.id);
+                            return (
+                              <button
+                                key={tag.id}
+                                type="button"
+                                onClick={() => toggleTag(tag.id)}
+                                className={`rounded-full px-3 py-1.5 text-xs transition cursor-pointer ${
+                                  selected
+                                    ? "bg-zinc-100 text-zinc-950 font-medium"
+                                    : "bg-white/[0.03] text-zinc-400 hover:text-zinc-200"
+                                }`}
+                              >
+                                {tag.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      {softSpots.length > 0 && (
+                        <div className="space-y-2 pt-1">
+                          <div className="text-xs text-zinc-500">
+                            Did any soft spot visit today?
+                          </div>
+                          <div className="flex flex-wrap gap-1.5">
+                            {softSpots.slice(0, 8).map((spot) => {
+                              const selected = visitedSoftSpotIds.includes(spot.id);
+                              return (
+                                <button
+                                  key={spot.id}
+                                  type="button"
+                                  onClick={() => {
+                                    sfx.tick(520);
+                                    setVisitedSoftSpotIds((prev) =>
+                                      prev.includes(spot.id)
+                                        ? prev.filter((id) => id !== spot.id)
+                                        : [...prev, spot.id]
+                                    );
+                                  }}
+                                  className={`rounded-full px-3 py-1.5 text-xs transition cursor-pointer border ${
+                                    selected
+                                      ? "border-amber-400/50 bg-amber-500/18 text-amber-100 font-medium"
+                                      : "border-transparent bg-white/[0.03] text-zinc-400 hover:text-zinc-200"
+                                  }`}
+                                >
+                                  {spot.title}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    {error && <div className="text-xs text-rose-300 text-center">{error}</div>}
+
+                    <div className="flex items-center justify-between border-t border-white/[0.06] pt-5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          sfx.tick(440);
+                          goToStep(4);
+                        }}
+                        className="inline-flex items-center gap-1.5 text-xs text-zinc-500 hover:text-zinc-200 transition cursor-pointer"
+                      >
+                        <ArrowLeft className="h-3.5 w-3.5" /> Back
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={saving}
+                        onClick={handleSavePulse}
+                        className="inline-flex items-center gap-2 rounded-full bg-zinc-100 text-zinc-950 px-7 py-2.5 text-sm font-medium hover:bg-white transition cursor-pointer disabled:opacity-60"
+                      >
+                        {saving ? (
+                          <>
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" /> Saving...
+                          </>
+                        ) : (
+                          "Save Pulse"
+                        )}
+                      </button>
+                    </div>
+                  </motion.div>
                 )}
-              </button>
+              </AnimatePresence>
             </div>
           </motion.div>
         ) : (
