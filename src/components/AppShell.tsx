@@ -1,8 +1,10 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowUpRight,
   BarChart3,
@@ -12,11 +14,13 @@ import {
   Feather,
   Flower2,
   LayoutGrid,
+  Menu,
   MessageCircleHeart,
   Moon,
   PlusCircle,
   SlidersHorizontal,
   Sun,
+  X,
 } from "lucide-react";
 import { AudioSanctuaryControl } from "@/components/AudioSanctuaryPopover";
 import { RemindersControl } from "@/components/RemindersPopover";
@@ -44,10 +48,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [theme, setTheme] = useState<"dark" | "light">("dark");
   const [health, setHealth] = useState<HealthSummary | null>(null);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [mounted, setMounted] = useState(false);
 
   const webMode = isWebMode();
 
   useEffect(() => {
+    setMounted(true);
     const current = document.documentElement.getAttribute("data-theme");
     if (current === "light" || current === "dark") {
       setTheme(current);
@@ -62,6 +69,26 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       })
       .catch(() => {});
   }, [webMode]);
+
+  // Close mobile drawer automatically on route change
+  useEffect(() => {
+    setMobileMenuOpen(false);
+  }, [pathname]);
+
+  // Lock background scroll & allow Escape to close drawer
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMobileMenuOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [mobileMenuOpen]);
 
   const toggleTheme = () => {
     const next = theme === "dark" ? "light" : "dark";
@@ -265,26 +292,36 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </aside>
 
         {/* Main Content Canvas */}
-        <main className="relative z-10 flex-1 min-w-0 pb-24 md:pb-16">
-          <header className="flex md:hidden items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-sidebar)] backdrop-blur-xl px-4 py-3 sticky top-0 z-30">
-            <Link href="/" className="flex items-center gap-2">
-              <div className="h-5 w-5 rounded-full border border-[var(--border-strong)] bg-white/[0.04] flex items-center justify-center">
-                <div className="h-2 w-2 rounded-full bg-[var(--text-primary)]" />
-              </div>
-              <span className="font-medium tracking-tight text-sm text-zinc-100">LoveMyself</span>
-            </Link>
-            <div className="flex items-center gap-1">
-              <Link
-                href="/vault"
-                className="rounded-lg p-2 text-zinc-500 hover:text-zinc-100"
-                aria-label="Settings"
+        <main className="relative z-10 flex-1 min-w-0 pb-12 md:pb-16">
+          <header className="flex md:hidden items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-sidebar)]/95 backdrop-blur-xl px-4 py-3 sticky top-0 z-30">
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(true);
+                  sfx.tick(540);
+                }}
+                aria-label="Open navigation menu"
+                aria-expanded={mobileMenuOpen}
+                className="flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-white/[0.03] text-zinc-200 hover:bg-white/[0.07] transition cursor-pointer"
               >
-                <SlidersHorizontal className="h-4 w-4" />
+                <Menu className="h-4.5 w-4.5" />
+              </button>
+              <Link href="/" className="flex items-center gap-2">
+                <div className="h-5 w-5 rounded-full border border-[var(--border-strong)] bg-white/[0.04] flex items-center justify-center">
+                  <div className="h-2 w-2 rounded-full bg-[var(--text-primary)]" />
+                </div>
+                <span className="font-medium tracking-tight text-sm text-zinc-100">
+                  LoveMyself
+                </span>
               </Link>
+            </div>
+
+            <div className="flex items-center gap-1">
               <button
                 type="button"
                 onClick={toggleTheme}
-                className="rounded-lg p-2 text-zinc-500 hover:text-zinc-100"
+                className="rounded-lg p-2 text-zinc-400 hover:text-zinc-100 cursor-pointer"
                 aria-label="Toggle light or dark theme"
               >
                 {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
@@ -294,39 +331,178 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
           </header>
 
-          <div className="mx-auto max-w-6xl px-6 py-8 md:px-12 md:py-11">
+          <div className="mx-auto max-w-6xl px-5 py-7 sm:px-6 sm:py-8 md:px-12 md:py-11">
             {children}
           </div>
         </main>
       </div>
 
-      {/* Mobile Bottom Dock */}
-      <nav className="fixed bottom-0 inset-x-0 z-40 flex md:hidden items-center justify-around border-t border-[var(--border-subtle)] bg-[var(--bg-sidebar)] backdrop-blur-xl px-1 py-2.5">
-        {NAV_ITEMS.map((item) => {
-          const Icon = item.icon;
-          const active =
-            item.href === "/"
-              ? pathname === "/"
-              : item.href === "/insights"
-                ? isTrendsActive
-                : item.href === "/check-in"
-                  ? isDailyActive
-                  : pathname.startsWith(item.href);
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              onClick={() => sfx.tick(520)}
-              className={`flex flex-col items-center gap-1 rounded-lg px-2 py-1 text-[10px] font-medium ${
-                active ? "text-zinc-100" : "text-zinc-500"
-              }`}
-            >
-              <Icon className="h-4 w-4" />
-              <span>{item.mobileLabel}</span>
-            </Link>
-          );
-        })}
-      </nav>
+      {/* Mobile Slide-Over Hamburger Navigation Drawer */}
+      {mounted &&
+        createPortal(
+          <AnimatePresence>
+            {mobileMenuOpen && (
+              <div className="fixed inset-0 z-[95] md:hidden">
+                <motion.div
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.2 }}
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    sfx.tick(440);
+                  }}
+                  className="fixed inset-0 bg-black/55 backdrop-blur-sm"
+                />
+
+                <motion.aside
+                  initial={{ x: "-100%" }}
+                  animate={{ x: 0 }}
+                  exit={{ x: "-100%" }}
+                  transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+                  className="fixed inset-y-0 left-0 flex w-[82vw] max-w-[300px] flex-col justify-between border-r border-[var(--border-strong)] bg-[var(--bg-sidebar)] px-5 py-6 shadow-2xl"
+                >
+                  <div className="space-y-6 overflow-y-auto">
+                    {/* Drawer Header */}
+                    <div className="flex items-center justify-between px-1.5">
+                      <Link
+                        href="/"
+                        onClick={() => {
+                          setMobileMenuOpen(false);
+                          sfx.tick(480);
+                        }}
+                        className="flex items-center gap-2.5"
+                      >
+                        <div className="flex h-7 w-7 items-center justify-center rounded-full border border-[var(--border-strong)] bg-white/[0.04]">
+                          <div className="h-2.5 w-2.5 rounded-full bg-[var(--text-primary)] opacity-85" />
+                        </div>
+                        <span className="text-base font-medium tracking-tight text-zinc-100">
+                          LoveMyself
+                        </span>
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMobileMenuOpen(false);
+                          sfx.tick(440);
+                        }}
+                        aria-label="Close navigation menu"
+                        className="rounded-xl p-2 text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] transition cursor-pointer"
+                      >
+                        <X className="h-4.5 w-4.5" />
+                      </button>
+                    </div>
+
+                    {/* Spacious Navigation Links */}
+                    <nav className="space-y-1">
+                      {NAV_ITEMS.map((item) => {
+                        const Icon = item.icon;
+                        const active =
+                          item.href === "/"
+                            ? pathname === "/"
+                            : item.href === "/insights"
+                              ? isTrendsActive
+                              : item.href === "/check-in"
+                                ? isDailyActive
+                                : pathname.startsWith(item.href);
+
+                        return (
+                          <Link
+                            key={item.href}
+                            href={item.href}
+                            onClick={() => {
+                              setMobileMenuOpen(false);
+                              sfx.tick(active ? 440 : 540);
+                            }}
+                            className={`flex items-center gap-3.5 rounded-2xl px-4 py-3 text-sm font-medium transition-colors ${
+                              active
+                                ? "bg-white/[0.08] text-zinc-50"
+                                : "text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100"
+                            }`}
+                          >
+                            <Icon
+                              className={`h-[18px] w-[18px] shrink-0 ${
+                                active ? "text-zinc-100" : "text-zinc-500"
+                              }`}
+                            />
+                            <span>{item.label}</span>
+                          </Link>
+                        );
+                      })}
+                    </nav>
+                  </div>
+
+                  {/* Drawer Footer: Settings + Mac App / GitHub + Privacy Status */}
+                  <div className="space-y-1.5 border-t border-[var(--border-subtle)] pt-4">
+                    {webMode && (
+                      <>
+                        <a
+                          href="https://github.com/tehjawn/lovemyself/releases/latest/download/LoveMyself-macOS.dmg"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex items-center gap-2.5 rounded-xl px-3.5 py-2 text-xs text-emerald-400/90 hover:bg-white/[0.04] transition"
+                        >
+                          <Download className="h-3.5 w-3.5" />
+                          Mac App (.dmg)
+                        </a>
+                        <a
+                          href="https://github.com/tehjawn/lovemyself"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex items-center justify-between rounded-xl px-3.5 py-2 text-xs text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-200 transition"
+                        >
+                          <span>Run Locally (GitHub)</span>
+                          <ArrowUpRight className="h-3.5 w-3.5" />
+                        </a>
+                      </>
+                    )}
+
+                    <Link
+                      href="/vault"
+                      onClick={() => {
+                        setMobileMenuOpen(false);
+                        sfx.tick(500);
+                      }}
+                      className={`flex items-center justify-between rounded-xl px-3.5 py-2.5 text-sm transition ${
+                        pathname.startsWith("/vault")
+                          ? "bg-white/[0.08] text-zinc-100"
+                          : "text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100"
+                      }`}
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <SlidersHorizontal className="h-4 w-4" />
+                        Settings
+                      </span>
+                      <span
+                        className={`h-1.5 w-1.5 rounded-full ${
+                          allLocalReady
+                            ? "bg-emerald-400"
+                            : health
+                              ? "bg-amber-400"
+                              : "bg-zinc-600"
+                        }`}
+                      />
+                    </Link>
+
+                    <div className="flex items-center gap-1.5 px-3.5 pt-1 text-[11px] text-zinc-500">
+                      <span
+                        className={`h-1.5 w-1.5 rounded-full ${
+                          webMode || allLocalReady ? "bg-emerald-400/90" : "bg-zinc-500"
+                        }`}
+                      />
+                      {webMode
+                        ? "Private · On-device"
+                        : allLocalReady
+                          ? "Local · Ready"
+                          : "Local · Offline"}
+                    </div>
+                  </div>
+                </motion.aside>
+              </div>
+            )}
+          </AnimatePresence>,
+          document.body
+        )}
     </div>
   );
 }
