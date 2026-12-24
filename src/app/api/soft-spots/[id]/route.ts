@@ -1,26 +1,14 @@
 import { NextResponse } from "next/server";
-import { ensureSoftSpotsTable, listSoftSpots } from "../route";
+import {
+  ensureSoftSpotsTable,
+  listSoftSpots,
+  VALID_DIMENSIONS,
+  VALID_EMBLEMS,
+  VALID_STAGES,
+} from "@/lib/softSpotsDb";
 import type { SoftSpotEmblemId, SoftSpotStage } from "@/types/mirror";
 
 export const dynamic = "force-dynamic";
-
-const VALID_EMBLEMS = new Set<SoftSpotEmblemId>([
-  "pebble",
-  "raindrop",
-  "leaf",
-  "cloud",
-  "shell",
-  "candle",
-]);
-const VALID_STAGES = new Set<SoftSpotStage>(["tender", "noticing", "softening"]);
-const VALID_DIMENSIONS = new Set([
-  "ownership",
-  "autonomy",
-  "deescalation",
-  "non_reactive",
-  "direct_expression",
-  "repair",
-]);
 
 export async function PATCH(
   request: Request,

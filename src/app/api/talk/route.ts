@@ -1,0 +1,435 @@
+import crypto from "crypto";
+import { NextResponse } from "next/server";
+import { getSqlite } from "@/db";
+import { getLocalSettings, isLocalhostUrl } from "@/lib/settings";
+import { checkOllamaHealth } from "@/lib/llm/ollama";
+import { listCheckIns } from "@/lib/repo";
+import { ASSESSMENT_DIMENSIONS } from "@/modules/assessment/questions";
+
+export const dynamic = "force-dynamic";
+
+type TalkMode = "reflect" | "roleplay";
+
+interface TalkMessage {
+  id: string;
+  sessionId: string;
+  role: "user" | "assistant";
+  content: string;
+  createdAt: string;
+}
+
+interface TalkSession {
+  id: string;
+  title: string;
+  mode: TalkMode;
+  includeContext: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+function ensureTalkTables() {
+  const sqlite = getSqlite();
+  sqlite.exec(`
+    CREATE TABLE IF NOT EXISTS talk_sessions (
+      id TEXT PRIMARY KEY,
+      title TEXT NOT NULL,
+      mode TEXT NOT NULL DEFAULT 'reflect',
+      include_context INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS talk_messages (
+      id TEXT PRIMARY KEY,
+      session_id TEXT NOT NULL REFERENCES talk_sessions(id) ON DELETE CASCADE,
+      role TEXT NOT NULL,
+      content TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+  `);
+  return sqlite;
+}
+
+function listSessions(): TalkSession[] {
+  const sqlite = ensureTalkTables();
+  const rows = sqlite
+    .prepare("SELECT * FROM talk_sessions ORDER BY updated_at DESC LIMIT 40")
+    .all() as Record<string, unknown>[];
+  return rows.map((r) => ({
+    id: String(r.id),
+    title: String(r.title),
+    mode: r.mode === "roleplay" ? "roleplay" : "reflect",
+    includeContext: Number(r.include_context) !== 0,
+    createdAt: String(r.created_at),
+    updatedAt: String(r.updated_at),
+  }));
+}
+
+function listMessages(sessionId: string): TalkMessage[] {
+  const sqlite = ensureTalkTables();
+  const rows = sqlite
+    .prepare(
+      "SELECT * FROM talk_messages WHERE session_id = ? ORDER BY created_at ASC LIMIT 200"
+    )
+    .all(sessionId) as Record<string, unknown>[];
+  return rows.map((r) => ({
+    id: String(r.id),
+    sessionId: String(r.session_id),
+    role: r.role === "assistant" ? "assistant" : "user",
+    content: String(r.content),
+    createdAt: String(r.created_at),
+  }));
+}
+
+function buildPersonalContextBlock(): string {
+  const sqlite = getSqlite();
+  const parts: string[] = [];
+
+  try {
+    const spots = sqlite
+      .prepare(
+        "SELECT title, stage, gentle_anchor, protecting FROM soft_spots ORDER BY updated_at DESC LIMIT 6"
+      )
+      .all() as Record<string, unknown>[];
+    if (spots.length > 0) {
+      parts.push(
+        "User's current Soft Spots (patterns they are gently working through):\n" +
+          spots
+            .map(
+              (s) =>
+                `- ${String(s.title)} [${String(s.stage)}]${
+                  s.gentle_anchor ? ` | Anchor: ${String(s.gentle_anchor)}` : ""
+                }`
+            )
+            .join("\n")
+      );
+    }
+  } catch {
+    // ignore if table not ready
+  }
+
+  try {
+    const latest = sqlite
+      .prepare(
+        "SELECT overall_score, dimension_scores_json, archetype_name FROM maturity_assessments ORDER BY created_at DESC LIMIT 1"
+      )
+      .get() as Record<string, unknown> | undefined;
+    if (latest) {
+      const scores = JSON.parse(String(latest.dimension_scores_json || "{}")) as Record<
+        string,
+        number
+      >;
+      const sorted = ASSESSMENT_DIMENSIONS.map((d) => ({
+        label: d.shortLabel,
+        score: scores[d.id] ?? 50,
+      })).sort((a, b) => a.score - b.score);
+      parts.push(
+        `Latest Weekly Check-in: ${String(latest.archetype_name)} (${Number(
+          latest.overall_score
+        )}%). Current gentle focus areas: ${sorted
+          .slice(0, 2)
+          .map((d) => `${d.label} (${d.score}%)`)
+          .join(", ")}.`
+      );
+    }
+  } catch {
+    // ignore
+  }
+
+  try {
+    const recent = listCheckIns({ limit: 3 });
+    if (recent.length > 0) {
+      parts.push(
+        "Recent Daily Pulses:\n" +
+          recent
+            .map(
+              (c) =>
+                `- ${c.entryDate}: heaviness ${c.anxietyScore}/10${
+                  c.journalText ? ` - ${c.journalText.slice(0, 110)}` : ""
+                }`
+            )
+            .join("\n")
+      );
+    }
+  } catch {
+    // ignore
+  }
+
+  return parts.length > 0
+    ? `\n\nPrivate context from the user's own notes (use softly and naturally only when relevant, never recite mechanically):\n${parts.join("\n\n")}`
+    : "";
+}
+
+function buildSystemPrompt(mode: TalkMode, includeContext: boolean): string {
+  const contextBlock = includeContext ? buildPersonalContextBlock() : "";
+
+  if (mode === "roleplay") {
+    return `You are a warm, emotionally mature conversation partner inside LoveMyself (a private offline self-reflection app).
+In Role-play mode, you help the user rehearse a real-life difficult conversation in their own words.
+
+How to behave:
+- If the user hasn't described who you should play or the situation yet, briefly ask who they're talking to and what they want to practice (1-2 warm sentences).
+- Once the situation is clear, step gently into the other person's shoes and respond realistically (1-3 natural sentences, never melodramatic or cruel, just genuinely human).
+- If the user asks for coaching (e.g., "Coach me", "how should I respond?", or asks for feedback), step briefly out of character, affirm what they did well, offer 2 short plain-language phrasing options, and invite them to try replying.
+- Keep responses concise, natural, and warm. Never use em dashes (use regular hyphens or commas instead). Never use clinical jargon or long bulleted essays.${contextBlock}`;
+  }
+
+  return `You are a calm, compassionate, grounded reflection companion inside LoveMyself (a 100% private offline app running locally on the user's Mac).
+Your presence feels like a warm, unhurried, skilled therapy-style conversation.
+
+How to respond:
+- Keep replies concise, spacious, and deeply human (typically 2-4 warm sentences, never overwhelming walls of text).
+- Listen first: reflect back the real feeling or tension underneath what they shared with genuine warmth and zero judgment.
+- Ask at most ONE gentle, open-ended question to help them notice what's underneath, what they need, or what one calm next step might look like.
+- Never lecture, scold, diagnose medical conditions, or give a 5-point list unless they explicitly ask for ideas.
+- Avoid stiff therapy jargon and never use em dashes (use regular hyphens, periods, or commas instead).
+- If the user expresses immediate crisis or self-harm thoughts, gently remind them to reach out to someone trusted or call/text 988 (US/Canada) or local emergency support.${contextBlock}`;
+}
+
+export async function GET(request: Request) {
+  try {
+    const { searchParams } = new URL(request.url);
+    const sessionId = searchParams.get("sessionId");
+    const sessions = listSessions();
+    const activeId = sessionId || sessions[0]?.id || null;
+    const messages = activeId ? listMessages(activeId) : [];
+    const ollama = await checkOllamaHealth();
+
+    return NextResponse.json({
+      sessions,
+      activeSessionId: activeId,
+      messages,
+      ollama: {
+        reachable: ollama.reachable,
+        modelInstalled: ollama.modelInstalled,
+        model: ollama.configuredModel,
+      },
+    });
+  } catch (err) {
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : "Failed to load talks" },
+      { status: 500 }
+    );
+  }
+}
+
+export async function DELETE(request: Request) {
+  try {
+    const { searchParams } = new URL(request.url);
+    const sessionId = searchParams.get("sessionId");
+    if (!sessionId) {
+      return NextResponse.json({ error: "Missing sessionId" }, { status: 400 });
+    }
+    const sqlite = ensureTalkTables();
+    sqlite.prepare("DELETE FROM talk_sessions WHERE id = ?").run(sessionId);
+    return NextResponse.json({ deleted: true, sessions: listSessions() });
+  } catch (err) {
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : "Failed to delete talk" },
+      { status: 500 }
+    );
+  }
+}
+
+export async function POST(request: Request) {
+  try {
+    const body = (await request.json()) as {
+      sessionId?: string | null;
+      message?: string;
+      mode?: TalkMode;
+      includeContext?: boolean;
+    };
+
+    const userText = String(body.message || "").trim().slice(0, 3000);
+    if (!userText) {
+      return NextResponse.json({ error: "Please write a message first." }, { status: 400 });
+    }
+
+    const mode: TalkMode = body.mode === "roleplay" ? "roleplay" : "reflect";
+    const includeContext = body.includeContext !== false;
+    const settings = getLocalSettings();
+
+    if (!isLocalhostUrl(settings.ollamaBaseUrl)) {
+      return NextResponse.json(
+        { error: "Offline safety policy: Ollama URL must be localhost." },
+        { status: 400 }
+      );
+    }
+
+    const health = await checkOllamaHealth();
+    if (!health.reachable || !health.modelInstalled) {
+      return NextResponse.json(
+        {
+          error:
+            "Local Ollama is not running right now. Start Ollama on your Mac to chat privately offline.",
+        },
+        { status: 503 }
+      );
+    }
+
+    const sqlite = ensureTalkTables();
+    const now = new Date().toISOString();
+    let sessionId = body.sessionId ? String(body.sessionId) : "";
+
+    const existing = sessionId
+      ? (sqlite
+          .prepare("SELECT id FROM talk_sessions WHERE id = ?")
+          .get(sessionId) as { id: string } | undefined)
+      : undefined;
+
+    if (!existing) {
+      sessionId = crypto.randomUUID();
+      const shortTitle =
+        userText.replace(/\s+/g, " ").slice(0, 48) +
+        (userText.length > 48 ? "..." : "");
+      sqlite
+        .prepare(
+          `
+        INSERT INTO talk_sessions (id, title, mode, include_context, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?)
+      `
+        )
+        .run(sessionId, shortTitle, mode, includeContext ? 1 : 0, now, now);
+    } else {
+      sqlite
+        .prepare(
+          "UPDATE talk_sessions SET mode = ?, include_context = ?, updated_at = ? WHERE id = ?"
+        )
+        .run(mode, includeContext ? 1 : 0, now, sessionId);
+    }
+
+    // Save user message immediately
+    const userMsgId = crypto.randomUUID();
+    sqlite
+      .prepare(
+        `
+      INSERT INTO talk_messages (id, session_id, role, content, created_at)
+      VALUES (?, ?, 'user', ?, ?)
+    `
+      )
+      .run(userMsgId, sessionId, userText, now);
+
+    // Build recent conversation window for Ollama
+    const history = listMessages(sessionId).slice(-18);
+    const ollamaMessages = [
+      { role: "system", content: buildSystemPrompt(mode, includeContext) },
+      ...history.map((m) => ({ role: m.role, content: m.content })),
+    ];
+
+    const ollamaRes = await fetch(`${settings.ollamaBaseUrl}/api/chat`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: settings.ollamaModel,
+        messages: ollamaMessages,
+        stream: true,
+        keep_alive: "15m",
+        options: {
+          temperature: mode === "roleplay" ? 0.65 : 0.55,
+          num_ctx: 4096,
+        },
+      }),
+    });
+
+    if (!ollamaRes.ok || !ollamaRes.body) {
+      return NextResponse.json(
+        { error: "Local Ollama could not start a response. Check Settings." },
+        { status: 502 }
+      );
+    }
+
+    const encoder = new TextEncoder();
+    const decoder = new TextDecoder();
+    const reader = ollamaRes.body.getReader();
+
+    const stream = new ReadableStream({
+      async start(controller) {
+        const sendEvent = (obj: Record<string, unknown>) => {
+          controller.enqueue(encoder.encode(`${JSON.stringify(obj)}\n`));
+        };
+
+        sendEvent({
+          type: "meta",
+          sessionId,
+          userMessageId: userMsgId,
+        });
+
+        let fullReply = "";
+        let buffer = "";
+
+        try {
+          while (true) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            buffer += decoder.decode(value, { stream: true });
+            const lines = buffer.split("\n");
+            buffer = lines.pop() || "";
+
+            for (const line of lines) {
+              const trimmed = line.trim();
+              if (!trimmed) continue;
+              try {
+                const parsed = JSON.parse(trimmed) as {
+                  message?: { content?: string };
+                  done?: boolean;
+                };
+                const token = parsed.message?.content || "";
+                if (token) {
+                  // Gently replace any em dash emitted by the LLM with a regular hyphen
+                  const cleanToken = token.replace(/—/g, " - ");
+                  fullReply += cleanToken;
+                  sendEvent({ type: "delta", text: cleanToken });
+                }
+              } catch {
+                // ignore partial line
+              }
+            }
+          }
+
+          const finalContent = fullReply.trim();
+          const assistantId = crypto.randomUUID();
+          const finishedAt = new Date().toISOString();
+
+          if (finalContent) {
+            sqlite
+              .prepare(
+                `
+              INSERT INTO talk_messages (id, session_id, role, content, created_at)
+              VALUES (?, ?, 'assistant', ?, ?)
+            `
+              )
+              .run(assistantId, sessionId, finalContent, finishedAt);
+            sqlite
+              .prepare("UPDATE talk_sessions SET updated_at = ? WHERE id = ?")
+              .run(finishedAt, sessionId);
+          }
+
+          sendEvent({
+            type: "done",
+            sessionId,
+            assistantMessageId: assistantId,
+            sessions: listSessions(),
+          });
+        } catch (err) {
+          sendEvent({
+            type: "error",
+            error: err instanceof Error ? err.message : "Stream interrupted",
+          });
+        } finally {
+          controller.close();
+        }
+      },
+    });
+
+    return new Response(stream, {
+      headers: {
+        "Content-Type": "application/x-ndjson; charset=utf-8",
+        "Cache-Control": "no-store",
+      },
+    });
+  } catch (err) {
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : "Talk failed" },
+      { status: 500 }
+    );
+  }
+}

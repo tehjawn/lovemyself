@@ -31,6 +31,9 @@ export interface ScenarioChain {
   durationLabel: string;
   hook: string;
   featured?: boolean;
+  isCustom?: boolean;
+  promptContext?: string;
+  createdAt?: string;
   nodes: ScenarioNode[];
 }
 

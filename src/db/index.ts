@@ -203,6 +203,40 @@ CREATE TABLE IF NOT EXISTS soft_spots (
 );
 
 CREATE INDEX IF NOT EXISTS idx_soft_spots_updated ON soft_spots(updated_at DESC);
+
+CREATE TABLE IF NOT EXISTS custom_scenarios (
+  id TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  dimension TEXT NOT NULL,
+  dimension_label TEXT NOT NULL,
+  hook TEXT NOT NULL,
+  prompt_context TEXT NOT NULL DEFAULT '',
+  nodes_json TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_custom_scenarios_created ON custom_scenarios(created_at DESC);
+
+CREATE TABLE IF NOT EXISTS talk_sessions (
+  id TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  mode TEXT NOT NULL DEFAULT 'reflect',
+  include_context INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_talk_sessions_updated ON talk_sessions(updated_at DESC);
+
+CREATE TABLE IF NOT EXISTS talk_messages (
+  id TEXT PRIMARY KEY,
+  session_id TEXT NOT NULL REFERENCES talk_sessions(id) ON DELETE CASCADE,
+  role TEXT NOT NULL,
+  content TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_talk_messages_session ON talk_messages(session_id, created_at ASC);
 `;
 
 declare global {

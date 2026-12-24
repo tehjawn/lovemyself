@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import {
@@ -10,13 +11,15 @@ import {
   Check,
   Feather,
   Heart,
-  Loader2,
+  MessageCircleHeart,
   RotateCcw,
   Shuffle,
   Sparkles,
   Sun,
+  Trash2,
   Volume2,
   Wind,
+  X,
 } from "lucide-react";
 import { audioSanctuary } from "@/lib/audioController";
 import { sfx } from "@/lib/sfx";
@@ -33,6 +36,7 @@ import { loadAssessmentAttempts } from "@/modules/assessment/storage";
 import { evaluateAssessment } from "@/modules/assessment/scoring";
 import { ASSESSMENT_DIMENSIONS } from "@/modules/assessment/questions";
 import type { DimensionId } from "@/modules/assessment/types";
+import type { SoftSpotRecord } from "@/types/mirror";
 import {
   FEATURED_SCENARIOS,
   MORE_SCENARIOS,
@@ -103,12 +107,20 @@ export function PracticeStudio() {
   const [lastSessionId, setLastSessionId] = useState<string | null>(null);
   const [postFeeling, setPostFeeling] = useState<PracticeFeeling | null>(null);
 
-  // Optional local Ollama custom scenario generation
+  // Optional local Ollama custom scenario builder & saved custom scenarios
+  const [customScenarios, setCustomScenarios] = useState<ScenarioChain[]>([]);
+  const [softSpots, setSoftSpots] = useState<SoftSpotRecord[]>([]);
+  const [customModalOpen, setCustomModalOpen] = useState(false);
+  const [customSituation, setCustomSituation] = useState("");
+  const [customDim, setCustomDim] = useState<DimensionId>("non_reactive");
+  const [selectedSoftSpot, setSelectedSoftSpot] = useState<SoftSpotRecord | null>(null);
   const [generating, setGenerating] = useState(false);
   const [genError, setGenError] = useState<string | null>(null);
   const [dimensionFilter, setDimensionFilter] = useState<DimensionId | "all">("all");
+  const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
+    setMounted(true);
     try {
       const params = new URLSearchParams(window.location.search);
       const dim = params.get("dimension") as DimensionId | null;
@@ -126,6 +138,14 @@ export function PracticeStudio() {
         .then((r) => (r.ok ? r.json() : null))
         .then((d) => {
           if (d?.sessions) setSessions(d.sessions);
+          if (d?.customScenarios) setCustomScenarios(d.customScenarios);
+        })
+        .catch(() => {});
+
+      fetch("/api/soft-spots")
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (d?.softSpots) setSoftSpots(d.softSpots);
         })
         .catch(() => {});
     }
@@ -134,14 +154,25 @@ export function PracticeStudio() {
       .then((list) => {
         if (list.length > 0) {
           const ev = evaluateAssessment(list[0].answers);
+          const firstDim = ev.lowestDimensions[0].dimension;
           setRecommendedDims([
-            ev.lowestDimensions[0].dimension,
+            firstDim,
             ev.lowestDimensions[1].dimension,
           ]);
+          setCustomDim(firstDim);
         }
       })
       .catch(() => {});
   }, []);
+
+  useEffect(() => {
+    if (!customModalOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !generating) setCustomModalOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [customModalOpen, generating]);
 
   // Auto-speak scenario spoken line gently when Voice Guide is enabled
   useEffect(() => {
@@ -169,9 +200,10 @@ export function PracticeStudio() {
   };
 
   const startRandomScenario = () => {
+    const allPool = [...PRACTICE_SCENARIOS, ...customScenarios];
     const excludeId = activeScenario?.id ?? sessions[0]?.scenarioId;
-    const pool = PRACTICE_SCENARIOS.filter((s) => s.id !== excludeId);
-    const source = pool.length > 0 ? pool : PRACTICE_SCENARIOS;
+    const pool = allPool.filter((s) => s.id !== excludeId);
+    const source = pool.length > 0 ? pool : allPool;
     const picked = source[Math.floor(Math.random() * source.length)];
     startScenario(picked);
   };
@@ -272,7 +304,7 @@ export function PracticeStudio() {
   const generateCustomScenario = async () => {
     setGenerating(true);
     setGenError(null);
-    const targetDim = recommendedDims[0] || "non_reactive";
+    const targetDim = customDim || recommendedDims[0] || "non_reactive";
     const meta = ASSESSMENT_DIMENSIONS.find((d) => d.id === targetDim);
     sfx.tick(580);
     try {
@@ -282,16 +314,35 @@ export function PracticeStudio() {
         body: JSON.stringify({
           action: "generate",
           dimension: targetDim,
-          dimensionLabel: meta?.label || "Non-Reactive Communication",
+          dimensionLabel: meta?.shortLabel || "Non-Reactive",
+          situation: customSituation.trim(),
+          softSpotTitle: selectedSoftSpot?.title || "",
+          softSpotAnchor: selectedSoftSpot?.gentleAnchor || "",
         }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Could not generate scenario");
+      if (!res.ok) throw new Error(data.error || "Could not create scenario");
+      if (data.customScenarios) setCustomScenarios(data.customScenarios);
+      setCustomModalOpen(false);
+      setCustomSituation("");
+      setSelectedSoftSpot(null);
       startScenario(data.scenario);
     } catch (err) {
-      setGenError(err instanceof Error ? err.message : "Generation failed");
+      setGenError(err instanceof Error ? err.message : "Could not create scenario");
     } finally {
       setGenerating(false);
+    }
+  };
+
+  const deleteCustomScenario = async (id: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    sfx.tick(340);
+    const res = await fetch(`/api/practice?customScenarioId=${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    });
+    if (res.ok) {
+      const data = await res.json();
+      setCustomScenarios(data.customScenarios || []);
     }
   };
 
@@ -660,20 +711,15 @@ export function PracticeStudio() {
           ) : (
             <button
               type="button"
-              disabled={generating}
-              onClick={generateCustomScenario}
-              className="inline-flex items-center gap-2 rounded-full border border-white/12 bg-white/[0.04] hover:bg-white/[0.08] px-4 py-2 text-xs text-zinc-200 transition cursor-pointer shrink-0 disabled:opacity-60"
+              onClick={() => {
+                setGenError(null);
+                setCustomModalOpen(true);
+                sfx.tick(560);
+              }}
+              className="inline-flex items-center gap-2 rounded-full border border-white/12 bg-white/[0.04] hover:bg-white/[0.08] px-4 py-2 text-xs text-zinc-200 transition cursor-pointer shrink-0"
             >
-              {generating ? (
-                <>
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" /> Creating scenario...
-                </>
-              ) : (
-                <>
-                  <Sparkles className="h-3.5 w-3.5 text-emerald-400" />
-                  Create Custom Scenario
-                </>
-              )}
+              <Sparkles className="h-3.5 w-3.5 text-emerald-400" />
+              Custom Scenario
             </button>
           )}
         </div>
@@ -771,6 +817,70 @@ export function PracticeStudio() {
           })}
         </div>
       </section>
+
+      {/* Saved Custom Scenarios (Local Mac) */}
+      {customScenarios.length > 0 && (
+        <section className="space-y-3 border-t border-[var(--border-subtle)] pt-8">
+          <div className="flex items-center justify-between">
+            <h2 className="text-xs uppercase tracking-[0.14em] text-zinc-500 font-medium">
+              Your Custom Scenarios
+            </h2>
+            <span className="text-xs text-zinc-500">
+              {customScenarios.length} saved locally
+            </span>
+          </div>
+
+          <div className="mirror-card rounded-2xl divide-y divide-[var(--border-subtle)] overflow-hidden">
+            {customScenarios.map((scenario) => {
+              const bestScore = bestScoreByScenario.get(scenario.id);
+              return (
+                <div
+                  key={scenario.id}
+                  onClick={() => startScenario(scenario)}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") startScenario(scenario);
+                  }}
+                  className="group w-full px-5 py-4 text-left hover:bg-white/[0.03] transition flex items-center justify-between gap-4 cursor-pointer"
+                >
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-serif-soft text-base text-zinc-100 group-hover:text-zinc-50 transition">
+                        {scenario.title}
+                      </span>
+                      <span className="rounded-full bg-white/[0.04] px-2.5 py-0.5 text-[10px] text-zinc-400">
+                        {scenario.dimensionLabel}
+                      </span>
+                    </div>
+                    <p className="text-xs text-zinc-400 leading-relaxed">
+                      {scenario.hook}
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-2.5 shrink-0">
+                    {bestScore !== undefined && (
+                      <span className="rounded-full bg-emerald-500/12 text-emerald-300 font-mono text-[11px] px-2.5 py-0.5">
+                        {bestScore}%
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      onClick={(e) => deleteCustomScenario(scenario.id, e)}
+                      className="rounded-lg p-1.5 text-zinc-500 hover:text-rose-300 hover:bg-rose-500/10 transition cursor-pointer"
+                      title="Delete custom scenario"
+                      aria-label="Delete custom scenario"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                    <ArrowRight className="h-4 w-4 text-zinc-500 group-hover:text-zinc-200 group-hover:translate-x-0.5 transition" />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {/* More Scenarios Grouped by Dimension */}
       <section className="space-y-6 border-t border-[var(--border-subtle)] pt-9">
@@ -903,6 +1013,199 @@ export function PracticeStudio() {
           })}
         </div>
       </section>
+
+      {/* Custom Scenario Setup Modal (Portaled to document.body) */}
+      {mounted &&
+        createPortal(
+          <AnimatePresence>
+            {customModalOpen && (
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.18 }}
+                onClick={() => {
+                  if (!generating) setCustomModalOpen(false);
+                }}
+                className="fixed inset-0 z-[95] flex items-center justify-center bg-black/55 backdrop-blur-sm p-4 sm:p-6 overflow-y-auto"
+              >
+                <motion.div
+                  initial={{ opacity: 0, y: 10, scale: 0.98 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: 8, scale: 0.98 }}
+                  transition={{ duration: 0.22 }}
+                  onClick={(e) => e.stopPropagation()}
+                  className="w-full max-w-xl rounded-3xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-6 sm:p-7 shadow-2xl space-y-5 my-auto"
+                >
+                  <div className="flex items-start justify-between gap-4">
+                    <div className="space-y-1">
+                      <h2 className="font-serif-soft text-xl text-zinc-50">
+                        Build a Custom Scenario
+                      </h2>
+                      <p className="text-xs text-zinc-400">
+                        Describe a real moment you want to rehearse, or pick one of your Soft Spots.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={generating}
+                      onClick={() => setCustomModalOpen(false)}
+                      aria-label="Close"
+                      className="rounded-full p-2 text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] transition cursor-pointer disabled:opacity-40"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+
+                  {generating ? (
+                    <div className="py-10 text-center space-y-4">
+                      <div className="flex items-center justify-center gap-2">
+                        {[0, 1, 2].map((i) => (
+                          <motion.span
+                            key={i}
+                            animate={{
+                              opacity: [0.3, 1, 0.3],
+                              scale: [0.85, 1.2, 0.85],
+                            }}
+                            transition={{
+                              duration: 1.4,
+                              repeat: Infinity,
+                              delay: i * 0.22,
+                              ease: "easeInOut",
+                            }}
+                            className="h-2.5 w-2.5 rounded-full bg-emerald-400/85"
+                          />
+                        ))}
+                      </div>
+                      <div className="space-y-1">
+                        <div className="font-serif-soft text-lg text-zinc-100">
+                          Crafting your 3-turn conversation...
+                        </div>
+                        <p className="text-xs text-zinc-500">
+                          Running privately on your Mac via Ollama.
+                        </p>
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      <textarea
+                        rows={3}
+                        value={customSituation}
+                        onChange={(e) => setCustomSituation(e.target.value)}
+                        placeholder="e.g., Telling my mom I need a quiet weekend without feeling guilty, or bringing up a hurt feeling with my partner..."
+                        maxLength={420}
+                        className="w-full rounded-2xl border border-[var(--border-subtle)] bg-white/[0.02] p-4 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-[var(--border-strong)] leading-relaxed"
+                      />
+
+                      {softSpots.length > 0 && (
+                        <div className="space-y-2">
+                          <div className="text-xs text-zinc-500">
+                            Or start from a Soft Spot
+                          </div>
+                          <div className="flex flex-wrap gap-1.5">
+                            {softSpots.slice(0, 6).map((spot) => {
+                              const active = selectedSoftSpot?.id === spot.id;
+                              return (
+                                <button
+                                  key={spot.id}
+                                  type="button"
+                                  onClick={() => {
+                                    sfx.tick(540);
+                                    if (active) {
+                                      setSelectedSoftSpot(null);
+                                    } else {
+                                      setSelectedSoftSpot(spot);
+                                      if (!customSituation.trim()) {
+                                        setCustomSituation(spot.title);
+                                      }
+                                      if (
+                                        spot.dimension &&
+                                        ASSESSMENT_DIMENSIONS.some(
+                                          (d) => d.id === spot.dimension
+                                        )
+                                      ) {
+                                        setCustomDim(spot.dimension as DimensionId);
+                                      }
+                                    }
+                                  }}
+                                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs border transition cursor-pointer ${
+                                    active
+                                      ? "border-amber-400/50 bg-amber-500/18 text-amber-100 font-medium"
+                                      : "border-transparent bg-white/[0.03] text-zinc-300 hover:bg-white/[0.06]"
+                                  }`}
+                                >
+                                  <Feather className="h-3 w-3 text-amber-300 shrink-0" />
+                                  <span className="truncate max-w-[230px]">{spot.title}</span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+
+                      <div className="space-y-2">
+                        <div className="text-xs text-zinc-500">Skill to practice</div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {ASSESSMENT_DIMENSIONS.map((dim) => {
+                            const active = customDim === dim.id;
+                            return (
+                              <button
+                                key={dim.id}
+                                type="button"
+                                onClick={() => {
+                                  setCustomDim(dim.id);
+                                  sfx.tick(520);
+                                }}
+                                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs border transition cursor-pointer ${
+                                  active
+                                    ? "border-emerald-400/50 bg-emerald-500/18 text-emerald-100 font-medium"
+                                    : "border-transparent bg-white/[0.03] text-zinc-400 hover:text-zinc-200"
+                                }`}
+                              >
+                                <DimensionIcon dimension={dim.id} className="h-3 w-3" />
+                                {dim.shortLabel}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      {genError && (
+                        <div className="rounded-xl border border-rose-500/25 bg-rose-500/10 px-3.5 py-2 text-xs text-rose-200">
+                          {genError}
+                        </div>
+                      )}
+
+                      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)] pt-4">
+                        <Link
+                          href="/talk"
+                          onClick={() => {
+                            setCustomModalOpen(false);
+                            sfx.tick(520);
+                          }}
+                          className="inline-flex items-center gap-1.5 text-xs text-zinc-400 hover:text-zinc-100 transition"
+                        >
+                          <MessageCircleHeart className="h-3.5 w-3.5 text-emerald-400" />
+                          Prefer open conversation? Open Talk →
+                        </Link>
+
+                        <button
+                          type="button"
+                          onClick={generateCustomScenario}
+                          className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-5 py-2 text-xs font-medium transition cursor-pointer"
+                        >
+                          <Sparkles className="h-3.5 w-3.5" />
+                          Create Scenario
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </motion.div>
+              </motion.div>
+            )}
+          </AnimatePresence>,
+          document.body
+        )}
     </div>
   );
 }

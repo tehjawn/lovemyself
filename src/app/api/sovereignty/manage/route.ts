@@ -104,6 +104,13 @@ export async function POST(request: Request) {
         } catch {
           // ignore if table not yet initialized
         }
+        try {
+          sqlite.prepare("DELETE FROM custom_scenarios").run();
+          sqlite.prepare("DELETE FROM talk_messages").run();
+          sqlite.prepare("DELETE FROM talk_sessions").run();
+        } catch {
+          // ignore if tables not yet initialized
+        }
 
         const insertMarker = sqlite.prepare(`
           INSERT INTO maturity_markers (id, number, sign, status, takeaway, notes, category, updated_at)

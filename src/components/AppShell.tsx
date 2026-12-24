@@ -12,6 +12,7 @@ import {
   Feather,
   Flower2,
   LayoutGrid,
+  MessageCircleHeart,
   Moon,
   PlusCircle,
   SlidersHorizontal,
@@ -29,6 +30,7 @@ const NAV_ITEMS = [
   { href: "/soft-spots", label: "Soft Spots", mobileLabel: "Soft", icon: Feather },
   { href: "/assessment", label: "Weekly Check-in", mobileLabel: "Check-in", icon: ClipboardCheck },
   { href: "/practice", label: "Practice", mobileLabel: "Practice", icon: Dumbbell },
+  { href: "/talk", label: "Talk", mobileLabel: "Talk", icon: MessageCircleHeart },
   { href: "/insights", label: "Journey", mobileLabel: "Journey", icon: BarChart3 },
 ];
 
