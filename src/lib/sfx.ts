@@ -105,6 +105,41 @@ class MirrorSfxEngine {
       osc.stop(t + 0.2);
     });
   }
+
+  /** Warm harmonic bloom for transitioning between LoveMyself and LoveOurselves */
+  spaceShift(to: "myself" | "ourselves") {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const notes =
+      to === "ourselves"
+        ? [
+            { freq: 329.63, delay: 0.0, dur: 0.85, vol: 0.032 }, // E4
+            { freq: 440.0, delay: 0.09, dur: 0.85, vol: 0.032 }, // A4
+            { freq: 493.88, delay: 0.18, dur: 0.9, vol: 0.028 }, // B4
+            { freq: 659.25, delay: 0.22, dur: 0.95, vol: 0.024 }, // E5 harmonic shimmer
+          ]
+        : [
+            { freq: 493.88, delay: 0.0, dur: 0.72, vol: 0.028 }, // B4
+            { freq: 392.0, delay: 0.1, dur: 0.8, vol: 0.03 }, // G4
+            { freq: 329.63, delay: 0.2, dur: 0.92, vol: 0.034 }, // E4 grounded home
+          ];
+
+    notes.forEach(({ freq, delay, dur, vol }) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const start = now + delay;
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, start);
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.linearRampToValueAtTime(vol, start + 0.06);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start + dur + 0.05);
+    });
+  }
 }
 
 export const sfx = new MirrorSfxEngine();

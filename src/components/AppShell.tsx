@@ -1,10 +1,10 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import {
   ArrowUpRight,
@@ -32,6 +32,10 @@ import { AudioSanctuaryControl } from "@/components/AudioSanctuaryPopover";
 import { BrandSpaceSwitcher } from "@/components/BrandSpaceSwitcher";
 import { OfflineBanner } from "@/components/OfflineBanner";
 import { RemindersControl } from "@/components/RemindersPopover";
+import {
+  SpaceTransitionOverlay,
+  type SpaceTransitionState,
+} from "@/components/SpaceTransitionOverlay";
 
 const PauseGroundModal = dynamic(
   () => import("@/components/PauseGroundModal").then((m) => m.PauseGroundModal),
@@ -122,7 +126,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   const pathname = usePathname();
+  const router = useRouter();
   const [space, setSpace] = useState<AppSpace>("myself");
+  const [spaceTransition, setSpaceTransition] = useState<SpaceTransitionState | null>(null);
+  const transitionTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
   const [names, setNames] = useState<PersonalNames>({ myName: "", partnerName: "" });
   const [theme, setTheme] = useState<"dark" | "light">("dark");
   const [health, setHealth] = useState<HealthSummary | null>(null);
@@ -200,6 +207,41 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       setActiveSpace("myself");
     }
   }, [pathname]);
+
+  // Choreographed full-screen transition between LoveMyself and LoveOurselves
+  useEffect(() => {
+    const onSpaceTransition = (event: Event) => {
+      const detail = (event as CustomEvent<{ to?: AppSpace }>).detail;
+      const targetSpace = detail?.to;
+      if (targetSpace !== "myself" && targetSpace !== "ourselves") return;
+
+      transitionTimersRef.current.forEach((t) => clearTimeout(t));
+      transitionTimersRef.current = [];
+
+      sfx.spaceShift(targetSpace);
+      setSpaceTransition({ id: Date.now(), to: targetSpace });
+
+      // Swap space & route cleanly behind the frosted veil once fully opaque
+      const swapTimer = setTimeout(() => {
+        setActiveSpace(targetSpace);
+        setSpace(targetSpace);
+        router.push(targetSpace === "ourselves" ? "/us" : "/");
+      }, 300);
+
+      // Part the veil gently after the emblem morph completes
+      const clearTimer = setTimeout(() => {
+        setSpaceTransition(null);
+      }, 880);
+
+      transitionTimersRef.current = [swapTimer, clearTimer];
+    };
+
+    window.addEventListener("lovemyself:space-transition", onSpaceTransition);
+    return () => {
+      window.removeEventListener("lovemyself:space-transition", onSpaceTransition);
+      transitionTimersRef.current.forEach((t) => clearTimeout(t));
+    };
+  }, [router]);
 
   // Keyboard shortcut Cmd/Ctrl + Shift + G and global event trigger for Pause & Ground
   useEffect(() => {
@@ -779,6 +821,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </AnimatePresence>,
           document.body
         )}
+
+      <SpaceTransitionOverlay
+        transition={spaceTransition}
+        names={names}
+        theme={theme}
+      />
 
       {mounted &&
         pauseOpen &&

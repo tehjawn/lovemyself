@@ -101,6 +101,9 @@ export function BrandSpaceSwitcher({
   useEffect(() => {
     if (!open) return;
     updatePos();
+    // Warm up the other space route so switching behind the veil is instant
+    router.prefetch("/us");
+    router.prefetch("/");
     const onDocClick = (e: MouseEvent) => {
       const target = e.target as Node;
       if (triggerRef.current?.contains(target) || menuRef.current?.contains(target)) {
@@ -123,10 +126,30 @@ export function BrandSpaceSwitcher({
 
   const switchTo = (next: AppSpace) => {
     setOpen(false);
-    setActiveSpace(next);
-    sfx.chime();
     onSelectComplete?.();
-    router.push(next === "ourselves" ? "/us" : "/");
+
+    if (next === space) {
+      sfx.tick(500);
+      router.push(next === "ourselves" ? "/us" : "/");
+      return;
+    }
+
+    const prefersReducedMotion =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    if (prefersReducedMotion || typeof window === "undefined") {
+      setActiveSpace(next);
+      sfx.spaceShift(next);
+      router.push(next === "ourselves" ? "/us" : "/");
+      return;
+    }
+
+    window.dispatchEvent(
+      new CustomEvent("lovemyself:space-transition", {
+        detail: { to: next },
+      })
+    );
   };
 
   return (
