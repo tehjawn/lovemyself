@@ -11,7 +11,7 @@ import { listSoftSpots } from "@/lib/softSpotsDb";
 import type { SyncMergeCounts, SyncPayload } from "@/lib/encryptedSync";
 import type { AssessmentAttempt, DimensionId, LikertValue } from "@/modules/assessment/types";
 import type { PracticeFeeling, PracticeSessionRecord } from "@/modules/practice/types";
-import type { SmallWinRecord } from "@/types/mirror";
+import type { EpiphanyRecord, EpiphanyThemeId, SmallWinRecord } from "@/types/mirror";
 
 export const dynamic = "force-dynamic";
 
@@ -62,6 +62,23 @@ export async function GET() {
       createdAt: String(r.created_at),
     }));
 
+    const epiphanyRows = sqlite
+      .prepare(
+        "SELECT * FROM epiphanies ORDER BY pinned DESC, entry_date DESC, created_at DESC LIMIT 500"
+      )
+      .all() as Record<string, unknown>[];
+    const epiphanies: EpiphanyRecord[] = epiphanyRows.map((r) => ({
+      id: String(r.id),
+      insight: String(r.insight),
+      context: String(r.context || ""),
+      theme: (String(r.theme || "perspective") as EpiphanyThemeId) || "perspective",
+      sourceAuthor: r.source_author ? String(r.source_author) : null,
+      sourceLibraryId: r.source_library_id ? String(r.source_library_id) : null,
+      entryDate: String(r.entry_date),
+      pinned: Number(r.pinned) === 1,
+      createdAt: String(r.created_at),
+    }));
+
     const practiceRows = sqlite
       .prepare("SELECT * FROM practice_sessions ORDER BY created_at DESC LIMIT 120")
       .all() as Record<string, unknown>[];
@@ -89,6 +106,7 @@ export async function GET() {
         checkIns,
         assessments,
         wins,
+        epiphanies,
         patterns,
         practiceSessions,
       },
@@ -145,6 +163,7 @@ export async function POST(request: Request) {
       checkIns: 0,
       assessments: 0,
       wins: 0,
+      epiphanies: 0,
       patterns: 0,
       practiceSessions: 0,
       couplesPulses: 0,
@@ -265,6 +284,27 @@ export async function POST(request: Request) {
           w.createdAt || new Date().toISOString()
         );
         if (r.changes > 0) added.wins++;
+      }
+
+      const insertEpiphany = sqlite.prepare(`
+        INSERT OR IGNORE INTO epiphanies (
+          id, insight, context, theme, source_author, source_library_id, entry_date, pinned, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `);
+      for (const e of capArray(payload.myself.epiphanies)) {
+        if (!e?.id) continue;
+        const r = insertEpiphany.run(
+          capStr(e.id, 128),
+          capStr(e.insight, 420),
+          capStr(e.context, 800),
+          capStr(e.theme || "perspective", 32),
+          e.sourceAuthor ? capStr(e.sourceAuthor, 120) : null,
+          e.sourceLibraryId ? capStr(e.sourceLibraryId, 64) : null,
+          capStr(e.entryDate || new Date().toISOString().slice(0, 10), 32),
+          e.pinned ? 1 : 0,
+          capStr(e.createdAt || new Date().toISOString(), 64)
+        );
+        if (r.changes > 0) added.epiphanies++;
       }
 
       const insertPattern = sqlite.prepare(`

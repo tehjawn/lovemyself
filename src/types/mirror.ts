@@ -180,6 +180,28 @@ export interface SmallWinRecord {
   createdAt: string;
 }
 
+export type EpiphanyThemeId =
+  | "boundaries"
+  | "self_compassion"
+  | "love_repair"
+  | "letting_go"
+  | "perspective"
+  | "courage"
+  | "presence"
+  | "growth";
+
+export interface EpiphanyRecord {
+  id: string;
+  insight: string;
+  context: string;
+  theme: EpiphanyThemeId;
+  sourceAuthor: string | null;
+  sourceLibraryId: string | null;
+  entryDate: string; // YYYY-MM-DD
+  pinned: boolean;
+  createdAt: string;
+}
+
 export type SoftSpotStage = "tender" | "noticing" | "softening";
 
 export type SoftSpotEmblemId =

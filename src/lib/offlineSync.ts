@@ -177,6 +177,7 @@ function jsonResponse(data: unknown, status = 200): Response {
 function isCacheableGetPath(pathname: string): boolean {
   return (
     pathname === "/api/wins" ||
+    pathname === "/api/epiphanies" ||
     pathname === "/api/soft-spots" ||
     pathname === "/api/check-ins" ||
     pathname === "/api/assessments" ||
@@ -195,6 +196,18 @@ function fallbackPayloadForGet(pathname: string): unknown {
   switch (pathname) {
     case "/api/wins":
       return { wins: [] };
+    case "/api/epiphanies":
+      return {
+        epiphanies: [],
+        libraryState: { unlockedIds: [], lastDailyTurnDate: null, browseAll: false },
+        activityCounts: {
+          checkIns: 0,
+          wins: 0,
+          practice: 0,
+          assessments: 0,
+          personalEpiphanies: 0,
+        },
+      };
     case "/api/soft-spots":
       return { softSpots: [] };
     case "/api/check-ins":

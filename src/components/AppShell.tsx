@@ -9,6 +9,7 @@ import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import {
   ArrowUpRight,
   BarChart3,
+  BookOpen,
   ClipboardCheck,
   Download,
   Dumbbell,
@@ -76,6 +77,7 @@ const MYSELF_NAV_GROUPS = [
     label: "Reflect",
     items: [
       { href: "/wins", label: "Small Wins", icon: Flower2 },
+      { href: "/epiphanies", label: "Epiphanies", icon: BookOpen },
       { href: "/insights", label: "Journey", icon: BarChart3 },
     ],
   },

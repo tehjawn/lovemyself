@@ -66,10 +66,42 @@ export async function GET(request: Request) {
       // ignore if table not created yet
     }
 
+    let epiphanies: {
+      insight: string;
+      context: string;
+      theme: string;
+      sourceAuthor: string | null;
+      entryDate: string;
+      pinned: boolean;
+    }[] = [];
+    try {
+      const rows = getSqlite()
+        .prepare(
+          "SELECT insight, context, theme, source_author, entry_date, pinned FROM epiphanies ORDER BY pinned DESC, entry_date DESC"
+        )
+        .all() as Record<string, unknown>[];
+      epiphanies = rows.map((r) => ({
+        insight: String(r.insight),
+        context: String(r.context || ""),
+        theme: String(r.theme || "perspective"),
+        sourceAuthor: r.source_author ? String(r.source_author) : null,
+        entryDate: String(r.entry_date),
+        pinned: Number(r.pinned) === 1,
+      }));
+    } catch {
+      // ignore if table not created yet
+    }
+
     if (format === "markdown") {
       const lines: string[] = [
         `# LoveMyself - Local Psyche & Emotional Maturity Export`,
         `Exported: ${new Date().toISOString()}`,
+        ``,
+        `## My Epiphanies (${epiphanies.length})`,
+        ...epiphanies.map(
+          (e) =>
+            `- **${e.entryDate}** - ${e.insight}${e.sourceAuthor ? ` (${e.sourceAuthor})` : ""}${e.context ? ` _(${e.context})_` : ""}`
+        ),
         ``,
         `## My Small Wins (${wins.length})`,
         ...wins.map(
@@ -138,6 +170,7 @@ export async function GET(request: Request) {
       biometrics,
       reviews,
       wins,
+      epiphanies,
       softSpots,
     };
 

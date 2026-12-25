@@ -20,6 +20,8 @@ import type {
   BiometricRecord,
   BodyTensionPoint,
   CheckInRecord,
+  EpiphanyRecord,
+  EpiphanyThemeId,
   LinguisticAnalysis,
   LinguisticEvidence,
   MarkerHistoryEntry,
@@ -46,6 +48,8 @@ const KEYS = {
   reviews: "lovemyself_reviews_v1",
   wins: "lovemyself_wins_v1",
   softSpots: "lovemyself_soft_spots_v1",
+  epiphanies: "lovemyself_epiphanies_v1",
+  epiphanyLibrary: "lovemyself_epiphany_library_v1",
 } as const;
 
 export function isWebMode(): boolean {
@@ -821,6 +825,104 @@ export function webDeleteWin(id: string): SmallWinRecord[] {
   return webListWins();
 }
 
+// ---------- Epiphanies ----------
+export function webListEpiphanies(): EpiphanyRecord[] {
+  const list = readJson<EpiphanyRecord[]>(KEYS.epiphanies, []);
+  return [...list].sort((a, b) => {
+    if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+    return b.entryDate.localeCompare(a.entryDate) || b.createdAt.localeCompare(a.createdAt);
+  });
+}
+
+export function webAddEpiphany(input: {
+  insight: string;
+  context?: string;
+  theme?: EpiphanyThemeId;
+  sourceAuthor?: string | null;
+  sourceLibraryId?: string | null;
+  entryDate?: string;
+  pinned?: boolean;
+}): { epiphany: EpiphanyRecord; epiphanies: EpiphanyRecord[] } {
+  const existing = readJson<EpiphanyRecord[]>(KEYS.epiphanies, []);
+  if (input.sourceLibraryId) {
+    const dup = existing.find((e) => e.sourceLibraryId === input.sourceLibraryId);
+    if (dup) {
+      return { epiphany: dup, epiphanies: webListEpiphanies() };
+    }
+  }
+  const now = new Date().toISOString();
+  const epiphany: EpiphanyRecord = {
+    id: uid("epi"),
+    insight: input.insight.trim().slice(0, 420),
+    context: (input.context || "").trim().slice(0, 800),
+    theme: input.theme || "perspective",
+    sourceAuthor: input.sourceAuthor || null,
+    sourceLibraryId: input.sourceLibraryId || null,
+    entryDate: input.entryDate || now.slice(0, 10),
+    pinned: Boolean(input.pinned),
+    createdAt: now,
+  };
+  const updated = [epiphany, ...existing].slice(0, 500);
+  writeJson(KEYS.epiphanies, updated);
+  return { epiphany, epiphanies: webListEpiphanies() };
+}
+
+export function webUpdateEpiphany(
+  id: string,
+  patch: { pinned?: boolean; insight?: string; context?: string; theme?: EpiphanyThemeId }
+): EpiphanyRecord[] {
+  const updated = readJson<EpiphanyRecord[]>(KEYS.epiphanies, []).map((e) =>
+    e.id === id
+      ? {
+          ...e,
+          pinned: patch.pinned !== undefined ? patch.pinned : e.pinned,
+          insight:
+            patch.insight !== undefined ? patch.insight.trim() || e.insight : e.insight,
+          context: patch.context !== undefined ? patch.context.trim() : e.context,
+          theme: patch.theme !== undefined ? patch.theme : e.theme,
+        }
+      : e
+  );
+  writeJson(KEYS.epiphanies, updated);
+  return webListEpiphanies();
+}
+
+export function webDeleteEpiphany(id: string): EpiphanyRecord[] {
+  const updated = readJson<EpiphanyRecord[]>(KEYS.epiphanies, []).filter((e) => e.id !== id);
+  writeJson(KEYS.epiphanies, updated);
+  return webListEpiphanies();
+}
+
+export function webLoadEpiphanyLibraryState(): {
+  unlockedIds: string[];
+  lastDailyTurnDate: string | null;
+  browseAll: boolean;
+} {
+  return readJson(KEYS.epiphanyLibrary, {
+    unlockedIds: [],
+    lastDailyTurnDate: null,
+    browseAll: false,
+  });
+}
+
+export function webSaveEpiphanyLibraryState(next: {
+  unlockedIds: string[];
+  lastDailyTurnDate: string | null;
+  browseAll: boolean;
+}) {
+  writeJson(KEYS.epiphanyLibrary, next);
+}
+
+export function webGetEpiphanyActivityCounts() {
+  return {
+    checkIns: webListCheckIns(500).length,
+    wins: webListWins().length,
+    practice: webListPractice().length,
+    assessments: webListAssessments().length,
+    personalEpiphanies: webListEpiphanies().filter((e) => !e.sourceLibraryId).length,
+  };
+}
+
 // ---------- Soft Spots ----------
 export function webListSoftSpots(): SoftSpotRecord[] {
   const list = readJson<SoftSpotRecord[]>(KEYS.softSpots, []);
@@ -940,11 +1042,18 @@ export function webBuildExport(format: "json" | "markdown"): {
   const reviews = webListReviews();
   const wins = webListWins();
   const softSpots = webListSoftSpots();
+  const epiphanies = webListEpiphanies();
 
   if (format === "markdown") {
     const lines = [
       `# LoveMyself - Private Emotional Maturity Export`,
       `Exported: ${new Date().toISOString()}`,
+      ``,
+      `## My Epiphanies (${epiphanies.length})`,
+      ...epiphanies.map(
+        (e) =>
+          `- **${e.entryDate}** - ${e.insight}${e.sourceAuthor ? ` (${e.sourceAuthor})` : ""}${e.context ? ` _(${e.context})_` : ""}`
+      ),
       ``,
       `## My Small Wins (${wins.length})`,
       ...wins.map(
@@ -998,6 +1107,7 @@ export function webBuildExport(format: "json" | "markdown"): {
         reviews,
         wins,
         softSpots,
+        epiphanies,
       },
       null,
       2

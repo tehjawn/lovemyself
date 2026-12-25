@@ -1,0 +1,924 @@
+"use client";
+
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
+import { AnimatePresence, motion } from "framer-motion";
+import {
+  ArrowRight,
+  BookOpen,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Copy,
+  Edit3,
+  Pin,
+  Plus,
+  Search,
+  Shuffle,
+  Sparkles,
+  Trash2,
+} from "lucide-react";
+import { UndoToast } from "@/components/UndoToast";
+import { getLocalDateKey } from "@/lib/dateUtils";
+import { sfx } from "@/lib/sfx";
+import {
+  isWebMode,
+  webAddEpiphany,
+  webDeleteEpiphany,
+  webGetEpiphanyActivityCounts,
+  webListEpiphanies,
+  webLoadEpiphanyLibraryState,
+  webSaveEpiphanyLibraryState,
+  webUpdateEpiphany,
+} from "@/lib/webStore";
+import {
+  EPIPHANY_THEMES,
+  getThemeMeta,
+  type EpiphanyActivityCounts,
+  type EpiphanyLibraryState,
+  type LibraryEpiphany,
+} from "@/modules/epiphanies/library";
+import type { EpiphanyRecord, EpiphanyThemeId } from "@/types/mirror";
+
+const TimelessLibraryPanel = dynamic(
+  () =>
+    import("@/modules/epiphanies/TimelessLibraryPanel").then(
+      (m) => m.TimelessLibraryPanel
+    ),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="space-y-4">
+        <div className="h-28 rounded-3xl mirror-shimmer" />
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="h-48 rounded-3xl mirror-shimmer" />
+          <div className="h-48 rounded-3xl mirror-shimmer" />
+        </div>
+      </div>
+    ),
+  }
+);
+
+const DEFAULT_LIBRARY_STATE: EpiphanyLibraryState = {
+  unlockedIds: [],
+  lastDailyTurnDate: null,
+  browseAll: false,
+};
+
+const DEFAULT_COUNTS: EpiphanyActivityCounts = {
+  checkIns: 0,
+  wins: 0,
+  practice: 0,
+  assessments: 0,
+  personalEpiphanies: 0,
+};
+
+const GENTLE_SPARKS = [
+  "Someone's tone is usually about their own stress, not my worth.",
+  "Pausing for one slow breath feels awkward for 5 seconds and saves hours of repair.",
+  "Saying what I mean plainly is kinder than hoping someone guesses.",
+];
+
+export function EpiphaniesView() {
+  const webMode = isWebMode();
+
+  const [tab, setTab] = useState<"mine" | "library">("mine");
+  const [epiphanies, setEpiphanies] = useState<EpiphanyRecord[]>([]);
+  const [libraryState, setLibraryState] = useState<EpiphanyLibraryState>(
+    DEFAULT_LIBRARY_STATE
+  );
+  const [activityCounts, setActivityCounts] =
+    useState<EpiphanyActivityCounts>(DEFAULT_COUNTS);
+  const [loading, setLoading] = useState(true);
+
+  // Capture form state
+  const [insight, setInsight] = useState("");
+  const [context, setContext] = useState("");
+  const [theme, setTheme] = useState<EpiphanyThemeId>("perspective");
+  const [pinned, setPinned] = useState(false);
+  const [showOptions, setShowOptions] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  // Filter & resurfacing state
+  const [themeFilter, setThemeFilter] = useState<"all" | EpiphanyThemeId>("all");
+  const [search, setSearch] = useState("");
+  const [resurfaceOffset, setResurfaceOffset] = useState(0);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  // Inline editing
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editInsight, setEditInsight] = useState("");
+  const [editContext, setEditContext] = useState("");
+  const [editTheme, setEditTheme] = useState<EpiphanyThemeId>("perspective");
+
+  // 5-second Undo delete
+  const [pendingDelete, setPendingDelete] = useState<{
+    item: EpiphanyRecord;
+    index: number;
+  } | null>(null);
+  const pendingRef = useRef<{ item: EpiphanyRecord; index: number } | null>(null);
+  const deleteTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const commitDelete = (id: string) => {
+    if (webMode) {
+      webDeleteEpiphany(id);
+      return;
+    }
+    void fetch(`/api/epiphanies/${encodeURIComponent(id)}`, { method: "DELETE" });
+  };
+
+  useEffect(() => {
+    if (webMode) {
+      setEpiphanies(webListEpiphanies());
+      setLibraryState(webLoadEpiphanyLibraryState());
+      setActivityCounts(webGetEpiphanyActivityCounts());
+      setLoading(false);
+    } else {
+      fetch("/api/epiphanies", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (d) {
+            setEpiphanies(d.epiphanies || []);
+            if (d.libraryState) setLibraryState(d.libraryState);
+            if (d.activityCounts) setActivityCounts(d.activityCounts);
+          }
+        })
+        .finally(() => setLoading(false));
+    }
+
+    return () => {
+      if (deleteTimerRef.current) clearTimeout(deleteTimerRef.current);
+      if (pendingRef.current) {
+        commitDelete(pendingRef.current.item.id);
+      }
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [webMode]);
+
+  const savedLibraryIds = useMemo(
+    () =>
+      new Set(
+        epiphanies
+          .map((e) => e.sourceLibraryId)
+          .filter((id): id is string => Boolean(id))
+      ),
+    [epiphanies]
+  );
+
+  const filteredMine = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return epiphanies.filter((e) => {
+      if (themeFilter !== "all" && e.theme !== themeFilter) return false;
+      if (!q) return true;
+      return (
+        e.insight.toLowerCase().includes(q) ||
+        e.context.toLowerCase().includes(q) ||
+        (e.sourceAuthor || "").toLowerCase().includes(q)
+      );
+    });
+  }, [epiphanies, themeFilter, search]);
+
+  // Pick a calm past epiphany to gently resurface when 2+ entries exist
+  const resurfacedItem = useMemo(() => {
+    if (epiphanies.length < 2) return null;
+    const pool = epiphanies.slice(1); // prefer older ones over the very newest
+    const seed =
+      (new Date().getDate() + resurfaceOffset) % pool.length;
+    return pool[seed] ?? null;
+  }, [epiphanies, resurfaceOffset]);
+
+  const handleAdd = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!insight.trim() || saving) return;
+    setSaving(true);
+    try {
+      const payload = {
+        insight: insight.trim(),
+        context: context.trim(),
+        theme,
+        entryDate: getLocalDateKey(),
+        pinned,
+      };
+      if (webMode) {
+        const res = webAddEpiphany(payload);
+        setEpiphanies(res.epiphanies);
+        setActivityCounts(webGetEpiphanyActivityCounts());
+      } else {
+        const res = await fetch("/api/epiphanies", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          setEpiphanies(data.epiphanies || []);
+          if (data.activityCounts) setActivityCounts(data.activityCounts);
+        }
+      }
+      setInsight("");
+      setContext("");
+      setPinned(false);
+      setShowOptions(false);
+      sfx.chime();
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleTogglePin = async (item: EpiphanyRecord) => {
+    sfx.tick(item.pinned ? 460 : 580);
+    const nextPinned = !item.pinned;
+    setEpiphanies((prev) =>
+      [...prev]
+        .map((e) => (e.id === item.id ? { ...e, pinned: nextPinned } : e))
+        .sort((a, b) => {
+          if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+          return (
+            b.entryDate.localeCompare(a.entryDate) ||
+            b.createdAt.localeCompare(a.createdAt)
+          );
+        })
+    );
+    if (webMode) {
+      webUpdateEpiphany(item.id, { pinned: nextPinned });
+      return;
+    }
+    await fetch(`/api/epiphanies/${encodeURIComponent(item.id)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ pinned: nextPinned }),
+    });
+  };
+
+  const startEdit = (item: EpiphanyRecord) => {
+    sfx.tick(520);
+    setEditingId(item.id);
+    setEditInsight(item.insight);
+    setEditContext(item.context);
+    setEditTheme(item.theme);
+  };
+
+  const saveEdit = async (id: string) => {
+    if (!editInsight.trim()) return;
+    sfx.tick(580);
+    setEpiphanies((prev) =>
+      prev.map((e) =>
+        e.id === id
+          ? {
+              ...e,
+              insight: editInsight.trim(),
+              context: editContext.trim(),
+              theme: editTheme,
+            }
+          : e
+      )
+    );
+    setEditingId(null);
+    if (webMode) {
+      webUpdateEpiphany(id, {
+        insight: editInsight.trim(),
+        context: editContext.trim(),
+        theme: editTheme,
+      });
+      return;
+    }
+    await fetch(`/api/epiphanies/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        insight: editInsight.trim(),
+        context: editContext.trim(),
+        theme: editTheme,
+      }),
+    });
+  };
+
+  const handleDelete = (item: EpiphanyRecord) => {
+    const index = epiphanies.findIndex((e) => e.id === item.id);
+    if (index === -1) return;
+
+    if (deleteTimerRef.current) clearTimeout(deleteTimerRef.current);
+    if (pendingRef.current) {
+      commitDelete(pendingRef.current.item.id);
+    }
+
+    sfx.tick(340);
+    setEpiphanies((prev) => prev.filter((e) => e.id !== item.id));
+    const nextPending = { item, index };
+    pendingRef.current = nextPending;
+    setPendingDelete(nextPending);
+
+    deleteTimerRef.current = setTimeout(() => {
+      if (pendingRef.current?.item.id === item.id) {
+        commitDelete(item.id);
+        pendingRef.current = null;
+        setPendingDelete(null);
+      }
+    }, 5000);
+  };
+
+  const handleUndoDelete = () => {
+    if (!pendingRef.current) return;
+    if (deleteTimerRef.current) clearTimeout(deleteTimerRef.current);
+    const { item, index } = pendingRef.current;
+    pendingRef.current = null;
+    setPendingDelete(null);
+    sfx.tick(560);
+    setEpiphanies((prev) => {
+      const next = [...prev];
+      next.splice(Math.min(index, next.length), 0, item);
+      return next;
+    });
+  };
+
+  const handleCopy = async (id: string, text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedId(id);
+      sfx.tick(580);
+      setTimeout(() => setCopiedId((c) => (c === id ? null : c)), 1600);
+    } catch {
+      // ignore
+    }
+  };
+
+  // Library handlers
+  const handleTurnPage = async (
+    libraryId: string,
+    usedDailyTurn: boolean,
+    todayKey: string
+  ) => {
+    const nextState: EpiphanyLibraryState = {
+      ...libraryState,
+      unlockedIds: libraryState.unlockedIds.includes(libraryId)
+        ? libraryState.unlockedIds
+        : [...libraryState.unlockedIds, libraryId],
+      lastDailyTurnDate: usedDailyTurn
+        ? todayKey
+        : libraryState.lastDailyTurnDate,
+    };
+    setLibraryState(nextState);
+
+    if (webMode) {
+      webSaveEpiphanyLibraryState(nextState);
+      return;
+    }
+    const res = await fetch("/api/epiphanies", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "turn_page",
+        libraryId,
+        usedDailyTurn,
+        todayKey,
+      }),
+    });
+    if (res.ok) {
+      const d = await res.json();
+      if (d.libraryState) setLibraryState(d.libraryState);
+      if (d.activityCounts) setActivityCounts(d.activityCounts);
+    }
+  };
+
+  const handleToggleBrowseAll = async (browseAll: boolean) => {
+    const nextState: EpiphanyLibraryState = { ...libraryState, browseAll };
+    setLibraryState(nextState);
+
+    if (webMode) {
+      webSaveEpiphanyLibraryState(nextState);
+      return;
+    }
+    const res = await fetch("/api/epiphanies", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "set_browse_all", browseAll }),
+    });
+    if (res.ok) {
+      const d = await res.json();
+      if (d.libraryState) setLibraryState(d.libraryState);
+    }
+  };
+
+  const handleSaveLibraryItem = async (
+    item: LibraryEpiphany,
+    personalNote: string
+  ) => {
+    const payload = {
+      insight: item.insight,
+      context: personalNote || item.whyItLands,
+      theme: item.theme,
+      sourceAuthor: item.author,
+      sourceLibraryId: item.id,
+      entryDate: getLocalDateKey(),
+      pinned: false,
+    };
+    if (webMode) {
+      const res = webAddEpiphany(payload);
+      setEpiphanies(res.epiphanies);
+      setActivityCounts(webGetEpiphanyActivityCounts());
+      return;
+    }
+    const res = await fetch("/api/epiphanies", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      setEpiphanies(data.epiphanies || []);
+      if (data.activityCounts) setActivityCounts(data.activityCounts);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="max-w-4xl mx-auto space-y-6">
+        <div className="h-12 w-72 rounded-2xl mirror-shimmer" />
+        <div className="h-36 rounded-3xl mirror-shimmer" />
+        <div className="h-28 rounded-3xl mirror-shimmer" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="max-w-4xl mx-auto space-y-8">
+      {/* Header + Tucked-Away Library Switcher */}
+      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[var(--border-subtle)] pb-6">
+        <div className="space-y-1.5">
+          <h1 className="text-2xl sm:text-3xl text-zinc-50 leading-tight">
+            Epiphanies
+          </h1>
+          <p className="text-sm text-zinc-400">
+            Keep what clicks for you - and explore timeless realizations whenever you&apos;re curious.
+          </p>
+        </div>
+
+        <div className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] p-1 text-xs self-start sm:self-auto shrink-0">
+          {[
+            { id: "mine" as const, label: `My Epiphanies (${epiphanies.length})` },
+            { id: "library" as const, label: "Library" },
+          ].map((item) => {
+            const active = tab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => {
+                  setTab(item.id);
+                  sfx.tick(item.id === "library" ? 580 : 520);
+                }}
+                className={`relative rounded-full px-4 py-1.5 font-medium transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
+                  active ? "text-zinc-950" : "text-zinc-400 hover:text-zinc-100"
+                }`}
+              >
+                {active && (
+                  <motion.span
+                    layoutId="epiphanies-tab-active"
+                    transition={{ type: "spring", stiffness: 380, damping: 32 }}
+                    className="absolute inset-0 rounded-full bg-zinc-100"
+                  />
+                )}
+                {item.id === "library" && (
+                  <BookOpen className="relative z-10 h-3.5 w-3.5" />
+                )}
+                <span className="relative z-10">{item.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </header>
+
+      <AnimatePresence mode="wait">
+        {tab === "library" ? (
+          <motion.div
+            key="tab-library"
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+          >
+            <TimelessLibraryPanel
+              libraryState={libraryState}
+              activityCounts={activityCounts}
+              savedLibraryIds={savedLibraryIds}
+              onTurnPage={handleTurnPage}
+              onToggleBrowseAll={handleToggleBrowseAll}
+              onSaveToMine={handleSaveLibraryItem}
+            />
+          </motion.div>
+        ) : (
+          <motion.div
+            key="tab-mine"
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+            className="space-y-8"
+          >
+            {/* 1. Zero-Friction Personal Capture Box */}
+            <form
+              onSubmit={handleAdd}
+              className="mirror-card rounded-3xl p-5 sm:p-6 space-y-4"
+            >
+              <textarea
+                rows={2}
+                value={insight}
+                onChange={(e) => setInsight(e.target.value)}
+                placeholder="What clicked for you recently?"
+                maxLength={420}
+                className="w-full bg-transparent font-serif-soft text-lg sm:text-xl text-zinc-50 placeholder:text-zinc-500 focus:outline-none resize-none leading-snug"
+              />
+
+              {/* Quiet Theme & Optional Context Toggle */}
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[var(--border-subtle)]">
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      sfx.tick(500);
+                      setShowOptions((v) => !v);
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] hover:bg-white/[0.06] px-3 py-1.5 text-xs text-zinc-300 transition cursor-pointer"
+                  >
+                    <span>{getThemeMeta(theme).shortLabel}</span>
+                    {showOptions ? (
+                      <ChevronUp className="h-3.5 w-3.5 text-zinc-500" />
+                    ) : (
+                      <ChevronDown className="h-3.5 w-3.5 text-zinc-500" />
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      sfx.tick(pinned ? 450 : 560);
+                      setPinned((p) => !p);
+                    }}
+                    className={`inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-xs transition cursor-pointer ${
+                      pinned
+                        ? "border-amber-400/35 bg-amber-500/12 text-amber-200"
+                        : "border-[var(--border-subtle)] text-zinc-400 hover:text-zinc-100"
+                    }`}
+                  >
+                    <Pin className="h-3 w-3" />
+                    {pinned ? "Pinned anchor" : "Pin"}
+                  </button>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={!insight.trim() || saving}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-5 py-2 text-xs font-medium transition cursor-pointer disabled:opacity-45"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  {saving ? "Saving..." : "Keep epiphany"}
+                </button>
+              </div>
+
+              <AnimatePresence>
+                {showOptions && (
+                  <motion.div
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: "auto" }}
+                    exit={{ opacity: 0, height: 0 }}
+                    className="space-y-3 overflow-hidden pt-2"
+                  >
+                    <div className="space-y-1.5">
+                      <div className="text-[11px] text-zinc-500">Theme</div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {EPIPHANY_THEMES.map((t) => {
+                          const active = theme === t.id;
+                          return (
+                            <button
+                              key={t.id}
+                              type="button"
+                              onClick={() => {
+                                sfx.tick(540);
+                                setTheme(t.id);
+                              }}
+                              className={`rounded-full px-3 py-1 text-xs border transition cursor-pointer ${
+                                active
+                                  ? "border-zinc-200/40 bg-zinc-100 text-zinc-950 font-medium"
+                                  : "border-[var(--border-subtle)] bg-white/[0.02] text-zinc-400 hover:text-zinc-100"
+                              }`}
+                            >
+                              {t.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <div className="text-[11px] text-zinc-500">
+                        What sparked this? (optional)
+                      </div>
+                      <input
+                        type="text"
+                        value={context}
+                        onChange={(e) => setContext(e.target.value)}
+                        placeholder="A conversation, walk, book, or quiet realization..."
+                        maxLength={800}
+                        className="mirror-input w-full rounded-xl px-3.5 py-2 text-xs text-zinc-100 placeholder:text-zinc-500"
+                      />
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </form>
+
+            {/* 2. Gentle Resurfacing Card ("From your past self") */}
+            {resurfacedItem && (
+              <section className="rounded-3xl border border-emerald-400/20 bg-emerald-500/[0.05] px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="space-y-1 min-w-0">
+                  <div className="flex items-center gap-2 text-[11px] text-emerald-300 font-medium">
+                    <Sparkles className="h-3.5 w-3.5" />
+                    <span>A reminder from your past self · {resurfacedItem.entryDate}</span>
+                  </div>
+                  <p className="font-serif-soft text-base text-zinc-100 leading-snug">
+                    &ldquo;{resurfacedItem.insight}&rdquo;
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    sfx.tick(540);
+                    setResurfaceOffset((n) => n + 1);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.03] hover:bg-white/[0.08] px-3.5 py-1.5 text-xs text-zinc-300 transition cursor-pointer shrink-0 self-start sm:self-center"
+                >
+                  <Shuffle className="h-3.5 w-3.5" /> Another
+                </button>
+              </section>
+            )}
+
+            {/* 3. Filter & Running List */}
+            {epiphanies.length > 0 ? (
+              <section className="space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex flex-wrap gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        sfx.tick(500);
+                        setThemeFilter("all");
+                      }}
+                      className={`rounded-full px-3 py-1 text-xs border transition cursor-pointer ${
+                        themeFilter === "all"
+                          ? "border-zinc-200/40 bg-zinc-100 text-zinc-950 font-medium"
+                          : "border-[var(--border-subtle)] text-zinc-400 hover:text-zinc-100"
+                      }`}
+                    >
+                      All ({epiphanies.length})
+                    </button>
+                    {EPIPHANY_THEMES.filter((t) =>
+                      epiphanies.some((e) => e.theme === t.id)
+                    ).map((t) => {
+                      const active = themeFilter === t.id;
+                      return (
+                        <button
+                          key={t.id}
+                          type="button"
+                          onClick={() => {
+                            sfx.tick(520);
+                            setThemeFilter(t.id);
+                          }}
+                          className={`rounded-full px-3 py-1 text-xs border transition cursor-pointer ${
+                            active
+                              ? "border-zinc-200/40 bg-zinc-100 text-zinc-950 font-medium"
+                              : "border-[var(--border-subtle)] text-zinc-400 hover:text-zinc-100"
+                          }`}
+                        >
+                          {t.shortLabel}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {epiphanies.length >= 3 && (
+                    <div className="relative w-full sm:w-56">
+                      <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-zinc-500" />
+                      <input
+                        type="text"
+                        value={search}
+                        onChange={(e) => setSearch(e.target.value)}
+                        placeholder="Filter yours..."
+                        className="mirror-input w-full rounded-full pl-8 pr-3 py-1.5 text-xs text-zinc-100 placeholder:text-zinc-500"
+                      />
+                    </div>
+                  )}
+                </div>
+
+                <div className="space-y-3">
+                  {filteredMine.map((item) => {
+                    const meta = getThemeMeta(item.theme);
+                    const isEditing = editingId === item.id;
+
+                    return (
+                      <article
+                        key={item.id}
+                        className="mirror-card rounded-3xl p-5 space-y-3"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span
+                              className={`inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${meta.toneClass}`}
+                            >
+                              {meta.shortLabel}
+                            </span>
+                            {item.pinned && (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/12 px-2 py-0.5 text-[11px] text-amber-200">
+                                <Pin className="h-3 w-3" /> Anchor
+                              </span>
+                            )}
+                            {item.sourceAuthor && (
+                              <span className="inline-flex items-center gap-1 text-[11px] text-zinc-400">
+                                <BookOpen className="h-3 w-3 text-zinc-500" />
+                                {item.sourceAuthor}
+                              </span>
+                            )}
+                            <span className="text-[11px] text-zinc-500">
+                              {item.entryDate}
+                            </span>
+                          </div>
+
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => void handleTogglePin(item)}
+                              title={item.pinned ? "Unpin" : "Pin as anchor"}
+                              className={`rounded-lg p-1.5 transition cursor-pointer ${
+                                item.pinned
+                                  ? "text-amber-300 hover:bg-white/[0.06]"
+                                  : "text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.05]"
+                              }`}
+                            >
+                              <Pin className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void handleCopy(item.id, item.insight)}
+                              title="Copy epiphany"
+                              className="rounded-lg p-1.5 text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.05] transition cursor-pointer"
+                            >
+                              {copiedId === item.id ? (
+                                <Check className="h-3.5 w-3.5 text-emerald-300" />
+                              ) : (
+                                <Copy className="h-3.5 w-3.5" />
+                              )}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => startEdit(item)}
+                              title="Edit"
+                              className="rounded-lg p-1.5 text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.05] transition cursor-pointer"
+                            >
+                              <Edit3 className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDelete(item)}
+                              title="Remove"
+                              className="rounded-lg p-1.5 text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.05] transition cursor-pointer"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        </div>
+
+                        {isEditing ? (
+                          <div className="space-y-3 pt-1">
+                            <textarea
+                              rows={2}
+                              value={editInsight}
+                              onChange={(e) => setEditInsight(e.target.value)}
+                              className="mirror-input w-full rounded-2xl px-3.5 py-2.5 font-serif-soft text-base text-zinc-100 resize-none"
+                            />
+                            <input
+                              type="text"
+                              value={editContext}
+                              onChange={(e) => setEditContext(e.target.value)}
+                              placeholder="Context or note (optional)..."
+                              className="mirror-input w-full rounded-xl px-3.5 py-2 text-xs text-zinc-200 placeholder:text-zinc-500"
+                            />
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <select
+                                value={editTheme}
+                                onChange={(e) =>
+                                  setEditTheme(e.target.value as EpiphanyThemeId)
+                                }
+                                className="mirror-input rounded-xl px-3 py-1.5 text-xs text-zinc-200"
+                              >
+                                {EPIPHANY_THEMES.map((t) => (
+                                  <option key={t.id} value={t.id}>
+                                    {t.label}
+                                  </option>
+                                ))}
+                              </select>
+                              <div className="flex items-center gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => setEditingId(null)}
+                                  className="rounded-full border border-[var(--border-subtle)] px-3.5 py-1.5 text-xs text-zinc-400 hover:text-zinc-100 cursor-pointer"
+                                >
+                                  Cancel
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => void saveEdit(item.id)}
+                                  className="rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-4 py-1.5 text-xs font-medium cursor-pointer"
+                                >
+                                  Save
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        ) : (
+                          <>
+                            <p className="font-serif-soft text-lg sm:text-xl text-zinc-50 leading-snug">
+                              {item.insight}
+                            </p>
+                            {item.context && (
+                              <p className="text-xs text-zinc-400 leading-relaxed border-l border-[var(--border-strong)] pl-3">
+                                {item.context}
+                              </p>
+                            )}
+                          </>
+                        )}
+                      </article>
+                    );
+                  })}
+                </div>
+              </section>
+            ) : (
+              /* Warm Inviting Empty State */
+              <section className="mirror-card rounded-3xl p-6 sm:p-8 space-y-6">
+                <div className="space-y-1.5">
+                  <div className="text-xs text-zinc-500">Your quiet commonplace book</div>
+                  <h2 className="font-serif-soft text-xl text-zinc-100">
+                    Capture the small truths that change how you move through life
+                  </h2>
+                  <p className="text-xs text-zinc-400 max-w-xl leading-relaxed">
+                    A realization from a hard week, something that clicked on a walk, or a line
+                    from history you never want to forget.
+                  </p>
+                </div>
+
+                <div className="space-y-2">
+                  <div className="text-[11px] text-zinc-500">
+                    Tap an example to start with your own words:
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {GENTLE_SPARKS.map((spark) => (
+                      <button
+                        key={spark}
+                        type="button"
+                        onClick={() => {
+                          sfx.tick(540);
+                          setInsight(spark);
+                        }}
+                        className="rounded-2xl border border-[var(--border-subtle)] bg-white/[0.02] hover:bg-white/[0.06] px-3.5 py-2 text-left text-xs text-zinc-300 hover:text-zinc-100 transition cursor-pointer"
+                      >
+                        &ldquo;{spark}&rdquo;
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="pt-2 border-t border-[var(--border-subtle)] flex items-center justify-between">
+                  <span className="text-xs text-zinc-500">
+                    Or browse 96 timeless epiphanies from throughout history
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      sfx.tick(580);
+                      setTab("library");
+                    }}
+                    className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-300 hover:text-emerald-200 transition cursor-pointer"
+                  >
+                    Open Library <ArrowRight className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </section>
+            )}
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <UndoToast
+        open={Boolean(pendingDelete)}
+        message="Epiphany removed."
+        onUndo={handleUndoDelete}
+        onDismiss={() => {
+          if (pendingRef.current) {
+            if (deleteTimerRef.current) clearTimeout(deleteTimerRef.current);
+            commitDelete(pendingRef.current.item.id);
+            pendingRef.current = null;
+          }
+          setPendingDelete(null);
+        }}
+      />
+    </div>
+  );
+}

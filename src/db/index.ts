@@ -184,6 +184,20 @@ CREATE TABLE IF NOT EXISTS small_wins (
 
 CREATE INDEX IF NOT EXISTS idx_small_wins_created ON small_wins(pinned DESC, win_date DESC, created_at DESC);
 
+CREATE TABLE IF NOT EXISTS epiphanies (
+  id TEXT PRIMARY KEY,
+  insight TEXT NOT NULL,
+  context TEXT NOT NULL DEFAULT '',
+  theme TEXT NOT NULL DEFAULT 'perspective',
+  source_author TEXT,
+  source_library_id TEXT,
+  entry_date TEXT NOT NULL,
+  pinned INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_epiphanies_order ON epiphanies(pinned DESC, entry_date DESC, created_at DESC);
+
 CREATE TABLE IF NOT EXISTS soft_spots (
   id TEXT PRIMARY KEY,
   title TEXT NOT NULL,

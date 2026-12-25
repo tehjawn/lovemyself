@@ -97,6 +97,7 @@ export function EncryptedSyncCard({ onMerged }: { onMerged?: () => void }) {
     if (added.checkIns) parts.push(`${added.checkIns} check-in(s)`);
     if (added.assessments) parts.push(`${added.assessments} weekly check-in(s)`);
     if (added.wins) parts.push(`${added.wins} small win(s)`);
+    if (added.epiphanies) parts.push(`${added.epiphanies} epiphany(ies)`);
     if (added.patterns) parts.push(`${added.patterns} pattern(s)`);
     if (added.practiceSessions) parts.push(`${added.practiceSessions} practice rep(s)`);
     const couplesTotal =
@@ -278,6 +279,7 @@ export function EncryptedSyncCard({ onMerged }: { onMerged?: () => void }) {
               <div className="text-zinc-300 leading-relaxed">
                 {preview.myself.checkIns.length} pulse(s) · {preview.myself.assessments.length}{" "}
                 weekly check-in(s) · {preview.myself.wins.length} small win(s) ·{" "}
+                {preview.myself.epiphanies?.length || 0} epiphany(ies) ·{" "}
                 {preview.myself.patterns.length} pattern(s) · {previewCouplesCount} LoveOurselves
                 item(s)
               </div>

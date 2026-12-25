@@ -103,6 +103,7 @@ export async function POST(request: Request) {
 
         const optionalTables = [
           "small_wins",
+          "epiphanies",
           "soft_spots",
           "custom_scenarios",
           "talk_messages",
@@ -123,6 +124,13 @@ export async function POST(request: Request) {
           } catch {
             // ignore if table not yet initialized
           }
+        }
+        try {
+          sqlite
+            .prepare("DELETE FROM app_settings WHERE key = 'epiphany_library_state_v1'")
+            .run();
+        } catch {
+          // ignore
         }
 
         const insertMarker = sqlite.prepare(`

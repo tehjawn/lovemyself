@@ -165,6 +165,34 @@ function buildPersonalContextBlock(currentSessionId?: string | null): string {
   }
 
   try {
+    const epiphanies = sqlite
+      .prepare(
+        "SELECT insight, source_author, entry_date, pinned FROM epiphanies ORDER BY pinned DESC, entry_date DESC, created_at DESC LIMIT 5"
+      )
+      .all() as {
+      insight: string;
+      source_author: string | null;
+      entry_date: string;
+      pinned: number;
+    }[];
+    if (epiphanies.length > 0) {
+      parts.push(
+        "Saved Epiphanies (key learnings the user wants to remember):\n" +
+          epiphanies
+            .map(
+              (e) =>
+                `- ${e.entry_date}: ${e.insight.slice(0, 140)}${
+                  e.source_author ? ` (${e.source_author})` : ""
+                }`
+            )
+            .join("\n")
+      );
+    }
+  } catch {
+    // ignore
+  }
+
+  try {
     const priorTalks = sqlite
       .prepare(
         "SELECT id, title, updated_at FROM talk_sessions ORDER BY updated_at DESC LIMIT 6"

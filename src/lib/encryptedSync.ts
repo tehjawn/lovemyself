@@ -6,6 +6,7 @@ import {
   isWebMode,
   webListAssessments,
   webListCheckIns,
+  webListEpiphanies,
   webListPractice,
   webListSoftSpots,
   webListWins,
@@ -13,7 +14,12 @@ import {
 import type { AssessmentAttempt } from "@/modules/assessment/types";
 import type { CouplesDataBundle } from "@/modules/couples/types";
 import type { PracticeSessionRecord } from "@/modules/practice/types";
-import type { CheckInRecord, SmallWinRecord, SoftSpotRecord } from "@/types/mirror";
+import type {
+  CheckInRecord,
+  EpiphanyRecord,
+  SmallWinRecord,
+  SoftSpotRecord,
+} from "@/types/mirror";
 
 export interface SyncPayload {
   version: 1;
@@ -24,6 +30,7 @@ export interface SyncPayload {
     checkIns: CheckInRecord[];
     assessments: AssessmentAttempt[];
     wins: SmallWinRecord[];
+    epiphanies?: EpiphanyRecord[];
     patterns: SoftSpotRecord[];
     practiceSessions: PracticeSessionRecord[];
   };
@@ -34,6 +41,7 @@ export interface SyncMergeCounts {
   checkIns: number;
   assessments: number;
   wins: number;
+  epiphanies: number;
   patterns: number;
   practiceSessions: number;
   couplesPulses: number;
@@ -207,6 +215,7 @@ export async function collectSyncPayloadForCurrentRuntime(): Promise<SyncPayload
       checkIns: webListCheckIns(500),
       assessments: webListAssessments(),
       wins: webListWins(),
+      epiphanies: webListEpiphanies(),
       patterns: webListSoftSpots(),
       practiceSessions: webListPractice(),
     },
@@ -265,6 +274,10 @@ export async function mergeSyncPayloadIntoCurrentRuntime(
   wn.merged.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   window.localStorage.setItem("lovemyself_wins_v1", JSON.stringify(wn.merged));
 
+  const ep = mergeById(webListEpiphanies(), payload.myself.epiphanies || []);
+  ep.merged.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  window.localStorage.setItem("lovemyself_epiphanies_v1", JSON.stringify(ep.merged));
+
   const pt = mergeById(webListSoftSpots(), payload.myself.patterns || []);
   pt.merged.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   window.localStorage.setItem("lovemyself_soft_spots_v1", JSON.stringify(pt.merged));
@@ -300,6 +313,7 @@ export async function mergeSyncPayloadIntoCurrentRuntime(
     checkIns: ci.added,
     assessments: as.added,
     wins: wn.added,
+    epiphanies: ep.added,
     patterns: pt.added,
     practiceSessions: pr.added,
     couplesPulses: cPulses.added,
