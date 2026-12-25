@@ -29,9 +29,12 @@ import {
   type CheckInRecord,
   type ProsodyMetrics,
   type SoftSpotRecord,
+  type SoftSpotStage,
 } from "@/types/mirror";
 import { LinguisticScoreCard } from "@/components/LinguisticScoreCard";
 import { PatternPicker } from "@/components/PatternPicker";
+import { PatternStatusGlyph } from "@/components/PatternStatusGlyph";
+import { SteadinessCheckModal } from "@/components/SteadinessCheckModal";
 import { getPersonalNames, subscribePersonalNames } from "@/lib/appSpace";
 import { audioSanctuary } from "@/lib/audioController";
 import { formatLocalTime, getLocalDateKey, isTodayEntry } from "@/lib/dateUtils";
@@ -123,12 +126,12 @@ function getHeavinessLabel(score: number): string {
   return "Overwhelming";
 }
 
-function getPulseWaveMeta(anxietyScore: number): { label: string; dotClass: string } {
-  if (anxietyScore <= 2) return { label: "Calm", dotClass: "bg-emerald-400" };
-  if (anxietyScore <= 4) return { label: "Steady", dotClass: "bg-emerald-300/80" };
-  if (anxietyScore <= 6) return { label: "Stirred", dotClass: "bg-zinc-400" };
-  if (anxietyScore <= 8) return { label: "Heavy", dotClass: "bg-amber-400" };
-  return { label: "Overwhelmed", dotClass: "bg-rose-400" };
+function getPulseWaveMeta(anxietyScore: number): { label: string; stage: SoftSpotStage } {
+  if (anxietyScore <= 2) return { label: "Calm", stage: "softening" };
+  if (anxietyScore <= 4) return { label: "Steady", stage: "softening" };
+  if (anxietyScore <= 6) return { label: "Stirred", stage: "noticing" };
+  if (anxietyScore <= 8) return { label: "Heavy", stage: "tender" };
+  return { label: "Overwhelmed", stage: "tender" };
 }
 
 function openPauseGround() {
@@ -176,6 +179,7 @@ function DailyContent() {
   // Mode A: Guided Step-by-Step 20s Daily Pulse state
   // 0 = calming arrival intro, 1 = feeling, 2..4 = 3 reflections, 5 = optional note & context
   const [pulseStep, setPulseStep] = useState(0);
+  const [steadinessOpen, setSteadinessOpen] = useState(false);
   const [stepDirection, setStepDirection] = useState(1);
   const [greeting, setGreeting] = useState("Take a quiet breath");
   const [feelingId, setFeelingId] = useState<
@@ -651,7 +655,7 @@ function DailyContent() {
                 return (
                   <React.Fragment key={p.id}>
                     <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.025] px-2.5 py-1 text-xs text-zinc-300">
-                      <span className={`h-2 w-2 rounded-full ${meta.dotClass}`} />
+                      <PatternStatusGlyph stage={meta.stage} className="h-3.5 w-3.5" showTooltip={false} />
                       {t && <span className="text-zinc-500">{t}</span>}
                       <span>{meta.label}</span>
                     </span>
@@ -896,7 +900,7 @@ function DailyContent() {
                             return (
                               <React.Fragment key={p.id}>
                                 <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.025] px-2.5 py-1 text-xs text-zinc-300">
-                                  <span className={`h-2 w-2 rounded-full ${meta.dotClass}`} />
+                                  <PatternStatusGlyph stage={meta.stage} className="h-3.5 w-3.5" showTooltip={false} />
                                   {t && <span className="text-zinc-500">{t}</span>}
                                   <span>{meta.label}</span>
                                 </span>
@@ -917,8 +921,8 @@ function DailyContent() {
                         <button
                           type="button"
                           onClick={() => {
-                            sfx.tick(560);
-                            goToStep(1);
+                            sfx.tick(520);
+                            setSteadinessOpen(true);
                           }}
                           className={
                             latestTodayPulse
@@ -1677,6 +1681,18 @@ function DailyContent() {
           )}
         </div>
       )}
+      <SteadinessCheckModal
+        open={steadinessOpen}
+        mode="today"
+        onClose={() => setSteadinessOpen(false)}
+        onProceed={(opts) => {
+          if (opts?.presetOverwhelmed) {
+            setFeelingId("flooded");
+            setFeelingWords([]);
+          }
+          goToStep(1);
+        }}
+      />
     </div>
   );
 }

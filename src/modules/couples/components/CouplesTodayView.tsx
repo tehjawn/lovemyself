@@ -15,6 +15,7 @@ import {
 import { createCouplesPulse, loadCouplesData } from "@/lib/couplesStore";
 import { formatLocalTime, isTodayEntry } from "@/lib/dateUtils";
 import { sfx } from "@/lib/sfx";
+import { PatternStatusGlyph } from "@/components/PatternStatusGlyph";
 import { PartnerSpeakerPill } from "@/modules/couples/components/PartnerSpeakerPill";
 import { PassRevealCard } from "@/modules/couples/components/PassRevealCard";
 import type { CouplesDataBundle } from "@/modules/couples/types";
@@ -260,19 +261,17 @@ export function CouplesTodayView() {
               const lvl =
                 CONNECTION_LEVELS.find((l) => l.value === p.connectionScore) ??
                 CONNECTION_LEVELS[2];
-              const dotClass =
+              const glyphStage =
                 p.connectionScore >= 4
-                  ? "bg-emerald-400"
+                  ? "softening"
                   : p.connectionScore === 3
-                    ? "bg-zinc-400"
-                    : p.connectionScore === 2
-                      ? "bg-amber-400"
-                      : "bg-cyan-400";
+                    ? "noticing"
+                    : "tender";
               const t = formatLocalTime(p.createdAt);
               return (
                 <React.Fragment key={p.id}>
                   <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.025] px-2.5 py-1 text-xs text-zinc-300">
-                    <span className={`h-2 w-2 rounded-full ${dotClass}`} />
+                    <PatternStatusGlyph stage={glyphStage} className="h-3.5 w-3.5" showTooltip={false} />
                     {t && <span className="text-zinc-500">{t}</span>}
                     <span>{lvl.label}</span>
                   </span>

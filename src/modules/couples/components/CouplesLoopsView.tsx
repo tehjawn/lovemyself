@@ -15,6 +15,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import { PatternStatusGlyph } from "@/components/PatternStatusGlyph";
 import { SOFT_SPOT_EMBLEMS, SoftSpotEmblem } from "@/components/SoftSpotEmblems";
 import { UndoToast } from "@/components/UndoToast";
 import {
@@ -31,30 +32,32 @@ import {
 } from "@/lib/couplesStore";
 import { sfx } from "@/lib/sfx";
 import type { CouplesLoopRecord, CouplesLoopStage } from "@/modules/couples/types";
-import type { SoftSpotEmblemId } from "@/types/mirror";
+import type { SoftSpotEmblemId, SoftSpotStage } from "@/types/mirror";
+
+function toPatternStage(stage: CouplesLoopStage): SoftSpotStage {
+  if (stage === "active") return "tender";
+  if (stage === "noticing") return "noticing";
+  return "softening";
+}
 
 const STAGE_META: {
   id: CouplesLoopStage;
   label: string;
-  dot: string;
   pill: string;
 }[] = [
   {
     id: "active",
     label: "Active",
-    dot: "bg-cyan-400",
-    pill: "border-cyan-400/40 bg-cyan-500/14 text-cyan-200",
+    pill: "border-rose-400/35 bg-rose-500/14 text-rose-200",
   },
   {
     id: "noticing",
     label: "Noticing",
-    dot: "bg-amber-400",
     pill: "border-amber-400/40 bg-amber-500/14 text-amber-200",
   },
   {
     id: "steadier",
     label: "Steadier",
-    dot: "bg-emerald-400",
     pill: "border-emerald-400/40 bg-emerald-500/14 text-emerald-200",
   },
 ];
@@ -316,12 +319,17 @@ export function CouplesLoopsView() {
                   key={s.id}
                   type="button"
                   onClick={() => setStage(s.id)}
-                  className={`rounded-full px-3 py-1 transition cursor-pointer border ${
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 transition cursor-pointer border ${
                     stage === s.id
                       ? `${s.pill} font-medium`
                       : "border-transparent text-zinc-400 hover:text-zinc-200"
                   }`}
                 >
+                  <PatternStatusGlyph
+                    stage={toPatternStage(s.id)}
+                    className="h-3.5 w-3.5"
+                    showTooltip={false}
+                  />
                   {s.label}
                 </button>
               ))}
@@ -465,7 +473,6 @@ export function CouplesLoopsView() {
             }
           >
             {loops.map((loop) => {
-              const sMeta = STAGE_META.find((s) => s.id === loop.stage) ?? STAGE_META[0];
               return (
                 <button
                   key={loop.id}
@@ -488,13 +495,11 @@ export function CouplesLoopsView() {
                       {loop.title}
                     </span>
                   </div>
-                  <div className="flex items-center justify-between gap-2 shrink-0">
-                    <span
-                      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${sMeta.pill}`}
-                    >
-                      <span className={`h-1.5 w-1.5 rounded-full ${sMeta.dot}`} />
-                      {sMeta.label}
-                    </span>
+                  <div className="flex items-center justify-between gap-2.5 shrink-0">
+                    <PatternStatusGlyph
+                      stage={toPatternStage(loop.stage)}
+                      className="h-6 w-6"
+                    />
                     <ChevronRight className="h-4 w-4 text-zinc-500 group-hover:text-zinc-200" />
                   </div>
                 </button>
@@ -548,12 +553,17 @@ export function CouplesLoopsView() {
                         key={s.id}
                         type="button"
                         onClick={() => void handleStage(selectedLoop.id, s.id)}
-                        className={`rounded-full px-3 py-1 text-xs border cursor-pointer ${
+                        className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs border cursor-pointer ${
                           selectedLoop.stage === s.id
                             ? `${s.pill} font-medium`
                             : "border-transparent bg-white/[0.03] text-zinc-400"
                         }`}
                       >
+                        <PatternStatusGlyph
+                          stage={toPatternStage(s.id)}
+                          className="h-3.5 w-3.5"
+                          showTooltip={false}
+                        />
                         {s.label}
                       </button>
                     ))}

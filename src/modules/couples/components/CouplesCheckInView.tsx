@@ -3,7 +3,8 @@
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowLeft, ArrowRight, RotateCcw, Sparkles, Wind } from "lucide-react";
+import { ArrowLeft, ArrowRight, RotateCcw, Sparkles } from "lucide-react";
+import { SteadinessCheckModal } from "@/components/SteadinessCheckModal";
 import {
   formatPartnerLabels,
   getPersonalNames,
@@ -59,6 +60,7 @@ const SCALE_CIRCLES = [
 
 export function CouplesCheckInView() {
   const [stage, setStage] = useState<"intro" | "quiz" | "results">("intro");
+  const [steadinessOpen, setSteadinessOpen] = useState(false);
   const [names, setNames] = useState<PersonalNames>({ myName: "", partnerName: "" });
   const [speaker, setSpeaker] = useState<PartnerSpeaker>("together");
   const [attempts, setAttempts] = useState<CouplesAssessmentRecord[]>([]);
@@ -151,34 +153,6 @@ export function CouplesCheckInView() {
           </p>
         </div>
 
-        <div className="rounded-2xl border border-[var(--border-subtle)] bg-white/[0.02] px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-left">
-          <p className="text-xs text-zinc-400 leading-relaxed">
-            <span className="text-zinc-200 font-medium">Best in a calmer moment.</span>{" "}
-            Taking a fuller snapshot mid-argument can make scores feel sharper than how you usually connect.
-          </p>
-          <div className="flex items-center gap-2 shrink-0">
-            <Link
-              href="/us/today"
-              onClick={() => sfx.tick(500)}
-              className="rounded-full border border-[var(--border-subtle)] px-3 py-1.5 text-xs text-zinc-300 hover:text-zinc-100 hover:bg-white/[0.05] transition"
-            >
-              Together Pulse
-            </Link>
-            <button
-              type="button"
-              onClick={() => {
-                if (typeof window !== "undefined") {
-                  window.dispatchEvent(new CustomEvent("lovemyself:open-pause"));
-                }
-              }}
-              className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/25 bg-emerald-500/10 hover:bg-emerald-500/18 px-3 py-1.5 text-xs text-emerald-200 transition cursor-pointer"
-            >
-              <Wind className="h-3.5 w-3.5" />
-              Pause (60s)
-            </button>
-          </div>
-        </div>
-
         <div className="flex justify-center">
           <PartnerSpeakerPill
             value={speaker}
@@ -193,10 +167,8 @@ export function CouplesCheckInView() {
           <button
             type="button"
             onClick={() => {
-              setAnswers({});
-              setIndex(0);
-              setStage("quiz");
-              sfx.tick(560);
+              sfx.tick(520);
+              setSteadinessOpen(true);
             }}
             className="inline-flex items-center gap-2 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-7 py-3 text-sm font-medium transition cursor-pointer"
           >
@@ -217,6 +189,17 @@ export function CouplesCheckInView() {
             </button>
           )}
         </div>
+
+        <SteadinessCheckModal
+          open={steadinessOpen}
+          mode="couples-self-check"
+          onClose={() => setSteadinessOpen(false)}
+          onProceed={() => {
+            setAnswers({});
+            setIndex(0);
+            setStage("quiz");
+          }}
+        />
       </div>
     );
   }

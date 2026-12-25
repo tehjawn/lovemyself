@@ -12,7 +12,6 @@ import {
   RotateCcw,
   Sparkles,
   Volume2,
-  Wind,
 } from "lucide-react";
 
 const CalmRadarChart = dynamic(
@@ -34,6 +33,7 @@ import { sfx } from "@/lib/sfx";
 import { isWebMode, webListMarkers, webUpdateMarker } from "@/lib/webStore";
 import { DimensionIcon, FrameworkIcon } from "@/components/SemanticIcons";
 import { StatusPill } from "@/components/StatusPill";
+import { SteadinessCheckModal } from "@/components/SteadinessCheckModal";
 import { TermTooltip } from "@/components/TermTooltip";
 import type { MarkerStatus, MaturityMarker } from "@/types/mirror";
 import {
@@ -122,6 +122,7 @@ function DeltaBadge({ delta }: { delta: number | null }) {
 
 export function AssessmentFlow() {
   const [stage, setStage] = useState<Stage>("intro");
+  const [steadinessOpen, setSteadinessOpen] = useState(false);
   const [attempts, setAttempts] = useState<AssessmentAttempt[]>([]);
   const [loadingHistory, setLoadingHistory] = useState(true);
 
@@ -378,35 +379,6 @@ export function AssessmentFlow() {
           </p>
         </div>
 
-        {/* Gentle clinical guardrail against mid-panic harsh self-scoring */}
-        <div className="rounded-2xl border border-[var(--border-subtle)] bg-white/[0.02] px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <p className="text-xs text-zinc-400 leading-relaxed">
-            <span className="text-zinc-200 font-medium">Best in a steadier moment.</span>{" "}
-            If you&apos;re feeling anxious or flooded right now, long reflections can feel harsher than reality.
-          </p>
-          <div className="flex items-center gap-2 shrink-0">
-            <Link
-              href="/check-in"
-              onClick={() => sfx.tick(500)}
-              className="rounded-full border border-[var(--border-subtle)] px-3 py-1.5 text-xs text-zinc-300 hover:text-zinc-100 hover:bg-white/[0.05] transition"
-            >
-              20s Pulse
-            </Link>
-            <button
-              type="button"
-              onClick={() => {
-                if (typeof window !== "undefined") {
-                  window.dispatchEvent(new CustomEvent("lovemyself:open-pause"));
-                }
-              }}
-              className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/25 bg-emerald-500/10 hover:bg-emerald-500/18 px-3 py-1.5 text-xs text-emerald-200 transition cursor-pointer"
-            >
-              <Wind className="h-3.5 w-3.5" />
-              Pause (60s)
-            </button>
-          </div>
-        </div>
-
         {/* Last Attempt Preview (if available) */}
         {!loadingHistory && latestAttempt && (
           <div className="flex flex-wrap items-center justify-between gap-4 border-y border-[var(--border-subtle)] py-5">
@@ -459,12 +431,22 @@ export function AssessmentFlow() {
 
           <button
             type="button"
-            onClick={startNewQuiz}
+            onClick={() => {
+              sfx.tick(520);
+              setSteadinessOpen(true);
+            }}
             className="inline-flex items-center gap-2 rounded-full bg-zinc-100 text-zinc-950 px-6 py-2.5 text-xs font-medium hover:bg-white transition cursor-pointer"
           >
             Begin <ArrowRight className="h-3.5 w-3.5" />
           </button>
         </div>
+
+        <SteadinessCheckModal
+          open={steadinessOpen}
+          mode="self-check"
+          onClose={() => setSteadinessOpen(false)}
+          onProceed={startNewQuiz}
+        />
       </motion.div>
     );
   }
