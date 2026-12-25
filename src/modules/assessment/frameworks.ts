@@ -16,18 +16,38 @@ export type FrameworkIconKey =
   | "ta"
   | "ifs";
 
+export type LensCategoryId = "body" | "mind" | "connection";
+
+export const LENS_CATEGORIES: {
+  id: LensCategoryId;
+  label: string;
+  hint: string;
+}[] = [
+  { id: "body", label: "Steadying Your Body", hint: "Pause, breath, and nervous-system calm" },
+  { id: "mind", label: "Understanding Your Mind", hint: "Thoughts, inner parts, and kind accountability" },
+  { id: "connection", label: "Connecting With Others", hint: "Closeness, clear needs, and repair" },
+];
+
 export interface ClinicalFrameworkReading {
   id: FrameworkIconKey;
   name: string;
+  plainTitle: string;
+  shortTag: string;
+  category: LensCategoryId;
+  score: number;
   signal: string;
   tooltip: string;
   status: "strong" | "moderate" | "growth";
   primaryDimension: DimensionId;
+  secondaryDimension?: DimensionId;
 }
 
 interface FrameworkDef {
   id: FrameworkIconKey;
   name: string;
+  plainTitle: string;
+  shortTag: string;
+  category: LensCategoryId;
   tooltip: string;
   primary: DimensionId;
   secondary?: DimensionId;
@@ -37,162 +57,204 @@ interface FrameworkDef {
 }
 
 /**
- * The 14 Clinical Frameworks Matrix with concise plain-English tooltips
- * explaining what each psychological lens looks at.
+ * The 14 Clinical Frameworks Matrix with plain-English titles, categories,
+ * and concise tooltips explaining what each psychological lens looks at.
  */
-const FRAMEWORK_DEFS: FrameworkDef[] = [
+export const FRAMEWORK_DEFS: FrameworkDef[] = [
   {
     id: "gottman",
     name: "Gottman Method",
+    plainTitle: "Repairing Friction",
+    shortTag: "Gottman",
+    category: "connection",
     tooltip:
-      "Research-backed relationship model tracking the 'Four Horsemen' (criticism, contempt, defensiveness, stonewalling) and repair bids.",
+      "Research-backed relationship model tracking defensiveness, stonewalling, and small repair bids that restore warmth.",
     primary: "non_reactive",
     secondary: "repair",
-    strong: "Low Defensiveness & Quick Repair",
-    moderate: "Warm Tone, Soften Defensiveness",
-    growth: "Watch Defensiveness & Pulling Back",
+    strong: "Low defensiveness & quick repair",
+    moderate: "Warm tone, soften defensiveness",
+    growth: "Watch defensiveness & pulling back",
   },
   {
     id: "attachment",
     name: "Attachment Theory",
+    plainTitle: "Closeness & Space",
+    shortTag: "Attachment",
+    category: "connection",
     tooltip:
       "How safe your nervous system feels with closeness vs. space - secure, anxious (closeness worry), or avoidant (pulling back).",
     primary: "autonomy",
     secondary: "direct_expression",
-    strong: "Earned Secure Base",
-    moderate: "Sensitive to Distance Cues",
-    growth: "Space Can Stir Closeness Worry",
+    strong: "Earned secure base",
+    moderate: "Sensitive to distance cues",
+    growth: "Space can stir closeness worry",
   },
   {
     id: "bowen",
     name: "Bowen Systems",
+    plainTitle: "Staying Grounded Together",
+    shortTag: "Bowen",
+    category: "connection",
     tooltip:
       "Self-differentiation: staying emotionally connected to people you love without losing your own calm, values, or identity.",
     primary: "autonomy",
     secondary: "ownership",
-    strong: "High Self-Differentiation",
-    moderate: "Steady Emotional Balance",
-    growth: "Absorbs Others' Stress Easily",
+    strong: "High self-differentiation",
+    moderate: "Steady emotional balance",
+    growth: "Absorbs others' stress easily",
   },
   {
     id: "nvc",
-    name: "NVC (Nonviolent)",
+    name: "Nonviolent Communication",
+    plainTitle: "Asking Clearly",
+    shortTag: "NVC",
+    category: "connection",
     tooltip:
-      "Nonviolent Communication: naming an observation, a feeling, a need, and a clear request - without blame or mind-reading.",
+      "Naming an observation, a feeling, a need, and a clear request - without blame or mind-reading.",
     primary: "direct_expression",
     secondary: "non_reactive",
-    strong: "Clear Needs & Requests",
-    moderate: "Clearer With Simple Requests",
-    growth: "Needs Often Stay Unspoken",
+    strong: "Clear needs & requests",
+    moderate: "Clearer with simple requests",
+    growth: "Needs often stay unspoken",
   },
   {
     id: "dbt",
-    name: "DBT",
+    name: "Dialectical Behavior Therapy",
+    plainTitle: "Calm Under Heat",
+    shortTag: "DBT",
+    category: "body",
     tooltip:
-      "Dialectical Behavior Therapy: practical distress-tolerance and pause skills for staying steady through strong emotions.",
+      "Practical distress-tolerance and pause skills for riding out intense emotions without saying things you regret.",
     primary: "deescalation",
-    strong: "Strong Distress Tolerance",
-    moderate: "Steady Pause Habit Forming",
-    growth: "Building Early Pause Reflex",
+    strong: "Strong distress tolerance",
+    moderate: "Steady pause habit forming",
+    growth: "Building early pause reflex",
   },
   {
     id: "act",
-    name: "ACT",
+    name: "Acceptance & Commitment",
+    plainTitle: "Making Space for Feelings",
+    shortTag: "ACT",
+    category: "body",
     tooltip:
-      "Acceptance & Commitment Therapy: letting uncomfortable feelings be present without letting them steer your choices.",
+      "Letting uncomfortable feelings be present without letting them hijack your choices or values.",
     primary: "ownership",
     secondary: "autonomy",
-    strong: "High Emotional Willingness",
-    moderate: "Growing Discomfort Tolerance",
-    growth: "Learning to Sit With Discomfort",
+    strong: "High emotional willingness",
+    moderate: "Growing discomfort tolerance",
+    growth: "Learning to sit with discomfort",
   },
   {
     id: "eft",
-    name: "EFT",
+    name: "Emotionally Focused Therapy",
+    plainTitle: "Reaching Back Out",
+    shortTag: "EFT",
+    category: "connection",
     tooltip:
-      "Emotionally Focused Therapy: maps recurring pursue/withdraw patterns and builds safe emotional bids to reconnect.",
+      "Maps recurring pursue/withdraw cycles and builds safe emotional bids to reconnect after distance.",
     primary: "repair",
     secondary: "direct_expression",
-    strong: "Accessible & Responsive",
-    moderate: "Brief Cool-Off Before Reconnecting",
-    growth: "Pulling Back Before Reconnecting",
+    strong: "Accessible & responsive",
+    moderate: "Brief cool-off before reconnecting",
+    growth: "Pulling back before reconnecting",
   },
   {
     id: "cbt",
-    name: "CBT",
+    name: "Cognitive Behavioral Therapy",
+    plainTitle: "Checking Your Story",
+    shortTag: "CBT",
+    category: "mind",
     tooltip:
-      "Cognitive Behavioral Therapy: gently checking automatic assumptions - like mind-reading or assuming neutral remarks are criticism.",
+      "Gently checking automatic assumptions - like mind-reading or hearing neutral remarks as hidden criticism.",
     primary: "non_reactive",
     secondary: "direct_expression",
-    strong: "Reality-Checks Assumptions",
-    moderate: "Occasional Mind-Reading Habit",
-    growth: "Tends to Assume Hidden Critique",
+    strong: "Reality-checks assumptions",
+    moderate: "Occasional mind-reading habit",
+    growth: "Tends to assume hidden critique",
   },
   {
     id: "polyvagal",
-    name: "Polyvagal",
+    name: "Polyvagal Theory",
+    plainTitle: "Body & Nervous System",
+    shortTag: "Polyvagal",
+    category: "body",
     tooltip:
-      "Nervous-system states: Ventral Vagal (calm & connected), Sympathetic (fight/flight heat), and Dorsal Vagal (freeze/shut down).",
+      "Nervous-system states: Ventral Vagal (safe & open), Sympathetic (fight/flight heat), and Dorsal Vagal (freeze/shut down).",
     primary: "deescalation",
     secondary: "repair",
-    strong: "Calm & Socially Anchored",
-    moderate: "Alternates Heat & Quiet Shutdown",
-    growth: "Quick Stress-Response Shift",
+    strong: "Calm & socially anchored",
+    moderate: "Alternates heat & quiet shutdown",
+    growth: "Quick stress-response shift",
   },
   {
     id: "karpman",
-    name: "Karpman Triangle",
+    name: "Karpman Drama Triangle",
+    plainTitle: "Stepping Out of Blame",
+    shortTag: "Karpman",
+    category: "mind",
     tooltip:
       "Everyday stress roles (feeling helpless, blaming, or over-fixing) people slip into instead of staying grounded and accountable.",
     primary: "ownership",
     secondary: "direct_expression",
-    strong: "Grounded, Accountable Stance",
-    moderate: "Occasional Stepping Back",
-    growth: "Can Slip Into Fixing or Blame",
+    strong: "Grounded, accountable stance",
+    moderate: "Occasional stepping back",
+    growth: "Can slip into fixing or blame",
   },
   {
     id: "mbt",
     name: "Mentalization (MBT)",
+    plainTitle: "Seeing Both Sides",
+    shortTag: "MBT",
+    category: "mind",
     tooltip:
       "Holding both your own inner experience and the other person's perspective in mind at the same time - even when upset.",
     primary: "non_reactive",
     secondary: "ownership",
-    strong: "Holds Both Perspectives Clearly",
-    moderate: "Curiosity Dips Under Stress",
-    growth: "Harder to See Both Sides When Upset",
+    strong: "Holds both perspectives clearly",
+    moderate: "Curiosity dips under stress",
+    growth: "Harder to see both sides when upset",
   },
   {
     id: "self_compassion",
     name: "Self-Compassion",
+    plainTitle: "Kind Accountability",
+    shortTag: "Compassion",
+    category: "mind",
     tooltip:
-      "Owning mistakes cleanly with kindness instead of harsh self-criticism, which makes sincere apologies much easier.",
+      "Owning mistakes cleanly with warmth instead of harsh self-criticism, which makes sincere apologies much easier.",
     primary: "ownership",
     secondary: "repair",
-    strong: "Clean, Kind Accountability",
-    moderate: "Owns Errors With Some Tension",
-    growth: "Self-Criticism Makes Apologies Heavy",
+    strong: "Clean, kind accountability",
+    moderate: "Owns errors with some tension",
+    growth: "Self-criticism makes apologies heavy",
   },
   {
     id: "ta",
     name: "Transactional Analysis",
+    plainTitle: "Grounded Adult Voice",
+    shortTag: "TA",
+    category: "body",
     tooltip:
-      "Everyday communication stances: grounded Adult (calm & direct) vs. guarded or pulled-back reactions.",
+      "Everyday communication stances: calm, direct Adult presence vs. reactive or pulled-back habits under heat.",
     primary: "repair",
     secondary: "deescalation",
-    strong: "Grounded Adult Stance",
-    moderate: "Quiet Pull-Back After Tension",
-    growth: "Shifts Out of Calm Adult Under Heat",
+    strong: "Grounded adult stance",
+    moderate: "Quiet pull-back after tension",
+    growth: "Shifts out of calm adult under heat",
   },
   {
     id: "ifs",
-    name: "IFS",
+    name: "Internal Family Systems",
+    plainTitle: "Inner Protectors",
+    shortTag: "IFS",
+    category: "mind",
     tooltip:
-      "Internal Family Systems: noticing when a protective part (defending or pulling away) steps in for your calm, steady Self.",
+      "Noticing when a protective part (defending, pleasing, or pulling away) steps in for your calm, steady Self.",
     primary: "non_reactive",
     secondary: "deescalation",
-    strong: "Self-Led Under Friction",
-    moderate: "Protective Reflex Mid-Conflict",
-    growth: "Protective Parts Step In Quickly",
+    strong: "Self-led under friction",
+    moderate: "Protective reflex mid-conflict",
+    growth: "Protective parts step in quickly",
   },
 ];
 
@@ -212,10 +274,15 @@ export function evaluateClinicalFrameworks(
     return {
       id: def.id,
       name: def.name,
+      plainTitle: def.plainTitle,
+      shortTag: def.shortTag,
+      category: def.category,
+      score,
       signal: status === "strong" ? def.strong : status === "moderate" ? def.moderate : def.growth,
       tooltip: def.tooltip,
       status,
       primaryDimension: def.primary,
+      secondaryDimension: def.secondary,
     };
   });
 }

@@ -45,7 +45,8 @@ import {
   webListPractice,
   webListWins,
 } from "@/lib/webStore";
-import { DimensionIcon, FrameworkIcon } from "@/components/SemanticIcons";
+import { LensesGrid } from "@/components/LensesGrid";
+import { DimensionIcon } from "@/components/SemanticIcons";
 import { TermTooltip } from "@/components/TermTooltip";
 import { WinSticker } from "@/components/WinStickers";
 import type { CheckInRecord, SmallWinRecord } from "@/types/mirror";
@@ -805,17 +806,17 @@ export function ScorecardView() {
               14 Lenses &amp; Scripts
             </span>
             {/* Visual dot summary - zero clutter */}
-            <span className="inline-flex items-center gap-2 text-[11px] text-zinc-500">
-              <span className="inline-flex items-center gap-1">
+            <span className="inline-flex items-center gap-2.5 text-[11px] text-zinc-500">
+              <span className="inline-flex items-center gap-1" title="Steady strengths">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
                 {strongFrameworksCount}
               </span>
-              <span className="inline-flex items-center gap-1">
-                <span className="h-1.5 w-1.5 rounded-full bg-zinc-400" />
+              <span className="inline-flex items-center gap-1" title="Finding rhythm">
+                <span className="h-1.5 w-1.5 rounded-full bg-amber-300" />
                 {moderateFrameworksCount}
               </span>
-              <span className="inline-flex items-center gap-1">
-                <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
+              <span className="inline-flex items-center gap-1" title="Growing edges">
+                <span className="h-1.5 w-1.5 rounded-full bg-rose-300" />
                 {growthFrameworksCount}
               </span>
             </span>
@@ -843,32 +844,8 @@ export function ScorecardView() {
               className="overflow-hidden"
             >
               <div className="pt-6 space-y-8">
-                {/* 14 Lenses - Subtle Meaningful Icons + Dotted-Underline Hover Tooltips */}
-                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-x-6 gap-y-4">
-                  {evaluation.frameworks.map((fw) => (
-                    <div key={fw.id} className="space-y-1">
-                      <div className="flex items-center gap-2 text-xs text-zinc-200">
-                        <span
-                          className={`inline-flex h-5 w-5 items-center justify-center rounded-full shrink-0 ${
-                            fw.status === "strong"
-                              ? "bg-emerald-500/12 text-emerald-400"
-                              : fw.status === "moderate"
-                                ? "bg-white/[0.06] text-zinc-400"
-                                : "bg-amber-500/12 text-amber-300"
-                          }`}
-                        >
-                          <FrameworkIcon id={fw.id} className="h-3 w-3" />
-                        </span>
-                        <TermTooltip title={fw.name} definition={fw.tooltip}>
-                          <span>{fw.name}</span>
-                        </TermTooltip>
-                      </div>
-                      <div className="text-[11px] text-zinc-500 pl-7">
-                        {fw.signal}
-                      </div>
-                    </div>
-                  ))}
-                </div>
+                {/* 14 Lenses - Visual-Forward Plain-English Cards linking to /lenses/[id] */}
+                <LensesGrid frameworks={evaluation.frameworks} />
 
                 {/* Full 4-Script Playbook */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 border-t border-[var(--border-subtle)] pt-6">

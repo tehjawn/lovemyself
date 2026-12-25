@@ -31,7 +31,8 @@ const CalmSparklineChart = dynamic(
 import { audioSanctuary } from "@/lib/audioController";
 import { sfx } from "@/lib/sfx";
 import { isWebMode, webListMarkers, webUpdateMarker } from "@/lib/webStore";
-import { DimensionIcon, FrameworkIcon } from "@/components/SemanticIcons";
+import { LensesGrid } from "@/components/LensesGrid";
+import { DimensionIcon } from "@/components/SemanticIcons";
 import { StatusPill } from "@/components/StatusPill";
 import { SteadinessCheckModal } from "@/components/SteadinessCheckModal";
 import { TermTooltip } from "@/components/TermTooltip";
@@ -797,40 +798,11 @@ export function AssessmentFlow() {
             14 Lenses
           </h2>
           <p className="text-xs text-zinc-500 mt-0.5">
-            Different research-backed perspectives on your 6 dimensions - hover any name to learn more
+            Plain-English views of your 6 strengths - tap any lens to explore the science &amp; a daily rep
           </p>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5">
-          {activeEvaluation.frameworks.map((fw) => (
-            <div
-              key={fw.id}
-              className="rounded-xl border border-white/[0.06] bg-white/[0.015] px-3 py-2.5 space-y-1"
-            >
-              <div className="flex items-center gap-2">
-                <span
-                  className={`inline-flex h-5 w-5 items-center justify-center rounded-full shrink-0 ${
-                    fw.status === "strong"
-                      ? "bg-emerald-500/12 text-emerald-400"
-                      : fw.status === "moderate"
-                        ? "bg-white/[0.06] text-zinc-400"
-                        : "bg-amber-500/12 text-amber-300"
-                  }`}
-                >
-                  <FrameworkIcon id={fw.id} className="h-3 w-3" />
-                </span>
-                <TermTooltip title={fw.name} definition={fw.tooltip}>
-                  <span className="text-xs font-medium text-zinc-200 truncate">
-                    {fw.name}
-                  </span>
-                </TermTooltip>
-              </div>
-              <div className="text-[11px] text-zinc-500 pl-7 leading-snug">
-                {fw.signal}
-              </div>
-            </div>
-          ))}
-        </div>
+        <LensesGrid frameworks={activeEvaluation.frameworks} />
       </section>
 
       {/* Patterns */}
