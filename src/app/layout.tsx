@@ -34,6 +34,9 @@ const THEME_INIT_SCRIPT = `
     var saved = localStorage.getItem('mirror_theme');
     var theme = saved === 'light' ? 'light' : 'dark';
     document.documentElement.setAttribute('data-theme', theme);
+    var fs = localStorage.getItem('mirror_font_scale_v1');
+    var scale = (fs === 'sm' || fs === 'md' || fs === 'lg' || fs === 'xl') ? fs : 'lg';
+    document.documentElement.setAttribute('data-font-scale', scale);
   } catch (e) {}
 })();
 `;
@@ -44,7 +47,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" data-theme="dark" suppressHydrationWarning>
+    <html lang="en" data-theme="dark" data-font-scale="lg" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>

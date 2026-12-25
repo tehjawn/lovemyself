@@ -61,16 +61,16 @@
   --color-indigo-400: #9aa8b0;
   --color-indigo-500: #829199;
 
-  /* Clean, modular type scale: comfortable readability with clear visual hierarchy */
-  --text-xs: 0.8125rem;
-  --text-xs--line-height: 1.45;
-  --text-sm: 0.925rem;
-  --text-sm--line-height: 1.55;
-  --text-base: 1.025rem;
+  /* Clean, modular type scale: generous, effortless reading with clear hierarchy */
+  --text-xs: 0.84rem;
+  --text-xs--line-height: 1.48;
+  --text-sm: 0.94rem;
+  --text-sm--line-height: 1.56;
+  --text-base: 1.04rem;
   --text-base--line-height: 1.62;
-  --text-lg: 1.18rem;
+  --text-lg: 1.2rem;
   --text-lg--line-height: 1.45;
-  --text-xl: 1.375rem;
+  --text-xl: 1.4rem;
   --text-xl--line-height: 1.35;
 }
 
@@ -174,31 +174,45 @@ html[data-theme="light"] {
   box-sizing: border-box;
 }
 
-html {
-  font-size: 16px;
+/* User-selectable app-wide font scale (Default: Large) */
+html,
+html[data-font-scale="lg"] {
+  font-size: 18px;
 }
 
-@media (min-width: 1280px) {
-  html {
-    font-size: 16.5px;
-  }
+html[data-font-scale="sm"] {
+  font-size: 15px;
+}
+
+html[data-font-scale="md"] {
+  font-size: 16.5px;
+}
+
+html[data-font-scale="xl"] {
+  font-size: 20px;
 }
 
 @media (min-width: 1536px) {
-  html {
-    font-size: 17px;
+  html,
+  html[data-font-scale="lg"] {
+    font-size: 18.5px;
+  }
+
+  html[data-font-scale="xl"] {
+    font-size: 20.5px;
   }
 }
 
-/* Gentle readability floor that still preserves clear hierarchy below text-xs */
+/* Rem-based readability floor so micro-labels never feel squinty AND scale with Settings */
+.text-\[9px\],
 .text-\[10px\] {
-  font-size: 0.72rem;
-  line-height: 1.35;
+  font-size: 0.76rem !important;
+  line-height: 1.4 !important;
 }
 
 .text-\[11px\] {
-  font-size: 0.76rem;
-  line-height: 1.4;
+  font-size: 0.8rem !important;
+  line-height: 1.45 !important;
 }
 
 /* Soft, accessible keyboard focus indicator across all interactive elements */

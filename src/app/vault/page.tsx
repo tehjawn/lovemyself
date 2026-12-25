@@ -15,10 +15,18 @@ import {
   RefreshCw,
   ShieldAlert,
   Trash2,
+  Type,
   Upload,
 } from "lucide-react";
 import type { BiometricRecord, LocalSettings } from "@/types/mirror";
 import { sfx } from "@/lib/sfx";
+import {
+  DEFAULT_FONT_SCALE,
+  FONT_SCALE_OPTIONS,
+  getFontScale,
+  setFontScale,
+  type FontScaleId,
+} from "@/lib/fontScale";
 import { getOuraEnabled, setOuraEnabled } from "@/lib/ouraPreference";
 import {
   isWebMode,
@@ -72,6 +80,7 @@ export default function VaultPage() {
   const [biometrics, setBiometrics] = useState<BiometricRecord[]>([]);
   const [sampleCsv, setSampleCsv] = useState("");
 
+  const [fontScale, setFontScaleState] = useState<FontScaleId>(DEFAULT_FONT_SCALE);
   const [ouraEnabled, setOuraEnabledState] = useState(false);
   const [ouraText, setOuraText] = useState("");
   const [ouraFormat, setOuraFormat] = useState<"csv" | "json">("csv");
@@ -114,9 +123,16 @@ export default function VaultPage() {
   };
 
   useEffect(() => {
+    setFontScaleState(getFontScale());
     setOuraEnabledState(getOuraEnabled());
     loadAll();
   }, []);
+
+  const handleFontScaleChange = (next: FontScaleId) => {
+    setFontScaleState(next);
+    setFontScale(next);
+    sfx.tick(560);
+  };
 
   const toggleOura = () => {
     const next = !ouraEnabled;
@@ -307,6 +323,65 @@ export default function VaultPage() {
           {errorMsg}
         </div>
       )}
+
+      {/* Section 0: App-Wide Text Size / Reading Comfort */}
+      <section className="mirror-card rounded-3xl p-6 space-y-5">
+        <div className="flex items-center gap-3">
+          <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-amber-400/12 text-amber-300 shrink-0">
+            <Type className="h-5 w-5" />
+          </div>
+          <div>
+            <h2 className="font-serif-soft text-lg text-zinc-100">
+              Text Size
+            </h2>
+            <p className="text-xs text-zinc-400">
+              Adjust default reading scale across every screen - changes apply right away.
+            </p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          {FONT_SCALE_OPTIONS.map((opt) => {
+            const active = fontScale === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => handleFontScaleChange(opt.id)}
+                className={`rounded-2xl border px-3.5 py-3 text-left transition cursor-pointer flex flex-col justify-between gap-2 ${
+                  active
+                    ? "border-emerald-400/50 bg-emerald-500/12 text-zinc-50"
+                    : "border-[var(--border-subtle)] bg-white/[0.02] text-zinc-300 hover:bg-white/[0.05] hover:border-[var(--border-strong)]"
+                }`}
+              >
+                <div className="flex items-baseline justify-between gap-2">
+                  <span
+                    style={{ fontSize: `${opt.samplePx}px` }}
+                    className="font-serif-soft leading-none text-zinc-100"
+                  >
+                    Aa
+                  </span>
+                  {opt.tag && (
+                    <span className="rounded-full bg-white/[0.07] px-2 py-0.5 text-[10px] text-zinc-300">
+                      {opt.tag}
+                    </span>
+                  )}
+                </div>
+                <div>
+                  <div className="text-xs font-medium text-zinc-100">{opt.label}</div>
+                  <div className="text-[11px] text-zinc-400">{opt.description}</div>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="rounded-2xl border border-[var(--border-subtle)] bg-white/[0.02] px-4 py-3 text-sm text-zinc-300 leading-relaxed">
+          <span className="text-xs text-zinc-400 block mb-0.5">Live preview</span>
+          Take a quiet breath - notice how comfortable this feels on your eyes right now.
+        </div>
+      </section>
 
       {/* Section 1: Optional Oura Ring Integration Toggle & Importer */}
       <section className="mirror-card rounded-3xl p-6 space-y-5">

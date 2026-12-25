@@ -1316,7 +1316,7 @@ export function TalkView() {
                   >
                     {isUser ? (
                       <div className="max-w-[85%] sm:max-w-[74%] space-y-1">
-                        <div className="rounded-3xl rounded-br-md border border-[var(--border-subtle)] bg-white/[0.065] px-5 py-3.5 text-[15px] text-zinc-100 leading-relaxed whitespace-pre-wrap">
+                        <div className="rounded-3xl rounded-br-md border border-[var(--border-subtle)] bg-white/[0.065] px-5 py-3.5 text-sm text-zinc-100 leading-relaxed whitespace-pre-wrap">
                           {msg.content}
                         </div>
                         <div className="text-right pr-2 text-[11px] text-zinc-500">
@@ -1344,7 +1344,7 @@ export function TalkView() {
                           )}
                         </div>
 
-                        <div className="text-[17px] text-zinc-100 leading-[1.72] whitespace-pre-wrap font-serif-soft">
+                        <div className="text-base text-zinc-100 leading-[1.72] whitespace-pre-wrap font-serif-soft">
                           {msg.content}
                           {isActivelyStreamingThis && (
                             <span
@@ -1655,7 +1655,7 @@ export function TalkView() {
                       : "Write or speak freely... (Enter to send)"
                 }
                 disabled={thinking || streaming || transcribing}
-                className="flex-1 resize-none bg-transparent py-2 text-[15px] text-zinc-100 placeholder:text-zinc-500 focus:outline-none max-h-[168px] leading-relaxed"
+                className="flex-1 resize-none bg-transparent py-2 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none max-h-[168px] leading-relaxed"
               />
 
               {/* Voice Input (Local whisper.cpp STT) */}

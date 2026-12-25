@@ -195,7 +195,7 @@ export default function MarkersPage() {
                   <td className="py-3.5 px-3 whitespace-nowrap">
                     <StatusPill status={m.status} />
                   </td>
-                  <td className="py-3.5 px-3 text-zinc-300 text-[13px]">
+                  <td className="py-3.5 px-3 text-zinc-300 text-sm">
                     {m.takeaway}
                   </td>
                   <td className="py-3.5 pl-2 pr-5 text-right">

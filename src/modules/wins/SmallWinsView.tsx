@@ -510,7 +510,7 @@ export function SmallWinsView() {
 
                     {/* Win Text in Warm Editorial Serif */}
                     <div className="space-y-1.5">
-                      <p className="font-serif-soft text-[17px] leading-snug text-zinc-100">
+                      <p className="font-serif-soft text-base leading-snug text-zinc-100">
                         {win.title}
                       </p>
                       {win.note && (

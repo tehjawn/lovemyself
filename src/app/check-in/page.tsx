@@ -521,11 +521,11 @@ function DailyContent() {
         className="max-w-2xl mx-auto space-y-8 py-4"
       >
         <div className="text-center space-y-2.5">
-          <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full border border-emerald-500/25 bg-emerald-500/10 text-emerald-300">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-emerald-500/25 bg-emerald-500/10 text-emerald-300">
             <Check className="h-5 w-5" />
           </div>
-          <h1 className="text-xl font-medium text-zinc-50">Saved privately</h1>
-          <p className="text-xs text-zinc-500">
+          <h1 className="text-2xl sm:text-3xl text-zinc-50">Saved privately</h1>
+          <p className="text-sm text-zinc-400">
             Stored safely on your device and added to your timeline.
           </p>
           {transcriptionNote && (
