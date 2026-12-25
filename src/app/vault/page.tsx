@@ -17,8 +17,14 @@ import {
   Trash2,
   Type,
   Upload,
+  UserRound,
 } from "lucide-react";
 import type { BiometricRecord, LocalSettings } from "@/types/mirror";
+import {
+  getPersonalNames,
+  subscribePersonalNames,
+} from "@/lib/appSpace";
+import { syncPersonalNamesEverywhere } from "@/lib/couplesStore";
 import { sfx } from "@/lib/sfx";
 import {
   DEFAULT_FONT_SCALE,
@@ -80,6 +86,8 @@ export default function VaultPage() {
   const [biometrics, setBiometrics] = useState<BiometricRecord[]>([]);
   const [sampleCsv, setSampleCsv] = useState("");
 
+  const [myName, setMyName] = useState("");
+  const [partnerName, setPartnerName] = useState("");
   const [fontScale, setFontScaleState] = useState<FontScaleId>(DEFAULT_FONT_SCALE);
   const [ouraEnabled, setOuraEnabledState] = useState(false);
   const [ouraText, setOuraText] = useState("");
@@ -123,10 +131,24 @@ export default function VaultPage() {
   };
 
   useEffect(() => {
+    const initialNames = getPersonalNames();
+    setMyName(initialNames.myName);
+    setPartnerName(initialNames.partnerName);
+    const unsubNames = subscribePersonalNames((n) => {
+      setMyName(n.myName);
+      setPartnerName(n.partnerName);
+    });
     setFontScaleState(getFontScale());
     setOuraEnabledState(getOuraEnabled());
     loadAll();
+    return unsubNames;
   }, []);
+
+  const handleSaveNames = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await syncPersonalNamesEverywhere({ myName, partnerName });
+    flash("Saved your preferred names privately on this device.");
+  };
 
   const handleFontScaleChange = (next: FontScaleId) => {
     setFontScaleState(next);
@@ -323,6 +345,62 @@ export default function VaultPage() {
           {errorMsg}
         </div>
       )}
+
+      {/* Section -1: Preferred First Names (LoveMyself & LoveOurselves) */}
+      <section id="names" className="mirror-card rounded-3xl p-6 space-y-5">
+        <div className="flex items-center gap-3">
+          <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-emerald-500/12 text-emerald-300 shrink-0">
+            <UserRound className="h-5 w-5" />
+          </div>
+          <div>
+            <h2 className="font-serif-soft text-lg text-zinc-100">
+              Your Names
+            </h2>
+            <p className="text-xs text-zinc-400">
+              Optional - personalizes greetings in LoveMyself and partner labels in LoveOurselves.
+            </p>
+          </div>
+        </div>
+
+        <form onSubmit={handleSaveNames} className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <label className="space-y-1.5 block">
+              <span className="text-xs text-zinc-400">Your first name (LoveMyself)</span>
+              <input
+                type="text"
+                value={myName}
+                onChange={(e) => setMyName(e.target.value)}
+                placeholder="e.g., Sam"
+                maxLength={32}
+                className="mirror-input w-full rounded-2xl px-4 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none"
+              />
+            </label>
+            <label className="space-y-1.5 block">
+              <span className="text-xs text-zinc-400">Partner&apos;s first name (LoveOurselves)</span>
+              <input
+                type="text"
+                value={partnerName}
+                onChange={(e) => setPartnerName(e.target.value)}
+                placeholder="e.g., Alex"
+                maxLength={32}
+                className="mirror-input w-full rounded-2xl px-4 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none"
+              />
+            </label>
+          </div>
+
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-xs text-zinc-500">
+              Tip: Click the LoveMyself logo at top-left anytime to switch to LoveOurselves.
+            </span>
+            <button
+              type="submit"
+              className="rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-5 py-2 text-xs font-medium transition cursor-pointer shrink-0"
+            >
+              Save names
+            </button>
+          </div>
+        </form>
+      </section>
 
       {/* Section 0: App-Wide Text Size / Reading Comfort */}
       <section className="mirror-card rounded-3xl p-6 space-y-5">

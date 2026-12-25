@@ -28,6 +28,7 @@ import {
   YAxis,
 } from "recharts";
 import { audioSanctuary } from "@/lib/audioController";
+import { getPersonalNames, subscribePersonalNames } from "@/lib/appSpace";
 import { sfx } from "@/lib/sfx";
 import {
   isWebMode,
@@ -124,11 +125,15 @@ export function ScorecardView() {
   const [latestCheckIn, setLatestCheckIn] = useState<CheckInRecord | null>(null);
   const [latestWin, setLatestWin] = useState<SmallWinRecord | null>(null);
   const [selectedDim, setSelectedDim] = useState<DimensionId | null>(null);
+  const [myName, setMyName] = useState("");
   const [showDeepLenses, setShowDeepLenses] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    setMyName(getPersonalNames().myName);
+    const unsubNames = subscribePersonalNames((n) => setMyName(n.myName));
+
     if (isWebMode()) {
       loadAssessmentAttempts()
         .then((att) => {
@@ -141,7 +146,7 @@ export function ScorecardView() {
           setLatestWin(wins[0] ?? null);
         })
         .finally(() => setLoading(false));
-      return;
+      return unsubNames;
     }
 
     Promise.all([
@@ -159,6 +164,8 @@ export function ScorecardView() {
         setLatestWin((wData?.wins || [])[0] ?? null);
       })
       .finally(() => setLoading(false));
+
+    return unsubNames;
   }, []);
 
   const latestAttempt = attempts[0] ?? null;
@@ -237,7 +244,7 @@ export function ScorecardView() {
             <div className="space-y-1.5">
               <div className="text-xs text-zinc-500">Summary</div>
               <h1 className="text-2xl sm:text-3xl text-zinc-50 leading-tight">
-                Welcome to your quiet space
+                {myName ? `Welcome back, ${myName}` : "Welcome to your quiet space"}
               </h1>
               <p className="text-sm text-zinc-400 max-w-lg leading-relaxed">
                 Start wherever feels easiest today. Everything stays 100% private on your device.
@@ -395,6 +402,7 @@ export function ScorecardView() {
 
           <div className="space-y-1.5">
             <div className="text-xs text-zinc-500">
+              {myName ? `${myName} · ` : ""}
               {latestAttempt
                 ? `Updated ${latestAttempt.createdAt.slice(0, 10)}`
                 : "Starting point"}

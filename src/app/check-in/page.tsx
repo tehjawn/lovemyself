@@ -30,6 +30,7 @@ import {
 } from "@/types/mirror";
 import { LinguisticScoreCard } from "@/components/LinguisticScoreCard";
 import { PatternPicker } from "@/components/PatternPicker";
+import { getPersonalNames, subscribePersonalNames } from "@/lib/appSpace";
 import { audioSanctuary } from "@/lib/audioController";
 import { sfx } from "@/lib/sfx";
 import {
@@ -233,7 +234,13 @@ function DailyContent() {
   };
 
   useEffect(() => {
-    setGreeting(getTimeOfDayGreeting());
+    const updateGreeting = (name: string) => {
+      const base = getTimeOfDayGreeting();
+      setGreeting(name ? `${base}, ${name}` : base);
+    };
+    updateGreeting(getPersonalNames().myName);
+    const unsubNames = subscribePersonalNames((n) => updateGreeting(n.myName));
+
     loadRecent();
     if (isWebMode()) {
       setSoftSpots(webListSoftSpots());
@@ -246,6 +253,7 @@ function DailyContent() {
         .catch(() => {});
     }
     return () => {
+      unsubNames();
       if (advanceTimerRef.current) clearTimeout(advanceTimerRef.current);
       audioSanctuary.stopSpeaking();
     };

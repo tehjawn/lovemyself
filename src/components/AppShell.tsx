@@ -13,18 +13,32 @@ import {
   Dumbbell,
   Feather,
   Flower2,
+  HeartHandshake,
   LayoutGrid,
   Menu,
   MessageCircleHeart,
   Moon,
   PlusCircle,
+  Repeat,
   SlidersHorizontal,
+  Sparkles,
   Sun,
   X,
 } from "lucide-react";
 import { AudioSanctuaryControl } from "@/components/AudioSanctuaryPopover";
+import { BrandSpaceSwitcher } from "@/components/BrandSpaceSwitcher";
 import { OfflineBanner } from "@/components/OfflineBanner";
 import { RemindersControl } from "@/components/RemindersPopover";
+import {
+  getActiveSpace,
+  getPersonalNames,
+  savePersonalNames,
+  setActiveSpace,
+  subscribeActiveSpace,
+  subscribePersonalNames,
+  type AppSpace,
+  type PersonalNames,
+} from "@/lib/appSpace";
 import {
   getOfflineState,
   installOfflineResilience,
@@ -34,7 +48,7 @@ import {
 import { sfx } from "@/lib/sfx";
 import { isWebMode } from "@/lib/webStore";
 
-const NAV_GROUPS = [
+const MYSELF_NAV_GROUPS = [
   {
     label: "Check in",
     items: [
@@ -60,6 +74,32 @@ const NAV_GROUPS = [
   },
 ];
 
+const OURSELVES_NAV_GROUPS = [
+  {
+    label: "Check in",
+    items: [
+      { href: "/us", label: "Our Summary", icon: LayoutGrid },
+      { href: "/us/today", label: "Together", icon: PlusCircle },
+      { href: "/us/check-in", label: "Couples Check-in", icon: ClipboardCheck },
+    ],
+  },
+  {
+    label: "Work through",
+    items: [
+      { href: "/us/talk", label: "Couples Talk", icon: MessageCircleHeart },
+      { href: "/us/practice", label: "Repair Practice", icon: HeartHandshake },
+      { href: "/us/loops", label: "Our Loops", icon: Repeat },
+    ],
+  },
+  {
+    label: "Reflect",
+    items: [
+      { href: "/us/appreciations", label: "Appreciations", icon: Sparkles },
+      { href: "/us/journey", label: "Our Journey", icon: BarChart3 },
+    ],
+  },
+];
+
 interface HealthSummary {
   sqliteReady: boolean;
   ollama: { reachable: boolean; configuredModel: string; modelInstalled: boolean };
@@ -73,6 +113,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   const pathname = usePathname();
+  const [space, setSpace] = useState<AppSpace>("myself");
+  const [names, setNames] = useState<PersonalNames>({ myName: "", partnerName: "" });
   const [theme, setTheme] = useState<"dark" | "light">("dark");
   const [health, setHealth] = useState<HealthSummary | null>(null);
   const [offlineState, setOfflineState] = useState<OfflineSyncState>(getOfflineState);
@@ -85,14 +127,27 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     installOfflineResilience();
     const unsubOffline = subscribeOfflineState(setOfflineState);
+    const unsubSpace = subscribeActiveSpace(setSpace);
+    const unsubNames = subscribePersonalNames(setNames);
 
     setMounted(true);
+    setNames(getPersonalNames());
+    const initialSpace = pathname.startsWith("/us") ? "ourselves" : getActiveSpace();
+    setSpace(initialSpace);
+    document.documentElement.setAttribute("data-space", initialSpace);
+
     const current = document.documentElement.getAttribute("data-theme");
     if (current === "light" || current === "dark") {
       setTheme(current);
     }
 
-    if (webMode) return () => unsubOffline();
+    if (webMode) {
+      return () => {
+        unsubOffline();
+        unsubSpace();
+        unsubNames();
+      };
+    }
 
     const fetchHealth = () => {
       fetch("/api/health")
@@ -103,15 +158,38 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         .catch(() => {});
     };
 
+    // Hydrate saved names from local SQLite if present
+    fetch("/api/couples/profile")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.profile && (d.profile.myName || d.profile.partnerName)) {
+          savePersonalNames(d.profile);
+        }
+      })
+      .catch(() => {});
+
     fetchHealth();
     const onSynced = () => fetchHealth();
     window.addEventListener("lovemyself:synced", onSynced);
 
     return () => {
       unsubOffline();
+      unsubSpace();
+      unsubNames();
       window.removeEventListener("lovemyself:synced", onSynced);
     };
   }, [webMode]);
+
+  // Keep space in sync automatically when navigating to /us* or personal routes
+  useEffect(() => {
+    if (pathname.startsWith("/us")) {
+      setSpace("ourselves");
+      setActiveSpace("ourselves");
+    } else if (!pathname.startsWith("/vault")) {
+      setSpace("myself");
+      setActiveSpace("myself");
+    }
+  }, [pathname]);
 
   // Close mobile drawer automatically on route change
   useEffect(() => {
@@ -163,25 +241,41 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const isDailyActive =
     pathname.startsWith("/check-in") || pathname.startsWith("/live");
 
-  const isTalkRoute = pathname.startsWith("/talk");
+  const isTalkRoute = pathname.startsWith("/talk") || pathname.startsWith("/us/talk");
+  const navGroups = space === "ourselves" ? OURSELVES_NAV_GROUPS : MYSELF_NAV_GROUPS;
+
+  const isNavItemActive = (href: string) => {
+    if (href === "/") return pathname === "/";
+    if (href === "/us") return pathname === "/us";
+    if (href === "/insights") return isTrendsActive;
+    if (href === "/check-in") return isDailyActive;
+    if (href === "/patterns") {
+      return pathname.startsWith("/patterns") || pathname.startsWith("/soft-spots");
+    }
+    return pathname.startsWith(href);
+  };
 
   return (
     <MotionConfig reducedMotion="user">
     <div className="relative min-h-screen bg-[var(--bg-obsidian)] text-[var(--text-primary)] overflow-x-clip transition-colors duration-200">
-      {/* Subtle warm atmospheric wash */}
+      {/* Subtle warm atmospheric wash (shifts gently warmer in LoveOurselves) */}
       <div
         aria-hidden
         className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
       >
         <div
-          className={`absolute -top-48 left-1/4 h-[520px] w-[720px] rounded-full blur-[160px] transition-opacity duration-300 ${
-            theme === "dark"
-              ? "bg-[#dfc9ae]/[0.045] opacity-100"
-              : "bg-[#dfc9ae]/[0.22] opacity-100"
+          className={`absolute -top-48 left-1/4 h-[520px] w-[720px] rounded-full blur-[160px] transition-all duration-500 ${
+            space === "ourselves"
+              ? theme === "dark"
+                ? "bg-[#cfa397]/[0.06] opacity-100"
+                : "bg-[#cfa397]/[0.2] opacity-100"
+              : theme === "dark"
+                ? "bg-[#dfc9ae]/[0.045] opacity-100"
+                : "bg-[#dfc9ae]/[0.22] opacity-100"
           }`}
         />
         <div
-          className={`absolute bottom-0 right-1/4 h-[420px] w-[580px] rounded-full blur-[150px] transition-opacity duration-300 ${
+          className={`absolute bottom-0 right-1/4 h-[420px] w-[580px] rounded-full blur-[150px] transition-all duration-500 ${
             theme === "dark"
               ? "bg-[#a8b19d]/[0.035] opacity-100"
               : "bg-[#a8b19d]/[0.16] opacity-100"
@@ -192,38 +286,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <div className="relative z-10 flex min-h-screen w-full">
         {/* Quiet Warm Stone Sidebar - flush to left edge like a native Mac app */}
         <aside className="hidden md:flex md:w-64 md:flex-col md:justify-between border-r border-[var(--border-subtle)] bg-[var(--bg-sidebar)] px-5 py-7 sticky top-0 h-screen shrink-0 z-40 transition-colors duration-200">
-          <div className="space-y-7 overflow-y-auto pr-0.5">
-            <Link
-              href="/"
-              onClick={() => sfx.tick(480)}
-              className="flex items-center gap-3 px-2.5 group"
-            >
-              <div className="relative flex h-8 w-8 items-center justify-center rounded-full border border-[var(--border-strong)] bg-white/[0.04]">
-                <div className="h-3 w-3 rounded-full bg-[var(--text-primary)] opacity-85 group-hover:scale-110 transition-transform duration-300" />
-              </div>
-              <span className="text-base font-medium tracking-tight text-zinc-100">
-                LoveMyself
-              </span>
-            </Link>
+          <div className="space-y-6 overflow-y-auto pr-0.5">
+            <BrandSpaceSwitcher space={space} names={names} />
 
             <nav aria-label="Main navigation" className="space-y-5">
-              {NAV_GROUPS.map((group) => (
-                <div key={group.label} className="space-y-1">
+              {navGroups.map((group) => (
+                <div key={`${space}-${group.label}`} className="space-y-1">
                   <div className="px-3.5 pb-1 text-[11px] font-medium tracking-[0.06em] uppercase text-zinc-500">
                     {group.label}
                   </div>
                   {group.items.map((item) => {
                     const Icon = item.icon;
-                    const active =
-                      item.href === "/"
-                        ? pathname === "/"
-                        : item.href === "/insights"
-                          ? isTrendsActive
-                          : item.href === "/check-in"
-                            ? isDailyActive
-                            : item.href === "/patterns"
-                              ? pathname.startsWith("/patterns") || pathname.startsWith("/soft-spots")
-                              : pathname.startsWith(item.href);
+                    const active = isNavItemActive(item.href);
 
                     return (
                       <Link
@@ -405,14 +479,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               >
                 <Menu className="h-4.5 w-4.5" />
               </button>
-              <Link href="/" className="flex items-center gap-2">
-                <div className="h-5 w-5 rounded-full border border-[var(--border-strong)] bg-white/[0.04] flex items-center justify-center">
-                  <div className="h-2 w-2 rounded-full bg-[var(--text-primary)]" />
-                </div>
-                <span className="font-medium tracking-tight text-sm text-zinc-100">
-                  LoveMyself
-                </span>
-              </Link>
+              <BrandSpaceSwitcher space={space} names={names} compact />
             </div>
 
             <div className="flex items-center gap-1">
@@ -486,22 +553,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 >
                   <div className="space-y-6 overflow-y-auto">
                     {/* Drawer Header */}
-                    <div className="flex items-center justify-between px-1.5">
-                      <Link
-                        href="/"
-                        onClick={() => {
-                          setMobileMenuOpen(false);
-                          sfx.tick(480);
-                        }}
-                        className="flex items-center gap-2.5"
-                      >
-                        <div className="flex h-7 w-7 items-center justify-center rounded-full border border-[var(--border-strong)] bg-white/[0.04]">
-                          <div className="h-2.5 w-2.5 rounded-full bg-[var(--text-primary)] opacity-85" />
-                        </div>
-                        <span className="text-base font-medium tracking-tight text-zinc-100">
-                          LoveMyself
-                        </span>
-                      </Link>
+                    <div className="flex items-center justify-between px-1">
+                      <BrandSpaceSwitcher
+                        space={space}
+                        names={names}
+                        compact
+                        onSelectComplete={() => setMobileMenuOpen(false)}
+                      />
                       <button
                         type="button"
                         onClick={() => {
@@ -517,23 +575,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
                     {/* Grouped Spacious Navigation Links */}
                     <nav aria-label="Mobile navigation" className="space-y-5">
-                      {NAV_GROUPS.map((group) => (
-                        <div key={group.label} className="space-y-1">
+                      {navGroups.map((group) => (
+                        <div key={`m-${space}-${group.label}`} className="space-y-1">
                           <div className="px-4 pb-1 text-[11px] font-medium tracking-[0.06em] uppercase text-zinc-500">
                             {group.label}
                           </div>
                           {group.items.map((item) => {
                             const Icon = item.icon;
-                            const active =
-                              item.href === "/"
-                                ? pathname === "/"
-                                : item.href === "/insights"
-                                  ? isTrendsActive
-                                  : item.href === "/check-in"
-                                    ? isDailyActive
-                                    : item.href === "/patterns"
-                                      ? pathname.startsWith("/patterns") || pathname.startsWith("/soft-spots")
-                                      : pathname.startsWith(item.href);
+                            const active = isNavItemActive(item.href);
 
                             return (
                               <Link

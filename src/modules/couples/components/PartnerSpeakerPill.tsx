@@ -1,0 +1,70 @@
+"use client";
+
+import React from "react";
+import { motion } from "framer-motion";
+import {
+  formatPartnerLabels,
+  type PartnerSpeaker,
+  type PersonalNames,
+} from "@/lib/appSpace";
+import { sfx } from "@/lib/sfx";
+
+export function PartnerSpeakerPill({
+  value,
+  onChange,
+  names,
+  layoutPrefix = "speaker",
+  prefixLabel,
+}: {
+  value: PartnerSpeaker;
+  onChange: (next: PartnerSpeaker) => void;
+  names: PersonalNames;
+  layoutPrefix?: string;
+  prefixLabel?: string;
+}) {
+  const labels = formatPartnerLabels(names);
+  const options: { id: PartnerSpeaker; label: string }[] = [
+    { id: "partner_a", label: labels.me },
+    { id: "partner_b", label: labels.partner },
+    { id: "together", label: "Together" },
+  ];
+
+  return (
+    <div className="inline-flex flex-wrap items-center gap-2">
+      {prefixLabel && <span className="text-xs text-zinc-500">{prefixLabel}</span>}
+      <div
+        role="radiogroup"
+        aria-label={prefixLabel || "Who is sharing"}
+        className="inline-flex items-center gap-0.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.025] p-1 text-xs"
+      >
+        {options.map((opt) => {
+          const active = value === opt.id;
+          return (
+            <button
+              key={opt.id}
+              type="button"
+              role="radio"
+              aria-checked={active}
+              onClick={() => {
+                onChange(opt.id);
+                sfx.tick(520);
+              }}
+              className={`relative rounded-full px-3 py-1 font-medium transition-colors cursor-pointer ${
+                active ? "text-zinc-950" : "text-zinc-400 hover:text-zinc-100"
+              }`}
+            >
+              {active && (
+                <motion.span
+                  layoutId={`${layoutPrefix}-pill`}
+                  transition={{ type: "spring", stiffness: 380, damping: 32 }}
+                  className="absolute inset-0 rounded-full bg-zinc-100"
+                />
+              )}
+              <span className="relative z-10">{opt.label}</span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

@@ -2,7 +2,7 @@
 // Caches the local app shell, static chunks, and pages so the UI stays
 // responsive and usable even while the local Mac server is stopped or restarting.
 
-const CACHE_NAME = "lovemyself-shell-v1";
+const CACHE_NAME = "lovemyself-shell-v2";
 const CORE_ROUTES = [
   "/",
   "/check-in",
@@ -13,6 +13,14 @@ const CORE_ROUTES = [
   "/talk",
   "/insights",
   "/vault",
+  "/us",
+  "/us/today",
+  "/us/check-in",
+  "/us/appreciations",
+  "/us/loops",
+  "/us/practice",
+  "/us/talk",
+  "/us/journey",
   "/manifest.webmanifest",
 ];
 
