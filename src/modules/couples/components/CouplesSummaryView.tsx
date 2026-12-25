@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import {
@@ -12,19 +13,21 @@ import {
   Sparkles,
   Volume2,
 } from "lucide-react";
-import {
-  Area,
-  AreaChart,
-  PolarAngleAxis,
-  PolarGrid,
-  PolarRadiusAxis,
-  Radar,
-  RadarChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
+
+const CalmRadarChart = dynamic(
+  () => import("@/components/CalmCharts").then((m) => m.CalmRadarChart),
+  {
+    ssr: false,
+    loading: () => <div className="h-full w-full rounded-3xl mirror-shimmer" />,
+  }
+);
+const CalmSparklineChart = dynamic(
+  () => import("@/components/CalmCharts").then((m) => m.CalmSparklineChart),
+  {
+    ssr: false,
+    loading: () => <div className="h-full w-full rounded-2xl mirror-shimmer" />,
+  }
+);
 import { OurselvesVennMark } from "@/components/BrandSpaceSwitcher";
 import { TermTooltip } from "@/components/TermTooltip";
 import { WinSticker } from "@/components/WinStickers";
@@ -499,49 +502,11 @@ export function CouplesSummaryView() {
       {/* 6 Pillars Radar & Calm Bars */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
         <div className="lg:col-span-5 h-72 sm:h-80">
-          <ResponsiveContainer width="100%" height="100%">
-            <RadarChart
-              data={radarData}
-              cx="50%"
-              cy="50%"
-              outerRadius="68%"
-              margin={{ top: 10, right: 28, bottom: 10, left: 28 }}
-            >
-              <PolarGrid stroke="var(--border-strong)" strokeOpacity={0.55} />
-              <PolarAngleAxis
-                dataKey="pillar"
-                tick={{ fill: "var(--text-secondary)", fontSize: 12.5 }}
-              />
-              <PolarRadiusAxis domain={[0, 100]} tick={false} axisLine={false} />
-              <Tooltip
-                contentStyle={{
-                  backgroundColor: "var(--tooltip-bg)",
-                  border: "1px solid var(--tooltip-border)",
-                  borderRadius: "12px",
-                  fontSize: "12px",
-                  color: "var(--tooltip-text)",
-                }}
-              />
-              {previousAssessment && (
-                <Radar
-                  name="Previous"
-                  dataKey="previous"
-                  stroke="#9a9085"
-                  strokeDasharray="3 3"
-                  fill="#9a9085"
-                  fillOpacity={0.08}
-                />
-              )}
-              <Radar
-                name="Current"
-                dataKey="score"
-                stroke="#99a78d"
-                strokeWidth={1.8}
-                fill="#99a78d"
-                fillOpacity={0.24}
-              />
-            </RadarChart>
-          </ResponsiveContainer>
+          <CalmRadarChart
+            data={radarData}
+            angleKey="pillar"
+            showPrevious={Boolean(previousAssessment)}
+          />
         </div>
 
         <div className="lg:col-span-7 space-y-4">
@@ -662,46 +627,11 @@ export function CouplesSummaryView() {
 
           <div className="h-32 w-full">
             {timelineData.length > 0 ? (
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart
-                  data={timelineData}
-                  margin={{ top: 8, right: 12, bottom: 0, left: 12 }}
-                >
-                  <defs>
-                    <linearGradient id="couplesTrendGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#99a78d" stopOpacity={0.28} />
-                      <stop offset="95%" stopColor="#99a78d" stopOpacity={0} />
-                    </linearGradient>
-                  </defs>
-                  <XAxis
-                    dataKey="label"
-                    stroke="var(--text-muted)"
-                    fontSize={11}
-                    tickLine={false}
-                    axisLine={false}
-                    interval="preserveStartEnd"
-                    padding={{ left: 6, right: 6 }}
-                  />
-                  <YAxis hide domain={[0, 100]} />
-                  <Tooltip
-                    contentStyle={{
-                      backgroundColor: "var(--tooltip-bg)",
-                      border: "1px solid var(--tooltip-border)",
-                      borderRadius: "10px",
-                      fontSize: "12px",
-                      color: "var(--tooltip-text)",
-                    }}
-                  />
-                  <Area
-                    type="monotone"
-                    dataKey="score"
-                    name="Harmony %"
-                    stroke="#99a78d"
-                    strokeWidth={2}
-                    fill="url(#couplesTrendGrad)"
-                  />
-                </AreaChart>
-              </ResponsiveContainer>
+              <CalmSparklineChart
+                data={timelineData}
+                gradientId="couplesTrendGrad"
+                seriesName="Harmony %"
+              />
             ) : (
               <div className="flex h-full items-center justify-center text-xs text-zinc-500">
                 Your shared curve will appear as you check in together.

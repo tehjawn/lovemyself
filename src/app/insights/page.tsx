@@ -3,8 +3,17 @@
 import React, { useState } from "react";
 import dynamic from "next/dynamic";
 import { AnimatePresence, motion } from "framer-motion";
-import AnalyticsPage from "@/app/analytics/page";
 import { sfx } from "@/lib/sfx";
+
+const AnalyticsPage = dynamic(() => import("@/app/analytics/page"), {
+  ssr: false,
+  loading: () => (
+    <div className="space-y-6">
+      <div className="h-9 w-64 rounded-2xl mirror-shimmer" />
+      <div className="h-72 rounded-3xl mirror-shimmer" />
+    </div>
+  ),
+});
 
 const MarkersPage = dynamic(() => import("@/app/markers/page"), {
   loading: () => (

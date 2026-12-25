@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import {
   ArrowUpRight,
   CheckCircle2,
@@ -20,7 +21,14 @@ import {
   UserRound,
 } from "lucide-react";
 import type { BiometricRecord, LocalSettings } from "@/types/mirror";
-import { EncryptedSyncCard } from "@/components/EncryptedSyncCard";
+
+const EncryptedSyncCard = dynamic(
+  () => import("@/components/EncryptedSyncCard").then((m) => m.EncryptedSyncCard),
+  {
+    ssr: false,
+    loading: () => <div className="h-56 rounded-3xl mirror-shimmer" />,
+  }
+);
 import {
   getPersonalNames,
   subscribePersonalNames,

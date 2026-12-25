@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import {
@@ -14,19 +15,21 @@ import {
   Sparkles,
   Volume2,
 } from "lucide-react";
-import {
-  Area,
-  AreaChart,
-  PolarAngleAxis,
-  PolarGrid,
-  PolarRadiusAxis,
-  Radar,
-  RadarChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
+
+const CalmRadarChart = dynamic(
+  () => import("@/components/CalmCharts").then((m) => m.CalmRadarChart),
+  {
+    ssr: false,
+    loading: () => <div className="h-full w-full rounded-3xl mirror-shimmer" />,
+  }
+);
+const CalmSparklineChart = dynamic(
+  () => import("@/components/CalmCharts").then((m) => m.CalmSparklineChart),
+  {
+    ssr: false,
+    loading: () => <div className="h-full w-full rounded-2xl mirror-shimmer" />,
+  }
+);
 import { audioSanctuary } from "@/lib/audioController";
 import { getPersonalNames, subscribePersonalNames } from "@/lib/appSpace";
 import { sfx } from "@/lib/sfx";
@@ -544,49 +547,11 @@ export function ScorecardView() {
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
         {/* Visual Radar */}
         <div className="lg:col-span-5 h-72 sm:h-80">
-          <ResponsiveContainer width="100%" height="100%">
-            <RadarChart
-              data={radarData}
-              cx="50%"
-              cy="50%"
-              outerRadius="68%"
-              margin={{ top: 10, right: 28, bottom: 10, left: 28 }}
-            >
-              <PolarGrid stroke="var(--border-strong)" strokeOpacity={0.55} />
-              <PolarAngleAxis
-                dataKey="dimension"
-                tick={{ fill: "var(--text-secondary)", fontSize: 12.5 }}
-              />
-              <PolarRadiusAxis domain={[0, 100]} tick={false} axisLine={false} />
-              <Tooltip
-                contentStyle={{
-                  backgroundColor: "var(--tooltip-bg)",
-                  border: "1px solid var(--tooltip-border)",
-                  borderRadius: "12px",
-                  fontSize: "12px",
-                  color: "var(--tooltip-text)",
-                }}
-              />
-              {previousAttempt && (
-                <Radar
-                  name="Previous"
-                  dataKey="previous"
-                  stroke="#9a9085"
-                  strokeDasharray="3 3"
-                  fill="#9a9085"
-                  fillOpacity={0.08}
-                />
-              )}
-              <Radar
-                name="Current"
-                dataKey="score"
-                stroke="#99a78d"
-                strokeWidth={1.8}
-                fill="#99a78d"
-                fillOpacity={0.24}
-              />
-            </RadarChart>
-          </ResponsiveContainer>
+          <CalmRadarChart
+            data={radarData}
+            angleKey="dimension"
+            showPrevious={Boolean(previousAttempt)}
+          />
         </div>
 
         {/* 6 Crisp Scannable Bars - Tap any bar to peek its 1-line cue */}
@@ -740,48 +705,11 @@ export function ScorecardView() {
 
           <div className="h-32 w-full">
             {timelineData.length > 0 ? (
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart
-                  data={timelineData}
-                  margin={{ top: 8, right: 12, bottom: 0, left: 12 }}
-                >
-                  <defs>
-                    <linearGradient id="softTrendGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#99a78d" stopOpacity={0.28} />
-                      <stop offset="95%" stopColor="#99a78d" stopOpacity={0} />
-                    </linearGradient>
-                  </defs>
-                  <XAxis
-                    dataKey="label"
-                    stroke="var(--text-muted)"
-                    fontSize={11}
-                    tickLine={false}
-                    axisLine={false}
-                    interval="preserveStartEnd"
-                    padding={{ left: 6, right: 6 }}
-                  />
-                  <YAxis hide domain={[0, 100]} />
-                  <Tooltip
-                    contentStyle={{
-                      backgroundColor: "var(--tooltip-bg)",
-                      border: "1px solid var(--tooltip-border)",
-                      borderRadius: "10px",
-                      fontSize: "12px",
-                      color: "var(--tooltip-text)",
-                    }}
-                  />
-                  <Area
-                    type="monotone"
-                    dataKey="score"
-                    name="Maturity %"
-                    stroke="#99a78d"
-                    strokeWidth={2}
-                    dot={{ r: 3, fill: "#99a78d", strokeWidth: 0 }}
-                    activeDot={{ r: 4.5, fill: "#99a78d" }}
-                    fill="url(#softTrendGrad)"
-                  />
-                </AreaChart>
-              </ResponsiveContainer>
+              <CalmSparklineChart
+                data={timelineData}
+                gradientId="softTrendGrad"
+                seriesName="Maturity %"
+              />
             ) : (
               <div className="flex h-full items-center justify-center text-xs text-zinc-600">
                 Your growth curve will appear after your first check-in.

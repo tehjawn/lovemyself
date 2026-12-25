@@ -17,22 +17,43 @@ export interface WhisperHealth {
   ready: boolean;
 }
 
+const BINARY_CACHE_TTL_MS = 5 * 60 * 1000;
+const binaryResolveCache = new Map<string, { value: string | null; at: number }>();
+
 async function resolveBinary(bin: string): Promise<string | null> {
-  if (bin.includes("/") && fs.existsSync(bin)) return bin;
-  const candidates = [
-    `/opt/homebrew/bin/${bin}`,
-    `/usr/local/bin/${bin}`,
-    `/usr/bin/${bin}`,
-  ];
-  for (const c of candidates) {
-    if (fs.existsSync(c)) return c;
+  const now = Date.now();
+  const cached = binaryResolveCache.get(bin);
+  if (cached && now - cached.at < BINARY_CACHE_TTL_MS) {
+    return cached.value;
   }
-  try {
-    const { stdout } = await execFileAsync("which", [bin]);
-    return stdout.trim() || null;
-  } catch {
-    return null;
+
+  let found: string | null = null;
+  if (bin.includes("/") && fs.existsSync(bin)) {
+    found = bin;
+  } else {
+    const candidates = [
+      `/opt/homebrew/bin/${bin}`,
+      `/usr/local/bin/${bin}`,
+      `/usr/bin/${bin}`,
+    ];
+    for (const c of candidates) {
+      if (fs.existsSync(c)) {
+        found = c;
+        break;
+      }
+    }
+    if (!found) {
+      try {
+        const { stdout } = await execFileAsync("which", [bin]);
+        found = stdout.trim() || null;
+      } catch {
+        found = null;
+      }
+    }
   }
+
+  binaryResolveCache.set(bin, { value: found, at: now });
+  return found;
 }
 
 export async function checkWhisperHealth(): Promise<WhisperHealth> {

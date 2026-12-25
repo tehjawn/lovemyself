@@ -1,0 +1,140 @@
+"use client";
+
+import React from "react";
+import {
+  Area,
+  AreaChart,
+  PolarAngleAxis,
+  PolarGrid,
+  PolarRadiusAxis,
+  Radar,
+  RadarChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+
+export function CalmRadarChart({
+  data,
+  angleKey,
+  showPrevious = false,
+  outerRadius = "68%",
+  tickFontSize = 12.5,
+}: {
+  data: Record<string, string | number | null>[];
+  angleKey: string;
+  showPrevious?: boolean;
+  outerRadius?: string;
+  tickFontSize?: number;
+}) {
+  return (
+    <ResponsiveContainer width="100%" height="100%">
+      <RadarChart
+        data={data}
+        cx="50%"
+        cy="50%"
+        outerRadius={outerRadius}
+        margin={{ top: 10, right: 28, bottom: 10, left: 28 }}
+      >
+        <PolarGrid stroke="var(--border-strong)" strokeOpacity={0.55} />
+        <PolarAngleAxis
+          dataKey={angleKey}
+          tick={{ fill: "var(--text-secondary)", fontSize: tickFontSize }}
+        />
+        <PolarRadiusAxis domain={[0, 100]} tick={false} axisLine={false} />
+        <Tooltip
+          contentStyle={{
+            backgroundColor: "var(--tooltip-bg)",
+            border: "1px solid var(--tooltip-border)",
+            borderRadius: "12px",
+            fontSize: "12px",
+            color: "var(--tooltip-text)",
+          }}
+        />
+        {showPrevious && (
+          <Radar
+            name="Previous"
+            dataKey="previous"
+            stroke="#9a9085"
+            strokeDasharray="3 3"
+            fill="#9a9085"
+            fillOpacity={0.08}
+          />
+        )}
+        <Radar
+          name="Current"
+          dataKey="score"
+          stroke="#99a78d"
+          strokeWidth={1.8}
+          fill="#99a78d"
+          fillOpacity={0.24}
+        />
+      </RadarChart>
+    </ResponsiveContainer>
+  );
+}
+
+export function CalmSparklineChart({
+  data,
+  gradientId,
+  seriesName = "Maturity %",
+  showYAxis = false,
+  showDots = true,
+}: {
+  data: { label: string; score: number }[];
+  gradientId: string;
+  seriesName?: string;
+  showYAxis?: boolean;
+  showDots?: boolean;
+}) {
+  return (
+    <ResponsiveContainer width="100%" height="100%">
+      <AreaChart data={data} margin={{ top: 8, right: 12, bottom: 0, left: showYAxis ? 0 : 12 }}>
+        <defs>
+          <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="5%" stopColor="#99a78d" stopOpacity={0.28} />
+            <stop offset="95%" stopColor="#99a78d" stopOpacity={0} />
+          </linearGradient>
+        </defs>
+        <XAxis
+          dataKey="label"
+          stroke="var(--text-muted)"
+          fontSize={11}
+          tickLine={false}
+          axisLine={false}
+          interval="preserveStartEnd"
+          padding={{ left: 6, right: 6 }}
+        />
+        <YAxis
+          hide={!showYAxis}
+          domain={[0, 100]}
+          stroke="var(--text-muted)"
+          fontSize={11}
+          tickLine={false}
+          axisLine={false}
+          width={showYAxis ? 30 : 0}
+        />
+        <Tooltip
+          contentStyle={{
+            backgroundColor: "var(--tooltip-bg)",
+            border: "1px solid var(--tooltip-border)",
+            borderRadius: "10px",
+            fontSize: "12px",
+            color: "var(--tooltip-text)",
+          }}
+        />
+        <Area
+          type="monotone"
+          dataKey="score"
+          name={seriesName}
+          stroke="#99a78d"
+          strokeWidth={2}
+          dot={showDots ? { r: 3, fill: "#99a78d", strokeWidth: 0 } : false}
+          activeDot={{ r: 4.5, fill: "#99a78d" }}
+          fill={`url(#${gradientId})`}
+        />
+      </AreaChart>
+    </ResponsiveContainer>
+  );
+}

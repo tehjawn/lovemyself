@@ -67,27 +67,54 @@ export function subscribeOfflineState(fn: Listener): () => void {
   return () => listeners.delete(fn);
 }
 
-// ---------- Local Cache & Queue Helpers ----------
+// ---------- Local Cache & Queue Helpers (in-memory hot cache + debounced disk flush) ----------
+
+let memCacheMap: Record<string, unknown> | null = null;
+let cacheFlushTimer: ReturnType<typeof setTimeout> | null = null;
+let pageHideFlushBound = false;
+
+function flushCacheMapNow() {
+  if (typeof window === "undefined" || !memCacheMap) return;
+  if (cacheFlushTimer) {
+    clearTimeout(cacheFlushTimer);
+    cacheFlushTimer = null;
+  }
+  try {
+    window.localStorage.setItem(CACHE_KEY, JSON.stringify(memCacheMap));
+  } catch {
+    // ignore storage quota errors
+  }
+}
 
 function readCacheMap(): Record<string, unknown> {
   if (typeof window === "undefined") return {};
+  if (memCacheMap) return memCacheMap;
   try {
     const raw = window.localStorage.getItem(CACHE_KEY);
-    if (!raw) return {};
+    if (!raw) {
+      memCacheMap = {};
+      return memCacheMap;
+    }
     const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === "object" ? parsed : {};
+    const resolved: Record<string, unknown> =
+      parsed && typeof parsed === "object" ? (parsed as Record<string, unknown>) : {};
+    memCacheMap = resolved;
+    return resolved;
   } catch {
-    return {};
+    memCacheMap = {};
+    return memCacheMap;
   }
 }
 
 function writeCacheMap(map: Record<string, unknown>) {
   if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(CACHE_KEY, JSON.stringify(map));
-  } catch {
-    // ignore storage quota errors
+  memCacheMap = map;
+  if (!pageHideFlushBound) {
+    pageHideFlushBound = true;
+    window.addEventListener("pagehide", flushCacheMapNow);
   }
+  if (cacheFlushTimer) clearTimeout(cacheFlushTimer);
+  cacheFlushTimer = setTimeout(flushCacheMapNow, 350);
 }
 
 function saveCachedGet(key: string, payload: unknown) {

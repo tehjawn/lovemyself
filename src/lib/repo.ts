@@ -112,9 +112,15 @@ export function listCheckIns(options?: {
     .prepare(`SELECT * FROM check_ins ${where} ORDER BY entry_date DESC, created_at DESC ${limitSql}`)
     .all(...params) as Record<string, unknown>[];
 
+  if (rows.length === 0) return [];
+
+  const ids = rows.map((r) => String(r.id));
+  const placeholders = ids.map(() => "?").join(", ");
   const analysisRows = sqlite
-    .prepare("SELECT * FROM linguistic_analyses ORDER BY created_at DESC")
-    .all() as Record<string, unknown>[];
+    .prepare(
+      `SELECT * FROM linguistic_analyses WHERE check_in_id IN (${placeholders}) ORDER BY created_at DESC`
+    )
+    .all(...ids) as Record<string, unknown>[];
 
   const latestAnalysisByCheckIn = new Map<string, LinguisticAnalysis>();
   for (const a of analysisRows) {
@@ -138,7 +144,14 @@ export function listCheckIns(options?: {
     }
   }
 
-  return rows.map((r) => ({
+  return rows.map((r) => mapCheckInRow(r, latestAnalysisByCheckIn.get(String(r.id)) || null));
+}
+
+function mapCheckInRow(
+  r: Record<string, unknown>,
+  analysis: LinguisticAnalysis | null
+): CheckInRecord {
+  return {
     id: String(r.id),
     entryDate: String(r.entry_date),
     createdAt: String(r.created_at),
@@ -164,8 +177,40 @@ export function listCheckIns(options?: {
       null
     ),
     isDemo: Number(r.is_demo) === 1,
-    analysis: latestAnalysisByCheckIn.get(String(r.id)) || null,
-  }));
+    analysis,
+  };
+}
+
+export function getCheckInById(id: string): CheckInRecord | null {
+  const sqlite = getSqlite();
+  const row = sqlite
+    .prepare("SELECT * FROM check_ins WHERE id = ?")
+    .get(id) as Record<string, unknown> | undefined;
+  if (!row) return null;
+
+  const a = sqlite
+    .prepare("SELECT * FROM linguistic_analyses WHERE check_in_id = ? ORDER BY created_at DESC LIMIT 1")
+    .get(id) as Record<string, unknown> | undefined;
+
+  const analysis: LinguisticAnalysis | null = a
+    ? {
+        id: String(a.id),
+        checkInId: id,
+        createdAt: String(a.created_at),
+        engine: String(a.engine),
+        defensiveness: Number(a.defensiveness),
+        hedging: Number(a.hedging),
+        overExplaining: Number(a.over_explaining),
+        blameShifting: Number(a.blame_shifting),
+        restraint: Number(a.restraint),
+        emotionalMaturitySignal: Number(a.emotional_maturity_signal),
+        evidence: safeParse(String(a.evidence_json || "[]"), []),
+        summary: String(a.summary || ""),
+        suggestedMarkers: safeParse(String(a.suggested_markers_json || "[]"), []),
+      }
+    : null;
+
+  return mapCheckInRow(row, analysis);
 }
 
 export function listBiometrics(limit = 90): BiometricRecord[] {
@@ -379,16 +424,6 @@ export function computeAnalytics() {
 
   // Assessment history timeline (longitudinal quiz scores over time)
   const sqlite = getSqlite();
-  sqlite.exec(`
-    CREATE TABLE IF NOT EXISTS maturity_assessments (
-      id TEXT PRIMARY KEY,
-      created_at TEXT NOT NULL,
-      overall_score INTEGER NOT NULL,
-      dimension_scores_json TEXT NOT NULL,
-      answers_json TEXT NOT NULL,
-      archetype_name TEXT NOT NULL
-    );
-  `);
   const assessmentRows = sqlite
     .prepare("SELECT * FROM maturity_assessments ORDER BY created_at ASC LIMIT 50")
     .all() as Record<string, unknown>[];

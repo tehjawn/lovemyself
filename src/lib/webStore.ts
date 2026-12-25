@@ -1011,6 +1011,8 @@ export function webWipeAllData() {
     "loveourselves_data_v1",
     "lovemyself_personal_names_v1",
     "lovemyself_active_space_v1",
+    "mirror_offline_api_cache_v1",
+    "mirror_offline_queue_v1",
     "lovemyself_offline_cache_v1",
     "lovemyself_offline_queue_v1",
   ];

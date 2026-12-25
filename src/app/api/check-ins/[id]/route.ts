@@ -3,7 +3,7 @@ import path from "path";
 import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { getSqlite, getMirrorPaths } from "@/db";
-import { listCheckIns, listMarkers } from "@/lib/repo";
+import { getCheckInById, listMarkers } from "@/lib/repo";
 import { analyzeCheckInLinguistics } from "@/lib/llm/ollama";
 import { transcribeMediaLocally } from "@/lib/stt/whisper";
 
@@ -48,7 +48,7 @@ export async function POST(
   // Deferred / on-demand local whisper.cpp transcription + Ollama reflection
   try {
     const { id } = await context.params;
-    const checkIn = listCheckIns({ limit: 300 }).find((c) => c.id === id);
+    const checkIn = getCheckInById(id);
     if (!checkIn) {
       return NextResponse.json({ error: "Check-in not found" }, { status: 404 });
     }
@@ -124,7 +124,7 @@ export async function POST(
         .run(JSON.stringify(analysis.suggestedMarkers.map((m) => m.markerId)), id);
     }
 
-    const updated = listCheckIns({ limit: 300 }).find((c) => c.id === id) ?? checkIn;
+    const updated = getCheckInById(id) ?? checkIn;
 
     return NextResponse.json({
       checkIn: updated,

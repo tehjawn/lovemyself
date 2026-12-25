@@ -17,8 +17,13 @@ import type {
 import type { WinStickerId } from "@/components/WinStickers";
 import type { SoftSpotEmblemId } from "@/types/mirror";
 
+const ensuredConnections = new WeakSet<object>();
+
 export function ensureCouplesTables() {
   const sqlite = getSqlite();
+  if (ensuredConnections.has(sqlite)) {
+    return sqlite;
+  }
   sqlite.exec(`
     CREATE TABLE IF NOT EXISTS couples_profile (
       id INTEGER PRIMARY KEY CHECK (id = 1),
@@ -38,6 +43,7 @@ export function ensureCouplesTables() {
       need_note TEXT NOT NULL DEFAULT '',
       loop_ids_json TEXT NOT NULL DEFAULT '[]'
     );
+    CREATE INDEX IF NOT EXISTS idx_couples_pulses_created ON couples_pulses(created_at DESC);
 
     CREATE TABLE IF NOT EXISTS couples_assessments (
       id TEXT PRIMARY KEY,
@@ -48,6 +54,7 @@ export function ensureCouplesTables() {
       answers_json TEXT NOT NULL,
       archetype_name TEXT NOT NULL
     );
+    CREATE INDEX IF NOT EXISTS idx_couples_assessments_created ON couples_assessments(created_at DESC);
 
     CREATE TABLE IF NOT EXISTS couples_appreciations (
       id TEXT PRIMARY KEY,
@@ -59,6 +66,7 @@ export function ensureCouplesTables() {
       pinned INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL
     );
+    CREATE INDEX IF NOT EXISTS idx_couples_appreciations_order ON couples_appreciations(pinned DESC, created_at DESC);
 
     CREATE TABLE IF NOT EXISTS couples_loops (
       id TEXT PRIMARY KEY,
@@ -76,6 +84,7 @@ export function ensureCouplesTables() {
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     );
+    CREATE INDEX IF NOT EXISTS idx_couples_loops_updated ON couples_loops(updated_at DESC);
 
     CREATE TABLE IF NOT EXISTS couples_practice (
       id TEXT PRIMARY KEY,
@@ -86,6 +95,7 @@ export function ensureCouplesTables() {
       feeling TEXT,
       created_at TEXT NOT NULL
     );
+    CREATE INDEX IF NOT EXISTS idx_couples_practice_created ON couples_practice(created_at DESC);
 
     CREATE TABLE IF NOT EXISTS couples_talk_sessions (
       id TEXT PRIMARY KEY,
@@ -95,6 +105,7 @@ export function ensureCouplesTables() {
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     );
+    CREATE INDEX IF NOT EXISTS idx_couples_talk_sessions_updated ON couples_talk_sessions(updated_at DESC);
 
     CREATE TABLE IF NOT EXISTS couples_talk_messages (
       id TEXT PRIMARY KEY,
@@ -104,6 +115,7 @@ export function ensureCouplesTables() {
       content TEXT NOT NULL,
       created_at TEXT NOT NULL
     );
+    CREATE INDEX IF NOT EXISTS idx_couples_talk_messages_session ON couples_talk_messages(session_id, created_at ASC);
 
     CREATE TABLE IF NOT EXISTS couples_pass_reveals (
       id TEXT PRIMARY KEY,
@@ -114,7 +126,9 @@ export function ensureCouplesTables() {
       partner_b_answer TEXT NOT NULL,
       created_at TEXT NOT NULL
     );
+    CREATE INDEX IF NOT EXISTS idx_couples_pass_reveals_created ON couples_pass_reveals(created_at DESC);
   `);
+  ensuredConnections.add(sqlite);
   return sqlite;
 }
 

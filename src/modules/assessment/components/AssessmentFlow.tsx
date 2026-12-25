@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import {
@@ -12,19 +13,21 @@ import {
   Sparkles,
   Volume2,
 } from "lucide-react";
-import {
-  Area,
-  AreaChart,
-  PolarAngleAxis,
-  PolarGrid,
-  PolarRadiusAxis,
-  Radar,
-  RadarChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
+
+const CalmRadarChart = dynamic(
+  () => import("@/components/CalmCharts").then((m) => m.CalmRadarChart),
+  {
+    ssr: false,
+    loading: () => <div className="h-full w-full rounded-3xl mirror-shimmer" />,
+  }
+);
+const CalmSparklineChart = dynamic(
+  () => import("@/components/CalmCharts").then((m) => m.CalmSparklineChart),
+  {
+    ssr: false,
+    loading: () => <div className="h-full w-full rounded-2xl mirror-shimmer" />,
+  }
+);
 import { audioSanctuary } from "@/lib/audioController";
 import { sfx } from "@/lib/sfx";
 import { isWebMode, webListMarkers, webUpdateMarker } from "@/lib/webStore";
@@ -662,54 +665,13 @@ export function AssessmentFlow() {
       {/* 6 Dimensions: Radar + Horizontal Bars with Delta Comparison */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
         <div className="lg:col-span-5 h-64">
-          <ResponsiveContainer width="100%" height="100%">
-            <RadarChart
-              data={radarData}
-              cx="50%"
-              cy="50%"
-              outerRadius="60%"
-              margin={{ top: 10, right: 28, bottom: 10, left: 28 }}
-            >
-              <PolarGrid stroke="rgba(239,234,225,0.1)" />
-              <PolarAngleAxis
-                dataKey="dimension"
-                tick={{ fill: "#b3a799", fontSize: 10.5 }}
-              />
-              <PolarRadiusAxis
-                angle={30}
-                domain={[0, 100]}
-                tick={false}
-                axisLine={false}
-              />
-              <Tooltip
-                contentStyle={{
-                  backgroundColor: "var(--tooltip-bg)",
-                  border: "1px solid var(--tooltip-border)",
-                  borderRadius: "10px",
-                  fontSize: "12px",
-                  color: "var(--tooltip-text)",
-                }}
-              />
-              {previousAttempt && (
-                <Radar
-                  name="Previous"
-                  dataKey="previous"
-                  stroke="#8e8376"
-                  strokeDasharray="3 3"
-                  fill="#8e8376"
-                  fillOpacity={0.1}
-                />
-              )}
-              <Radar
-                name="Current"
-                dataKey="score"
-                stroke="#a8b19d"
-                strokeWidth={1.8}
-                fill="#a8b19d"
-                fillOpacity={0.22}
-              />
-            </RadarChart>
-          </ResponsiveContainer>
+          <CalmRadarChart
+            data={radarData}
+            angleKey="dimension"
+            showPrevious={Boolean(previousAttempt)}
+            outerRadius="60%"
+            tickFontSize={10.5}
+          />
         </div>
 
         <div className="lg:col-span-7 space-y-4">
@@ -911,48 +873,13 @@ export function AssessmentFlow() {
           </div>
 
           <div className="h-44 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={trendData}>
-                <defs>
-                  <linearGradient id="quizTrendGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#a8b19d" stopOpacity={0.28} />
-                    <stop offset="95%" stopColor="#a8b19d" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <XAxis
-                  dataKey="label"
-                  stroke="#8e8376"
-                  fontSize={11}
-                  tickLine={false}
-                  axisLine={false}
-                />
-                <YAxis
-                  domain={[0, 100]}
-                  stroke="#8e8376"
-                  fontSize={11}
-                  tickLine={false}
-                  axisLine={false}
-                  width={30}
-                />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: "var(--tooltip-bg)",
-                    border: "1px solid var(--tooltip-border)",
-                    borderRadius: "10px",
-                    fontSize: "12px",
-                    color: "var(--tooltip-text)",
-                  }}
-                />
-                <Area
-                  type="monotone"
-                  dataKey="score"
-                  name="Overall %"
-                  stroke="#a8b19d"
-                  strokeWidth={2}
-                  fill="url(#quizTrendGrad)"
-                />
-              </AreaChart>
-            </ResponsiveContainer>
+            <CalmSparklineChart
+              data={trendData}
+              gradientId="quizTrendGrad"
+              seriesName="Overall %"
+              showYAxis
+              showDots={false}
+            />
           </div>
         </section>
       )}

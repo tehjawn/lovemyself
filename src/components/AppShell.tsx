@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
@@ -29,8 +30,12 @@ import {
 import { AudioSanctuaryControl } from "@/components/AudioSanctuaryPopover";
 import { BrandSpaceSwitcher } from "@/components/BrandSpaceSwitcher";
 import { OfflineBanner } from "@/components/OfflineBanner";
-import { PauseGroundModal } from "@/components/PauseGroundModal";
 import { RemindersControl } from "@/components/RemindersPopover";
+
+const PauseGroundModal = dynamic(
+  () => import("@/components/PauseGroundModal").then((m) => m.PauseGroundModal),
+  { ssr: false }
+);
 import {
   getActiveSpace,
   getPersonalNames,
@@ -766,6 +771,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         )}
 
       {mounted &&
+        pauseOpen &&
         createPortal(
           <PauseGroundModal
             open={pauseOpen}
