@@ -383,10 +383,10 @@ export function CouplesSummaryView() {
       {nameSetupBar}
 
       {/* Hero */}
-      <section className="flex flex-col sm:flex-row sm:items-center justify-between gap-6 pb-8 border-b border-[var(--border-subtle)]">
-        <div className="flex items-center gap-6">
+      <section className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-6 pb-8 border-b border-[var(--border-subtle)]">
+        <div className="flex items-center gap-6 min-w-0">
           <HarmonyRing score={evaluation.overallScore} delta={overallDelta} />
-          <div className="space-y-1.5">
+          <div className="space-y-1.5 min-w-0">
             <div className="text-xs text-zinc-500">
               {labels.pairTitle} · Updated {latestAssessment?.createdAt.slice(0, 10)}
             </div>

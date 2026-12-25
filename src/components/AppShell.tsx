@@ -358,7 +358,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       <div className="relative z-10 flex min-h-screen w-full">
         {/* Quiet Warm Stone Sidebar - flush to left edge like a native Mac app */}
-        <aside className="hidden md:flex md:w-64 md:flex-col md:justify-between border-r border-[var(--border-subtle)] bg-[var(--bg-sidebar)] px-5 py-7 sticky top-0 h-screen shrink-0 z-40 transition-colors duration-200">
+        <aside className="hidden lg:flex lg:w-64 lg:flex-col lg:justify-between border-r border-[var(--border-subtle)] bg-[var(--bg-sidebar)] px-5 py-7 sticky top-0 h-screen shrink-0 z-40 transition-colors duration-200">
           <div className="space-y-6 overflow-y-auto pr-0.5">
             <BrandSpaceSwitcher space={space} names={names} />
 
@@ -553,7 +553,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               : "pb-12 md:pb-16"
           }`}
         >
-          <header className="flex md:hidden shrink-0 items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-sidebar)]/95 backdrop-blur-xl px-4 py-3 sticky top-0 z-30">
+          <header className="flex lg:hidden shrink-0 items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-sidebar)]/95 backdrop-blur-xl px-4 py-3 sticky top-0 z-30">
             <div className="flex items-center gap-2.5">
               <button
                 type="button"
@@ -631,7 +631,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         createPortal(
           <AnimatePresence>
             {mobileMenuOpen && (
-              <div className="fixed inset-0 z-[95] md:hidden">
+              <div className="fixed inset-0 z-[95] lg:hidden">
                 <motion.div
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}

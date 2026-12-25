@@ -434,11 +434,11 @@ export function ScorecardView() {
       className="max-w-5xl mx-auto space-y-12"
     >
       {/* 1. SERENE HERO - Visual Ring + Soft Serif Archetype + 2 Calm CTAs */}
-      <section className="flex flex-col sm:flex-row sm:items-center justify-between gap-6 pb-8 border-b border-[var(--border-subtle)]">
-        <div className="flex items-center gap-6">
+      <section className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-6 pb-8 border-b border-[var(--border-subtle)]">
+        <div className="flex items-center gap-6 min-w-0">
           <MaturityRing score={evaluation.overallScore} delta={overallDelta} />
 
-          <div className="space-y-1.5">
+          <div className="space-y-1.5 min-w-0">
             <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-zinc-500">
               <span>
                 {myName ? `${myName} · ` : ""}
