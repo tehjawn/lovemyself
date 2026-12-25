@@ -10,6 +10,7 @@ import {
   ArrowUpRight,
   BarChart3,
   BookOpen,
+  ChevronDown,
   ClipboardCheck,
   Download,
   Dumbbell,
@@ -41,6 +42,10 @@ const PauseGroundModal = dynamic(
   () => import("@/components/PauseGroundModal").then((m) => m.PauseGroundModal),
   { ssr: false }
 );
+const WelcomeIntroModal = dynamic(
+  () => import("@/components/WelcomeIntroModal").then((m) => m.WelcomeIntroModal),
+  { ssr: false }
+);
 import {
   getActiveSpace,
   getPersonalNames,
@@ -57,8 +62,19 @@ import {
   subscribeOfflineState,
   type OfflineSyncState,
 } from "@/lib/offlineSync";
+import {
+  getOnboardingState,
+  subscribeOnboarding,
+  updateOnboardingState,
+  type OnboardingState,
+} from "@/lib/onboarding";
 import { sfx } from "@/lib/sfx";
-import { isWebMode } from "@/lib/webStore";
+import {
+  isWebMode,
+  webListAssessments,
+  webListCheckIns,
+  webListWins,
+} from "@/lib/webStore";
 
 const MYSELF_NAV_GROUPS = [
   {
@@ -136,6 +152,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [offlineState, setOfflineState] = useState<OfflineSyncState>(getOfflineState);
   const [troubleshootOpen, setTroubleshootOpen] = useState(false);
   const [pauseOpen, setPauseOpen] = useState(false);
+  const [welcomeOpen, setWelcomeOpen] = useState(false);
+  const [onboarding, setOnboarding] = useState<OnboardingState>({
+    introSeen: true,
+    sidebarMode: "full",
+    sidebarModeManual: false,
+  });
+  const [moreToolsOpen, setMoreToolsOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
 
@@ -146,9 +169,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     const unsubOffline = subscribeOfflineState(setOfflineState);
     const unsubSpace = subscribeActiveSpace(setSpace);
     const unsubNames = subscribePersonalNames(setNames);
+    const unsubOnboarding = subscribeOnboarding(setOnboarding);
 
     setMounted(true);
     setNames(getPersonalNames());
+    const initialOnboarding = getOnboardingState();
+    setOnboarding(initialOnboarding);
     const initialSpace = pathname.startsWith("/us") ? "ourselves" : getActiveSpace();
     setSpace(initialSpace);
     document.documentElement.setAttribute("data-space", initialSpace);
@@ -158,12 +184,62 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       setTheme(current);
     }
 
+    let welcomeTimer: ReturnType<typeof setTimeout> | null = null;
+    const needsOnboardingCheck =
+      !initialOnboarding.introSeen ||
+      (initialOnboarding.sidebarMode === "quiet" &&
+        !initialOnboarding.sidebarModeManual);
+
+    const applyActivityCheck = (hasActivity: boolean) => {
+      if (hasActivity) {
+        const patch: Partial<OnboardingState> = {};
+        if (!initialOnboarding.introSeen) patch.introSeen = true;
+        if (!initialOnboarding.sidebarModeManual && initialOnboarding.sidebarMode === "quiet") {
+          patch.sidebarMode = "full";
+        }
+        if (Object.keys(patch).length > 0) {
+          updateOnboardingState(patch);
+        }
+      } else if (!initialOnboarding.introSeen) {
+        welcomeTimer = setTimeout(() => setWelcomeOpen(true), 420);
+      }
+    };
+
+    const onOpenWelcome = () => {
+      setWelcomeOpen(true);
+      sfx.tick(520);
+    };
+    window.addEventListener("lovemyself:open-welcome", onOpenWelcome);
+
     if (webMode) {
+      if (needsOnboardingCheck) {
+        const hasWebActivity =
+          webListCheckIns(1).length > 0 ||
+          webListAssessments().length > 0 ||
+          webListWins().length > 0;
+        applyActivityCheck(hasWebActivity);
+      }
       return () => {
+        if (welcomeTimer) clearTimeout(welcomeTimer);
         unsubOffline();
         unsubSpace();
         unsubNames();
+        unsubOnboarding();
+        window.removeEventListener("lovemyself:open-welcome", onOpenWelcome);
       };
+    }
+
+    if (needsOnboardingCheck) {
+      fetch("/api/analytics")
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          const hasLocalActivity = Boolean(
+            (d?.summary?.totalCheckIns ?? 0) > 0 ||
+              (d?.assessmentTimeline?.length ?? 0) > 0
+          );
+          applyActivityCheck(hasLocalActivity);
+        })
+        .catch(() => {});
     }
 
     const fetchHealth = () => {
@@ -190,9 +266,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     window.addEventListener("lovemyself:synced", onSynced);
 
     return () => {
+      if (welcomeTimer) clearTimeout(welcomeTimer);
       unsubOffline();
       unsubSpace();
       unsubNames();
+      unsubOnboarding();
+      window.removeEventListener("lovemyself:open-welcome", onOpenWelcome);
       window.removeEventListener("lovemyself:synced", onSynced);
     };
   }, [webMode]);
@@ -316,6 +395,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const isTalkRoute = pathname.startsWith("/talk") || pathname.startsWith("/us/talk");
   const navGroups = space === "ourselves" ? OURSELVES_NAV_GROUPS : MYSELF_NAV_GROUPS;
+  const primaryNavGroup = navGroups[0];
+  const secondaryNavGroups = navGroups.slice(1);
+  const secondaryItemCount = secondaryNavGroups.reduce(
+    (sum, g) => sum + g.items.length,
+    0
+  );
+  const isQuietSidebar = onboarding.sidebarMode === "quiet";
 
   const isNavItemActive = (href: string) => {
     if (href === "/") return pathname === "/";
@@ -327,6 +413,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     }
     return pathname.startsWith(href);
   };
+
+  const activeInSecondary = secondaryNavGroups.some((g) =>
+    g.items.some((item) => isNavItemActive(item.href))
+  );
+  const showSecondaryNav = !isQuietSidebar || moreToolsOpen || activeInSecondary;
 
   return (
     <MotionConfig reducedMotion="user">
@@ -363,51 +454,150 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <BrandSpaceSwitcher space={space} names={names} />
 
             <nav aria-label="Main navigation" className="space-y-5">
-              {navGroups.map((group) => (
-                <div key={`${space}-${group.label}`} className="space-y-1">
-                  <div className="px-3.5 pb-1 text-[11px] font-medium tracking-[0.06em] uppercase text-zinc-500">
-                    {group.label}
-                  </div>
-                  {group.items.map((item) => {
-                    const Icon = item.icon;
-                    const active = isNavItemActive(item.href);
-
-                    return (
-                      <Link
-                        key={item.href}
-                        href={item.href}
-                        onClick={() => sfx.tick(active ? 440 : 540)}
-                        className={`relative group flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors duration-200 ${
-                          active
-                            ? "text-zinc-50"
-                            : "text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100"
-                        }`}
-                      >
-                        {active && (
-                          <motion.span
-                            layoutId="desktop-nav-active"
-                            transition={{
-                              type: "spring",
-                              stiffness: 360,
-                              damping: 32,
-                              mass: 0.7,
-                            }}
-                            className="absolute inset-0 rounded-xl bg-white/[0.08]"
-                          />
-                        )}
-                        <Icon
-                          className={`relative z-10 h-[18px] w-[18px] transition-colors ${
-                            active
-                              ? "text-zinc-100"
-                              : "text-zinc-500 group-hover:text-zinc-200"
-                          }`}
-                        />
-                        <span className="relative z-10">{item.label}</span>
-                      </Link>
-                    );
-                  })}
+              {/* Primary Check-in group - always clear and prominent */}
+              <div key={`${space}-${primaryNavGroup.label}`} className="space-y-1">
+                <div className="px-3.5 pb-1 text-[11px] font-medium tracking-[0.06em] uppercase text-zinc-500">
+                  {primaryNavGroup.label}
                 </div>
-              ))}
+                {primaryNavGroup.items.map((item) => {
+                  const Icon = item.icon;
+                  const active = isNavItemActive(item.href);
+
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      onClick={() => sfx.tick(active ? 440 : 540)}
+                      className={`relative group flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors duration-200 ${
+                        active
+                          ? "text-zinc-50"
+                          : "text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100"
+                      }`}
+                    >
+                      {active && (
+                        <motion.span
+                          layoutId="desktop-nav-active"
+                          transition={{
+                            type: "spring",
+                            stiffness: 360,
+                            damping: 32,
+                            mass: 0.7,
+                          }}
+                          className="absolute inset-0 rounded-xl bg-white/[0.08]"
+                        />
+                      )}
+                      <Icon
+                        className={`relative z-10 h-[18px] w-[18px] transition-colors ${
+                          active
+                            ? "text-zinc-100"
+                            : "text-zinc-500 group-hover:text-zinc-200"
+                        }`}
+                      />
+                      <span className="relative z-10">{item.label}</span>
+                    </Link>
+                  );
+                })}
+              </div>
+
+              {/* Quiet Start progressive disclosure for deeper tools */}
+              {isQuietSidebar && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    sfx.tick(520);
+                    setMoreToolsOpen((v) => !v);
+                  }}
+                  aria-expanded={showSecondaryNav}
+                  className="w-full flex items-center justify-between rounded-xl px-3.5 py-2 text-xs text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.03] transition cursor-pointer"
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <Sparkles className="h-3.5 w-3.5 text-zinc-500" />
+                    <span>More tools</span>
+                    <span className="rounded-full bg-white/[0.05] px-1.5 py-0.5 text-[10px] tabular-nums text-zinc-400">
+                      {secondaryItemCount}
+                    </span>
+                  </span>
+                  <ChevronDown
+                    className={`h-3.5 w-3.5 transition-transform duration-200 ${
+                      showSecondaryNav ? "rotate-180" : ""
+                    }`}
+                  />
+                </button>
+              )}
+
+              <AnimatePresence initial={false}>
+                {showSecondaryNav && (
+                  <motion.div
+                    initial={isQuietSidebar ? { opacity: 0, height: 0 } : false}
+                    animate={{ opacity: 1, height: "auto" }}
+                    exit={{ opacity: 0, height: 0 }}
+                    transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                    className="space-y-5 overflow-hidden"
+                  >
+                    {secondaryNavGroups.map((group) => (
+                      <div key={`${space}-${group.label}`} className="space-y-1">
+                        <div className="px-3.5 pb-1 text-[11px] font-medium tracking-[0.06em] uppercase text-zinc-500">
+                          {group.label}
+                        </div>
+                        {group.items.map((item) => {
+                          const Icon = item.icon;
+                          const active = isNavItemActive(item.href);
+
+                          return (
+                            <Link
+                              key={item.href}
+                              href={item.href}
+                              onClick={() => sfx.tick(active ? 440 : 540)}
+                              className={`relative group flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors duration-200 ${
+                                active
+                                  ? "text-zinc-50"
+                                  : "text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100"
+                              }`}
+                            >
+                              {active && (
+                                <motion.span
+                                  layoutId="desktop-nav-active"
+                                  transition={{
+                                    type: "spring",
+                                    stiffness: 360,
+                                    damping: 32,
+                                    mass: 0.7,
+                                  }}
+                                  className="absolute inset-0 rounded-xl bg-white/[0.08]"
+                                />
+                              )}
+                              <Icon
+                                className={`relative z-10 h-[18px] w-[18px] transition-colors ${
+                                  active
+                                    ? "text-zinc-100"
+                                    : "text-zinc-500 group-hover:text-zinc-200"
+                                }`}
+                              />
+                              <span className="relative z-10">{item.label}</span>
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    ))}
+
+                    {isQuietSidebar && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          sfx.tick(580);
+                          updateOnboardingState({
+                            sidebarMode: "full",
+                            sidebarModeManual: true,
+                          });
+                        }}
+                        className="px-3.5 text-[11px] text-zinc-500 hover:text-zinc-200 transition cursor-pointer"
+                      >
+                        Keep all visible
+                      </button>
+                    )}
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </nav>
           </div>
 
@@ -675,40 +865,118 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
                     {/* Grouped Spacious Navigation Links */}
                     <nav aria-label="Mobile navigation" className="space-y-5">
-                      {navGroups.map((group) => (
-                        <div key={`m-${space}-${group.label}`} className="space-y-1">
-                          <div className="px-4 pb-1 text-[11px] font-medium tracking-[0.06em] uppercase text-zinc-500">
-                            {group.label}
-                          </div>
-                          {group.items.map((item) => {
-                            const Icon = item.icon;
-                            const active = isNavItemActive(item.href);
-
-                            return (
-                              <Link
-                                key={item.href}
-                                href={item.href}
-                                onClick={() => {
-                                  setMobileMenuOpen(false);
-                                  sfx.tick(active ? 440 : 540);
-                                }}
-                                className={`flex items-center gap-3.5 rounded-2xl px-4 py-3 text-sm font-medium transition-colors ${
-                                  active
-                                    ? "bg-white/[0.08] text-zinc-50"
-                                    : "text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100"
-                                }`}
-                              >
-                                <Icon
-                                  className={`h-[18px] w-[18px] shrink-0 ${
-                                    active ? "text-zinc-100" : "text-zinc-500"
-                                  }`}
-                                />
-                                <span>{item.label}</span>
-                              </Link>
-                            );
-                          })}
+                      <div key={`m-${space}-${primaryNavGroup.label}`} className="space-y-1">
+                        <div className="px-4 pb-1 text-[11px] font-medium tracking-[0.06em] uppercase text-zinc-500">
+                          {primaryNavGroup.label}
                         </div>
-                      ))}
+                        {primaryNavGroup.items.map((item) => {
+                          const Icon = item.icon;
+                          const active = isNavItemActive(item.href);
+
+                          return (
+                            <Link
+                              key={item.href}
+                              href={item.href}
+                              onClick={() => {
+                                setMobileMenuOpen(false);
+                                sfx.tick(active ? 440 : 540);
+                              }}
+                              className={`flex items-center gap-3.5 rounded-2xl px-4 py-3 text-sm font-medium transition-colors ${
+                                active
+                                  ? "bg-white/[0.08] text-zinc-50"
+                                  : "text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100"
+                              }`}
+                            >
+                              <Icon
+                                className={`h-[18px] w-[18px] shrink-0 ${
+                                  active ? "text-zinc-100" : "text-zinc-500"
+                                }`}
+                              />
+                              <span>{item.label}</span>
+                            </Link>
+                          );
+                        })}
+                      </div>
+
+                      {isQuietSidebar && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            sfx.tick(520);
+                            setMoreToolsOpen((v) => !v);
+                          }}
+                          aria-expanded={showSecondaryNav}
+                          className="w-full flex items-center justify-between rounded-2xl px-4 py-2.5 text-xs text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.03] transition cursor-pointer"
+                        >
+                          <span className="inline-flex items-center gap-2">
+                            <Sparkles className="h-3.5 w-3.5 text-zinc-500" />
+                            <span>More tools</span>
+                            <span className="rounded-full bg-white/[0.05] px-1.5 py-0.5 text-[10px] tabular-nums text-zinc-400">
+                              {secondaryItemCount}
+                            </span>
+                          </span>
+                          <ChevronDown
+                            className={`h-3.5 w-3.5 transition-transform duration-200 ${
+                              showSecondaryNav ? "rotate-180" : ""
+                            }`}
+                          />
+                        </button>
+                      )}
+
+                      {showSecondaryNav && (
+                        <div className="space-y-5">
+                          {secondaryNavGroups.map((group) => (
+                            <div key={`m-${space}-${group.label}`} className="space-y-1">
+                              <div className="px-4 pb-1 text-[11px] font-medium tracking-[0.06em] uppercase text-zinc-500">
+                                {group.label}
+                              </div>
+                              {group.items.map((item) => {
+                                const Icon = item.icon;
+                                const active = isNavItemActive(item.href);
+
+                                return (
+                                  <Link
+                                    key={item.href}
+                                    href={item.href}
+                                    onClick={() => {
+                                      setMobileMenuOpen(false);
+                                      sfx.tick(active ? 440 : 540);
+                                    }}
+                                    className={`flex items-center gap-3.5 rounded-2xl px-4 py-3 text-sm font-medium transition-colors ${
+                                      active
+                                        ? "bg-white/[0.08] text-zinc-50"
+                                        : "text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100"
+                                    }`}
+                                  >
+                                    <Icon
+                                      className={`h-[18px] w-[18px] shrink-0 ${
+                                        active ? "text-zinc-100" : "text-zinc-500"
+                                      }`}
+                                    />
+                                    <span>{item.label}</span>
+                                  </Link>
+                                );
+                              })}
+                            </div>
+                          ))}
+
+                          {isQuietSidebar && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                sfx.tick(580);
+                                updateOnboardingState({
+                                  sidebarMode: "full",
+                                  sidebarModeManual: true,
+                                });
+                              }}
+                              className="px-4 text-xs text-zinc-500 hover:text-zinc-200 transition cursor-pointer"
+                            >
+                              Keep all visible
+                            </button>
+                          )}
+                        </div>
+                      )}
                     </nav>
                   </div>
 
@@ -827,6 +1095,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         names={names}
         theme={theme}
       />
+
+      {mounted && welcomeOpen && (
+        <WelcomeIntroModal
+          open={welcomeOpen}
+          onClose={() => setWelcomeOpen(false)}
+        />
+      )}
 
       {mounted &&
         pauseOpen &&

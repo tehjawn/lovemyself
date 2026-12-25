@@ -33,6 +33,7 @@ const CalmSparklineChart = dynamic(
 import { audioSanctuary } from "@/lib/audioController";
 import { getPersonalNames, subscribePersonalNames } from "@/lib/appSpace";
 import { isTodayEntry } from "@/lib/dateUtils";
+import { openWelcomeTour } from "@/lib/onboarding";
 import { sfx } from "@/lib/sfx";
 import {
   isWebMode,
@@ -260,7 +261,7 @@ export function ScorecardView() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
             <Link
               href="/assessment"
               onClick={() => sfx.tick(580)}
@@ -268,6 +269,14 @@ export function ScorecardView() {
             >
               Start Self-Check <ArrowRight className="h-3.5 w-3.5" />
             </Link>
+            <button
+              type="button"
+              onClick={() => openWelcomeTour()}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] px-4 py-2.5 text-xs text-zinc-300 hover:text-zinc-50 hover:bg-white/[0.04] transition cursor-pointer"
+            >
+              <Sparkles className="h-3.5 w-3.5 text-emerald-300/90" />
+              30s tour
+            </button>
           </div>
         </section>
 

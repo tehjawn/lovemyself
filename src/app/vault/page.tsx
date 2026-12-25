@@ -15,6 +15,7 @@ import {
   HardDrive,
   RefreshCw,
   ShieldAlert,
+  Sparkles,
   Trash2,
   Type,
   Upload,
@@ -44,6 +45,13 @@ import {
   type FontScaleId,
 } from "@/lib/fontScale";
 import { getOuraEnabled, setOuraEnabled } from "@/lib/ouraPreference";
+import {
+  getOnboardingState,
+  openWelcomeTour,
+  subscribeOnboarding,
+  updateOnboardingState,
+  type SidebarMode,
+} from "@/lib/onboarding";
 import {
   isWebMode,
   webBuildExport,
@@ -99,6 +107,7 @@ export default function VaultPage() {
   const [myName, setMyName] = useState("");
   const [partnerName, setPartnerName] = useState("");
   const [fontScale, setFontScaleState] = useState<FontScaleId>(DEFAULT_FONT_SCALE);
+  const [sidebarMode, setSidebarModeState] = useState<SidebarMode>("full");
   const [ouraEnabled, setOuraEnabledState] = useState(false);
   const [ouraText, setOuraText] = useState("");
   const [ouraFormat, setOuraFormat] = useState<"csv" | "json">("csv");
@@ -149,9 +158,16 @@ export default function VaultPage() {
       setPartnerName(n.partnerName);
     });
     setFontScaleState(getFontScale());
+    setSidebarModeState(getOnboardingState().sidebarMode);
+    const unsubOnboarding = subscribeOnboarding((st) =>
+      setSidebarModeState(st.sidebarMode)
+    );
     setOuraEnabledState(getOuraEnabled());
     loadAll();
-    return unsubNames;
+    return () => {
+      unsubNames();
+      unsubOnboarding();
+    };
   }, []);
 
   const handleSaveNames = async (e: React.FormEvent) => {
@@ -164,6 +180,12 @@ export default function VaultPage() {
     setFontScaleState(next);
     setFontScale(next);
     sfx.tick(560);
+  };
+
+  const handleSidebarModeChange = (next: SidebarMode) => {
+    setSidebarModeState(next);
+    updateOnboardingState({ sidebarMode: next, sidebarModeManual: true });
+    sfx.tick(next === "quiet" ? 500 : 580);
   };
 
   const toggleOura = () => {
@@ -472,6 +494,69 @@ export default function VaultPage() {
         <div className="rounded-2xl border border-[var(--border-subtle)] bg-white/[0.02] px-4 py-3 text-sm text-zinc-300 leading-relaxed">
           <span className="text-xs text-zinc-400 block mb-0.5">Live preview</span>
           Take a quiet breath - notice how comfortable this feels on your eyes right now.
+        </div>
+      </section>
+
+      {/* Section 0.75: Welcome Tour & Quiet Sidebar */}
+      <section className="mirror-card rounded-3xl p-6 space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-emerald-400/12 text-emerald-300 shrink-0">
+              <Sparkles className="h-5 w-5" />
+            </div>
+            <div>
+              <h2 className="font-serif-soft text-lg text-zinc-100">
+                Welcome Tour &amp; Navigation
+              </h2>
+              <p className="text-xs text-zinc-400">
+                Keep the sidebar calm with 3 essentials or show every tool openly.
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => openWelcomeTour()}
+            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-white/[0.03] hover:bg-white/[0.07] px-4 py-2 text-xs font-medium text-zinc-200 transition cursor-pointer shrink-0"
+          >
+            <Sparkles className="h-3.5 w-3.5 text-emerald-300" />
+            Replay welcome tour
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          {[
+            {
+              id: "quiet" as SidebarMode,
+              label: "Quiet Start",
+              desc: "Show Summary, Today & Self-Check up front; tuck extra tools under More tools.",
+            },
+            {
+              id: "full" as SidebarMode,
+              label: "Full Sidebar",
+              desc: "Show every section and reflection tool openly in the sidebar.",
+            },
+          ].map((opt) => {
+            const active = sidebarMode === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => handleSidebarModeChange(opt.id)}
+                className={`rounded-2xl border px-4 py-3 text-left transition cursor-pointer space-y-1 ${
+                  active
+                    ? "border-emerald-400/50 bg-emerald-500/12 text-zinc-50"
+                    : "border-[var(--border-subtle)] bg-white/[0.02] text-zinc-300 hover:bg-white/[0.05] hover:border-[var(--border-strong)]"
+                }`}
+              >
+                <div className="text-xs font-medium text-zinc-100">{opt.label}</div>
+                <div className="text-[11px] text-zinc-400 leading-relaxed">
+                  {opt.desc}
+                </div>
+              </button>
+            );
+          })}
         </div>
       </section>
 
