@@ -28,25 +28,7 @@ interface TalkSession {
 }
 
 function ensureTalkTables() {
-  const sqlite = getSqlite();
-  sqlite.exec(`
-    CREATE TABLE IF NOT EXISTS talk_sessions (
-      id TEXT PRIMARY KEY,
-      title TEXT NOT NULL,
-      mode TEXT NOT NULL DEFAULT 'reflect',
-      include_context INTEGER NOT NULL DEFAULT 1,
-      created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL
-    );
-    CREATE TABLE IF NOT EXISTS talk_messages (
-      id TEXT PRIMARY KEY,
-      session_id TEXT NOT NULL REFERENCES talk_sessions(id) ON DELETE CASCADE,
-      role TEXT NOT NULL,
-      content TEXT NOT NULL,
-      created_at TEXT NOT NULL
-    );
-  `);
-  return sqlite;
+  return getSqlite();
 }
 
 function listSessions(): TalkSession[] {

@@ -5,7 +5,6 @@ import Database from "better-sqlite3";
 import { drizzle } from "drizzle-orm/better-sqlite3";
 import * as schema from "./schema";
 import { DEFAULT_MATURITY_MARKERS } from "./seed-markers";
-import { seedDemoDataset } from "./seed-demo";
 
 export function getMirrorDataDir(): string {
   const configured = process.env.MIRROR_DATA_DIR;

@@ -613,7 +613,7 @@ export function webGenerateReview(periodType: "weekly" | "monthly"): {
     progressMarkers,
     skillReps,
     biometricInsight,
-    markdownReport: `# LoveMyself Pattern Review (${startDate} – ${endDate})\n\n${headline}`,
+    markdownReport: `# LoveMyself Pattern Review (${startDate} to ${endDate})\n\n${headline}`,
     isDemo: false,
   };
 

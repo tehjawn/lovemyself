@@ -35,6 +35,7 @@ import {
 } from "@/lib/appSpace";
 import { audioSanctuary } from "@/lib/audioController";
 import { sfx } from "@/lib/sfx";
+import { popReadySentences } from "@/lib/textStream";
 import { isWebMode } from "@/lib/webStore";
 import { PartnerSpeakerPill } from "@/modules/couples/components/PartnerSpeakerPill";
 import type { CouplesTalkMessage, CouplesTalkSession } from "@/modules/couples/types";
@@ -62,22 +63,6 @@ const STARTERS = [
     mode: "rehearse" as const,
   },
 ];
-
-function popReadySentences(buffer: string): { sentences: string[]; rest: string } {
-  const sentences: string[] = [];
-  let remaining = buffer;
-  const rx = /^([\s\S]*?[.!?](?:["')\]]+)?)(?:\s+|\n+)/;
-  while (true) {
-    const m = remaining.match(rx);
-    if (!m) break;
-    const cand = m[1].trim();
-    const after = remaining.slice(m[0].length);
-    if (cand.length < 18 && after.length < 60) break;
-    if (cand) sentences.push(cand);
-    remaining = after;
-  }
-  return { sentences, rest: remaining };
-}
 
 export function CouplesTalkView() {
   const webMode = isWebMode();

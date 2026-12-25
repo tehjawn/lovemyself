@@ -554,7 +554,7 @@ export function generatePatternReviewLocally(
 
   const headline = `Across ${count} check-ins, Restraint averaged ${avgRestraint}/100 while Anxiety averaged ${avgAnxiety}/10.`;
   const markdownReport = [
-    `# Mirror ${input.periodType.toUpperCase()} Pattern Review (${input.startDate} – ${input.endDate})`,
+    `# LoveMyself ${input.periodType.toUpperCase()} Pattern Review (${input.startDate} to ${input.endDate})`,
     "",
     `**Headline:** ${headline}`,
     "",

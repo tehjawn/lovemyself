@@ -35,17 +35,6 @@ function mapRow(r: Record<string, unknown>): AssessmentAttempt {
 
 function listAttempts(): AssessmentAttempt[] {
   const sqlite = getSqlite();
-  // Ensure table exists for already-open DB connections during hot reload
-  sqlite.exec(`
-    CREATE TABLE IF NOT EXISTS maturity_assessments (
-      id TEXT PRIMARY KEY,
-      created_at TEXT NOT NULL,
-      overall_score INTEGER NOT NULL,
-      dimension_scores_json TEXT NOT NULL,
-      answers_json TEXT NOT NULL,
-      archetype_name TEXT NOT NULL
-    );
-  `);
   const rows = sqlite
     .prepare("SELECT * FROM maturity_assessments ORDER BY created_at DESC LIMIT 50")
     .all() as Record<string, unknown>[];
@@ -73,16 +62,6 @@ export async function POST(request: Request) {
     };
 
     const sqlite = getSqlite();
-    sqlite.exec(`
-      CREATE TABLE IF NOT EXISTS maturity_assessments (
-        id TEXT PRIMARY KEY,
-        created_at TEXT NOT NULL,
-        overall_score INTEGER NOT NULL,
-        dimension_scores_json TEXT NOT NULL,
-        answers_json TEXT NOT NULL,
-        archetype_name TEXT NOT NULL
-      );
-    `);
 
     const id = crypto.randomUUID();
     const createdAt = new Date().toISOString();

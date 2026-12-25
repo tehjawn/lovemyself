@@ -32,6 +32,7 @@ const CalmSparklineChart = dynamic(
 );
 import { audioSanctuary } from "@/lib/audioController";
 import { getPersonalNames, subscribePersonalNames } from "@/lib/appSpace";
+import { isTodayEntry } from "@/lib/dateUtils";
 import { sfx } from "@/lib/sfx";
 import {
   isWebMode,
@@ -208,15 +209,7 @@ export function ScorecardView() {
     );
   }
 
-  const now = new Date();
-  const todayUtc = now.toISOString().slice(0, 10);
-  const todayLocal = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(
-    now.getDate()
-  ).padStart(2, "0")}`;
-  const pulseLoggedToday = Boolean(
-    latestCheckIn &&
-      (latestCheckIn.entryDate === todayLocal || latestCheckIn.entryDate === todayUtc)
-  );
+  const pulseLoggedToday = Boolean(latestCheckIn && isTodayEntry(latestCheckIn.entryDate));
 
   // Warm, inviting first-run starting path when the user hasn't completed a Weekly Check-in yet
   if (!evaluation) {

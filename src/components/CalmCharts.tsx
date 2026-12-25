@@ -19,8 +19,8 @@ export function CalmRadarChart({
   data,
   angleKey,
   showPrevious = false,
-  outerRadius = "68%",
-  tickFontSize = 12.5,
+  outerRadius = "62%",
+  tickFontSize = 12,
 }: {
   data: Record<string, string | number | null>[];
   angleKey: string;
@@ -35,7 +35,7 @@ export function CalmRadarChart({
         cx="50%"
         cy="50%"
         outerRadius={outerRadius}
-        margin={{ top: 10, right: 28, bottom: 10, left: 28 }}
+        margin={{ top: 12, right: 38, bottom: 12, left: 38 }}
       >
         <PolarGrid stroke="var(--border-strong)" strokeOpacity={0.55} />
         <PolarAngleAxis

@@ -30,6 +30,7 @@ import {
 import { UndoToast } from "@/components/UndoToast";
 import { audioSanctuary } from "@/lib/audioController";
 import { sfx } from "@/lib/sfx";
+import { popReadySentences } from "@/lib/textStream";
 import { isWebMode } from "@/lib/webStore";
 import type { SoftSpotRecord } from "@/types/mirror";
 
@@ -114,32 +115,6 @@ function formatSeconds(sec: number): string {
   const m = Math.floor(sec / 60);
   const s = sec % 60;
   return `${m}:${s < 10 ? "0" : ""}${s}`;
-}
-
-/**
- * Extracts completed sentences from a growing text buffer for low-latency
- * streaming TTS, leaving any incomplete trailing clause in `rest`.
- */
-function popReadySentences(buffer: string): { sentences: string[]; rest: string } {
-  const sentences: string[] = [];
-  let remaining = buffer;
-
-  // Match sentence end punctuation followed by whitespace or newline
-  const sentenceRegex = /^([\s\S]*?[.!?](?:["')\]]+)?)(?:\s+|\n+)/;
-  while (true) {
-    const match = remaining.match(sentenceRegex);
-    if (!match) break;
-    const candidate = match[1].trim();
-    const after = remaining.slice(match[0].length);
-    // Avoid speaking tiny fragments like "1." or "Oh." alone unless buffer is getting long
-    if (candidate.length < 18 && after.length < 60) {
-      break;
-    }
-    if (candidate) sentences.push(candidate);
-    remaining = after;
-  }
-
-  return { sentences, rest: remaining };
 }
 
 export function TalkView() {

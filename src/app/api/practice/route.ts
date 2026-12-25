@@ -20,8 +20,11 @@ const VALID_FEELINGS = new Set<PracticeFeeling>([
   "tender",
 ]);
 
+const ensuredPracticeConnections = new WeakSet<object>();
+
 function ensureTables() {
   const sqlite = getSqlite();
+  if (ensuredPracticeConnections.has(sqlite)) return sqlite;
   sqlite.exec(`
     CREATE TABLE IF NOT EXISTS practice_sessions (
       id TEXT PRIMARY KEY,
@@ -50,6 +53,7 @@ function ensureTables() {
   } catch {
     // column already exists
   }
+  ensuredPracticeConnections.add(sqlite);
   return sqlite;
 }
 

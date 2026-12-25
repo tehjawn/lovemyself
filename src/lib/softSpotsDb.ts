@@ -42,27 +42,7 @@ function safeParseArray(raw: unknown): string[] {
 }
 
 export function ensureSoftSpotsTable() {
-  const sqlite = getSqlite();
-  sqlite.exec(`
-    CREATE TABLE IF NOT EXISTS soft_spots (
-      id TEXT PRIMARY KEY,
-      title TEXT NOT NULL,
-      emblem TEXT NOT NULL DEFAULT 'pebble',
-      stage TEXT NOT NULL DEFAULT 'tender',
-      gentle_anchor TEXT NOT NULL DEFAULT '',
-      protecting TEXT NOT NULL DEFAULT '',
-      body_cues_json TEXT NOT NULL DEFAULT '[]',
-      old_reflexes_json TEXT NOT NULL DEFAULT '[]',
-      dimension TEXT,
-      visited_count INTEGER NOT NULL DEFAULT 0,
-      handled_count INTEGER NOT NULL DEFAULT 0,
-      last_visited_at TEXT,
-      last_handled_at TEXT,
-      created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL
-    );
-  `);
-  return sqlite;
+  return getSqlite();
 }
 
 export function listSoftSpots(): SoftSpotRecord[] {

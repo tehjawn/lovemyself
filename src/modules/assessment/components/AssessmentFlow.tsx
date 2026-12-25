@@ -561,7 +561,7 @@ export function AssessmentFlow() {
             <ArrowLeft className="h-3.5 w-3.5" />
             {currentIndex === 0 ? "Back" : "Previous"}
           </button>
-          <span className="text-[11px] text-zinc-600">1–5 keys</span>
+          <span className="text-[11px] text-zinc-600">1-5 keys</span>
         </div>
       </div>
     );

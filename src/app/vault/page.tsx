@@ -34,6 +34,7 @@ import {
   subscribePersonalNames,
 } from "@/lib/appSpace";
 import { syncPersonalNamesEverywhere } from "@/lib/couplesStore";
+import { getLocalDateKey } from "@/lib/dateUtils";
 import { sfx } from "@/lib/sfx";
 import {
   DEFAULT_FONT_SCALE,
@@ -105,7 +106,7 @@ export default function VaultPage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   // Manual biometric quick-entry
-  const [manualDate, setManualDate] = useState(new Date().toISOString().slice(0, 10));
+  const [manualDate, setManualDate] = useState(() => getLocalDateKey());
   const [manualSleep, setManualSleep] = useState("80");
   const [manualHrv, setManualHrv] = useState("52");
   const [manualReadiness, setManualReadiness] = useState("79");

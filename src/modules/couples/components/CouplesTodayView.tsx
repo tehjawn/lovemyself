@@ -13,6 +13,7 @@ import {
   type PersonalNames,
 } from "@/lib/appSpace";
 import { createCouplesPulse, loadCouplesData } from "@/lib/couplesStore";
+import { isTodayEntry } from "@/lib/dateUtils";
 import { sfx } from "@/lib/sfx";
 import { PartnerSpeakerPill } from "@/modules/couples/components/PartnerSpeakerPill";
 import { PassRevealCard } from "@/modules/couples/components/PassRevealCard";
@@ -156,16 +157,8 @@ export function CouplesTodayView() {
   const activeLevel =
     CONNECTION_LEVELS.find((l) => l.value === connectionScore) ?? CONNECTION_LEVELS[3];
 
-  const nowDate = new Date();
-  const todayUtcKey = nowDate.toISOString().slice(0, 10);
-  const todayLocalKey = `${nowDate.getFullYear()}-${String(nowDate.getMonth() + 1).padStart(
-    2,
-    "0"
-  )}-${String(nowDate.getDate()).padStart(2, "0")}`;
   const todaySharedPulse =
-    bundle?.pulses.find(
-      (p) => p.entryDate === todayLocalKey || p.entryDate === todayUtcKey
-    ) ?? null;
+    bundle?.pulses.find((p) => isTodayEntry(p.entryDate)) ?? null;
 
   return (
     <div className="max-w-3xl mx-auto space-y-8">

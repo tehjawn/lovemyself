@@ -20,6 +20,7 @@ import {
   createCouplesPassReveal,
   deleteCouplesPassReveal,
 } from "@/lib/couplesStore";
+import { getLocalDateKey } from "@/lib/dateUtils";
 import { sfx } from "@/lib/sfx";
 import type { CouplesDataBundle, CouplesPassRevealRecord } from "@/modules/couples/types";
 
@@ -164,11 +165,7 @@ export function PassRevealCard({
     if (!answerB.trim() || saving) return;
     setSaving(true);
     try {
-      const now = new Date();
-      const localDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(
-        2,
-        "0"
-      )}-${String(now.getDate()).padStart(2, "0")}`;
+      const localDate = getLocalDateKey();
       const next = await createCouplesPassReveal({
         promptId: prompt.id,
         promptText: prompt.text,

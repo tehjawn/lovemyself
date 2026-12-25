@@ -114,7 +114,7 @@ export async function GET(request: Request) {
       ];
 
       const md = lines.filter((l) => l !== undefined).join("\n");
-      const filename = `mirror-export-${stamp}.md`;
+      const filename = `lovemyself-export-${stamp}.md`;
       fs.writeFileSync(path.join(paths.exportsDir, filename), md, { mode: 0o600 });
 
       return new NextResponse(md, {
@@ -129,7 +129,7 @@ export async function GET(request: Request) {
     }
 
     const bundle = {
-      app: "Mirror",
+      app: "LoveMyself",
       exportedAt: new Date().toISOString(),
       schemaVersion: 1,
       markers,
@@ -142,7 +142,7 @@ export async function GET(request: Request) {
     };
 
     const json = JSON.stringify(bundle, null, 2);
-    const filename = `mirror-backup-${stamp}.json`;
+    const filename = `lovemyself-backup-${stamp}.json`;
     fs.writeFileSync(path.join(paths.exportsDir, filename), json, { mode: 0o600 });
 
     return new NextResponse(json, {

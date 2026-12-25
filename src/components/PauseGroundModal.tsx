@@ -14,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import type { AppSpace, PersonalNames } from "@/lib/appSpace";
+import { getLocalDateKey } from "@/lib/dateUtils";
 import { sfx } from "@/lib/sfx";
 import { isWebMode, webAddWin } from "@/lib/webStore";
 import { createCouplesAppreciation } from "@/lib/couplesStore";
@@ -212,11 +213,7 @@ export function PauseGroundModal({
     if (savingWin || winSaved) return;
     setSavingWin(true);
     try {
-      const today = new Date();
-      const localDate = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(
-        2,
-        "0"
-      )}-${String(today.getDate()).padStart(2, "0")}`;
+      const localDate = getLocalDateKey();
 
       if (space === "ourselves") {
         await createCouplesAppreciation({

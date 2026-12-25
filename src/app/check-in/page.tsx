@@ -33,6 +33,7 @@ import { LinguisticScoreCard } from "@/components/LinguisticScoreCard";
 import { PatternPicker } from "@/components/PatternPicker";
 import { getPersonalNames, subscribePersonalNames } from "@/lib/appSpace";
 import { audioSanctuary } from "@/lib/audioController";
+import { getLocalDateKey, isTodayEntry } from "@/lib/dateUtils";
 import { sfx } from "@/lib/sfx";
 import {
   isWebMode,
@@ -155,7 +156,7 @@ function DailyContent() {
   const initialMode = searchParams.get("mode") === "biometric" ? "biometric" : "pulse";
 
   const [mode, setMode] = useState<"pulse" | "biometric">(initialMode);
-  const [entryDate, setEntryDate] = useState(new Date().toISOString().slice(0, 10));
+  const [entryDate, setEntryDate] = useState(() => getLocalDateKey());
 
   // Mode A: Guided Step-by-Step 20s Daily Pulse state
   // 0 = calming arrival intro, 1 = feeling, 2..4 = 3 reflections, 5 = optional note & context
@@ -197,16 +198,7 @@ function DailyContent() {
   const [recentLogs, setRecentLogs] = useState<CheckInRecord[]>([]);
   const [showRecent, setShowRecent] = useState(false);
 
-  const nowDate = new Date();
-  const todayUtcKey = nowDate.toISOString().slice(0, 10);
-  const todayLocalKey = `${nowDate.getFullYear()}-${String(nowDate.getMonth() + 1).padStart(
-    2,
-    "0"
-  )}-${String(nowDate.getDate()).padStart(2, "0")}`;
-  const todayPulse =
-    recentLogs.find(
-      (log) => log.entryDate === todayLocalKey || log.entryDate === todayUtcKey
-    ) ?? null;
+  const todayPulse = recentLogs.find((log) => isTodayEntry(log.entryDate)) ?? null;
 
   const runDeferredReflection = async (checkInId: string) => {
     if (isWebMode()) return;

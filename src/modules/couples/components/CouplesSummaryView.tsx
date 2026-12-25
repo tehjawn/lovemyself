@@ -40,6 +40,7 @@ import {
 } from "@/lib/appSpace";
 import { audioSanctuary } from "@/lib/audioController";
 import { loadCouplesData, syncPersonalNamesEverywhere } from "@/lib/couplesStore";
+import { isTodayEntry } from "@/lib/dateUtils";
 import { sfx } from "@/lib/sfx";
 import { isWebMode } from "@/lib/webStore";
 import {
@@ -163,16 +164,8 @@ export function CouplesSummaryView() {
     );
   }
 
-  const now = new Date();
-  const todayUtc = now.toISOString().slice(0, 10);
-  const todayLocal = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(
-    now.getDate()
-  ).padStart(2, "0")}`;
   const latestPulse = bundle?.pulses[0] ?? null;
-  const pulseToday = Boolean(
-    latestPulse &&
-      (latestPulse.entryDate === todayLocal || latestPulse.entryDate === todayUtc)
-  );
+  const pulseToday = Boolean(latestPulse && isTodayEntry(latestPulse.entryDate));
   const latestAppreciation = bundle?.appreciations[0] ?? null;
 
   // Warm Name Personalization Banner (shown cleanly until both first names are set or when editing)
