@@ -118,8 +118,10 @@ export function PracticeStudio() {
   const [genError, setGenError] = useState<string | null>(null);
   const [dimensionFilter, setDimensionFilter] = useState<DimensionId | "all">("all");
   const [mounted, setMounted] = useState(false);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    let active = true;
     setMounted(true);
     try {
       const params = new URLSearchParams(window.location.search);
@@ -131,38 +133,51 @@ export function PracticeStudio() {
       // ignore
     }
 
-    if (isWebMode()) {
-      setSessions(webListPractice());
-    } else {
-      fetch("/api/practice")
-        .then((r) => (r.ok ? r.json() : null))
-        .then((d) => {
-          if (d?.sessions) setSessions(d.sessions);
-          if (d?.customScenarios) setCustomScenarios(d.customScenarios);
-        })
-        .catch(() => {});
+    const loadPracticeData = async () => {
+      try {
+        const practiceTask = isWebMode()
+          ? Promise.resolve({
+              sessions: webListPractice(),
+              customScenarios: [] as ScenarioChain[],
+            })
+          : fetch("/api/practice")
+              .then((r) => (r.ok ? r.json() : null))
+              .catch(() => null);
 
-      fetch("/api/soft-spots")
-        .then((r) => (r.ok ? r.json() : null))
-        .then((d) => {
-          if (d?.softSpots) setSoftSpots(d.softSpots);
-        })
-        .catch(() => {});
-    }
+        const softSpotsTask = isWebMode()
+          ? Promise.resolve(null)
+          : fetch("/api/soft-spots")
+              .then((r) => (r.ok ? r.json() : null))
+              .catch(() => null);
 
-    loadAssessmentAttempts()
-      .then((list) => {
-        if (list.length > 0) {
-          const ev = evaluateAssessment(list[0].answers);
+        const assessmentsTask = loadAssessmentAttempts().catch(() => []);
+
+        const [pData, sData, attempts] = await Promise.all([
+          practiceTask,
+          softSpotsTask,
+          assessmentsTask,
+        ]);
+
+        if (!active) return;
+        if (pData?.sessions) setSessions(pData.sessions);
+        if (pData?.customScenarios) setCustomScenarios(pData.customScenarios);
+        if (sData?.softSpots) setSoftSpots(sData.softSpots);
+
+        if (attempts.length > 0) {
+          const ev = evaluateAssessment(attempts[0].answers);
           const firstDim = ev.lowestDimensions[0].dimension;
-          setRecommendedDims([
-            firstDim,
-            ev.lowestDimensions[1].dimension,
-          ]);
+          setRecommendedDims([firstDim, ev.lowestDimensions[1].dimension]);
           setCustomDim(firstDim);
         }
-      })
-      .catch(() => {});
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+
+    void loadPracticeData();
+    return () => {
+      active = false;
+    };
   }, []);
 
   useEffect(() => {
@@ -642,6 +657,28 @@ export function PracticeStudio() {
   }
 
   // ==================== SCENARIO PICKER ====================
+  if (loading) {
+    return (
+      <div className="space-y-10">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div className="space-y-2">
+            <div className="h-8 w-36 rounded-xl mirror-shimmer" />
+            <div className="h-4 w-80 max-w-full rounded-lg mirror-shimmer" />
+          </div>
+          <div className="flex items-center gap-2.5">
+            <div className="h-9 w-32 rounded-full mirror-shimmer" />
+            <div className="h-9 w-36 rounded-full mirror-shimmer" />
+          </div>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {[0, 1, 2, 3, 4, 5].map((i) => (
+            <div key={i} className="h-40 rounded-2xl mirror-shimmer" />
+          ))}
+        </div>
+      </div>
+    );
+  }
+
   const avgPracticeScore = sessions.length
     ? Math.round(sessions.reduce((s, r) => s + r.score, 0) / sessions.length)
     : null;
@@ -761,21 +798,14 @@ export function PracticeStudio() {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {featuredScenarios.map((scenario, idx) => {
+          {featuredScenarios.map((scenario) => {
             const isRecommended = recommendedDims.includes(scenario.dimension);
             const bestScore = bestScoreByScenario.get(scenario.id);
 
             return (
-              <motion.button
+              <button
                 key={scenario.id}
                 type="button"
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{
-                  duration: 0.34,
-                  delay: idx * 0.045,
-                  ease: [0.22, 1, 0.36, 1],
-                }}
                 onClick={() => startScenario(scenario)}
                 className="group mirror-card rounded-2xl hover:border-[var(--border-strong)] hover:-translate-y-0.5 p-5 text-left transition duration-200 space-y-3 cursor-pointer flex flex-col justify-between"
               >
@@ -819,7 +849,7 @@ export function PracticeStudio() {
                     <ArrowRight className="h-3.5 w-3.5 group-hover:translate-x-0.5 transition-transform" />
                   </span>
                 </div>
-              </motion.button>
+              </button>
             );
           })}
         </div>

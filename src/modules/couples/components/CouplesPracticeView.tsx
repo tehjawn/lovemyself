@@ -628,17 +628,14 @@ export function CouplesPracticeView() {
       </header>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {COUPLES_SCENARIOS.map((sc, idx) => {
+        {COUPLES_SCENARIOS.map((sc) => {
           const best = sessions
             .filter((s) => s.scenarioId === sc.id)
             .reduce<number | null>((m, s) => (m === null || s.score > m ? s.score : m), null);
           return (
-            <motion.button
+            <button
               key={sc.id}
               type="button"
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.34, delay: idx * 0.045, ease: [0.22, 1, 0.36, 1] }}
               onClick={() => startScenario(sc)}
               className="group mirror-card rounded-2xl hover:border-[var(--border-strong)] hover:-translate-y-0.5 p-5 text-left transition duration-200 flex flex-col justify-between gap-4 cursor-pointer"
             >
@@ -657,7 +654,7 @@ export function CouplesPracticeView() {
                   Start <ArrowRight className="h-3.5 w-3.5 group-hover:translate-x-0.5 transition-transform" />
                 </span>
               </div>
-            </motion.button>
+            </button>
           );
         })}
       </div>
