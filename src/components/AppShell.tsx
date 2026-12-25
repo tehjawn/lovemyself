@@ -27,15 +27,30 @@ import { RemindersControl } from "@/components/RemindersPopover";
 import { sfx } from "@/lib/sfx";
 import { isWebMode } from "@/lib/webStore";
 
-const NAV_ITEMS = [
-  { href: "/", label: "Summary", mobileLabel: "Summary", icon: LayoutGrid },
-  { href: "/check-in", label: "Today", mobileLabel: "Today", icon: PlusCircle },
-  { href: "/wins", label: "Small Wins", mobileLabel: "Wins", icon: Flower2 },
-  { href: "/patterns", label: "Patterns", mobileLabel: "Patterns", icon: Feather },
-  { href: "/assessment", label: "Weekly Check-in", mobileLabel: "Check-in", icon: ClipboardCheck },
-  { href: "/practice", label: "Practice", mobileLabel: "Practice", icon: Dumbbell },
-  { href: "/talk", label: "Talk", mobileLabel: "Talk", icon: MessageCircleHeart },
-  { href: "/insights", label: "Journey", mobileLabel: "Journey", icon: BarChart3 },
+const NAV_GROUPS = [
+  {
+    label: "Check in",
+    items: [
+      { href: "/", label: "Summary", icon: LayoutGrid },
+      { href: "/check-in", label: "Today", icon: PlusCircle },
+      { href: "/assessment", label: "Weekly Check-in", icon: ClipboardCheck },
+    ],
+  },
+  {
+    label: "Work through",
+    items: [
+      { href: "/talk", label: "Talk", icon: MessageCircleHeart },
+      { href: "/practice", label: "Practice", icon: Dumbbell },
+      { href: "/patterns", label: "Patterns", icon: Feather },
+    ],
+  },
+  {
+    label: "Reflect",
+    items: [
+      { href: "/wins", label: "Small Wins", icon: Flower2 },
+      { href: "/insights", label: "Journey", icon: BarChart3 },
+    ],
+  },
 ];
 
 interface HealthSummary {
@@ -145,8 +160,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       <div className="relative z-10 flex min-h-screen w-full">
         {/* Quiet Warm Stone Sidebar - flush to left edge like a native Mac app */}
-        <aside className="hidden md:flex md:w-60 md:flex-col md:justify-between border-r border-[var(--border-subtle)] bg-[var(--bg-sidebar)] px-5 py-8 sticky top-0 h-screen shrink-0 z-40 transition-colors duration-200">
-          <div className="space-y-9">
+        <aside className="hidden md:flex md:w-64 md:flex-col md:justify-between border-r border-[var(--border-subtle)] bg-[var(--bg-sidebar)] px-5 py-7 sticky top-0 h-screen shrink-0 z-40 transition-colors duration-200">
+          <div className="space-y-7 overflow-y-auto pr-0.5">
             <Link
               href="/"
               onClick={() => sfx.tick(480)}
@@ -160,40 +175,49 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </span>
             </Link>
 
-            <nav className="space-y-1.5">
-              {NAV_ITEMS.map((item) => {
-                const Icon = item.icon;
-                const active =
-                  item.href === "/"
-                    ? pathname === "/"
-                    : item.href === "/insights"
-                      ? isTrendsActive
-                      : item.href === "/check-in"
-                        ? isDailyActive
-                        : pathname.startsWith(item.href);
+            <nav aria-label="Main navigation" className="space-y-5">
+              {NAV_GROUPS.map((group) => (
+                <div key={group.label} className="space-y-1">
+                  <div className="px-3.5 pb-1 text-[11px] font-medium tracking-[0.06em] uppercase text-zinc-500">
+                    {group.label}
+                  </div>
+                  {group.items.map((item) => {
+                    const Icon = item.icon;
+                    const active =
+                      item.href === "/"
+                        ? pathname === "/"
+                        : item.href === "/insights"
+                          ? isTrendsActive
+                          : item.href === "/check-in"
+                            ? isDailyActive
+                            : item.href === "/patterns"
+                              ? pathname.startsWith("/patterns") || pathname.startsWith("/soft-spots")
+                              : pathname.startsWith(item.href);
 
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    onClick={() => sfx.tick(active ? 440 : 540)}
-                    className={`group flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors duration-150 ${
-                      active
-                        ? "bg-white/[0.07] text-zinc-50"
-                        : "text-zinc-400 hover:bg-white/[0.03] hover:text-zinc-200"
-                    }`}
-                  >
-                    <Icon
-                      className={`h-[18px] w-[18px] transition-colors ${
-                        active
-                          ? "text-zinc-100"
-                          : "text-zinc-500 group-hover:text-zinc-200"
-                      }`}
-                    />
-                    <span>{item.label}</span>
-                  </Link>
-                );
-              })}
+                    return (
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        onClick={() => sfx.tick(active ? 440 : 540)}
+                        className={`group flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors duration-150 ${
+                          active
+                            ? "bg-white/[0.08] text-zinc-50"
+                            : "text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100"
+                        }`}
+                      >
+                        <Icon
+                          className={`h-[18px] w-[18px] transition-colors ${
+                            active
+                              ? "text-zinc-100"
+                              : "text-zinc-500 group-hover:text-zinc-200"
+                          }`}
+                        />
+                        <span>{item.label}</span>
+                      </Link>
+                    );
+                  })}
+                </div>
+              ))}
             </nav>
           </div>
 
@@ -254,25 +278,25 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               />
             </Link>
 
-            <div className="flex items-center justify-between px-3 py-1.5 text-[11px] text-zinc-500">
-              <span className="flex items-center gap-1.5">
+            <div className="flex items-center justify-between gap-2 px-2 py-1 text-[11px] text-zinc-500">
+              <span className="flex items-center gap-1.5 pl-1 whitespace-nowrap shrink-0">
                 <span
-                  className={`h-1.5 w-1.5 rounded-full ${
+                  className={`h-1.5 w-1.5 rounded-full shrink-0 ${
                     webMode || allLocalReady ? "bg-emerald-400/90" : "bg-zinc-500"
                   }`}
                 />
                 {webMode
-                  ? "Private · On-device"
+                  ? "On-device"
                   : allLocalReady
                     ? "Local · Ready"
                     : "Local · Offline"}
               </span>
 
-              <div className="flex items-center gap-0.5">
+              <div className="flex items-center gap-0.5 shrink-0">
                 <button
                   type="button"
                   onClick={toggleTheme}
-                  className="rounded-lg p-1.5 text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] transition cursor-pointer"
+                  className="flex h-8 w-8 items-center justify-center rounded-xl text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] transition cursor-pointer"
                   aria-label={
                     theme === "dark"
                       ? "Switch to warm light theme"
@@ -281,9 +305,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   title={theme === "dark" ? "Switch to Warm Linen (Light)" : "Switch to Cozy Umber (Dark)"}
                 >
                   {theme === "dark" ? (
-                    <Sun className="h-3.5 w-3.5" />
+                    <Sun className="h-4 w-4" />
                   ) : (
-                    <Moon className="h-3.5 w-3.5" />
+                    <Moon className="h-4 w-4" />
                   )}
                 </button>
                 <RemindersControl align="left" />
@@ -329,7 +353,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <button
                 type="button"
                 onClick={toggleTheme}
-                className="rounded-lg p-2 text-zinc-400 hover:text-zinc-100 cursor-pointer"
+                className="flex h-9 w-9 items-center justify-center rounded-xl text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] transition cursor-pointer"
                 aria-label="Toggle light or dark theme"
               >
                 {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
@@ -407,42 +431,51 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       </button>
                     </div>
 
-                    {/* Spacious Navigation Links */}
-                    <nav className="space-y-1">
-                      {NAV_ITEMS.map((item) => {
-                        const Icon = item.icon;
-                        const active =
-                          item.href === "/"
-                            ? pathname === "/"
-                            : item.href === "/insights"
-                              ? isTrendsActive
-                              : item.href === "/check-in"
-                                ? isDailyActive
-                                : pathname.startsWith(item.href);
+                    {/* Grouped Spacious Navigation Links */}
+                    <nav aria-label="Mobile navigation" className="space-y-5">
+                      {NAV_GROUPS.map((group) => (
+                        <div key={group.label} className="space-y-1">
+                          <div className="px-4 pb-1 text-[11px] font-medium tracking-[0.06em] uppercase text-zinc-500">
+                            {group.label}
+                          </div>
+                          {group.items.map((item) => {
+                            const Icon = item.icon;
+                            const active =
+                              item.href === "/"
+                                ? pathname === "/"
+                                : item.href === "/insights"
+                                  ? isTrendsActive
+                                  : item.href === "/check-in"
+                                    ? isDailyActive
+                                    : item.href === "/patterns"
+                                      ? pathname.startsWith("/patterns") || pathname.startsWith("/soft-spots")
+                                      : pathname.startsWith(item.href);
 
-                        return (
-                          <Link
-                            key={item.href}
-                            href={item.href}
-                            onClick={() => {
-                              setMobileMenuOpen(false);
-                              sfx.tick(active ? 440 : 540);
-                            }}
-                            className={`flex items-center gap-3.5 rounded-2xl px-4 py-3 text-sm font-medium transition-colors ${
-                              active
-                                ? "bg-white/[0.08] text-zinc-50"
-                                : "text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100"
-                            }`}
-                          >
-                            <Icon
-                              className={`h-[18px] w-[18px] shrink-0 ${
-                                active ? "text-zinc-100" : "text-zinc-500"
-                              }`}
-                            />
-                            <span>{item.label}</span>
-                          </Link>
-                        );
-                      })}
+                            return (
+                              <Link
+                                key={item.href}
+                                href={item.href}
+                                onClick={() => {
+                                  setMobileMenuOpen(false);
+                                  sfx.tick(active ? 440 : 540);
+                                }}
+                                className={`flex items-center gap-3.5 rounded-2xl px-4 py-3 text-sm font-medium transition-colors ${
+                                  active
+                                    ? "bg-white/[0.08] text-zinc-50"
+                                    : "text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100"
+                                }`}
+                              >
+                                <Icon
+                                  className={`h-[18px] w-[18px] shrink-0 ${
+                                    active ? "text-zinc-100" : "text-zinc-500"
+                                  }`}
+                                />
+                                <span>{item.label}</span>
+                              </Link>
+                            );
+                          })}
+                        </div>
+                      ))}
                     </nav>
                   </div>
 

@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Bookmark, ChevronDown, ChevronUp, Plus, Trash2 } from "lucide-react";
+import { UndoToast } from "@/components/UndoToast";
 import {
   WIN_STICKERS,
   WinSticker,
@@ -47,6 +48,31 @@ export function SmallWinsView() {
   const [showDetails, setShowDetails] = useState(false);
   const [filterSticker, setFilterSticker] = useState<WinStickerId | "all">("all");
   const [saving, setSaving] = useState(false);
+
+  // Soft 5-second Undo state for safe deletion
+  const [pendingDelete, setPendingDelete] = useState<{
+    win: SmallWinRecord;
+    index: number;
+  } | null>(null);
+  const deleteTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingDeleteRef = useRef<{ win: SmallWinRecord; index: number } | null>(null);
+
+  const commitPendingDelete = (item: { win: SmallWinRecord; index: number }) => {
+    if (isWebMode()) {
+      webDeleteWin(item.win.id);
+      return;
+    }
+    void fetch(`/api/wins/${item.win.id}`, { method: "DELETE" });
+  };
+
+  useEffect(() => {
+    return () => {
+      if (deleteTimerRef.current) clearTimeout(deleteTimerRef.current);
+      if (pendingDeleteRef.current) {
+        commitPendingDelete(pendingDeleteRef.current);
+      }
+    };
+  }, []);
 
   const loadWins = async () => {
     if (isWebMode()) {
@@ -125,16 +151,54 @@ export function SmallWinsView() {
     }
   };
 
-  const handleDelete = async (id: string) => {
+  const handleDelete = (id: string) => {
+    const index = wins.findIndex((w) => w.id === id);
+    if (index === -1) return;
+    const target = wins[index];
+
+    // Commit any previously queued deletion before starting a new 5s window
+    if (deleteTimerRef.current) clearTimeout(deleteTimerRef.current);
+    if (pendingDeleteRef.current) {
+      commitPendingDelete(pendingDeleteRef.current);
+    }
+
     sfx.tick(340);
-    if (isWebMode()) {
-      setWins(webDeleteWin(id));
-      return;
+    setWins((prev) => prev.filter((w) => w.id !== id));
+    const nextPending = { win: target, index };
+    pendingDeleteRef.current = nextPending;
+    setPendingDelete(nextPending);
+
+    deleteTimerRef.current = setTimeout(() => {
+      if (pendingDeleteRef.current?.win.id === target.id) {
+        commitPendingDelete(pendingDeleteRef.current);
+        pendingDeleteRef.current = null;
+        setPendingDelete(null);
+      }
+    }, 5000);
+  };
+
+  const handleUndoDelete = () => {
+    if (!pendingDeleteRef.current) return;
+    if (deleteTimerRef.current) clearTimeout(deleteTimerRef.current);
+    const { win, index } = pendingDeleteRef.current;
+    pendingDeleteRef.current = null;
+    setPendingDelete(null);
+    sfx.chime();
+    setWins((prev) => {
+      if (prev.some((w) => w.id === win.id)) return prev;
+      const copy = [...prev];
+      copy.splice(Math.min(index, copy.length), 0, win);
+      return copy;
+    });
+  };
+
+  const handleDismissUndo = () => {
+    if (deleteTimerRef.current) clearTimeout(deleteTimerRef.current);
+    if (pendingDeleteRef.current) {
+      commitPendingDelete(pendingDeleteRef.current);
+      pendingDeleteRef.current = null;
     }
-    const res = await fetch(`/api/wins/${id}`, { method: "DELETE" });
-    if (res.ok) {
-      setWins((prev) => prev.filter((w) => w.id !== id));
-    }
+    setPendingDelete(null);
   };
 
   const visibleWins =
@@ -224,7 +288,7 @@ export function SmallWinsView() {
           <button
             type="submit"
             disabled={!title.trim() || saving}
-            className="inline-flex items-center justify-center gap-1.5 rounded-2xl bg-zinc-100 text-zinc-950 px-5 py-3 text-xs font-medium hover:bg-white transition cursor-pointer disabled:opacity-55 disabled:cursor-not-allowed shrink-0"
+            className="inline-flex items-center justify-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 px-6 py-3 text-xs font-medium hover:bg-white transition cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed shrink-0"
           >
             <Plus className="h-3.5 w-3.5" />
             Keep win
@@ -385,7 +449,7 @@ export function SmallWinsView() {
         </section>
       ) : (
         <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-          <AnimatePresence initial={false}>
+          <AnimatePresence mode="popLayout" initial={false}>
             {visibleWins.map((win, idx) => {
               const stMeta =
                 WIN_STICKERS.find((s) => s.id === win.sticker) ?? WIN_STICKERS[0];
@@ -421,10 +485,10 @@ export function SmallWinsView() {
                           onClick={() => handleTogglePin(win.id)}
                           aria-label={win.pinned ? "Unpin win" : "Keep at top"}
                           title={win.pinned ? "Pinned at top" : "Keep at top"}
-                          className={`rounded-lg p-1.5 transition cursor-pointer ${
+                          className={`flex h-8 w-8 items-center justify-center rounded-xl transition cursor-pointer ${
                             win.pinned
                               ? "text-amber-300 bg-amber-400/12"
-                              : "text-zinc-500 opacity-50 sm:opacity-0 group-hover:opacity-100 focus-visible:opacity-100 hover:text-zinc-200 hover:bg-white/[0.05]"
+                              : "text-zinc-500 opacity-60 sm:opacity-0 group-hover:opacity-100 focus-visible:opacity-100 hover:text-zinc-200 hover:bg-white/[0.05]"
                           }`}
                         >
                           <Bookmark
@@ -437,7 +501,7 @@ export function SmallWinsView() {
                           onClick={() => handleDelete(win.id)}
                           aria-label="Remove win"
                           title="Remove"
-                          className="rounded-lg p-1.5 text-zinc-500 opacity-50 sm:opacity-0 group-hover:opacity-100 focus-visible:opacity-100 hover:text-rose-300 hover:bg-white/[0.05] transition cursor-pointer"
+                          className="flex h-8 w-8 items-center justify-center rounded-xl text-zinc-500 opacity-60 sm:opacity-0 group-hover:opacity-100 focus-visible:opacity-100 hover:text-rose-300 hover:bg-white/[0.05] transition cursor-pointer"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -470,6 +534,14 @@ export function SmallWinsView() {
           </AnimatePresence>
         </section>
       )}
+      <UndoToast
+        open={Boolean(pendingDelete)}
+        message={
+          pendingDelete ? `Removed "${pendingDelete.win.title}"` : ""
+        }
+        onUndo={handleUndoDelete}
+        onDismiss={handleDismissUndo}
+      />
     </motion.div>
   );
 }

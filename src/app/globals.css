@@ -2,14 +2,14 @@
 
 /* Cozy Neutrals - Soft, Warm, Soothing Palette & Editorial Typography (100% Offline) */
 @theme {
-  /* Default Dark Mode (Cozy Umber) - Softer, low-glare warm ink & stone */
-  --color-zinc-50: #ece6dc;
-  --color-zinc-100: #e2dad0;
-  --color-zinc-200: #d1c7ba;
-  --color-zinc-300: #bdb2a4;
-  --color-zinc-400: #a19688;
-  --color-zinc-500: #857b6f;
-  --color-zinc-600: #6b6359;
+  /* Default Dark Mode (Cozy Umber) - Softer, low-glare warm ink & stone (WCAG AA muted ink) */
+  --color-zinc-50: #f0eae0;
+  --color-zinc-100: #e5ddd2;
+  --color-zinc-200: #d4cabd;
+  --color-zinc-300: #c2b7a9;
+  --color-zinc-400: #b2a799;
+  --color-zinc-500: #998e82;
+  --color-zinc-600: #877d72;
   --color-zinc-700: #4c463f;
   --color-zinc-800: #2e2a26;
   --color-zinc-900: #211e1b;
@@ -61,14 +61,14 @@
   --color-indigo-400: #9aa8b0;
   --color-indigo-500: #829199;
 
-  /* Larger, easier-on-the-eyes typography scale across every screen */
-  --text-xs: 0.875rem;
-  --text-xs--line-height: 1.5;
-  --text-sm: 0.965rem;
+  /* Clean, modular type scale: comfortable readability with clear visual hierarchy */
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.45;
+  --text-sm: 0.925rem;
   --text-sm--line-height: 1.55;
-  --text-base: 1.0625rem;
-  --text-base--line-height: 1.6;
-  --text-lg: 1.2rem;
+  --text-base: 1.025rem;
+  --text-base--line-height: 1.62;
+  --text-lg: 1.18rem;
   --text-lg--line-height: 1.45;
   --text-xl: 1.375rem;
   --text-xl--line-height: 1.35;
@@ -80,14 +80,18 @@ html[data-theme="dark"] {
   --bg-sidebar: #1c1a17;
   --bg-surface: #221f1c;
   --bg-elevated: #2a2622;
-  --border-subtle: rgba(235, 228, 218, 0.075);
-  --border-strong: rgba(235, 228, 218, 0.15);
-  --text-primary: #e4ddd2;
-  --text-secondary: #a89e91;
-  --text-muted: #7f766b;
+  --surface-subtle: rgba(235, 228, 218, 0.03);
+  --surface-hover: rgba(235, 228, 218, 0.065);
+  --surface-input: rgba(235, 228, 218, 0.025);
+  --border-subtle: rgba(235, 228, 218, 0.08);
+  --border-strong: rgba(235, 228, 218, 0.16);
+  --text-primary: #e7e0d5;
+  --text-secondary: #b2a799;
+  --text-muted: #998e82;
+  --focus-ring: rgba(153, 167, 141, 0.62);
   --tooltip-bg: #221f1c;
-  --tooltip-border: rgba(235, 228, 218, 0.1);
-  --tooltip-text: #e4ddd2;
+  --tooltip-border: rgba(235, 228, 218, 0.12);
+  --tooltip-text: #e7e0d5;
   --font-serif: "New York", "Iowan Old Style", "Baskerville", Georgia, serif;
   --font-sans: "SF Pro Rounded", "Avenir Next", -apple-system, BlinkMacSystemFont,
     "Segoe UI", system-ui, sans-serif;
@@ -100,24 +104,28 @@ html[data-theme="light"] {
   --bg-sidebar: #ede7dd;
   --bg-surface: #fbf8f3;
   --bg-elevated: #f0eae0;
-  --border-subtle: rgba(74, 65, 56, 0.085);
-  --border-strong: rgba(74, 65, 56, 0.16);
-  --text-primary: #453e38;
-  --text-secondary: #756b61;
-  --text-muted: #9a9085;
+  --surface-subtle: rgba(74, 65, 56, 0.04);
+  --surface-hover: rgba(74, 65, 56, 0.08);
+  --surface-input: #f7f3ec;
+  --border-subtle: rgba(74, 65, 56, 0.095);
+  --border-strong: rgba(74, 65, 56, 0.18);
+  --text-primary: #3d3630;
+  --text-secondary: #5f564d;
+  --text-muted: #6b6157;
+  --focus-ring: rgba(100, 117, 91, 0.55);
   --tooltip-bg: #fbf8f3;
-  --tooltip-border: rgba(74, 65, 56, 0.12);
-  --tooltip-text: #453e38;
+  --tooltip-border: rgba(74, 65, 56, 0.14);
+  --tooltip-text: #3d3630;
   color-scheme: light;
 
-  /* Softer driftwood-umber neutral ink with crisp, calm readability */
-  --color-zinc-50: #38312b;
-  --color-zinc-100: #453d36;
-  --color-zinc-200: #544b43;
-  --color-zinc-300: #635950;
-  --color-zinc-400: #6f655b;
-  --color-zinc-500: #7c7267;
-  --color-zinc-600: #8e8479;
+  /* Softer driftwood-umber neutral ink with WCAG AA readability */
+  --color-zinc-50: #332c26;
+  --color-zinc-100: #403831;
+  --color-zinc-200: #4f463e;
+  --color-zinc-300: #5c534a;
+  --color-zinc-400: #5f564d;
+  --color-zinc-500: #6b6157;
+  --color-zinc-600: #786e64;
   --color-zinc-700: #cfc6ba;
   --color-zinc-800: #e5ddd2;
   --color-zinc-900: #fbf8f3;
@@ -167,30 +175,51 @@ html[data-theme="light"] {
 }
 
 html {
-  font-size: 16.5px;
+  font-size: 16px;
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 1280px) {
   html {
-    font-size: 17.5px;
+    font-size: 16.5px;
   }
 }
 
-@media (min-width: 1440px) {
+@media (min-width: 1536px) {
   html {
-    font-size: 18px;
+    font-size: 17px;
   }
 }
 
-/* Gentle readability floor so micro-labels never feel squinty */
+/* Gentle readability floor that still preserves clear hierarchy below text-xs */
 .text-\[10px\] {
-  font-size: 0.78rem !important;
-  line-height: 1.35 !important;
+  font-size: 0.72rem;
+  line-height: 1.35;
 }
 
 .text-\[11px\] {
-  font-size: 0.835rem !important;
-  line-height: 1.4 !important;
+  font-size: 0.76rem;
+  line-height: 1.4;
+}
+
+/* Soft, accessible keyboard focus indicator across all interactive elements */
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible,
+[role="button"]:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.mirror-input {
+  background: var(--surface-input);
+  border: 1px solid var(--border-subtle);
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.mirror-input:focus {
+  border-color: var(--border-strong);
 }
 
 html,
@@ -273,7 +302,7 @@ input[type="range"].mirror-slider::-webkit-slider-thumb:hover {
   border: 1px solid var(--border-subtle);
 }
 
-/* Light Mode utility remapping */
+/* Light Mode utility remapping (exact class matching so hover:* never leaks to resting state) */
 html[data-theme="light"] [class*="border-white"],
 html[data-theme="light"] [class*="border-[#efeae1]"] {
   border-color: rgba(74, 65, 56, 0.14) !important;
@@ -290,30 +319,46 @@ html[data-theme="light"] [class*="divide-white"] > :not(:first-child) {
   border-color: rgba(74, 65, 56, 0.1) !important;
 }
 
-html[data-theme="light"] [class*="bg-white/[0.015]"],
-html[data-theme="light"] [class*="bg-white/[0.02]"],
-html[data-theme="light"] [class*="bg-white/[0.025]"] {
+html[data-theme="light"] .bg-white\/\[0\.015\],
+html[data-theme="light"] .bg-white\/\[0\.02\],
+html[data-theme="light"] .bg-white\/\[0\.025\] {
   background-color: #fbf8f3 !important;
 }
 
-html[data-theme="light"] [class*="bg-white/[0.03]"],
-html[data-theme="light"] [class*="bg-white/[0.04]"],
-html[data-theme="light"] [class*="bg-white/[0.05]"] {
+html[data-theme="light"] .bg-white\/\[0\.03\],
+html[data-theme="light"] .bg-white\/\[0\.04\],
+html[data-theme="light"] .bg-white\/\[0\.05\] {
   background-color: rgba(74, 65, 56, 0.05) !important;
 }
 
-html[data-theme="light"] [class*="bg-white/[0.06]"],
-html[data-theme="light"] [class*="bg-white/[0.07]"],
-html[data-theme="light"] [class*="bg-white/[0.08]"],
-html[data-theme="light"] [class*="bg-white/10"],
-html[data-theme="light"] [class*="bg-white/12"] {
+html[data-theme="light"] .bg-white\/\[0\.06\],
+html[data-theme="light"] .bg-white\/\[0\.065\],
+html[data-theme="light"] .bg-white\/\[0\.07\],
+html[data-theme="light"] .bg-white\/\[0\.08\],
+html[data-theme="light"] .bg-white\/\[0\.09\],
+html[data-theme="light"] .bg-white\/10,
+html[data-theme="light"] .bg-white\/12 {
+  background-color: rgba(74, 65, 56, 0.095) !important;
+}
+
+html[data-theme="light"] .hover\:bg-white\/\[0\.03\]:hover,
+html[data-theme="light"] .hover\:bg-white\/\[0\.04\]:hover,
+html[data-theme="light"] .hover\:bg-white\/\[0\.05\]:hover {
+  background-color: rgba(74, 65, 56, 0.06) !important;
+}
+
+html[data-theme="light"] .hover\:bg-white\/\[0\.06\]:hover,
+html[data-theme="light"] .hover\:bg-white\/\[0\.07\]:hover,
+html[data-theme="light"] .hover\:bg-white\/\[0\.08\]:hover,
+html[data-theme="light"] .hover\:bg-white\/\[0\.1\]:hover,
+html[data-theme="light"] .hover\:bg-white\/10:hover {
   background-color: rgba(74, 65, 56, 0.1) !important;
 }
 
-html[data-theme="light"] [class*="bg-black/35"],
-html[data-theme="light"] [class*="bg-black/40"],
-html[data-theme="light"] [class*="bg-black/45"],
-html[data-theme="light"] [class*="bg-black/50"] {
+html[data-theme="light"] .bg-black\/35,
+html[data-theme="light"] .bg-black\/40,
+html[data-theme="light"] .bg-black\/45,
+html[data-theme="light"] .bg-black\/50 {
   background-color: #ede6db !important;
 }
 

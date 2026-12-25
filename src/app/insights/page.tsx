@@ -17,9 +17,9 @@ export default function InsightsPage() {
 
   return (
     <div className="space-y-8">
-      {/* Clean 3-Tab Switcher: Growth & Charts | 20 Markers | Pattern Review */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.06] pb-4">
-        <div className="inline-flex items-center gap-1 rounded-full border border-white/[0.07] bg-white/[0.02] p-1 text-xs">
+      {/* Clean 3-Tab Switcher: Charts | 20 Markers | Reflections */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-4">
+        <div className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] p-1 text-xs">
           <button
             type="button"
             onClick={() => {
@@ -64,7 +64,7 @@ export default function InsightsPage() {
           </button>
         </div>
 
-        <span className="hidden sm:inline text-[11px] font-mono text-zinc-600">
+        <span className="hidden sm:inline text-xs text-zinc-500">
           Computed 100% locally
         </span>
       </div>

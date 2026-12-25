@@ -113,7 +113,7 @@ export function RemindersControl({ align = "left" }: { align?: "left" | "right" 
           setOpen((v) => !v);
           sfx.tick(540);
         }}
-        className={`relative rounded-lg p-1.5 transition cursor-pointer ${
+        className={`relative flex h-8 w-8 sm:h-8 sm:w-8 items-center justify-center rounded-xl transition cursor-pointer ${
           anyActive
             ? "text-emerald-400 hover:bg-white/[0.06]"
             : "text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06]"
@@ -121,9 +121,9 @@ export function RemindersControl({ align = "left" }: { align?: "left" | "right" 
         aria-label="Check-in reminders"
         title="Daily & Weekly Check-In Reminders"
       >
-        <Bell className="h-3.5 w-3.5" />
+        <Bell className="h-4 w-4" />
         {anyActive && (
-          <span className="absolute top-1 right-1 h-1.5 w-1.5 rounded-full bg-emerald-400" />
+          <span className="absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full bg-emerald-400" />
         )}
       </button>
 

@@ -17,6 +17,7 @@ import {
   Loader2,
   MessageCircleHeart,
   Mic,
+  MoreHorizontal,
   Plus,
   Sparkles,
   Square,
@@ -26,6 +27,7 @@ import {
   VolumeX,
   X,
 } from "lucide-react";
+import { UndoToast } from "@/components/UndoToast";
 import { audioSanctuary } from "@/lib/audioController";
 import { sfx } from "@/lib/sfx";
 import { isWebMode } from "@/lib/webStore";
@@ -163,7 +165,29 @@ export function TalkView() {
   const [streaming, setStreaming] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showHistory, setShowHistory] = useState(false);
+  const [showMobileOptions, setShowMobileOptions] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  // Soft 5-second Undo state when deleting a past talk
+  const [pendingDeleteSession, setPendingDeleteSession] = useState<{
+    session: TalkSession;
+    index: number;
+    wasActive: boolean;
+    savedMessages: TalkMessage[];
+  } | null>(null);
+  const deleteSessionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingDeleteSessionRef = useRef<{
+    session: TalkSession;
+    index: number;
+    wasActive: boolean;
+    savedMessages: TalkMessage[];
+  } | null>(null);
+
+  const commitPendingSessionDelete = (sessionId: string) => {
+    void fetch(`/api/talk?sessionId=${encodeURIComponent(sessionId)}`, {
+      method: "DELETE",
+    });
+  };
 
   // Scroll state (Gemini/Claude-style smart autoscroll + Jump to latest)
   const [showJumpButton, setShowJumpButton] = useState(false);
@@ -240,13 +264,17 @@ export function TalkView() {
     el.style.height = `${Math.min(el.scrollHeight, 168)}px`;
   }, [input]);
 
-  // Cleanup active streams / microphone on unmount
+  // Cleanup active streams / microphone / pending deletes on unmount
   useEffect(() => {
     return () => {
       streamAbortRef.current?.abort();
       if (recordingTimerRef.current) clearInterval(recordingTimerRef.current);
       if (mediaStreamRef.current) {
         mediaStreamRef.current.getTracks().forEach((t) => t.stop());
+      }
+      if (deleteSessionTimerRef.current) clearTimeout(deleteSessionTimerRef.current);
+      if (pendingDeleteSessionRef.current) {
+        commitPendingSessionDelete(pendingDeleteSessionRef.current.session.id);
       }
       audioSanctuary.setRecordingActive(false);
       audioSanctuary.stopSpeaking();
@@ -793,20 +821,66 @@ export function TalkView() {
     setTimeout(() => scrollToBottom("auto"), 40);
   };
 
-  const deleteSession = async (id: string, e: React.MouseEvent) => {
+  const deleteSession = (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
-    sfx.tick(340);
-    const res = await fetch(`/api/talk?sessionId=${encodeURIComponent(id)}`, {
-      method: "DELETE",
-    });
-    if (res.ok) {
-      const data = await res.json();
-      setSessions(data.sessions || []);
-      if (activeSessionId === id) {
-        setActiveSessionId(null);
-        setMessages([]);
-      }
+    const index = sessions.findIndex((s) => s.id === id);
+    if (index === -1) return;
+    const target = sessions[index];
+
+    if (deleteSessionTimerRef.current) clearTimeout(deleteSessionTimerRef.current);
+    if (pendingDeleteSessionRef.current) {
+      commitPendingSessionDelete(pendingDeleteSessionRef.current.session.id);
     }
+
+    sfx.tick(340);
+    const wasActive = activeSessionId === id;
+    const savedMessages = wasActive ? [...messages] : [];
+
+    setSessions((prev) => prev.filter((s) => s.id !== id));
+    if (wasActive) {
+      setActiveSessionId(null);
+      setMessages([]);
+    }
+
+    const nextPending = { session: target, index, wasActive, savedMessages };
+    pendingDeleteSessionRef.current = nextPending;
+    setPendingDeleteSession(nextPending);
+
+    deleteSessionTimerRef.current = setTimeout(() => {
+      if (pendingDeleteSessionRef.current?.session.id === target.id) {
+        commitPendingSessionDelete(target.id);
+        pendingDeleteSessionRef.current = null;
+        setPendingDeleteSession(null);
+      }
+    }, 5000);
+  };
+
+  const handleUndoSessionDelete = () => {
+    if (!pendingDeleteSessionRef.current) return;
+    if (deleteSessionTimerRef.current) clearTimeout(deleteSessionTimerRef.current);
+    const { session, index, wasActive, savedMessages } = pendingDeleteSessionRef.current;
+    pendingDeleteSessionRef.current = null;
+    setPendingDeleteSession(null);
+    sfx.chime();
+    setSessions((prev) => {
+      if (prev.some((s) => s.id === session.id)) return prev;
+      const copy = [...prev];
+      copy.splice(Math.min(index, copy.length), 0, session);
+      return copy;
+    });
+    if (wasActive) {
+      setActiveSessionId(session.id);
+      setMessages(savedMessages);
+    }
+  };
+
+  const handleDismissSessionUndo = () => {
+    if (deleteSessionTimerRef.current) clearTimeout(deleteSessionTimerRef.current);
+    if (pendingDeleteSessionRef.current) {
+      commitPendingSessionDelete(pendingDeleteSessionRef.current.session.id);
+      pendingDeleteSessionRef.current = null;
+    }
+    setPendingDeleteSession(null);
   };
 
   const handleCopyMessage = async (msg: TalkMessage) => {
@@ -874,16 +948,16 @@ export function TalkView() {
     <div className="flex flex-1 min-h-0 flex-col w-full max-w-3xl mx-auto">
       {/* ==================== 1. ANCHORED TOP HEADER ==================== */}
       <div className="shrink-0 pt-3 sm:pt-5 pb-3 border-b border-[var(--border-subtle)] space-y-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex items-center justify-between gap-2">
           {/* Reflect | Role-play Mode Switch */}
-          <div className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-white/[0.025] p-1 text-xs">
+          <div className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-white/[0.025] p-1 text-xs shrink-0">
             <button
               type="button"
               onClick={() => {
                 setMode("reflect");
                 sfx.tick(520);
               }}
-              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 font-medium transition cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 rounded-full px-3 sm:px-3.5 py-1.5 font-medium transition cursor-pointer ${
                 mode === "reflect"
                   ? "bg-zinc-100 text-zinc-950"
                   : "text-zinc-400 hover:text-zinc-100"
@@ -898,7 +972,7 @@ export function TalkView() {
                 setMode("roleplay");
                 sfx.tick(560);
               }}
-              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 font-medium transition cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 rounded-full px-3 sm:px-3.5 py-1.5 font-medium transition cursor-pointer ${
                 mode === "roleplay"
                   ? "bg-zinc-100 text-zinc-950"
                   : "text-zinc-400 hover:text-zinc-100"
@@ -909,7 +983,7 @@ export function TalkView() {
             </button>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2">
             {/* Voice Reply (TTS) On/Off Toggle */}
             <button
               type="button"
@@ -919,6 +993,7 @@ export function TalkView() {
                   ? "Replies will be read aloud softly as they arrive (click to mute)"
                   : "Voice replies are muted (click to speak replies aloud)"
               }
+              aria-label={ttsEnabled ? "Mute voice replies" : "Enable voice replies"}
               className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs transition cursor-pointer border ${
                 ttsEnabled
                   ? "border-emerald-400/35 bg-emerald-500/12 text-emerald-200"
@@ -930,55 +1005,136 @@ export function TalkView() {
               ) : (
                 <VolumeX className="h-3.5 w-3.5" />
               )}
-              <span>Voice {ttsEnabled ? "on" : "off"}</span>
+              <span className="hidden sm:inline">Voice {ttsEnabled ? "on" : "off"}</span>
             </button>
 
-            {/* Personal Context Toggle */}
-            <button
-              type="button"
-              onClick={() => {
-                setIncludeContext((v) => !v);
-                sfx.tick(500);
-              }}
-              title="Include your saved Patterns & Weekly Check-in focus so replies stay tailored to you"
-              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs transition cursor-pointer border ${
-                includeContext
-                  ? "border-amber-400/30 bg-amber-500/10 text-amber-200"
-                  : "border-[var(--border-subtle)] bg-white/[0.02] text-zinc-400 hover:text-zinc-200"
-              }`}
-            >
-              <Sparkles className="h-3 w-3" />
-              <span className="hidden sm:inline">My context</span>
-              <span>{includeContext ? "on" : "off"}</span>
-            </button>
-
-            {sessions.length > 0 && (
+            {/* Desktop Secondary Controls (inline on >= sm) */}
+            <div className="hidden sm:flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => {
-                  setShowHistory((v) => !v);
+                  setIncludeContext((v) => !v);
                   sfx.tick(500);
                 }}
-                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs transition cursor-pointer ${
-                  showHistory
-                    ? "border-[var(--border-strong)] bg-white/[0.08] text-zinc-100"
-                    : "border-[var(--border-subtle)] bg-white/[0.02] text-zinc-400 hover:text-zinc-100"
+                title="Include your saved Patterns & Weekly Check-in focus so replies stay tailored to you"
+                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs transition cursor-pointer border ${
+                  includeContext
+                    ? "border-amber-400/30 bg-amber-500/10 text-amber-200"
+                    : "border-[var(--border-subtle)] bg-white/[0.02] text-zinc-400 hover:text-zinc-200"
                 }`}
               >
-                <History className="h-3.5 w-3.5" />
-                <span>Past ({sessions.length})</span>
+                <Sparkles className="h-3 w-3" />
+                <span>My context {includeContext ? "on" : "off"}</span>
               </button>
-            )}
 
-            {messages.length > 0 && (
+              {sessions.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowHistory((v) => !v);
+                    sfx.tick(500);
+                  }}
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs transition cursor-pointer ${
+                    showHistory
+                      ? "border-[var(--border-strong)] bg-white/[0.08] text-zinc-100"
+                      : "border-[var(--border-subtle)] bg-white/[0.02] text-zinc-400 hover:text-zinc-100"
+                  }`}
+                >
+                  <History className="h-3.5 w-3.5" />
+                  <span>Past ({sessions.length})</span>
+                </button>
+              )}
+
+              {messages.length > 0 && (
+                <button
+                  type="button"
+                  onClick={startNewTalk}
+                  className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] hover:bg-white/[0.06] px-3 py-1.5 text-xs text-zinc-300 hover:text-zinc-100 transition cursor-pointer"
+                >
+                  <Plus className="h-3.5 w-3.5" /> New
+                </button>
+              )}
+            </div>
+
+            {/* Compact Mobile Overflow Button (keeps top bar strictly 1 slim row on phones) */}
+            <div className="relative sm:hidden">
               <button
                 type="button"
-                onClick={startNewTalk}
-                className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] hover:bg-white/[0.06] px-3 py-1.5 text-xs text-zinc-300 hover:text-zinc-100 transition cursor-pointer"
+                onClick={() => {
+                  setShowMobileOptions((v) => !v);
+                  sfx.tick(500);
+                }}
+                aria-label="Conversation options"
+                aria-expanded={showMobileOptions}
+                className={`flex h-9 w-9 items-center justify-center rounded-full border transition cursor-pointer ${
+                  showMobileOptions
+                    ? "border-[var(--border-strong)] bg-white/[0.08] text-zinc-100"
+                    : "border-[var(--border-subtle)] bg-white/[0.02] text-zinc-300"
+                }`}
               >
-                <Plus className="h-3.5 w-3.5" /> New
+                <MoreHorizontal className="h-4 w-4" />
               </button>
-            )}
+
+              <AnimatePresence>
+                {showMobileOptions && (
+                  <motion.div
+                    initial={{ opacity: 0, y: 6, scale: 0.96 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: 4, scale: 0.96 }}
+                    className="absolute right-0 top-11 z-40 w-52 rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated)] p-2 shadow-2xl space-y-1"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIncludeContext((v) => !v);
+                        sfx.tick(500);
+                      }}
+                      className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs text-zinc-200 hover:bg-white/[0.05] transition cursor-pointer"
+                    >
+                      <span className="inline-flex items-center gap-2">
+                        <Sparkles className="h-3.5 w-3.5 text-amber-300" />
+                        My context
+                      </span>
+                      <span className={includeContext ? "text-emerald-300" : "text-zinc-500"}>
+                        {includeContext ? "On" : "Off"}
+                      </span>
+                    </button>
+
+                    {sessions.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowHistory((v) => !v);
+                          setShowMobileOptions(false);
+                          sfx.tick(500);
+                        }}
+                        className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs text-zinc-200 hover:bg-white/[0.05] transition cursor-pointer"
+                      >
+                        <span className="inline-flex items-center gap-2">
+                          <History className="h-3.5 w-3.5 text-zinc-400" />
+                          Past talks
+                        </span>
+                        <span className="text-zinc-500">{sessions.length}</span>
+                      </button>
+                    )}
+
+                    {messages.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowMobileOptions(false);
+                          startNewTalk();
+                        }}
+                        className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs text-zinc-200 hover:bg-white/[0.05] transition cursor-pointer"
+                      >
+                        <Plus className="h-3.5 w-3.5 text-zinc-400" />
+                        Start fresh
+                      </button>
+                    )}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
           </div>
         </div>
 
@@ -1028,8 +1184,8 @@ export function TalkView() {
                       </div>
                       <button
                         type="button"
-                        onClick={(e) => void deleteSession(s.id, e)}
-                        className="opacity-0 group-hover:opacity-100 rounded-md p-1 text-zinc-500 hover:text-rose-300 transition cursor-pointer shrink-0"
+                        onClick={(e) => deleteSession(s.id, e)}
+                        className="opacity-60 sm:opacity-0 group-hover:opacity-100 focus-visible:opacity-100 rounded-md p-1.5 text-zinc-500 hover:text-rose-300 transition cursor-pointer shrink-0"
                         title="Delete talk"
                         aria-label="Delete talk"
                       >
@@ -1066,10 +1222,10 @@ export function TalkView() {
             <motion.div
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
-              className="min-h-full flex flex-col items-center justify-center text-center space-y-7 py-4"
+              className="min-h-full flex flex-col items-center justify-center text-center space-y-5 sm:space-y-6 py-3"
             >
               {/* Breathing Presence Orb */}
-              <div className="relative flex h-20 w-20 items-center justify-center">
+              <div className="relative flex h-16 w-16 sm:h-20 sm:w-20 items-center justify-center">
                 <motion.div
                   aria-hidden
                   animate={{
@@ -1083,14 +1239,14 @@ export function TalkView() {
                   aria-hidden
                   animate={{ scale: [1, 1.06, 1] }}
                   transition={{ duration: 4.8, repeat: Infinity, ease: "easeInOut" }}
-                  className="h-12 w-12 rounded-full border border-emerald-400/35 bg-emerald-400/12 flex items-center justify-center"
+                  className="h-11 w-11 sm:h-12 sm:w-12 rounded-full border border-emerald-400/35 bg-emerald-400/12 flex items-center justify-center"
                 >
                   <div className="h-3 w-3 rounded-full bg-emerald-300/85" />
                 </motion.div>
               </div>
 
-              <div className="space-y-2 max-w-md mx-auto">
-                <h1 className="text-3xl text-zinc-50 leading-tight">
+              <div className="space-y-1.5 max-w-md mx-auto">
+                <h1 className="text-2xl sm:text-3xl text-zinc-50 leading-tight">
                   {mode === "roleplay"
                     ? "Who do you want to practice with?"
                     : "What's on your mind?"}
@@ -1104,10 +1260,10 @@ export function TalkView() {
 
               {/* Saved Pattern Quick Starters */}
               {softSpots.length > 0 && (
-                <div className="space-y-2.5 max-w-xl mx-auto">
+                <div className="space-y-2 max-w-2xl mx-auto">
                   <div className="text-xs text-zinc-500">From your Patterns</div>
                   <div className="flex flex-wrap justify-center gap-2">
-                    {softSpots.slice(0, 4).map((spot) => (
+                    {softSpots.slice(0, 3).map((spot) => (
                       <button
                         key={spot.id}
                         type="button"
@@ -1118,10 +1274,10 @@ export function TalkView() {
                               : `A pattern I'm working on ("${spot.title}") has been coming up lately. Can we talk through it?`
                           )
                         }
-                        className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/25 bg-amber-500/[0.08] hover:bg-amber-500/[0.15] px-3.5 py-1.5 text-xs text-amber-200 transition cursor-pointer"
+                        className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/25 bg-amber-500/[0.08] hover:bg-amber-500/[0.15] px-3.5 py-1.5 text-xs text-amber-200 transition cursor-pointer max-w-[340px] sm:max-w-[420px]"
                       >
                         <Feather className="h-3 w-3 shrink-0" />
-                        <span className="truncate max-w-[260px]">{spot.title}</span>
+                        <span className="truncate">{spot.title}</span>
                       </button>
                     ))}
                   </div>
@@ -1129,13 +1285,13 @@ export function TalkView() {
               )}
 
               {/* Universal Gentle Starters */}
-              <div className="flex flex-wrap justify-center gap-2 max-w-xl mx-auto">
+              <div className="flex flex-wrap justify-center gap-2 max-w-2xl mx-auto">
                 {UNIVERSAL_STARTERS.map((st) => (
                   <button
                     key={st.label}
                     type="button"
                     onClick={() => void sendMessage(st.prompt, st.mode)}
-                    className="rounded-full border border-[var(--border-subtle)] bg-white/[0.025] hover:bg-white/[0.06] hover:border-[var(--border-strong)] px-4 py-2 text-xs text-zinc-300 hover:text-zinc-50 transition cursor-pointer"
+                    className="rounded-full border border-[var(--border-subtle)] bg-white/[0.025] hover:bg-white/[0.06] hover:border-[var(--border-strong)] px-3.5 sm:px-4 py-1.5 sm:py-2 text-xs text-zinc-300 hover:text-zinc-50 transition cursor-pointer"
                   >
                     {st.label}
                   </button>
@@ -1551,6 +1707,17 @@ export function TalkView() {
           100% private offline reflection with {ollamaModel} - not a substitute for licensed therapy.
         </p>
       </div>
+
+      <UndoToast
+        open={Boolean(pendingDeleteSession)}
+        message={
+          pendingDeleteSession
+            ? `Removed "${pendingDeleteSession.session.title}"`
+            : ""
+        }
+        onUndo={handleUndoSessionDelete}
+        onDismiss={handleDismissSessionUndo}
+      />
     </div>
   );
 }

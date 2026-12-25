@@ -4,6 +4,8 @@ import React, { useEffect, useState } from "react";
 import {
   ArrowUpRight,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Cpu,
   Download,
   FileJson,
@@ -82,8 +84,10 @@ export default function VaultPage() {
   const [manualHrv, setManualHrv] = useState("52");
   const [manualReadiness, setManualReadiness] = useState("79");
 
-  // Secure wipe confirmation
+  // Secure wipe & progressive disclosure for technical/destructive controls
   const [wipePhrase, setWipePhrase] = useState("");
+  const [showAdvancedEngines, setShowAdvancedEngines] = useState(false);
+  const [showDangerZone, setShowDangerZone] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const webMode = isWebMode();
@@ -282,16 +286,15 @@ export default function VaultPage() {
   };
 
   return (
-    <div className="space-y-7">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-zinc-50">
+    <div className="max-w-4xl mx-auto space-y-8">
+      <header className="space-y-1">
+        <h1 className="text-2xl sm:text-3xl text-zinc-50 leading-tight">
           Settings
         </h1>
-        <p className="text-xs text-zinc-400 mt-1">
-          Everything stays privately in one folder on your MacBook - zero cloud sync, zero external
-          tracking.
+        <p className="text-sm text-zinc-400">
+          Everything stays privately on your own device - zero cloud sync, zero external tracking.
         </p>
-      </div>
+      </header>
 
       {statusMsg && (
         <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-xs text-emerald-200 flex items-center gap-2">
@@ -309,12 +312,12 @@ export default function VaultPage() {
       <section className="mirror-card rounded-3xl p-6 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="space-y-0.5">
-            <h2 className="text-base font-semibold text-zinc-100">
+            <h2 className="font-serif-soft text-lg text-zinc-100">
               Oura Ring Integration
             </h2>
-            <p className="text-xs text-zinc-500">
-              Optional - turn on to import local Oura CSV/JSON sleep &amp; HRV exports and show
-              sleep correlation charts in Trends.
+            <p className="text-xs text-zinc-400">
+              Optional - import local Oura CSV/JSON sleep &amp; HRV exports to see sleep correlations
+              in Journey.
             </p>
           </div>
           <button
@@ -398,16 +401,16 @@ export default function VaultPage() {
                   value={ouraText}
                   onChange={(e) => setOuraText(e.target.value)}
                   placeholder="Paste Oura CSV or JSON export here, or select a file above..."
-                  className="w-full rounded-2xl border border-white/[0.08] bg-black/45 p-3 font-mono text-[11px] text-zinc-200 placeholder:text-zinc-600 focus:outline-none focus:border-white/25"
+                  className="mirror-input w-full rounded-2xl p-3 font-mono text-xs text-zinc-200 placeholder:text-zinc-500 focus:outline-none"
                 />
 
                 <button
                   type="button"
                   disabled={!ouraText.trim() || busy}
                   onClick={importOura}
-                  className="rounded-xl bg-emerald-400 text-zinc-950 px-4 py-2 text-xs font-semibold hover:bg-emerald-300 transition cursor-pointer disabled:opacity-40"
+                  className="rounded-full bg-zinc-100 text-zinc-950 px-5 py-2 text-xs font-medium hover:bg-white transition cursor-pointer disabled:opacity-40"
                 >
-                  Import into Local SQLite
+                  Import Sleep Data
                 </button>
               </div>
 
@@ -458,9 +461,9 @@ export default function VaultPage() {
                   type="button"
                   disabled={busy}
                   onClick={saveManualBio}
-                  className="w-full rounded-xl border border-white/12 bg-white/[0.05] py-2 text-xs font-medium text-zinc-100 hover:bg-white/[0.1] transition cursor-pointer"
+                  className="w-full rounded-full border border-[var(--border-strong)] bg-white/[0.05] py-2 text-xs font-medium text-zinc-100 hover:bg-white/[0.1] transition cursor-pointer"
                 >
-                  Save Biometric Day
+                  Save Sleep Day
                 </button>
 
                 <div className="pt-2 border-t border-white/[0.06] text-[11px] text-zinc-500">
@@ -552,216 +555,242 @@ export default function VaultPage() {
         </section>
       ) : (
         <section className="mirror-card rounded-3xl p-6 space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <Cpu className="h-5 w-5 text-emerald-400" />
-            <div>
-              <h2 className="text-base font-semibold text-zinc-100">
-                Local AI
-              </h2>
-              <p className="text-xs text-zinc-500">
-                Endpoints are strictly locked to <code className="text-zinc-300">127.0.0.1</code> /{" "}
-                <code className="text-zinc-300">localhost</code>.
-              </p>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-emerald-500/12 text-emerald-300 shrink-0">
+                <Cpu className="h-5 w-5" />
+              </div>
+              <div>
+                <h2 className="font-serif-soft text-lg text-zinc-100">
+                  Local AI Engines
+                </h2>
+                <p className="text-xs text-zinc-400">
+                  Runs 100% offline on your Mac - locked to localhost.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  sfx.tick(540);
+                  loadAll();
+                }}
+                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] px-3.5 py-1.5 text-xs text-zinc-300 hover:bg-white/[0.06] cursor-pointer transition"
+              >
+                <RefreshCw className="h-3.5 w-3.5" /> Re-check
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowAdvancedEngines((v) => !v);
+                  sfx.tick(500);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] px-3.5 py-1.5 text-xs text-zinc-300 hover:bg-white/[0.06] cursor-pointer transition"
+              >
+                {showAdvancedEngines ? (
+                  <>
+                    Hide paths <ChevronUp className="h-3.5 w-3.5" />
+                  </>
+                ) : (
+                  <>
+                    Configure <ChevronDown className="h-3.5 w-3.5" />
+                  </>
+                )}
+              </button>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              sfx.tick(540);
-              loadAll();
-            }}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 px-3 py-1.5 text-xs text-zinc-300 hover:bg-white/[0.06] cursor-pointer"
-          >
-            <RefreshCw className="h-3.5 w-3.5" /> Re-check
-          </button>
-        </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {/* Ollama Card */}
-          <div className="rounded-2xl border border-white/[0.07] bg-black/35 p-4 space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-zinc-100">
-                Ollama Local LLM
-              </span>
+          {/* Calm Compact Status Summary */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="rounded-2xl border border-[var(--border-subtle)] bg-white/[0.02] px-4 py-3 flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <div className="text-xs font-medium text-zinc-100">Ollama AI</div>
+                <div className="text-xs text-zinc-400 truncate">
+                  {settings?.ollamaModel || health?.ollama.configuredModel || "Local model"}
+                </div>
+              </div>
               <span
-                className={`rounded-full px-2.5 py-0.5 text-[10px] font-mono ${
+                className={`rounded-full px-2.5 py-1 text-[11px] font-medium shrink-0 ${
                   health?.ollama.reachable && health.ollama.modelInstalled
                     ? "bg-emerald-500/15 text-emerald-300"
-                    : "bg-amber-500/15 text-amber-300"
+                    : "bg-amber-500/15 text-amber-200"
                 }`}
               >
                 {health?.ollama.reachable
                   ? health.ollama.modelInstalled
-                    ? "CONNECTED"
-                    : "MODEL NOT PULLED"
-                  : "OFFLINE (HEURISTIC FALLBACK ACTIVE)"}
+                    ? "Ready"
+                    : "Pull model"
+                  : "Offline"}
               </span>
             </div>
 
-            {settings && (
-              <div className="space-y-2.5 text-xs">
-                <label className="block space-y-1">
-                  <span className="text-[11px] text-zinc-500">Local Base URL</span>
-                  <input
-                    type="text"
-                    value={settings.ollamaBaseUrl}
-                    onChange={(e) =>
-                      setSettings({ ...settings, ollamaBaseUrl: e.target.value })
-                    }
-                    className="w-full rounded-xl border border-white/10 bg-black/50 px-3 py-2 font-mono text-zinc-200"
-                  />
-                </label>
-                <label className="block space-y-1">
-                  <span className="text-[11px] text-zinc-500">
-                    Quantized Model (e.g. llama3.1:8b, qwen2.5:7b)
-                  </span>
-                  <input
-                    type="text"
-                    value={settings.ollamaModel}
-                    onChange={(e) =>
-                      setSettings({ ...settings, ollamaModel: e.target.value })
-                    }
-                    className="w-full rounded-xl border border-white/10 bg-black/50 px-3 py-2 font-mono text-zinc-200"
-                  />
-                </label>
+            <div className="rounded-2xl border border-[var(--border-subtle)] bg-white/[0.02] px-4 py-3 flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <div className="text-xs font-medium text-zinc-100">Whisper Speech-to-Text</div>
+                <div className="text-xs text-zinc-400">
+                  Apple Silicon Metal · ffmpeg {health?.whisper.ffmpegAvailable ? "ready" : "missing"}
+                </div>
               </div>
-            )}
-
-            <div className="rounded-xl bg-white/[0.02] p-2.5 font-mono text-[10px] text-zinc-400">
-              Setup: <code>brew install ollama &amp;&amp; ollama pull llama3.1:8b</code>
-            </div>
-          </div>
-
-          {/* whisper.cpp Card */}
-          <div className="rounded-2xl border border-white/[0.07] bg-black/35 p-4 space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-zinc-100">
-                whisper.cpp (CoreML / Metal)
-              </span>
               <span
-                className={`rounded-full px-2.5 py-0.5 text-[10px] font-mono ${
+                className={`rounded-full px-2.5 py-1 text-[11px] font-medium shrink-0 ${
                   health?.whisper.ready
                     ? "bg-emerald-500/15 text-emerald-300"
-                    : "bg-zinc-800 text-zinc-400"
+                    : "bg-white/[0.06] text-zinc-400"
                 }`}
               >
-                {health?.whisper.ready ? "READY" : "NOT CONFIGURED"}
-              </span>
-            </div>
-
-            {settings && (
-              <div className="space-y-2.5 text-xs">
-                <label className="block space-y-1">
-                  <span className="text-[11px] text-zinc-500">Binary Path</span>
-                  <input
-                    type="text"
-                    value={settings.whisperBinPath}
-                    onChange={(e) =>
-                      setSettings({ ...settings, whisperBinPath: e.target.value })
-                    }
-                    className="w-full rounded-xl border border-white/10 bg-black/50 px-3 py-2 font-mono text-zinc-200"
-                  />
-                </label>
-                <label className="block space-y-1">
-                  <span className="text-[11px] text-zinc-500">Local GGML Model Path</span>
-                  <input
-                    type="text"
-                    value={settings.whisperModelPath}
-                    title={settings.whisperModelPath}
-                    onChange={(e) =>
-                      setSettings({ ...settings, whisperModelPath: e.target.value })
-                    }
-                    className="w-full rounded-xl border border-white/10 bg-black/50 px-3 py-2 font-mono text-[11px] text-zinc-200"
-                  />
-                </label>
-              </div>
-            )}
-
-            <div className="rounded-xl bg-white/[0.02] p-2.5 font-mono text-[10px] text-zinc-400 flex items-center justify-between">
-              <span>Setup: brew install whisper-cpp</span>
-              <span className={health?.whisper.ffmpegAvailable ? "text-emerald-400" : "text-rose-400"}>
-                ffmpeg: {health?.whisper.ffmpegAvailable ? "OK" : "missing"}
+                {health?.whisper.ready ? "Ready" : "Not set up"}
               </span>
             </div>
           </div>
-        </div>
 
-        <button
-          type="button"
-          disabled={busy}
-          onClick={saveSettings}
-          className="rounded-xl bg-zinc-100 text-zinc-950 px-5 py-2 text-xs font-semibold hover:bg-white transition cursor-pointer"
-        >
-          Save Local Engine Config
-        </button>
-      </section>
+          {/* Progressive Disclosure: Advanced Paths & Local URLs */}
+          {showAdvancedEngines && (
+            <div className="space-y-4 border-t border-[var(--border-subtle)] pt-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="rounded-2xl border border-[var(--border-subtle)] bg-white/[0.02] p-4 space-y-3">
+                  <div className="text-xs font-medium text-zinc-100">Ollama Configuration</div>
+                  {settings && (
+                    <div className="space-y-2.5 text-xs">
+                      <label className="block space-y-1">
+                        <span className="text-[11px] text-zinc-400">Local Base URL</span>
+                        <input
+                          type="text"
+                          value={settings.ollamaBaseUrl}
+                          onChange={(e) =>
+                            setSettings({ ...settings, ollamaBaseUrl: e.target.value })
+                          }
+                          className="mirror-input w-full rounded-xl px-3 py-2 font-mono text-xs text-zinc-200"
+                        />
+                      </label>
+                      <label className="block space-y-1">
+                        <span className="text-[11px] text-zinc-400">
+                          Quantized Model (e.g. qwen2.5:14b, llama3.1:8b)
+                        </span>
+                        <input
+                          type="text"
+                          value={settings.ollamaModel}
+                          onChange={(e) =>
+                            setSettings({ ...settings, ollamaModel: e.target.value })
+                          }
+                          className="mirror-input w-full rounded-xl px-3 py-2 font-mono text-xs text-zinc-200"
+                        />
+                      </label>
+                    </div>
+                  )}
+                </div>
+
+                <div className="rounded-2xl border border-[var(--border-subtle)] bg-white/[0.02] p-4 space-y-3">
+                  <div className="text-xs font-medium text-zinc-100">whisper.cpp Paths</div>
+                  {settings && (
+                    <div className="space-y-2.5 text-xs">
+                      <label className="block space-y-1">
+                        <span className="text-[11px] text-zinc-400">Binary Path</span>
+                        <input
+                          type="text"
+                          value={settings.whisperBinPath}
+                          onChange={(e) =>
+                            setSettings({ ...settings, whisperBinPath: e.target.value })
+                          }
+                          className="mirror-input w-full rounded-xl px-3 py-2 font-mono text-xs text-zinc-200"
+                        />
+                      </label>
+                      <label className="block space-y-1">
+                        <span className="text-[11px] text-zinc-400">Local GGML Model Path</span>
+                        <input
+                          type="text"
+                          value={settings.whisperModelPath}
+                          title={settings.whisperModelPath}
+                          onChange={(e) =>
+                            setSettings({ ...settings, whisperModelPath: e.target.value })
+                          }
+                          className="mirror-input w-full rounded-xl px-3 py-2 font-mono text-xs text-zinc-200"
+                        />
+                      </label>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <button
+                type="button"
+                disabled={busy}
+                onClick={saveSettings}
+                className="rounded-full bg-zinc-100 text-zinc-950 px-5 py-2 text-xs font-medium hover:bg-white transition cursor-pointer"
+              >
+                Save local config
+              </button>
+            </div>
+          )}
+        </section>
       )}
 
-      {/* Section 3: Data Sovereignty - Single Folder, Export, Demo Toggle, Secure Wipe */}
+      {/* Section 3: Data & Backups */}
       <section className="mirror-card rounded-3xl p-6 space-y-5">
-        <div className="flex items-center gap-2.5">
-          <FolderLock className="h-5 w-5 text-violet-400" />
+        <div className="flex items-center gap-3">
+          <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-violet-400/12 text-violet-300 shrink-0">
+            <FolderLock className="h-5 w-5" />
+          </div>
           <div>
-            <h2 className="text-base font-semibold text-zinc-100">
+            <h2 className="font-serif-soft text-lg text-zinc-100">
               Data &amp; Backups
             </h2>
-            <p className="text-xs text-zinc-500">
-              Back up the single directory below via Time Machine or encrypted SSD.
+            <p className="text-xs text-zinc-400">
+              Export your entries anytime or back up your private local folder.
             </p>
           </div>
         </div>
 
         {health && (
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
-            <div className="rounded-2xl bg-black/40 border border-white/[0.06] p-3.5 space-y-1">
-              <div className="text-[11px] text-zinc-500 flex items-center gap-1.5">
-                <HardDrive className="h-3.5 w-3.5" /> Vault Directory
+            <div className="rounded-2xl bg-white/[0.02] border border-[var(--border-subtle)] p-3.5 space-y-1">
+              <div className="text-[11px] text-zinc-400 flex items-center gap-1.5">
+                <HardDrive className="h-3.5 w-3.5" /> Private Folder
               </div>
               <div className="font-mono text-[11px] text-zinc-200 break-all">
                 {health.storage.dataDir}
               </div>
             </div>
-            <div className="rounded-2xl bg-black/40 border border-white/[0.06] p-3.5 space-y-1">
-              <div className="text-[11px] text-zinc-500">SQLite Database</div>
+            <div className="rounded-2xl bg-white/[0.02] border border-[var(--border-subtle)] p-3.5 space-y-1">
+              <div className="text-[11px] text-zinc-400">Local Database</div>
               <div className="font-mono text-sm text-zinc-100">
                 {formatBytes(health.storage.dbBytes)}
               </div>
-              <div className="text-[11px] text-zinc-500">
-                {health.storage.totalCheckIns} check-ins · {health.storage.totalBiometrics} bio days
+              <div className="text-[11px] text-zinc-400">
+                {health.storage.totalCheckIns} check-ins · {health.storage.totalBiometrics} sleep days
               </div>
             </div>
-            <div className="rounded-2xl bg-black/40 border border-white/[0.06] p-3.5 space-y-1">
-              <div className="text-[11px] text-zinc-500">Local Media Vault</div>
+            <div className="rounded-2xl bg-white/[0.02] border border-[var(--border-subtle)] p-3.5 space-y-1">
+              <div className="text-[11px] text-zinc-400">Local Media</div>
               <div className="font-mono text-sm text-zinc-100">
                 {health.storage.mediaFiles} file(s) ({formatBytes(health.storage.mediaBytes)})
               </div>
-              <div className="text-[11px] text-zinc-500">
-                Stored with 0600 permissions
+              <div className="text-[11px] text-zinc-400">
+                Owner-only 0600 permissions
               </div>
             </div>
           </div>
         )}
 
-        {/* Export & Demo buttons */}
+        {/* Export buttons (unified rounded-full style) */}
         <div className="flex flex-wrap items-center gap-2.5">
           {webMode ? (
             <>
               <button
                 type="button"
                 onClick={() => triggerWebDownload("json")}
-                className="inline-flex items-center gap-2 rounded-xl bg-zinc-100 text-zinc-950 px-4 py-2.5 text-xs font-semibold hover:bg-white transition cursor-pointer"
+                className="inline-flex items-center gap-2 rounded-full bg-zinc-100 text-zinc-950 px-5 py-2.5 text-xs font-medium hover:bg-white transition cursor-pointer"
               >
                 <FileJson className="h-3.5 w-3.5" />
-                Export Full JSON Backup
+                Export JSON Backup
               </button>
               <button
                 type="button"
                 onClick={() => triggerWebDownload("markdown")}
-                className="inline-flex items-center gap-2 rounded-xl border border-white/12 bg-white/[0.04] px-4 py-2.5 text-xs font-medium text-zinc-200 hover:bg-white/[0.08] transition cursor-pointer"
+                className="inline-flex items-center gap-2 rounded-full border border-[var(--border-strong)] bg-white/[0.03] px-5 py-2.5 text-xs font-medium text-zinc-200 hover:bg-white/[0.07] transition cursor-pointer"
               >
                 <FileText className="h-3.5 w-3.5" />
-                Export Readable Markdown
+                Export Markdown
               </button>
             </>
           ) : (
@@ -769,18 +798,18 @@ export default function VaultPage() {
               <a
                 href="/api/sovereignty/export?format=json"
                 onClick={() => sfx.tick(600)}
-                className="inline-flex items-center gap-2 rounded-xl bg-zinc-100 text-zinc-950 px-4 py-2.5 text-xs font-semibold hover:bg-white transition"
+                className="inline-flex items-center gap-2 rounded-full bg-zinc-100 text-zinc-950 px-5 py-2.5 text-xs font-medium hover:bg-white transition"
               >
                 <FileJson className="h-3.5 w-3.5" />
-                Export Full JSON Backup
+                Export JSON Backup
               </a>
               <a
                 href="/api/sovereignty/export?format=markdown"
                 onClick={() => sfx.tick(600)}
-                className="inline-flex items-center gap-2 rounded-xl border border-white/12 bg-white/[0.04] px-4 py-2.5 text-xs font-medium text-zinc-200 hover:bg-white/[0.08] transition"
+                className="inline-flex items-center gap-2 rounded-full border border-[var(--border-strong)] bg-white/[0.03] px-5 py-2.5 text-xs font-medium text-zinc-200 hover:bg-white/[0.07] transition"
               >
                 <FileText className="h-3.5 w-3.5" />
-                Export Readable Markdown
+                Export Markdown
               </a>
 
               {health && health.storage.demoCount > 0 ? (
@@ -788,7 +817,7 @@ export default function VaultPage() {
                   type="button"
                   disabled={busy}
                   onClick={() => runManage("clear_demo")}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-amber-500/25 bg-amber-500/10 px-4 py-2.5 text-xs font-medium text-amber-200 hover:bg-amber-500/15 transition cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/25 bg-amber-500/10 px-4 py-2.5 text-xs font-medium text-amber-200 hover:bg-amber-500/15 transition cursor-pointer"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                   Clear Demo Data ({health.storage.demoCount})
@@ -798,43 +827,60 @@ export default function VaultPage() {
                   type="button"
                   disabled={busy}
                   onClick={() => runManage("seed_demo")}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-2.5 text-xs text-zinc-300 hover:bg-white/[0.07] transition cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] px-4 py-2.5 text-xs text-zinc-300 hover:bg-white/[0.06] transition cursor-pointer"
                 >
                   <Download className="h-3.5 w-3.5" />
-                  Load 14-Day Demo Dataset
+                  Try Demo Data
                 </button>
               )}
             </>
           )}
         </div>
 
-        {/* Two-step Secure Wipe */}
-        <div className="rounded-2xl border border-rose-500/20 bg-rose-500/[0.04] p-4 space-y-3">
-          <div className="flex items-center gap-2 text-xs font-semibold text-rose-300">
-            <ShieldAlert className="h-4 w-4" />
-            Erase Data
-          </div>
-          <p className="text-xs text-zinc-400">
-            Overwrites all local audio/video captures and exports with random bytes before unlinking,
-            erases all check-ins, biometrics, and reviews, vacuums SQLite, and resets the 20 markers.
-          </p>
-          <div className="flex flex-wrap items-center gap-2.5">
-            <input
-              type="text"
-              value={wipePhrase}
-              onChange={(e) => setWipePhrase(e.target.value)}
-              placeholder='Type "WIPE MIRROR" to confirm'
-              className="rounded-xl border border-rose-500/25 bg-black/50 px-3 py-2 text-xs font-mono text-rose-100 placeholder:text-zinc-600 focus:outline-none w-60"
-            />
-            <button
-              type="button"
-              disabled={wipePhrase !== "WIPE MIRROR" || busy}
-              onClick={() => runManage("secure_wipe")}
-              className="rounded-xl bg-rose-500 text-white px-4 py-2 text-xs font-semibold hover:bg-rose-400 transition cursor-pointer disabled:opacity-35"
-            >
-              Erase All Local Data
-            </button>
-          </div>
+        {/* Progressive Disclosure: Reset / Erase Data */}
+        <div className="border-t border-[var(--border-subtle)] pt-4">
+          <button
+            type="button"
+            onClick={() => {
+              setShowDangerZone((v) => !v);
+              sfx.tick(460);
+            }}
+            className="inline-flex items-center gap-1.5 text-xs text-zinc-400 hover:text-rose-300 transition cursor-pointer"
+          >
+            <ShieldAlert className="h-3.5 w-3.5" />
+            {showDangerZone ? "Hide erase options" : "Erase all stored data..."}
+            {showDangerZone ? (
+              <ChevronUp className="h-3.5 w-3.5" />
+            ) : (
+              <ChevronDown className="h-3.5 w-3.5" />
+            )}
+          </button>
+
+          {showDangerZone && (
+            <div className="mt-3 rounded-2xl border border-rose-500/25 bg-rose-500/[0.05] p-4 space-y-3">
+              <p className="text-xs text-zinc-300 leading-relaxed">
+                Permanently deletes all local check-ins, audio/video recordings, wins, patterns,
+                and reviews from this device. This cannot be undone.
+              </p>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <input
+                  type="text"
+                  value={wipePhrase}
+                  onChange={(e) => setWipePhrase(e.target.value)}
+                  placeholder='Type "WIPE MIRROR" to confirm'
+                  className="mirror-input rounded-full px-4 py-2 text-xs font-mono text-rose-100 placeholder:text-zinc-500 w-60"
+                />
+                <button
+                  type="button"
+                  disabled={wipePhrase !== "WIPE MIRROR" || busy}
+                  onClick={() => runManage("secure_wipe")}
+                  className="rounded-full bg-rose-500 text-white px-5 py-2 text-xs font-medium hover:bg-rose-400 transition cursor-pointer disabled:opacity-35"
+                >
+                  Erase All Data
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       </section>
     </div>

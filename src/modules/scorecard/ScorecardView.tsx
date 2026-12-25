@@ -9,7 +9,9 @@ import {
   ChevronDown,
   ChevronUp,
   Copy,
+  Feather,
   Plus,
+  Sparkles,
   Volume2,
 } from "lucide-react";
 import {
@@ -26,9 +28,17 @@ import {
 } from "recharts";
 import { audioSanctuary } from "@/lib/audioController";
 import { sfx } from "@/lib/sfx";
-import { isWebMode, webComputeAnalytics, webListPractice } from "@/lib/webStore";
+import {
+  isWebMode,
+  webComputeAnalytics,
+  webListCheckIns,
+  webListPractice,
+  webListWins,
+} from "@/lib/webStore";
 import { DimensionIcon, FrameworkIcon } from "@/components/SemanticIcons";
 import { TermTooltip } from "@/components/TermTooltip";
+import { WinSticker } from "@/components/WinStickers";
+import type { CheckInRecord, SmallWinRecord } from "@/types/mirror";
 import { evaluateAssessment } from "@/modules/assessment/scoring";
 import {
   DIMENSION_TOOLTIPS,
@@ -114,6 +124,8 @@ export function ScorecardView() {
   const [attempts, setAttempts] = useState<AssessmentAttempt[]>([]);
   const [analytics, setAnalytics] = useState<AnalyticsSnapshot | null>(null);
   const [practiceSessions, setPracticeSessions] = useState<PracticeSessionRecord[]>([]);
+  const [latestCheckIn, setLatestCheckIn] = useState<CheckInRecord | null>(null);
+  const [latestWin, setLatestWin] = useState<SmallWinRecord | null>(null);
   const [selectedDim, setSelectedDim] = useState<DimensionId | null>(null);
   const [showDeepLenses, setShowDeepLenses] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -126,6 +138,10 @@ export function ScorecardView() {
           setAttempts(att);
           setAnalytics(webComputeAnalytics());
           setPracticeSessions(webListPractice());
+          const checkIns = webListCheckIns(5);
+          setLatestCheckIn(checkIns[0] ?? null);
+          const wins = webListWins();
+          setLatestWin(wins[0] ?? null);
         })
         .finally(() => setLoading(false));
       return;
@@ -135,11 +151,15 @@ export function ScorecardView() {
       loadAssessmentAttempts(),
       fetch("/api/analytics").then((r) => (r.ok ? r.json() : null)),
       fetch("/api/practice").then((r) => (r.ok ? r.json() : { sessions: [] })),
+      fetch("/api/check-ins?limit=3").then((r) => (r.ok ? r.json() : { checkIns: [] })),
+      fetch("/api/wins").then((r) => (r.ok ? r.json() : { wins: [] })),
     ])
-      .then(([att, aData, pData]) => {
+      .then(([att, aData, pData, cData, wData]) => {
         setAttempts(att);
         setAnalytics(aData);
         setPracticeSessions(pData.sessions || []);
+        setLatestCheckIn((cData?.checkIns || [])[0] ?? null);
+        setLatestWin((wData?.wins || [])[0] ?? null);
       })
       .finally(() => setLoading(false));
   }, []);
@@ -177,49 +197,49 @@ export function ScorecardView() {
     );
   }
 
-  // Honest, serene empty state when the user has not completed a Weekly Quiz yet
-  if (!evaluation) {
-    const emptyRadar = ASSESSMENT_DIMENSIONS.map((d) => ({
-      dimension: d.shortLabel,
-      score: 0,
-    }));
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const pulseLoggedToday = Boolean(latestCheckIn && latestCheckIn.entryDate === todayIso);
 
+  // Warm, inviting first-run starting path when the user hasn't completed a Weekly Check-in yet
+  if (!evaluation) {
     return (
       <motion.div
         initial={{ opacity: 0, y: 6 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.25 }}
-        className="max-w-5xl mx-auto space-y-12"
+        className="max-w-5xl mx-auto space-y-10"
       >
         <section className="flex flex-col sm:flex-row sm:items-center justify-between gap-6 pb-8 border-b border-[var(--border-subtle)]">
           <div className="flex items-center gap-6">
-            <div className="relative flex h-28 w-28 items-center justify-center shrink-0">
-              <svg width={112} height={112} className="-rotate-90">
+            <div className="relative flex h-24 w-24 items-center justify-center shrink-0">
+              <motion.div
+                aria-hidden
+                animate={{ scale: [1, 1.12, 1], opacity: [0.25, 0.55, 0.25] }}
+                transition={{ duration: 4.8, repeat: Infinity, ease: "easeInOut" }}
+                className="absolute inset-0 rounded-full bg-emerald-400/20 blur-xl"
+              />
+              <svg width={96} height={96} className="-rotate-90">
                 <circle
-                  cx={56}
-                  cy={56}
-                  r={53}
+                  cx={48}
+                  cy={48}
+                  r={44}
                   fill="none"
                   stroke="var(--border-strong)"
-                  strokeWidth={5}
+                  strokeWidth={4}
                   strokeDasharray="4 6"
-                  opacity={0.7}
+                  opacity={0.75}
                 />
               </svg>
-              <span className="absolute font-serif-soft text-2xl text-zinc-500"> - </span>
+              <Sparkles className="absolute h-5 w-5 text-emerald-300/90" />
             </div>
 
             <div className="space-y-1.5">
               <div className="text-xs text-zinc-500">Summary</div>
               <h1 className="text-2xl sm:text-3xl text-zinc-50 leading-tight">
-                Begin your starting point
+                Welcome to your quiet space
               </h1>
-              <p className="text-sm text-zinc-400 max-w-md">
-                Take a calm 4-minute Weekly Check-in to see your strengths, growing areas, and
-                everyday scripts.
-              </p>
-              <p className="text-[11px] text-zinc-500 pt-1">
-                100% private - everything you enter stays only on your device.
+              <p className="text-sm text-zinc-400 max-w-lg leading-relaxed">
+                Start wherever feels easiest today. Everything stays 100% private on your device.
               </p>
             </div>
           </div>
@@ -230,52 +250,97 @@ export function ScorecardView() {
               onClick={() => sfx.tick(580)}
               className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 px-5 py-2.5 text-xs font-medium hover:bg-white transition"
             >
-              Weekly Check-in <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-            <Link
-              href="/check-in"
-              onClick={() => sfx.tick(520)}
-              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] px-4 py-2.5 text-xs text-zinc-300 hover:text-zinc-50 hover:bg-white/[0.04] transition"
-            >
-              <Plus className="h-3.5 w-3.5" /> Daily Pulse
+              Start Weekly Check-in <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </div>
         </section>
 
-        {/* Preview of the 6 dimensions waiting to be filled */}
-        <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center opacity-75">
-          <div className="lg:col-span-5 h-60">
-            <ResponsiveContainer width="100%" height="100%">
-              <RadarChart
-                data={emptyRadar}
-                cx="50%"
-                cy="50%"
-                outerRadius="64%"
-                margin={{ top: 8, right: 24, bottom: 8, left: 24 }}
-              >
-                <PolarGrid stroke="var(--border-strong)" strokeOpacity={0.55} />
-                <PolarAngleAxis
-                  dataKey="dimension"
-                  tick={{ fill: "var(--text-muted)", fontSize: 11 }}
-                />
-                <PolarRadiusAxis domain={[0, 100]} tick={false} axisLine={false} />
-              </RadarChart>
-            </ResponsiveContainer>
-          </div>
+        {/* Warm 3-Step Starting Rhythm */}
+        <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <Link
+            href="/assessment"
+            onClick={() => sfx.tick(560)}
+            className="group mirror-card rounded-3xl p-5 hover:border-[var(--border-strong)] transition flex flex-col justify-between gap-4"
+          >
+            <div className="space-y-2">
+              <span className="inline-flex rounded-full bg-emerald-500/12 text-emerald-300 px-2.5 py-0.5 text-[11px] font-medium">
+                Step 1 · 4 min
+              </span>
+              <h2 className="font-serif-soft text-lg text-zinc-100 group-hover:text-zinc-50">
+                Weekly Check-in
+              </h2>
+              <p className="text-xs text-zinc-400 leading-relaxed">
+                Map your 6 emotional maturity strengths, gentle growth areas, and everyday scripts.
+              </p>
+            </div>
+            <span className="inline-flex items-center gap-1 text-xs text-zinc-300 group-hover:text-zinc-50 font-medium">
+              Begin <ArrowRight className="h-3.5 w-3.5 group-hover:translate-x-0.5 transition-transform" />
+            </span>
+          </Link>
 
-          <div className="lg:col-span-7 space-y-4">
+          <Link
+            href="/check-in"
+            onClick={() => sfx.tick(540)}
+            className="group mirror-card rounded-3xl p-5 hover:border-[var(--border-strong)] transition flex flex-col justify-between gap-4"
+          >
+            <div className="space-y-2">
+              <span className="inline-flex rounded-full bg-amber-500/12 text-amber-200 px-2.5 py-0.5 text-[11px] font-medium">
+                Step 2 · 20 sec
+              </span>
+              <h2 className="font-serif-soft text-lg text-zinc-100 group-hover:text-zinc-50">
+                Daily Pulse
+              </h2>
+              <p className="text-xs text-zinc-400 leading-relaxed">
+                {pulseLoggedToday
+                  ? "Today's pulse is already logged - come back anytime you want to reflect."
+                  : "Notice how you feel right now in a few quiet taps - no long journaling required."}
+              </p>
+            </div>
+            <span className="inline-flex items-center gap-1 text-xs text-zinc-300 group-hover:text-zinc-50 font-medium">
+              {pulseLoggedToday ? "Logged today" : "Check in"}{" "}
+              <ArrowRight className="h-3.5 w-3.5 group-hover:translate-x-0.5 transition-transform" />
+            </span>
+          </Link>
+
+          <Link
+            href={latestWin ? "/patterns" : "/wins"}
+            onClick={() => sfx.tick(520)}
+            className="group mirror-card rounded-3xl p-5 hover:border-[var(--border-strong)] transition flex flex-col justify-between gap-4"
+          >
+            <div className="space-y-2">
+              <span className="inline-flex rounded-full bg-white/[0.06] text-zinc-300 px-2.5 py-0.5 text-[11px] font-medium">
+                Step 3 · Anytime
+              </span>
+              <h2 className="font-serif-soft text-lg text-zinc-100 group-hover:text-zinc-50">
+                {latestWin ? "Notice a Pattern" : "Keep a Small Win"}
+              </h2>
+              <p className="text-xs text-zinc-400 leading-relaxed">
+                {latestWin
+                  ? "Name recurring loops you want to handle more calmly next time."
+                  : "Save one tiny moment you're proud of - every calm breath counts."}
+              </p>
+            </div>
+            <span className="inline-flex items-center gap-1 text-xs text-zinc-300 group-hover:text-zinc-50 font-medium">
+              Open <ArrowRight className="h-3.5 w-3.5 group-hover:translate-x-0.5 transition-transform" />
+            </span>
+          </Link>
+        </section>
+
+        {/* Quiet preview of the 6 dimensions you'll unlock */}
+        <section className="space-y-3 pt-2">
+          <div className="text-xs text-zinc-500">
+            6 areas you&apos;ll track over time (hover any to preview)
+          </div>
+          <div className="flex flex-wrap gap-2">
             {ASSESSMENT_DIMENSIONS.map((dim) => (
-              <div key={dim.id} className="space-y-2">
-                <div className="flex items-center justify-between text-xs text-zinc-500">
-                  <span className="inline-flex items-center gap-2">
-                    <DimensionIcon dimension={dim.id} className="h-3.5 w-3.5 text-zinc-500" />
-                    <TermTooltip title={dim.label} definition={DIMENSION_TOOLTIPS[dim.id]}>
-                      <span>{dim.shortLabel}</span>
-                    </TermTooltip>
-                  </span>
-                  <span> - </span>
-                </div>
-                <div className="h-[5px] w-full rounded-full bg-white/[0.06]" />
+              <div
+                key={dim.id}
+                className="inline-flex items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] px-3.5 py-1.5 text-xs text-zinc-300"
+              >
+                <DimensionIcon dimension={dim.id} className="h-3.5 w-3.5 text-zinc-400" />
+                <TermTooltip title={dim.label} definition={DIMENSION_TOOLTIPS[dim.id]}>
+                  <span>{dim.shortLabel}</span>
+                </TermTooltip>
               </div>
             ))}
           </div>
@@ -359,6 +424,69 @@ export function ScorecardView() {
             {latestAttempt ? "Check in" : "Weekly Check-in"}
           </Link>
         </div>
+      </section>
+
+      {/* 1.5 LIVING DAILY ANCHOR - Today's Pulse + Latest Small Win */}
+      <section className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 -mt-4">
+        <Link
+          href="/check-in"
+          onClick={() => sfx.tick(520)}
+          className="group mirror-card rounded-2xl px-4 py-3.5 hover:border-[var(--border-strong)] transition flex items-center justify-between gap-3"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <div
+              className={`flex h-9 w-9 items-center justify-center rounded-xl shrink-0 ${
+                pulseLoggedToday
+                  ? "bg-emerald-500/15 text-emerald-300"
+                  : "bg-amber-500/12 text-amber-200"
+              }`}
+            >
+              {pulseLoggedToday ? (
+                <Check className="h-4 w-4" />
+              ) : (
+                <Sparkles className="h-4 w-4" />
+              )}
+            </div>
+            <div className="min-w-0">
+              <div className="text-xs font-medium text-zinc-100">
+                {pulseLoggedToday ? "Today's pulse logged" : "Ready for a 20s pulse"}
+              </div>
+              <div className="text-xs text-zinc-400 truncate">
+                {pulseLoggedToday
+                  ? `Steadiness ${latestCheckIn?.moodScore ?? "-"}/10 · Tap to reflect more`
+                  : "A quick check-in to notice how you feel right now"}
+              </div>
+            </div>
+          </div>
+          <ArrowRight className="h-4 w-4 text-zinc-500 group-hover:text-zinc-200 group-hover:translate-x-0.5 transition shrink-0" />
+        </Link>
+
+        <Link
+          href="/wins"
+          onClick={() => sfx.tick(520)}
+          className="group mirror-card rounded-2xl px-4 py-3.5 hover:border-[var(--border-strong)] transition flex items-center justify-between gap-3"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-400/12 shrink-0">
+              {latestWin ? (
+                <WinSticker id={latestWin.sticker} className="h-7 w-7" />
+              ) : (
+                <Feather className="h-4 w-4 text-amber-300" />
+              )}
+            </div>
+            <div className="min-w-0">
+              <div className="text-xs font-medium text-zinc-100">
+                {latestWin ? "Latest small win" : "My small wins"}
+              </div>
+              <div className="text-xs text-zinc-400 truncate">
+                {latestWin
+                  ? latestWin.title
+                  : "Save one tiny moment you're proud of today"}
+              </div>
+            </div>
+          </div>
+          <ArrowRight className="h-4 w-4 text-zinc-500 group-hover:text-zinc-200 group-hover:translate-x-0.5 transition shrink-0" />
+        </Link>
       </section>
 
       {/* 2. VISUAL CORE - 6-Axis Radar + Clean Hairline Bars (Minimal Words!) */}
@@ -564,7 +692,10 @@ export function ScorecardView() {
           <div className="h-32 w-full">
             {timelineData.length > 0 ? (
               <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={timelineData}>
+                <AreaChart
+                  data={timelineData}
+                  margin={{ top: 8, right: 12, bottom: 0, left: 12 }}
+                >
                   <defs>
                     <linearGradient id="softTrendGrad" x1="0" y1="0" x2="0" y2="1">
                       <stop offset="5%" stopColor="#99a78d" stopOpacity={0.28} />
@@ -574,9 +705,11 @@ export function ScorecardView() {
                   <XAxis
                     dataKey="label"
                     stroke="var(--text-muted)"
-                    fontSize={10}
+                    fontSize={11}
                     tickLine={false}
                     axisLine={false}
+                    interval="preserveStartEnd"
+                    padding={{ left: 6, right: 6 }}
                   />
                   <Tooltip
                     contentStyle={{
@@ -593,6 +726,8 @@ export function ScorecardView() {
                     name="Maturity %"
                     stroke="#99a78d"
                     strokeWidth={2}
+                    dot={{ r: 3, fill: "#99a78d", strokeWidth: 0 }}
+                    activeDot={{ r: 4.5, fill: "#99a78d" }}
                     fill="url(#softTrendGrad)"
                   />
                 </AreaChart>

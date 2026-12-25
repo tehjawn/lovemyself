@@ -1,9 +1,10 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
+import { UndoToast } from "@/components/UndoToast";
 import {
   ArrowRight,
   Check,
@@ -208,6 +209,31 @@ export function SoftSpotsView() {
   const [stageFilter, setStageFilter] = useState<SoftSpotStage | "all">("all");
   const [celebrateSpotId, setCelebrateSpotId] = useState<string | null>(null);
   const [savedWinSpotIds, setSavedWinSpotIds] = useState<Record<string, boolean>>({});
+
+  // Soft 5-second Undo state for safe deletion
+  const [pendingDelete, setPendingDelete] = useState<{
+    spot: SoftSpotRecord;
+    index: number;
+  } | null>(null);
+  const deleteTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingDeleteRef = useRef<{ spot: SoftSpotRecord; index: number } | null>(null);
+
+  const commitPendingDelete = (item: { spot: SoftSpotRecord; index: number }) => {
+    if (isWebMode()) {
+      webDeleteSoftSpot(item.spot.id);
+      return;
+    }
+    void fetch(`/api/soft-spots/${item.spot.id}`, { method: "DELETE" });
+  };
+
+  useEffect(() => {
+    return () => {
+      if (deleteTimerRef.current) clearTimeout(deleteTimerRef.current);
+      if (pendingDeleteRef.current) {
+        commitPendingDelete(pendingDeleteRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     setMounted(true);
@@ -476,18 +502,56 @@ export function SoftSpotsView() {
     setSavedWinSpotIds((prev) => ({ ...prev, [spot.id]: true }));
   };
 
-  const handleDelete = async (id: string) => {
+  const handleDelete = (id: string) => {
+    const index = spots.findIndex((s) => s.id === id);
+    if (index === -1) return;
+    const target = spots[index];
+
+    if (deleteTimerRef.current) clearTimeout(deleteTimerRef.current);
+    if (pendingDeleteRef.current) {
+      commitPendingDelete(pendingDeleteRef.current);
+    }
+
     sfx.tick(340);
     if (selectedSpotId === id) setSelectedSpotId(null);
     if (editingId === id) resetComposer(true);
-    if (isWebMode()) {
-      setSpots(webDeleteSoftSpot(id));
-      return;
+    setSpots((prev) => prev.filter((s) => s.id !== id));
+
+    const nextPending = { spot: target, index };
+    pendingDeleteRef.current = nextPending;
+    setPendingDelete(nextPending);
+
+    deleteTimerRef.current = setTimeout(() => {
+      if (pendingDeleteRef.current?.spot.id === target.id) {
+        commitPendingDelete(pendingDeleteRef.current);
+        pendingDeleteRef.current = null;
+        setPendingDelete(null);
+      }
+    }, 5000);
+  };
+
+  const handleUndoDelete = () => {
+    if (!pendingDeleteRef.current) return;
+    if (deleteTimerRef.current) clearTimeout(deleteTimerRef.current);
+    const { spot, index } = pendingDeleteRef.current;
+    pendingDeleteRef.current = null;
+    setPendingDelete(null);
+    sfx.chime();
+    setSpots((prev) => {
+      if (prev.some((s) => s.id === spot.id)) return prev;
+      const copy = [...prev];
+      copy.splice(Math.min(index, copy.length), 0, spot);
+      return copy;
+    });
+  };
+
+  const handleDismissUndo = () => {
+    if (deleteTimerRef.current) clearTimeout(deleteTimerRef.current);
+    if (pendingDeleteRef.current) {
+      commitPendingDelete(pendingDeleteRef.current);
+      pendingDeleteRef.current = null;
     }
-    const res = await fetch(`/api/soft-spots/${id}`, { method: "DELETE" });
-    if (res.ok) {
-      setSpots((prev) => prev.filter((s) => s.id !== id));
-    }
+    setPendingDelete(null);
   };
 
   const visibleSpots =
@@ -800,8 +864,14 @@ export function SoftSpotsView() {
         )}
       </AnimatePresence>
 
-      {/* 3. Starter Pebbles (Shown when empty or toggled) */}
-      {(!loading && spots.length === 0) || showStarters ? (
+      {/* 3. Loading Skeleton OR Starter Pebbles */}
+      {loading ? (
+        <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="h-32 rounded-2xl mirror-card animate-pulse" />
+          ))}
+        </section>
+      ) : spots.length === 0 || showStarters ? (
         <section className="space-y-3">
           <div className="flex items-center justify-between px-1">
             <span className="text-xs text-zinc-400">
@@ -1280,6 +1350,14 @@ export function SoftSpotsView() {
           </AnimatePresence>,
           document.body
         )}
+      <UndoToast
+        open={Boolean(pendingDelete)}
+        message={
+          pendingDelete ? `Removed "${pendingDelete.spot.title}"` : ""
+        }
+        onUndo={handleUndoDelete}
+        onDismiss={handleDismissUndo}
+      />
     </motion.div>
   );
 }
