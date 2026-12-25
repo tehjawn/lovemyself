@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import {
   CONTEXT_TAG_OPTIONS,
+  FEELING_WORD_PALETTE,
   type BodyTensionPoint,
   type CheckInRecord,
   type ProsodyMetrics,
@@ -164,6 +165,7 @@ function DailyContent() {
   const [feelingId, setFeelingId] = useState<
     (typeof FEELING_STATES)[number]["id"] | null
   >(null);
+  const [feelingWords, setFeelingWords] = useState<string[]>([]);
   const [pulseAnswers, setPulseAnswers] = useState<
     Partial<Record<string, TriChoice>>
   >({});
@@ -371,6 +373,11 @@ function DailyContent() {
       if (frictions.length) triggerParts.push(`Daily pulse friction: ${frictions.join(", ")}`);
       if (visitedNames.length) triggerParts.push(`Patterns noticed: ${visitedNames.join("; ")}`);
 
+      const feelingPrefix =
+        feelingWords.length > 0
+          ? `Feeling ${state.label.toLowerCase()} (${feelingWords.join(", ").toLowerCase()}).`
+          : `Feeling ${state.label.toLowerCase()}.`;
+
       const payload = {
         entryDate,
         anxietyScore: state.anxiety,
@@ -381,8 +388,9 @@ function DailyContent() {
         restraintWin: wins.length ? `Daily pulse: ${wins.join(", ")}.` : "",
         journalText:
           quickNote.trim() ||
-          `Feeling ${state.label.toLowerCase()}. ${wins.length ? `Wins: ${wins.join(", ")}.` : ""} ${frictions.length ? `Edges: ${frictions.join(", ")}.` : ""}`.trim(),
+          `${feelingPrefix} ${wins.length ? `Wins: ${wins.join(", ")}.` : ""} ${frictions.length ? `Edges: ${frictions.join(", ")}.` : ""}`.trim(),
         contextTags,
+        feelingWords,
         linkedMarkerIds: [],
       };
 
@@ -515,6 +523,7 @@ function DailyContent() {
     setPulseStep(0);
     setStepDirection(1);
     setFeelingId(null);
+    setFeelingWords([]);
     setPulseAnswers({});
     setQuickNote("");
     setJournalText("");
@@ -884,9 +893,11 @@ function DailyContent() {
                                 key={st.id}
                                 type="button"
                                 onClick={() => {
-                                  setFeelingId(st.id);
+                                  if (feelingId !== st.id) {
+                                    setFeelingId(st.id);
+                                    setFeelingWords([]);
+                                  }
                                   sfx.tick(460 + st.mood * 25);
-                                  scheduleNextStep(2, 380);
                                 }}
                                 aria-label={st.label}
                                 className={`rounded-full border-2 transition-all duration-200 cursor-pointer flex items-center justify-center ${sizeClass} ${
@@ -912,6 +923,54 @@ function DailyContent() {
                           ? FEELING_STATES.find((f) => f.id === feelingId)?.label
                           : "Tap the circle that fits best"}
                       </div>
+
+                      {/* Optional 1-tap emotional granularity words */}
+                      <AnimatePresence>
+                        {feelingId && (
+                          <motion.div
+                            key={feelingId}
+                            initial={{ opacity: 0, y: 6 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={{ opacity: 0, y: -4 }}
+                            transition={{ duration: 0.24 }}
+                            className="pt-3 space-y-2.5 max-w-md mx-auto"
+                          >
+                            <div className="text-xs text-zinc-500">
+                              Want to name the flavor? (optional · up to 3)
+                            </div>
+                            <div className="flex flex-wrap items-center justify-center gap-2">
+                              {FEELING_WORD_PALETTE[feelingId].map((word) => {
+                                const picked = feelingWords.includes(word);
+                                return (
+                                  <button
+                                    key={word}
+                                    type="button"
+                                    onClick={() => {
+                                      sfx.tick(picked ? 450 : 570);
+                                      setFeelingWords((prev) => {
+                                        if (prev.includes(word)) {
+                                          return prev.filter((w) => w !== word);
+                                        }
+                                        if (prev.length >= 3) {
+                                          return [...prev.slice(1), word];
+                                        }
+                                        return [...prev, word];
+                                      });
+                                    }}
+                                    className={`rounded-full px-3.5 py-1.5 text-xs border transition cursor-pointer ${
+                                      picked
+                                        ? "border-emerald-400/40 bg-emerald-500/14 text-emerald-200 font-medium"
+                                        : "border-[var(--border-subtle)] bg-white/[0.02] text-zinc-300 hover:border-[var(--border-strong)] hover:text-zinc-100"
+                                    }`}
+                                  >
+                                    {word}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
                     </div>
 
                     <div className="flex items-center justify-between max-w-md mx-auto pt-4">
@@ -930,10 +989,10 @@ function DailyContent() {
                         <button
                           type="button"
                           onClick={() => {
-                            sfx.tick(540);
+                            sfx.tick(560);
                             goToStep(2);
                           }}
-                          className="inline-flex items-center gap-1 text-xs text-zinc-300 hover:text-zinc-50 transition cursor-pointer"
+                          className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-5 py-2 text-xs font-medium transition cursor-pointer"
                         >
                           Continue <ArrowRight className="h-3.5 w-3.5" />
                         </button>

@@ -2,8 +2,8 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { motion } from "framer-motion";
-import { Check, HeartHandshake, Plus } from "lucide-react";
+import { AnimatePresence, motion } from "framer-motion";
+import { Check, Eye, HeartHandshake, Plus } from "lucide-react";
 import {
   formatPartnerLabels,
   getPersonalNames,
@@ -15,6 +15,7 @@ import {
 import { createCouplesPulse, loadCouplesData } from "@/lib/couplesStore";
 import { sfx } from "@/lib/sfx";
 import { PartnerSpeakerPill } from "@/modules/couples/components/PartnerSpeakerPill";
+import { PassRevealCard } from "@/modules/couples/components/PassRevealCard";
 import type { CouplesDataBundle } from "@/modules/couples/types";
 
 const CONNECTION_LEVELS = [
@@ -63,6 +64,7 @@ const SHARED_TAGS = [
 export function CouplesTodayView() {
   const [bundle, setBundle] = useState<CouplesDataBundle | null>(null);
   const [names, setNames] = useState<PersonalNames>({ myName: "", partnerName: "" });
+  const [tab, setTab] = useState<"pulse" | "reveal">("pulse");
 
   const [speaker, setSpeaker] = useState<PartnerSpeaker>("together");
   const [connectionScore, setConnectionScore] = useState<number>(4);
@@ -77,6 +79,10 @@ export function CouplesTodayView() {
     setNames(getPersonalNames());
     const unsub = subscribePersonalNames(setNames);
     loadCouplesData().then(setBundle);
+    if (typeof window !== "undefined") {
+      const sp = new URLSearchParams(window.location.search);
+      if (sp.get("tab") === "reveal") setTab("reveal");
+    }
     return unsub;
   }, []);
 
@@ -162,16 +168,76 @@ export function CouplesTodayView() {
     ) ?? null;
 
   return (
-    <div className="max-w-3xl mx-auto space-y-9">
+    <div className="max-w-3xl mx-auto space-y-8">
+      {/* Calm Mode Switcher: Together Pulse vs Pass & Reveal */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] p-1 text-xs">
+          {[
+            { id: "pulse" as const, label: "Together Pulse" },
+            { id: "reveal" as const, label: "Pass & Reveal" },
+          ].map((item) => {
+            const active = tab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => {
+                  setTab(item.id);
+                  sfx.tick(item.id === "reveal" ? 580 : 520);
+                }}
+                className={`relative rounded-full px-4 py-1.5 font-medium transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
+                  active ? "text-zinc-950" : "text-zinc-400 hover:text-zinc-100"
+                }`}
+              >
+                {active && (
+                  <motion.span
+                    layoutId="couples-today-tab"
+                    transition={{ type: "spring", stiffness: 380, damping: 32 }}
+                    className="absolute inset-0 rounded-full bg-zinc-100"
+                  />
+                )}
+                {item.id === "reveal" && <Eye className="relative z-10 h-3.5 w-3.5" />}
+                <span className="relative z-10">{item.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {todaySharedPulse && tab === "pulse" && (
+          <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/25 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-200">
+            <Check className="h-3 w-3 text-emerald-300" /> Checked in today
+          </span>
+        )}
+      </div>
+
+      <AnimatePresence mode="wait">
+        {tab === "reveal" ? (
+          <motion.div
+            key="reveal-view"
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.24 }}
+          >
+            <PassRevealCard
+              bundle={bundle}
+              names={names}
+              onBundleChange={(next) => setBundle(next)}
+            />
+          </motion.div>
+        ) : (
+          <motion.div
+            key="pulse-view"
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.24 }}
+            className="space-y-9"
+          >
       <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div className="space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs text-zinc-500">Together Pulse · {labels.pairTitle}</span>
-            {todaySharedPulse && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/25 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-200">
-                <Check className="h-3 w-3 text-emerald-300" /> Checked in today
-              </span>
-            )}
           </div>
           <h1 className="text-2xl sm:text-3xl text-zinc-50 leading-tight">
             How are we feeling today?
@@ -358,6 +424,9 @@ export function CouplesTodayView() {
           </div>
         </section>
       )}
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

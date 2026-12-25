@@ -14,6 +14,7 @@ import type {
   CouplesDataBundle,
   CouplesLoopRecord,
   CouplesLoopStage,
+  CouplesPassRevealRecord,
   CouplesPracticeRecord,
   CouplesPulseRecord,
 } from "@/modules/couples/types";
@@ -30,6 +31,7 @@ function emptyBundle(): CouplesDataBundle {
     appreciations: [],
     loops: [],
     practiceSessions: [],
+    passReveals: [],
   };
 }
 
@@ -48,6 +50,7 @@ function readLocalBundle(): CouplesDataBundle {
       practiceSessions: Array.isArray(parsed.practiceSessions)
         ? parsed.practiceSessions
         : [],
+      passReveals: Array.isArray(parsed.passReveals) ? parsed.passReveals : [],
     };
   } catch {
     return emptyBundle();
@@ -452,6 +455,69 @@ export async function updateCouplesPracticeFeeling(
   bundle.practiceSessions = bundle.practiceSessions.map((p) =>
     p.id === id ? { ...p, feeling } : p
   );
+  writeLocalBundle(bundle);
+  return bundle;
+}
+
+export async function createCouplesPassReveal(input: {
+  promptId: string;
+  promptText: string;
+  partnerAAnswer: string;
+  partnerBAnswer: string;
+  entryDate?: string;
+}): Promise<CouplesDataBundle> {
+  if (!isWebMode()) {
+    try {
+      const res = await fetch("/api/couples/data", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ entity: "pass_reveal", ...input }),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as { bundle: CouplesDataBundle };
+        writeLocalBundle(data.bundle);
+        return data.bundle;
+      }
+    } catch {
+      // fallback locally
+    }
+  }
+
+  const now = new Date().toISOString();
+  const bundle = readLocalBundle();
+  const rec: CouplesPassRevealRecord = {
+    id: `us-reveal-${Date.now()}`,
+    entryDate: input.entryDate || now.slice(0, 10),
+    promptId: input.promptId,
+    promptText: input.promptText.trim(),
+    partnerAAnswer: input.partnerAAnswer.trim(),
+    partnerBAnswer: input.partnerBAnswer.trim(),
+    createdAt: now,
+  };
+  bundle.passReveals = [rec, ...(bundle.passReveals || [])];
+  writeLocalBundle(bundle);
+  return bundle;
+}
+
+export async function deleteCouplesPassReveal(id: string): Promise<CouplesDataBundle> {
+  if (!isWebMode()) {
+    try {
+      const res = await fetch(
+        `/api/couples/data?entity=pass_reveal&id=${encodeURIComponent(id)}`,
+        { method: "DELETE" }
+      );
+      if (res.ok) {
+        const data = (await res.json()) as { bundle: CouplesDataBundle };
+        writeLocalBundle(data.bundle);
+        return data.bundle;
+      }
+    } catch {
+      // fallback locally
+    }
+  }
+
+  const bundle = readLocalBundle();
+  bundle.passReveals = (bundle.passReveals || []).filter((r) => r.id !== id);
   writeLocalBundle(bundle);
   return bundle;
 }

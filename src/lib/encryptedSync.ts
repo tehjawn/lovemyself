@@ -1,0 +1,303 @@
+"use client";
+
+import { getPersonalNames, savePersonalNames, type PersonalNames } from "@/lib/appSpace";
+import { loadCouplesData } from "@/lib/couplesStore";
+import {
+  isWebMode,
+  webListAssessments,
+  webListCheckIns,
+  webListPractice,
+  webListSoftSpots,
+  webListWins,
+} from "@/lib/webStore";
+import type { AssessmentAttempt } from "@/modules/assessment/types";
+import type { CouplesDataBundle } from "@/modules/couples/types";
+import type { PracticeSessionRecord } from "@/modules/practice/types";
+import type { CheckInRecord, SmallWinRecord, SoftSpotRecord } from "@/types/mirror";
+
+export interface SyncPayload {
+  version: 1;
+  exportedAt: string;
+  sourceRuntime: "local" | "web";
+  personalNames: PersonalNames;
+  myself: {
+    checkIns: CheckInRecord[];
+    assessments: AssessmentAttempt[];
+    wins: SmallWinRecord[];
+    patterns: SoftSpotRecord[];
+    practiceSessions: PracticeSessionRecord[];
+  };
+  ourselves: CouplesDataBundle;
+}
+
+export interface SyncMergeCounts {
+  checkIns: number;
+  assessments: number;
+  wins: number;
+  patterns: number;
+  practiceSessions: number;
+  couplesPulses: number;
+  couplesAssessments: number;
+  couplesAppreciations: number;
+  couplesLoops: number;
+  couplesPassReveals: number;
+  couplesPractice: number;
+}
+
+interface EncryptedEnvelope {
+  app: "lovemyself";
+  version: 1;
+  kdf: "PBKDF2-SHA256";
+  iterations: number;
+  cipher: "AES-256-GCM";
+  saltB64: string;
+  ivB64: string;
+  ciphertextB64: string;
+  createdAt: string;
+}
+
+const PBKDF2_ITERATIONS = 210_000;
+
+function bytesToBase64(bytes: Uint8Array): string {
+  let binary = "";
+  const chunkSize = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+  }
+  return btoa(binary);
+}
+
+function base64ToBytes(b64: string): Uint8Array<ArrayBuffer> {
+  const binary = atob(b64);
+  const buffer = new ArrayBuffer(binary.length);
+  const bytes = new Uint8Array(buffer);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes;
+}
+
+async function deriveAesKey(
+  passphrase: string,
+  salt: Uint8Array<ArrayBuffer>,
+  iterations: number
+): Promise<CryptoKey> {
+  const enc = new TextEncoder();
+  const keyMaterial = await crypto.subtle.importKey(
+    "raw",
+    enc.encode(passphrase),
+    { name: "PBKDF2" },
+    false,
+    ["deriveKey"]
+  );
+  return crypto.subtle.deriveKey(
+    {
+      name: "PBKDF2",
+      salt,
+      iterations,
+      hash: "SHA-256",
+    },
+    keyMaterial,
+    { name: "AES-GCM", length: 256 },
+    false,
+    ["encrypt", "decrypt"]
+  );
+}
+
+export async function encryptSyncPayload(
+  payload: SyncPayload,
+  passphrase: string
+): Promise<string> {
+  if (!passphrase || passphrase.length < 4) {
+    throw new Error("Please use a passphrase of at least 4 characters.");
+  }
+  const salt = new Uint8Array(new ArrayBuffer(16));
+  const iv = new Uint8Array(new ArrayBuffer(12));
+  crypto.getRandomValues(salt);
+  crypto.getRandomValues(iv);
+
+  const key = await deriveAesKey(passphrase, salt, PBKDF2_ITERATIONS);
+  const plaintext = new TextEncoder().encode(JSON.stringify(payload));
+  const encrypted = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, plaintext);
+
+  const envelope: EncryptedEnvelope = {
+    app: "lovemyself",
+    version: 1,
+    kdf: "PBKDF2-SHA256",
+    iterations: PBKDF2_ITERATIONS,
+    cipher: "AES-256-GCM",
+    saltB64: bytesToBase64(salt),
+    ivB64: bytesToBase64(iv),
+    ciphertextB64: bytesToBase64(new Uint8Array(encrypted)),
+    createdAt: new Date().toISOString(),
+  };
+
+  return JSON.stringify(envelope, null, 2);
+}
+
+export async function decryptSyncPayload(
+  rawText: string,
+  passphrase: string
+): Promise<SyncPayload> {
+  let envelope: Partial<EncryptedEnvelope>;
+  try {
+    envelope = JSON.parse(rawText) as Partial<EncryptedEnvelope>;
+  } catch {
+    throw new Error("This doesn't look like a valid .lovemyself encrypted file.");
+  }
+
+  if (
+    envelope.app !== "lovemyself" ||
+    envelope.cipher !== "AES-256-GCM" ||
+    !envelope.saltB64 ||
+    !envelope.ivB64 ||
+    !envelope.ciphertextB64
+  ) {
+    throw new Error("Unsupported or unrecognized .lovemyself file format.");
+  }
+
+  const salt = base64ToBytes(envelope.saltB64);
+  const iv = base64ToBytes(envelope.ivB64);
+  const ciphertext = base64ToBytes(envelope.ciphertextB64);
+  const iterations = Number(envelope.iterations) || PBKDF2_ITERATIONS;
+
+  try {
+    const key = await deriveAesKey(passphrase, salt, iterations);
+    const decrypted = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, ciphertext);
+    const jsonText = new TextDecoder().decode(decrypted);
+    const parsed = JSON.parse(jsonText) as SyncPayload;
+    if (!parsed || parsed.version !== 1 || !parsed.myself) {
+      throw new Error("Decrypted file is missing expected LoveMyself sections.");
+    }
+    return parsed;
+  } catch (err) {
+    if (err instanceof Error && err.message.includes("missing expected")) {
+      throw err;
+    }
+    throw new Error("Wrong passphrase or the encrypted file was modified.");
+  }
+}
+
+export async function collectSyncPayloadForCurrentRuntime(): Promise<SyncPayload> {
+  if (!isWebMode()) {
+    const res = await fetch("/api/sovereignty/sync", { cache: "no-store" });
+    if (!res.ok) {
+      throw new Error("Could not read local vault for encrypted sync.");
+    }
+    return (await res.json()) as SyncPayload;
+  }
+
+  const ourselves = await loadCouplesData();
+  const names = getPersonalNames();
+  return {
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    sourceRuntime: "web",
+    personalNames: names,
+    myself: {
+      checkIns: webListCheckIns(500),
+      assessments: webListAssessments(),
+      wins: webListWins(),
+      patterns: webListSoftSpots(),
+      practiceSessions: webListPractice(),
+    },
+    ourselves,
+  };
+}
+
+function mergeById<T extends { id: string }>(
+  existing: T[],
+  incoming: T[]
+): { merged: T[]; added: number } {
+  const seen = new Set(existing.map((item) => item.id));
+  const toAdd = incoming.filter((item) => item && item.id && !seen.has(item.id));
+  return {
+    merged: [...toAdd, ...existing],
+    added: toAdd.length,
+  };
+}
+
+export async function mergeSyncPayloadIntoCurrentRuntime(
+  payload: SyncPayload
+): Promise<SyncMergeCounts> {
+  if (payload.personalNames && (payload.personalNames.myName || payload.personalNames.partnerName)) {
+    const curr = getPersonalNames();
+    savePersonalNames({
+      myName: curr.myName || payload.personalNames.myName || "",
+      partnerName: curr.partnerName || payload.personalNames.partnerName || "",
+    });
+  }
+
+  if (!isWebMode()) {
+    const res = await fetch("/api/sovereignty/sync", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      throw new Error(data.error || "Could not merge encrypted file into local vault.");
+    }
+    return data.added as SyncMergeCounts;
+  }
+
+  // Hosted web localStorage non-destructive merge by ID
+  const ci = mergeById(webListCheckIns(500), payload.myself.checkIns || []);
+  ci.merged.sort(
+    (a, b) => b.entryDate.localeCompare(a.entryDate) || b.createdAt.localeCompare(a.createdAt)
+  );
+  window.localStorage.setItem("lovemyself_checkins_v1", JSON.stringify(ci.merged));
+
+  const as = mergeById(webListAssessments(), payload.myself.assessments || []);
+  as.merged.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  window.localStorage.setItem("lovemyself_assessments_v1", JSON.stringify(as.merged));
+
+  const wn = mergeById(webListWins(), payload.myself.wins || []);
+  wn.merged.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  window.localStorage.setItem("lovemyself_wins_v1", JSON.stringify(wn.merged));
+
+  const pt = mergeById(webListSoftSpots(), payload.myself.patterns || []);
+  pt.merged.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  window.localStorage.setItem("lovemyself_soft_spots_v1", JSON.stringify(pt.merged));
+
+  const pr = mergeById(webListPractice(), payload.myself.practiceSessions || []);
+  pr.merged.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  window.localStorage.setItem("lovemyself_practice_v1", JSON.stringify(pr.merged));
+
+  const existingCouples = await loadCouplesData();
+  const incCouples = payload.ourselves;
+  const cPulses = mergeById(existingCouples.pulses || [], incCouples?.pulses || []);
+  const cAssess = mergeById(existingCouples.assessments || [], incCouples?.assessments || []);
+  const cApps = mergeById(existingCouples.appreciations || [], incCouples?.appreciations || []);
+  const cLoops = mergeById(existingCouples.loops || [], incCouples?.loops || []);
+  const cRev = mergeById(existingCouples.passReveals || [], incCouples?.passReveals || []);
+  const cPrac = mergeById(
+    existingCouples.practiceSessions || [],
+    incCouples?.practiceSessions || []
+  );
+
+  const nextCouples: CouplesDataBundle = {
+    profile: getPersonalNames(),
+    pulses: cPulses.merged,
+    assessments: cAssess.merged,
+    appreciations: cApps.merged,
+    loops: cLoops.merged,
+    practiceSessions: cPrac.merged,
+    passReveals: cRev.merged,
+  };
+  window.localStorage.setItem("loveourselves_data_v1", JSON.stringify(nextCouples));
+
+  return {
+    checkIns: ci.added,
+    assessments: as.added,
+    wins: wn.added,
+    patterns: pt.added,
+    practiceSessions: pr.added,
+    couplesPulses: cPulses.added,
+    couplesAssessments: cAssess.added,
+    couplesAppreciations: cApps.added,
+    couplesLoops: cLoops.added,
+    couplesPassReveals: cRev.added,
+    couplesPractice: cPrac.added,
+  };
+}

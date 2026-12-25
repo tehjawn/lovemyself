@@ -13,7 +13,11 @@ import type { PartnerSpeaker } from "@/lib/appSpace";
 
 export const dynamic = "force-dynamic";
 
-function buildCouplesSystemPrompt(mode: "reflect" | "rehearse", includeContext: boolean): string {
+function buildCouplesSystemPrompt(
+  mode: "reflect" | "rehearse",
+  includeContext: boolean,
+  currentSessionId?: string | null
+): string {
   const profile = getCouplesProfileDb();
   const me = profile.myName || "Partner A";
   const partner = profile.partnerName || "Partner B";
@@ -41,8 +45,60 @@ function buildCouplesSystemPrompt(mode: "reflect" | "rehearse", includeContext: 
         `Latest Couples Check-in: ${bundle.assessments[0].archetypeName} (${bundle.assessments[0].overallScore}%).`
       );
     }
+    if (bundle.pulses.length > 0) {
+      parts.push(
+        "Recent Together Pulses:\n" +
+          bundle.pulses
+            .slice(0, 4)
+            .map((p) => {
+              const who =
+                p.speaker === "partner_a" ? me : p.speaker === "partner_b" ? partner : "Together";
+              const notes = [p.gratitudeNote, p.needNote].filter(Boolean).join(" / ");
+              return `- ${p.entryDate} (${who}): connection ${p.connectionScore}/5${
+                notes ? ` - ${notes.slice(0, 120)}` : ""
+              }`;
+            })
+            .join("\n")
+      );
+    }
+    if (bundle.appreciations.length > 0) {
+      parts.push(
+        "Recent Appreciations they saved for each other:\n" +
+          bundle.appreciations
+            .slice(0, 4)
+            .map((a) => `- ${a.entryDate}: ${a.title}`)
+            .join("\n")
+      );
+    }
+    if (bundle.passReveals && bundle.passReveals.length > 0) {
+      parts.push(
+        "Recent Pass & Reveal prompts they answered together:\n" +
+          bundle.passReveals
+            .slice(0, 3)
+            .map(
+              (r) =>
+                `- "${r.promptText}" | ${me}: ${r.partnerAAnswer.slice(0, 80)} | ${partner}: ${r.partnerBAnswer.slice(0, 80)}`
+            )
+            .join("\n")
+      );
+    }
+    try {
+      const priorSessions = listCouplesTalkSessionsDb()
+        .filter((s) => s.id !== currentSessionId)
+        .slice(0, 3);
+      if (priorSessions.length > 0) {
+        parts.push(
+          "Recent earlier Couples Talk themes:\n" +
+            priorSessions
+              .map((s) => `- ${s.updatedAt.slice(0, 10)}: ${s.title}`)
+              .join("\n")
+        );
+      }
+    } catch {
+      // ignore
+    }
     if (parts.length > 0) {
-      contextBlock = `\n\nPrivate couples context from their own shared notes (weave in gently only when helpful):\n${parts.join("\n\n")}`;
+      contextBlock = `\n\nPrivate couples context from their own local shared notes (weave in gently only when helpful, never recite mechanically):\n${parts.join("\n\n")}`;
     }
   }
 
@@ -202,7 +258,7 @@ export async function POST(request: Request) {
 
     const history = listCouplesTalkMessagesDb(sessionId).slice(-18);
     const ollamaMessages = [
-      { role: "system", content: buildCouplesSystemPrompt(mode, includeContext) },
+      { role: "system", content: buildCouplesSystemPrompt(mode, includeContext, sessionId) },
       ...history.map((m) => ({
         role: m.role,
         content: m.role === "user" ? `[${speakerTag(m.speaker)}]: ${m.content}` : m.content,

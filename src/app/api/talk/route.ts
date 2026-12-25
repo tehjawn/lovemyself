@@ -80,9 +80,20 @@ function listMessages(sessionId: string): TalkMessage[] {
   }));
 }
 
-function buildPersonalContextBlock(): string {
+function buildPersonalContextBlock(currentSessionId?: string | null): string {
   const sqlite = getSqlite();
   const parts: string[] = [];
+
+  try {
+    const profile = sqlite
+      .prepare("SELECT my_name FROM couples_profile WHERE id = 1")
+      .get() as { my_name?: string } | undefined;
+    if (profile?.my_name?.trim()) {
+      parts.push(`User's preferred first name: ${profile.my_name.trim()} (use sparingly and warmly, never robotically).`);
+    }
+  } catch {
+    // ignore if table not created yet
+  }
 
   try {
     const spots = sqlite
@@ -136,17 +147,55 @@ function buildPersonalContextBlock(): string {
   }
 
   try {
-    const recent = listCheckIns({ limit: 3 });
+    const recent = listCheckIns({ limit: 5 });
     if (recent.length > 0) {
       parts.push(
-        "Recent Daily Pulses:\n" +
+        "Recent Daily Pulses (longitudinal mood & feeling words):\n" +
           recent
-            .map(
-              (c) =>
-                `- ${c.entryDate}: heaviness ${c.anxietyScore}/10${
-                  c.journalText ? ` - ${c.journalText.slice(0, 110)}` : ""
-                }`
-            )
+            .map((c) => {
+              const words =
+                c.feelingWords && c.feelingWords.length > 0
+                  ? ` | feelings: ${c.feelingWords.join(", ")}`
+                  : "";
+              const win = c.restraintWin ? ` | steady moment: ${c.restraintWin.slice(0, 80)}` : "";
+              const note = c.journalText ? ` - ${c.journalText.slice(0, 100)}` : "";
+              return `- ${c.entryDate}: steadiness ${c.moodScore}/10, heaviness ${c.anxietyScore}/10${words}${win}${note}`;
+            })
+            .join("\n")
+      );
+    }
+  } catch {
+    // ignore
+  }
+
+  try {
+    const wins = sqlite
+      .prepare("SELECT title, win_date FROM small_wins ORDER BY win_date DESC, created_at DESC LIMIT 5")
+      .all() as { title: string; win_date: string }[];
+    if (wins.length > 0) {
+      parts.push(
+        "Recent Small Wins (real progress the user celebrated):\n" +
+          wins.map((w) => `- ${w.win_date}: ${w.title}`).join("\n")
+      );
+    }
+  } catch {
+    // ignore
+  }
+
+  try {
+    const priorTalks = sqlite
+      .prepare(
+        "SELECT id, title, updated_at FROM talk_sessions ORDER BY updated_at DESC LIMIT 6"
+      )
+      .all() as { id: string; title: string; updated_at: string }[];
+    const others = priorTalks
+      .filter((t) => t.id !== currentSessionId)
+      .slice(0, 4);
+    if (others.length > 0) {
+      parts.push(
+        "Recent earlier Talk themes (for quiet continuity across days):\n" +
+          others
+            .map((t) => `- ${t.updated_at.slice(0, 10)}: ${t.title}`)
             .join("\n")
       );
     }
@@ -155,12 +204,16 @@ function buildPersonalContextBlock(): string {
   }
 
   return parts.length > 0
-    ? `\n\nPrivate context from the user's own notes (use softly and naturally only when relevant, never recite mechanically):\n${parts.join("\n\n")}`
+    ? `\n\nPrivate context from the user's own local notes (use softly and naturally only when relevant, never recite mechanically):\n${parts.join("\n\n")}`
     : "";
 }
 
-function buildSystemPrompt(mode: TalkMode, includeContext: boolean): string {
-  const contextBlock = includeContext ? buildPersonalContextBlock() : "";
+function buildSystemPrompt(
+  mode: TalkMode,
+  includeContext: boolean,
+  currentSessionId?: string | null
+): string {
+  const contextBlock = includeContext ? buildPersonalContextBlock(currentSessionId) : "";
 
   if (mode === "roleplay") {
     return `You are a warm, emotionally mature conversation partner inside LoveMyself (a private offline self-reflection app).
@@ -311,7 +364,7 @@ export async function POST(request: Request) {
     // Build recent conversation window for Ollama
     const history = listMessages(sessionId).slice(-18);
     const ollamaMessages = [
-      { role: "system", content: buildSystemPrompt(mode, includeContext) },
+      { role: "system", content: buildSystemPrompt(mode, includeContext, sessionId) },
       ...history.map((m) => ({ role: m.role, content: m.content })),
     ];
 

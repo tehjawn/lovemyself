@@ -23,11 +23,13 @@ import {
   SlidersHorizontal,
   Sparkles,
   Sun,
+  Wind,
   X,
 } from "lucide-react";
 import { AudioSanctuaryControl } from "@/components/AudioSanctuaryPopover";
 import { BrandSpaceSwitcher } from "@/components/BrandSpaceSwitcher";
 import { OfflineBanner } from "@/components/OfflineBanner";
+import { PauseGroundModal } from "@/components/PauseGroundModal";
 import { RemindersControl } from "@/components/RemindersPopover";
 import {
   getActiveSpace,
@@ -119,6 +121,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [health, setHealth] = useState<HealthSummary | null>(null);
   const [offlineState, setOfflineState] = useState<OfflineSyncState>(getOfflineState);
   const [troubleshootOpen, setTroubleshootOpen] = useState(false);
+  const [pauseOpen, setPauseOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
 
@@ -190,6 +193,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       setActiveSpace("myself");
     }
   }, [pathname]);
+
+  // Keyboard shortcut Cmd/Ctrl + Shift + G for Pause & Ground
+  useEffect(() => {
+    const onShortcut = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === "g") {
+        e.preventDefault();
+        setPauseOpen((prev) => !prev);
+        sfx.tick(480);
+      }
+    };
+    window.addEventListener("keydown", onShortcut);
+    return () => window.removeEventListener("keydown", onShortcut);
+  }, []);
 
   // Close mobile drawer automatically on route change
   useEffect(() => {
@@ -338,8 +354,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </nav>
           </div>
 
-          {/* Quiet Footer: Mac App + Open Source Link (Web) + Vault + Controls */}
+          {/* Quiet Footer: Pause & Ground + Mac App + Open Source Link (Web) + Vault + Controls */}
           <div className="space-y-1 border-t border-[var(--border-subtle)] pt-4">
+            <button
+              type="button"
+              onClick={() => {
+                sfx.tick(480);
+                setPauseOpen(true);
+              }}
+              title="60-second breathing reset & calm scripts (Cmd+Shift+G)"
+              className="w-full flex items-center justify-between rounded-xl border border-emerald-400/20 bg-emerald-500/[0.07] hover:bg-emerald-500/[0.13] px-3 py-2 text-xs text-emerald-200 transition cursor-pointer mb-1.5"
+            >
+              <span className="flex items-center gap-2 font-medium">
+                <Wind className="h-3.5 w-3.5 text-emerald-300" />
+                Pause &amp; Ground
+              </span>
+              <span className="text-[11px] text-emerald-300/75">60s</span>
+            </button>
             {webMode && (
               <>
                 <a
@@ -485,6 +516,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <div className="flex items-center gap-1">
               <button
                 type="button"
+                onClick={() => {
+                  sfx.tick(480);
+                  setPauseOpen(true);
+                }}
+                className="flex h-9 w-9 items-center justify-center rounded-xl text-emerald-300 hover:bg-emerald-500/12 transition cursor-pointer"
+                aria-label="Open Pause and Ground"
+                title="Pause & Ground (60s reset)"
+              >
+                <Wind className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
                 onClick={toggleTheme}
                 className="flex h-9 w-9 items-center justify-center rounded-xl text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] transition cursor-pointer"
                 aria-label="Toggle light or dark theme"
@@ -612,8 +655,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     </nav>
                   </div>
 
-                  {/* Drawer Footer: Settings + Mac App / GitHub + Privacy Status */}
+                  {/* Drawer Footer: Pause & Ground + Settings + Mac App / GitHub + Privacy Status */}
                   <div className="space-y-1.5 border-t border-[var(--border-subtle)] pt-4">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileMenuOpen(false);
+                        setPauseOpen(true);
+                        sfx.tick(480);
+                      }}
+                      className="w-full flex items-center justify-between rounded-xl border border-emerald-400/20 bg-emerald-500/[0.08] px-3.5 py-2.5 text-sm font-medium text-emerald-200 hover:bg-emerald-500/[0.14] transition cursor-pointer mb-1"
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <Wind className="h-4 w-4 text-emerald-300" />
+                        Pause &amp; Ground
+                      </span>
+                      <span className="text-xs text-emerald-300/80">60s</span>
+                    </button>
                     {webMode && (
                       <>
                         <a
@@ -704,6 +762,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </div>
             )}
           </AnimatePresence>,
+          document.body
+        )}
+
+      {mounted &&
+        createPortal(
+          <PauseGroundModal
+            open={pauseOpen}
+            onClose={() => setPauseOpen(false)}
+            space={space}
+            names={names}
+          />,
           document.body
         )}
     </div>

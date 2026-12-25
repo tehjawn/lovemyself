@@ -269,6 +269,7 @@ export function webSaveCheckIn(input: {
   restraintWin: string;
   journalText: string;
   contextTags: string[];
+  feelingWords?: string[];
   linkedMarkerIds: number[];
   prosody?: ProsodyMetrics | null;
   mediaType?: "audio" | "video" | null;
@@ -299,6 +300,7 @@ export function webSaveCheckIn(input: {
     restraintWin: input.restraintWin || "",
     journalText: input.journalText || "",
     contextTags: input.contextTags || [],
+    feelingWords: Array.isArray(input.feelingWords) ? input.feelingWords.slice(0, 6) : [],
     linkedMarkerIds: input.linkedMarkerIds || [],
     mediaPath: null,
     mediaType: input.mediaType ?? null,
@@ -724,6 +726,19 @@ export function webComputeAnalytics() {
     }))
     .sort((a, b) => b.avgAnxiety - a.avgAnxiety);
 
+  const feelingCountsMap = new Map<string, number>();
+  for (const c of checkIns) {
+    for (const w of c.feelingWords || []) {
+      const clean = w.trim();
+      if (!clean) continue;
+      feelingCountsMap.set(clean, (feelingCountsMap.get(clean) || 0) + 1);
+    }
+  }
+  const feelingWordCounts = [...feelingCountsMap.entries()]
+    .map(([word, count]) => ({ word, count }))
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 12);
+
   const weights: Record<MarkerStatus, number> = {
     strong: 100,
     building: 66,
@@ -757,6 +772,7 @@ export function webComputeAnalytics() {
       (a, b) => b.totalIntensity - a.totalIntensity
     ),
     tagHeatmap,
+    feelingWordCounts,
     mostPracticedMarkers: [],
   };
 }

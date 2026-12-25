@@ -257,6 +257,20 @@ function initializeDatabase(sqlite: Database.Database) {
 
   sqlite.exec(INIT_SQL);
 
+  // Safe additive migration for feeling_words_json on existing databases
+  try {
+    const cols = sqlite
+      .prepare("PRAGMA table_info(check_ins)")
+      .all() as { name: string }[];
+    if (!cols.some((c) => c.name === "feeling_words_json")) {
+      sqlite.exec(
+        "ALTER TABLE check_ins ADD COLUMN feeling_words_json TEXT NOT NULL DEFAULT '[]'"
+      );
+    }
+  } catch {
+    // non-fatal
+  }
+
   // Seed default 20 Emotional Maturity Markers on fresh database
   const markerCount = sqlite
     .prepare("SELECT COUNT(*) as count FROM maturity_markers")

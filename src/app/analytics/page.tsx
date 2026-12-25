@@ -84,6 +84,10 @@ interface AnalyticsData {
     avgRestraint: number;
     avgDefensiveness: number;
   }[];
+  feelingWordCounts?: {
+    word: string;
+    count: number;
+  }[];
   mostPracticedMarkers: {
     id: number;
     number: number;
@@ -487,6 +491,44 @@ export default function AnalyticsPage() {
                 </div>
               )}
             </div>
+          </div>
+
+          <div className="mirror-card rounded-2xl p-5 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-semibold text-zinc-100">
+                  Feelings Named Lately
+                </h2>
+                <p className="text-xs text-zinc-500">
+                  Emotional vocabulary you&apos;ve noticed in Daily Pulse
+                </p>
+              </div>
+              <Link
+                href="/check-in"
+                className="text-xs text-zinc-400 hover:text-zinc-100 transition"
+              >
+                Check in →
+              </Link>
+            </div>
+            {data.feelingWordCounts && data.feelingWordCounts.length > 0 ? (
+              <div className="flex flex-wrap gap-2 pt-1">
+                {data.feelingWordCounts.map((item) => (
+                  <span
+                    key={item.word}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.03] px-3 py-1.5 text-xs text-zinc-200"
+                  >
+                    <span>{item.word}</span>
+                    <span className="text-[11px] text-zinc-500 tabular-nums">
+                      {item.count}
+                    </span>
+                  </span>
+                ))}
+              </div>
+            ) : (
+              <div className="flex h-16 items-center justify-center text-center text-xs text-zinc-500">
+                Tap optional feeling words during Daily Pulse to see what shows up most.
+              </div>
+            )}
           </div>
 
           <div className="mirror-card rounded-2xl p-5 space-y-3">

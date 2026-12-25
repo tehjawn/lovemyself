@@ -83,6 +83,16 @@ export interface CouplesTalkMessage {
   createdAt: string;
 }
 
+export interface CouplesPassRevealRecord {
+  id: string;
+  entryDate: string;
+  promptId: string;
+  promptText: string;
+  partnerAAnswer: string;
+  partnerBAnswer: string;
+  createdAt: string;
+}
+
 export interface CouplesDataBundle {
   profile: PersonalNames;
   pulses: CouplesPulseRecord[];
@@ -90,4 +100,5 @@ export interface CouplesDataBundle {
   appreciations: CouplesAppreciationRecord[];
   loops: CouplesLoopRecord[];
   practiceSessions: CouplesPracticeRecord[];
+  passReveals: CouplesPassRevealRecord[];
 }

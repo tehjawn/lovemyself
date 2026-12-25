@@ -8,6 +8,7 @@ import type {
   CouplesDataBundle,
   CouplesLoopRecord,
   CouplesLoopStage,
+  CouplesPassRevealRecord,
   CouplesPracticeRecord,
   CouplesPulseRecord,
   CouplesTalkMessage,
@@ -101,6 +102,16 @@ export function ensureCouplesTables() {
       role TEXT NOT NULL,
       speaker TEXT NOT NULL DEFAULT 'together',
       content TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS couples_pass_reveals (
+      id TEXT PRIMARY KEY,
+      entry_date TEXT NOT NULL,
+      prompt_id TEXT NOT NULL,
+      prompt_text TEXT NOT NULL,
+      partner_a_answer TEXT NOT NULL,
+      partner_b_answer TEXT NOT NULL,
       created_at TEXT NOT NULL
     );
   `);
@@ -242,6 +253,20 @@ export function listCouplesBundleDb(): CouplesDataBundle {
     createdAt: String(r.created_at),
   }));
 
+  const passReveals = (
+    sqlite
+      .prepare("SELECT * FROM couples_pass_reveals ORDER BY created_at DESC LIMIT 60")
+      .all() as Record<string, unknown>[]
+  ).map<CouplesPassRevealRecord>((r) => ({
+    id: String(r.id),
+    entryDate: String(r.entry_date),
+    promptId: String(r.prompt_id),
+    promptText: String(r.prompt_text),
+    partnerAAnswer: String(r.partner_a_answer || ""),
+    partnerBAnswer: String(r.partner_b_answer || ""),
+    createdAt: String(r.created_at),
+  }));
+
   return {
     profile: getCouplesProfileDb(),
     pulses,
@@ -249,6 +274,7 @@ export function listCouplesBundleDb(): CouplesDataBundle {
     appreciations,
     loops,
     practiceSessions,
+    passReveals,
   };
 }
 
@@ -577,6 +603,48 @@ export function addCouplesPracticeDb(input: {
 export function updateCouplesPracticeFeelingDb(id: string, feeling: string) {
   const sqlite = ensureCouplesTables();
   sqlite.prepare("UPDATE couples_practice SET feeling = ? WHERE id = ?").run(feeling, id);
+}
+
+export function addCouplesPassRevealDb(input: {
+  promptId: string;
+  promptText: string;
+  partnerAAnswer: string;
+  partnerBAnswer: string;
+  entryDate?: string;
+}): CouplesPassRevealRecord {
+  const sqlite = ensureCouplesTables();
+  const id = crypto.randomUUID();
+  const now = new Date().toISOString();
+  const entryDate = (input.entryDate || now.slice(0, 10)).slice(0, 10);
+  const promptId = String(input.promptId || "custom").slice(0, 64);
+  const promptText = String(input.promptText || "").trim().slice(0, 280);
+  const partnerAAnswer = String(input.partnerAAnswer || "").trim().slice(0, 600);
+  const partnerBAnswer = String(input.partnerBAnswer || "").trim().slice(0, 600);
+
+  sqlite
+    .prepare(
+      `
+      INSERT INTO couples_pass_reveals (
+        id, entry_date, prompt_id, prompt_text, partner_a_answer, partner_b_answer, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?)
+    `
+    )
+    .run(id, entryDate, promptId, promptText, partnerAAnswer, partnerBAnswer, now);
+
+  return {
+    id,
+    entryDate,
+    promptId,
+    promptText,
+    partnerAAnswer,
+    partnerBAnswer,
+    createdAt: now,
+  };
+}
+
+export function deleteCouplesPassRevealDb(id: string) {
+  const sqlite = ensureCouplesTables();
+  sqlite.prepare("DELETE FROM couples_pass_reveals WHERE id = ?").run(id);
 }
 
 export function listCouplesTalkSessionsDb(): CouplesTalkSession[] {

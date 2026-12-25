@@ -3,10 +3,12 @@ import {
   addCouplesAppreciationDb,
   addCouplesAssessmentDb,
   addCouplesLoopDb,
+  addCouplesPassRevealDb,
   addCouplesPracticeDb,
   addCouplesPulseDb,
   deleteCouplesAppreciationDb,
   deleteCouplesLoopDb,
+  deleteCouplesPassRevealDb,
   listCouplesBundleDb,
   togglePinCouplesAppreciationDb,
   updateCouplesLoopDb,
@@ -55,6 +57,13 @@ export async function POST(request: Request) {
     }
     if (entity === "practice") {
       const record = addCouplesPracticeDb(body);
+      return NextResponse.json({ id: record.id, record, bundle: listCouplesBundleDb() }, { status: 201 });
+    }
+    if (entity === "pass_reveal") {
+      if (!String(body.partnerAAnswer || "").trim() || !String(body.partnerBAnswer || "").trim()) {
+        return NextResponse.json({ error: "Both partners need to share an answer first." }, { status: 400 });
+      }
+      const record = addCouplesPassRevealDb(body);
       return NextResponse.json({ id: record.id, record, bundle: listCouplesBundleDb() }, { status: 201 });
     }
 
@@ -109,6 +118,10 @@ export async function DELETE(request: Request) {
     }
     if (entity === "loop") {
       deleteCouplesLoopDb(id);
+      return NextResponse.json({ deleted: true, bundle: listCouplesBundleDb() });
+    }
+    if (entity === "pass_reveal") {
+      deleteCouplesPassRevealDb(id);
       return NextResponse.json({ deleted: true, bundle: listCouplesBundleDb() });
     }
 

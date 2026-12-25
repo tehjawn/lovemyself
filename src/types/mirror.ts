@@ -98,6 +98,7 @@ export interface CheckInRecord {
   restraintWin: string;
   journalText: string;
   contextTags: string[];
+  feelingWords?: string[];
   linkedMarkerIds: number[];
   mediaPath: string | null;
   mediaType: "audio" | "video" | null;
@@ -215,6 +216,17 @@ export interface LocalSettings {
   sfxEnabled: boolean;
   encryptionHint: string;
 }
+
+export const FEELING_WORD_PALETTE: Record<
+  "still" | "steady" | "stirred" | "heavy" | "flooded",
+  string[]
+> = {
+  still: ["Peaceful", "Relieved", "Grateful", "Clear", "Connected", "Rested"],
+  steady: ["Grounded", "Hopeful", "Content", "Patient", "Focused", "Capable"],
+  stirred: ["Tender", "Reflective", "Uncertain", "Wistful", "Stretched", "Quiet"],
+  heavy: ["Guarded", "Frustrated", "Stung", "Restless", "Pressured", "Lonely"],
+  flooded: ["Flooded", "Drained", "Anxious", "Raw", "Ashamed", "Shut down"],
+};
 
 export const CONTEXT_TAG_OPTIONS = [
   { id: "caffeine", label: "Caffeine", category: "substance" },

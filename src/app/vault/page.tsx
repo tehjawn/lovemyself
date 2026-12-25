@@ -20,6 +20,7 @@ import {
   UserRound,
 } from "lucide-react";
 import type { BiometricRecord, LocalSettings } from "@/types/mirror";
+import { EncryptedSyncCard } from "@/components/EncryptedSyncCard";
 import {
   getPersonalNames,
   subscribePersonalNames,
@@ -877,6 +878,9 @@ export default function VaultPage() {
           )}
         </section>
       )}
+
+      {/* Section 2.5: Phone & Mac Encrypted Sync (.lovemyself) */}
+      <EncryptedSyncCard onMerged={loadAll} />
 
       {/* Section 3: Data & Backups */}
       <section className="mirror-card rounded-3xl p-6 space-y-5">

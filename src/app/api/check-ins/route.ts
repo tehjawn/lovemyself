@@ -39,6 +39,7 @@ export async function POST(request: Request) {
       restraintWin: string;
       journalText: string;
       contextTags: string[];
+      feelingWords?: string[];
       linkedMarkerIds: number[];
       transcript?: string;
       prosody?: ProsodyMetrics | null;
@@ -92,10 +93,10 @@ export async function POST(request: Request) {
       INSERT INTO check_ins (
         id, entry_date, created_at, updated_at, anxiety_score, mood_score,
         tension_map_json, trigger_text, underlying_fear, restraint_win,
-        journal_text, context_tags_json, linked_marker_ids_json,
+        journal_text, context_tags_json, feeling_words_json, linked_marker_ids_json,
         media_path, media_type, media_duration_sec, transcript, transcript_source,
         prosody_json, is_demo
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
     `
       )
       .run(
@@ -111,6 +112,11 @@ export async function POST(request: Request) {
         payload.restraintWin || "",
         payload.journalText || "",
         JSON.stringify(payload.contextTags || []),
+        JSON.stringify(
+          Array.isArray(payload.feelingWords)
+            ? payload.feelingWords.slice(0, 6).map((w) => String(w).trim()).filter(Boolean)
+            : []
+        ),
         JSON.stringify(payload.linkedMarkerIds || []),
         savedMediaFilename,
         savedMediaFilename ? payload.mediaType || "audio" : null,

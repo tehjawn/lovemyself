@@ -151,6 +151,7 @@ export function listCheckIns(options?: {
     restraintWin: String(r.restraint_win || ""),
     journalText: String(r.journal_text || ""),
     contextTags: safeParse<string[]>(String(r.context_tags_json || "[]"), []),
+    feelingWords: safeParse<string[]>(String(r.feeling_words_json || "[]"), []),
     linkedMarkerIds: safeParse<number[]>(String(r.linked_marker_ids_json || "[]"), []),
     mediaPath: r.media_path ? String(r.media_path) : null,
     mediaType: (r.media_type as "audio" | "video" | null) || null,
@@ -335,6 +336,20 @@ export function computeAnalytics() {
     }))
     .sort((a, b) => b.avgAnxiety - a.avgAnxiety);
 
+  // Emotional granularity - most named feeling words lately
+  const feelingCountsMap = new Map<string, number>();
+  for (const c of checkIns) {
+    for (const w of c.feelingWords || []) {
+      const clean = w.trim();
+      if (!clean) continue;
+      feelingCountsMap.set(clean, (feelingCountsMap.get(clean) || 0) + 1);
+    }
+  }
+  const feelingWordCounts = [...feelingCountsMap.entries()]
+    .map(([word, count]) => ({ word, count }))
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 12);
+
   const markerDistribution = {
     strong: markers.filter((m) => m.status === "strong").length,
     building: markers.filter((m) => m.status === "building").length,
@@ -425,6 +440,7 @@ export function computeAnalytics() {
       (a, b) => b.totalIntensity - a.totalIntensity
     ),
     tagHeatmap,
+    feelingWordCounts,
     mostPracticedMarkers,
   };
 }
