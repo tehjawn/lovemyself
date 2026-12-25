@@ -45,7 +45,10 @@ import { DimensionIcon, FrameworkIcon } from "@/components/SemanticIcons";
 import { TermTooltip } from "@/components/TermTooltip";
 import { WinSticker } from "@/components/WinStickers";
 import type { CheckInRecord, SmallWinRecord } from "@/types/mirror";
-import { evaluateAssessment } from "@/modules/assessment/scoring";
+import {
+  computeEmotionalMaturityAge,
+  evaluateAssessment,
+} from "@/modules/assessment/scoring";
 import {
   DIMENSION_TOOLTIPS,
   getDimensionBand,
@@ -414,6 +417,15 @@ export function ScorecardView() {
     (f) => f.status === "growth"
   ).length;
 
+  const emotionalAge = computeEmotionalMaturityAge(evaluation.overallScore);
+  const previousEmotionalAge = previousAttempt
+    ? computeEmotionalMaturityAge(previousAttempt.overallScore)
+    : null;
+  const emotionalAgeDelta =
+    previousEmotionalAge !== null
+      ? emotionalAge.years - previousEmotionalAge.years
+      : null;
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 6 }}
@@ -427,11 +439,27 @@ export function ScorecardView() {
           <MaturityRing score={evaluation.overallScore} delta={overallDelta} />
 
           <div className="space-y-1.5">
-            <div className="text-xs text-zinc-500">
-              {myName ? `${myName} · ` : ""}
-              {latestAttempt
-                ? `Updated ${latestAttempt.createdAt.slice(0, 10)}`
-                : "Starting point"}
+            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-zinc-500">
+              <span>
+                {myName ? `${myName} · ` : ""}
+                {latestAttempt
+                  ? `Updated ${latestAttempt.createdAt.slice(0, 10)}`
+                  : "Starting point"}
+              </span>
+              <span aria-hidden>·</span>
+              <TermTooltip
+                title={`Emotional Maturity Age (${emotionalAge.display})`}
+                definition={emotionalAge.tooltip}
+              >
+                <span className="text-zinc-400">
+                  Emotional age {emotionalAge.display}
+                </span>
+              </TermTooltip>
+              {emotionalAgeDelta !== null && emotionalAgeDelta > 0 && (
+                <span className="text-emerald-400/90 text-[11px]">
+                  +{emotionalAgeDelta}y
+                </span>
+              )}
             </div>
             <h1 className="text-2xl sm:text-3xl text-zinc-50 leading-tight">
               {evaluation.archetype.name}

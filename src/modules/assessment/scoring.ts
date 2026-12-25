@@ -135,6 +135,38 @@ const PLAYBOOK_BY_DIMENSION: Record<DimensionId, Omit<PlaybookScript, "id" | "di
   ],
 };
 
+export interface EmotionalMaturityAge {
+  years: number;
+  display: string;
+  band: string;
+  tooltip: string;
+}
+
+/**
+ * Derives a gentle, non-clinical "Emotional Maturity Age" metaphor (18 to 50+)
+ * from a 0-100% Self-Check score. Floor is 18 so adults are never compared
+ * to children on hard weeks; scales smoothly upward as grounded habits deepen.
+ */
+export function computeEmotionalMaturityAge(
+  overallScore: number
+): EmotionalMaturityAge {
+  const clamped = Math.max(0, Math.min(100, overallScore));
+  const years = Math.round(18 + Math.pow(clamped / 100, 1.3) * 32);
+  const display = years >= 50 ? "50+" : `~${years}`;
+  const band =
+    years >= 46
+      ? "Seasoned & grounded"
+      : years >= 38
+        ? "Steady & self-led"
+        : years >= 30
+          ? "Growing in clarity"
+          : years >= 24
+            ? "Finding steadier footing"
+            : "Early footing";
+  const tooltip = `${band} - a gentle mirror of how grounded your recent Self-Check responses feel (18 to 50+ scale). Not a clinical measure or fixed trait; it shifts naturally as your habits deepen.`;
+  return { years, display, band, tooltip };
+}
+
 function deriveArchetype(
   overallScore: number,
   lowest: DimensionScore,

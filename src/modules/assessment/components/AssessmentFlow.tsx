@@ -41,7 +41,11 @@ import {
   ASSESSMENT_QUESTIONS,
 } from "../questions";
 import { DIMENSION_TOOLTIPS } from "../frameworks";
-import { evaluateAssessment, formatAssessmentMarkdown } from "../scoring";
+import {
+  computeEmotionalMaturityAge,
+  evaluateAssessment,
+  formatAssessmentMarkdown,
+} from "../scoring";
 import { computeMarkerAlignments } from "../markerAlignment";
 import { loadAssessmentAttempts, saveAssessmentAttempt } from "../storage";
 import type {
@@ -675,9 +679,25 @@ export function AssessmentFlow() {
       {/* Overall Score & Archetype */}
       <section className="flex flex-col sm:flex-row sm:items-end justify-between gap-6 border-b border-white/[0.06] pb-8">
         <div className="space-y-3">
-          <div className="text-[11px] font-mono text-zinc-500">
-            WEEKLY CHECK-IN · {formatShortDate(activeAttempt.createdAt).toUpperCase()}
-          </div>
+          {(() => {
+            const age = computeEmotionalMaturityAge(activeEvaluation.overallScore);
+            return (
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-mono text-zinc-500">
+                <span>
+                  SELF-CHECK · {formatShortDate(activeAttempt.createdAt).toUpperCase()}
+                </span>
+                <span aria-hidden>·</span>
+                <TermTooltip
+                  title={`Emotional Maturity Age (${age.display})`}
+                  definition={age.tooltip}
+                >
+                  <span className="font-sans text-xs text-zinc-400">
+                    Emotional age {age.display}
+                  </span>
+                </TermTooltip>
+              </div>
+            );
+          })()}
           <div className="flex flex-wrap items-baseline gap-4">
             <span className="font-mono text-5xl font-medium tracking-tight text-zinc-50">
               {activeEvaluation.overallScore}%
