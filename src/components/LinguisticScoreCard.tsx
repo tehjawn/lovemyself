@@ -37,6 +37,21 @@ const DIMENSION_META = [
   },
 ];
 
+const DIMENSION_LABELS: Record<string, string> = {
+  restraint: "Restraint",
+  defensiveness: "Defensiveness",
+  hedging: "Hedging",
+  over_explaining: "Over-explaining",
+  blame_shifting: "Blame-shifting",
+};
+
+function friendlyEngineLabel(engine: string): string {
+  if (engine.startsWith("ollama:")) return "Local AI reflection";
+  if (engine.includes("demo")) return "Sample reflection";
+  if (engine === "local-heuristic") return "Quick language notes";
+  return engine;
+}
+
 export function LinguisticScoreCard({
   analysis,
   compact = false,
@@ -45,21 +60,21 @@ export function LinguisticScoreCard({
   compact?: boolean;
 }) {
   return (
-    <div className="border-t border-[var(--border-subtle)] pt-5 space-y-5">
+    <div className="rounded-2xl border border-[var(--border-subtle)] bg-white/[0.02] p-5 space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
         <span className="text-zinc-300">
-          Groundedness signal{" "}
+          Groundedness{" "}
           <span className="font-mono text-zinc-50 ml-1.5 font-medium">
             {analysis.emotionalMaturitySignal}
           </span>
         </span>
-        <span className="font-mono text-xs text-zinc-500">
-          {analysis.engine}
+        <span className="text-xs text-zinc-500">
+          {friendlyEngineLabel(analysis.engine)}
         </span>
       </div>
 
       {analysis.summary && (
-        <p className="text-sm leading-relaxed text-zinc-200">{analysis.summary}</p>
+        <p className="text-sm leading-relaxed text-zinc-300">{analysis.summary}</p>
       )}
 
       {/* 5 Clean Bars with subtle dotted-underline tooltips */}
@@ -97,8 +112,8 @@ export function LinguisticScoreCard({
                 &ldquo;{ev.quote}&rdquo;
               </div>
               <div className="text-xs text-zinc-400">
-                <span className="font-mono text-zinc-300 mr-2">
-                  {ev.dimension.replace("_", " ")}
+                <span className="text-zinc-300 font-medium mr-2">
+                  {DIMENSION_LABELS[ev.dimension] ?? ev.dimension.replace("_", " ")}
                 </span>
                 {ev.rationale}
               </div>

@@ -13,7 +13,10 @@ import {
   Check,
   ChevronDown,
   ChevronUp,
+  Feather,
+  Flower2,
   Loader2,
+  MessageCircleHeart,
   Mic,
   PenLine,
   Shuffle,
@@ -41,6 +44,7 @@ import { formatLocalTime, getLocalDateKey, isTodayEntry } from "@/lib/dateUtils"
 import { sfx } from "@/lib/sfx";
 import {
   isWebMode,
+  webAddWin,
   webDeleteCheckIn,
   webListCheckIns,
   webListSoftSpots,
@@ -212,6 +216,16 @@ function DailyContent() {
   const [saving, setSaving] = useState(false);
   const [reflectingId, setReflectingId] = useState<string | null>(null);
   const [savedRecord, setSavedRecord] = useState<CheckInRecord | null>(null);
+  const [savedSourceMode, setSavedSourceMode] = useState<"pulse" | "biometric">("pulse");
+  const [savedPulseSummary, setSavedPulseSummary] = useState<{
+    feelingLabel: string;
+    quietWins: string[];
+    patternTitles: string[];
+    customNote: string;
+    feelingWords: string[];
+  } | null>(null);
+  const [savedAsWin, setSavedAsWin] = useState(false);
+  const [showLanguageNotes, setShowLanguageNotes] = useState(false);
   const [transcriptionNote, setTranscriptionNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [recentLogs, setRecentLogs] = useState<CheckInRecord[]>([]);
@@ -410,12 +424,29 @@ function DailyContent() {
         linkedMarkerIds: [],
       };
 
+      const quietWinChips: string[] = [];
+      if (pulseAnswers.grounded === "yes") quietWinChips.push("Stayed grounded");
+      if (pulseAnswers.plain === "yes") quietWinChips.push("Spoke plainly");
+      if (pulseAnswers.paused === "yes") quietWinChips.push("Paused before reacting");
+
+      const pulseMeta = {
+        feelingLabel: state.label,
+        quietWins: quietWinChips,
+        patternTitles: visitedNames,
+        customNote: quickNote.trim(),
+        feelingWords: [...feelingWords],
+      };
+
       if (isWebMode()) {
         const saved = webSaveCheckIn(payload);
         for (const spotId of visitedSoftSpotIds) {
           webTouchSoftSpot(spotId, "visited");
         }
         sfx.chime();
+        setSavedSourceMode("pulse");
+        setSavedPulseSummary(pulseMeta);
+        setSavedAsWin(false);
+        setShowLanguageNotes(false);
         setSavedRecord(saved);
         loadRecent();
         return;
@@ -452,6 +483,10 @@ function DailyContent() {
       const spotIdsToTouch = [...visitedSoftSpotIds];
 
       sfx.chime();
+      setSavedSourceMode("pulse");
+      setSavedPulseSummary(pulseMeta);
+      setSavedAsWin(false);
+      setShowLanguageNotes(false);
       setSavedRecord(optimisticRecord);
       setRecentLogs((prev) => [optimisticRecord, ...prev]);
 
@@ -513,6 +548,9 @@ function DailyContent() {
       if (isWebMode()) {
         const saved = webSaveCheckIn(payload);
         sfx.chime();
+        setSavedSourceMode("biometric");
+        setSavedPulseSummary(null);
+        setShowLanguageNotes(true);
         setSavedRecord(saved);
         setTranscriptionNote(
           mediaBlob
@@ -541,6 +579,9 @@ function DailyContent() {
       if (!res.ok) throw new Error(data.error || "Could not save reflection");
 
       sfx.chime();
+      setSavedSourceMode("biometric");
+      setSavedPulseSummary(null);
+      setShowLanguageNotes(true);
       setSavedRecord(data.checkIn);
       setTranscriptionNote(null);
       loadRecent();
@@ -576,12 +617,46 @@ function DailyContent() {
     }
   };
 
+  const handleKeepPulseWin = async () => {
+    if (!savedPulseSummary || savedPulseSummary.quietWins.length === 0 || savedAsWin) return;
+    const winTitle = savedPulseSummary.quietWins.join(" & ");
+    const winNote =
+      savedPulseSummary.customNote ||
+      `Noticed during a ${savedPulseSummary.feelingLabel.toLowerCase()} check-in.`;
+
+    sfx.chime();
+    setSavedAsWin(true);
+
+    if (isWebMode()) {
+      webAddWin({ title: winTitle, note: winNote, sticker: "sprout" });
+      return;
+    }
+
+    try {
+      const res = await fetch("/api/wins", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: winTitle,
+          note: winNote,
+          sticker: "sprout",
+        }),
+      });
+      if (!res.ok) setSavedAsWin(false);
+    } catch {
+      setSavedAsWin(false);
+    }
+  };
+
   const reset = () => {
     if (advanceTimerRef.current) {
       clearTimeout(advanceTimerRef.current);
       advanceTimerRef.current = null;
     }
     setSavedRecord(null);
+    setSavedPulseSummary(null);
+    setSavedAsWin(false);
+    setShowLanguageNotes(false);
     setTranscriptionNote(null);
     setPulseStep(0);
     setStepDirection(1);
@@ -604,54 +679,267 @@ function DailyContent() {
     const hasOllamaReflection = Boolean(
       savedRecord.analysis?.engine?.startsWith("ollama:")
     );
+    const waveMeta = getPulseWaveMeta(savedRecord.anxietyScore);
+    const isHeavy = savedRecord.anxietyScore >= 7;
+    const isStirred = savedRecord.anxietyScore >= 5 && savedRecord.anxietyScore < 7;
+
+    const haloGlow =
+      waveMeta.stage === "softening"
+        ? "bg-emerald-400/20"
+        : waveMeta.stage === "noticing"
+          ? "bg-amber-400/20"
+          : "bg-rose-400/20";
+    const haloRing =
+      waveMeta.stage === "softening"
+        ? "border-emerald-400/35 bg-emerald-400/12"
+        : waveMeta.stage === "noticing"
+          ? "border-amber-400/35 bg-amber-400/12"
+          : "border-rose-400/35 bg-rose-400/12";
+
+    const warmTitle = isHeavy
+      ? "You don't have to carry it all at once."
+      : isStirred
+        ? "Noted. Glad you checked in."
+        : "Held safely. You're in a steady place.";
+
+    const hasUserNamedChips = Boolean(
+      savedPulseSummary &&
+        (savedPulseSummary.feelingWords.length > 0 ||
+          savedPulseSummary.quietWins.length > 0 ||
+          savedPulseSummary.patternTitles.length > 0 ||
+          savedPulseSummary.customNote.length > 0)
+    );
+
+    const hasPatternNoticed = Boolean(
+      savedPulseSummary && savedPulseSummary.patternTitles.length > 0
+    );
+    const hasQuietWins = Boolean(
+      savedPulseSummary && savedPulseSummary.quietWins.length > 0
+    );
+    const shouldShowAnalysisCard =
+      Boolean(savedRecord.analysis) &&
+      (savedSourceMode === "biometric" || hasOllamaReflection || showLanguageNotes);
 
     return (
       <motion.div
-        initial={{ opacity: 0, y: 8 }}
+        initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
-        className="max-w-2xl mx-auto space-y-8 py-4"
+        transition={{ duration: 0.35, ease: STEP_EASE }}
+        className="max-w-xl mx-auto space-y-8 py-6"
       >
-        <div className="text-center space-y-2.5">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-emerald-500/25 bg-emerald-500/10 text-emerald-300">
-            <Check className="h-5 w-5" />
+        {/* 1. Emotion-Matched Breathing Halo + Warm Human Acknowledgment */}
+        <div className="flex flex-col items-center text-center space-y-4">
+          <div className="relative flex h-20 w-20 items-center justify-center">
+            <motion.div
+              aria-hidden
+              animate={{ scale: [1, 1.18, 1], opacity: [0.3, 0.58, 0.3] }}
+              transition={{ duration: 4.8, repeat: Infinity, ease: "easeInOut" }}
+              className={`absolute inset-0 rounded-full blur-xl ${haloGlow}`}
+            />
+            <div
+              className={`relative flex h-14 w-14 items-center justify-center rounded-full border ${haloRing}`}
+            >
+              <PatternStatusGlyph
+                stage={waveMeta.stage}
+                className="h-7 w-7"
+                showTooltip={false}
+              />
+            </div>
           </div>
-          <h1 className="text-2xl sm:text-3xl text-zinc-50">Saved privately</h1>
-          <p className="text-sm text-zinc-400">
-            Stored safely on your device and added to your timeline.
-          </p>
-          {transcriptionNote && (
-            <p className="text-xs text-amber-300/80">{transcriptionNote}</p>
-          )}
-          {!isWebMode() && isReflectingThis && (
-            <div className="inline-flex items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-white/[0.03] px-3.5 py-1.5 text-xs text-zinc-400">
-              <Loader2 className="h-3.5 w-3.5 animate-spin text-emerald-400" />
-              {savedRecord.mediaPath && !savedRecord.transcript
-                ? "Transcribing & reflecting quietly in the background - feel free to leave anytime"
-                : "Deepening reflection quietly on your Mac - feel free to leave anytime"}
-            </div>
-          )}
-          {!isWebMode() &&
-            !isReflectingThis &&
-            !hasOllamaReflection &&
-            !savedRecord.id.startsWith("temp-") && (
-            <div className="pt-1">
-              <button
-                type="button"
-                onClick={() => {
-                  sfx.tick(560);
-                  void runDeferredReflection(savedRecord.id);
-                }}
-                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.025] hover:bg-white/[0.06] px-4 py-1.5 text-xs text-zinc-300 hover:text-zinc-50 transition cursor-pointer"
-              >
-                <Sparkles className="h-3.5 w-3.5 text-emerald-400" />
-                Reflect deeper with local AI
-              </button>
-            </div>
-          )}
+
+          <div className="space-y-1.5 max-w-md">
+            <h1 className="font-serif-soft text-2xl sm:text-3xl text-zinc-50 leading-snug">
+              {warmTitle}
+            </h1>
+            <p className="text-xs text-zinc-400">
+              Saved privately on your device.
+            </p>
+            {transcriptionNote && (
+              <p className="text-xs text-amber-300/80 pt-1">{transcriptionNote}</p>
+            )}
+          </div>
         </div>
 
+        {/* 2. Visual Centerpiece: Today's Wave + Quiet Chips of What You Named */}
+        {(todayWave.length > 0 || hasUserNamedChips) && (
+          <div className="mirror-card rounded-3xl p-5 sm:p-6 space-y-5">
+            {todayWave.length > 0 && (
+              <div className="space-y-2.5 text-center">
+                <div className="text-[11px] uppercase tracking-[0.14em] text-zinc-500">
+                  Today&apos;s wave ·{" "}
+                  {todayWave.length === 1
+                    ? "1 check-in"
+                    : `${todayWave.length} check-ins`}
+                </div>
+                <div className="flex flex-wrap items-center justify-center gap-1.5">
+                  {todayWave.map((p, idx) => {
+                    const meta = getPulseWaveMeta(p.anxietyScore);
+                    const t = formatLocalTime(p.createdAt);
+                    const isLatest = idx === todayWave.length - 1;
+                    return (
+                      <React.Fragment key={p.id}>
+                        <span
+                          className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs ${
+                            isLatest
+                              ? "border-[var(--border-strong)] bg-white/[0.05] text-zinc-100 font-medium"
+                              : "border-[var(--border-subtle)] bg-white/[0.02] text-zinc-400"
+                          }`}
+                        >
+                          <PatternStatusGlyph
+                            stage={meta.stage}
+                            className="h-3.5 w-3.5"
+                            showTooltip={false}
+                          />
+                          {t && <span className="text-zinc-500 font-normal">{t}</span>}
+                          <span>{meta.label}</span>
+                        </span>
+                        {idx < todayWave.length - 1 && (
+                          <span className="text-[11px] text-zinc-600" aria-hidden>
+                            →
+                          </span>
+                        )}
+                      </React.Fragment>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {hasUserNamedChips && savedPulseSummary && (
+              <div
+                className={`space-y-3.5 ${
+                  todayWave.length > 0
+                    ? "border-t border-[var(--border-subtle)] pt-4"
+                    : ""
+                }`}
+              >
+                {savedPulseSummary.customNote && (
+                  <p className="font-serif-soft text-base italic text-zinc-200 text-center leading-relaxed px-2">
+                    &ldquo;{savedPulseSummary.customNote}&rdquo;
+                  </p>
+                )}
+
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  {savedPulseSummary.feelingWords.map((word) => (
+                    <span
+                      key={word}
+                      className="rounded-full border border-[var(--border-subtle)] bg-white/[0.03] px-3 py-1 text-xs text-zinc-300"
+                    >
+                      {word}
+                    </span>
+                  ))}
+
+                  {savedPulseSummary.quietWins.map((win) => (
+                    <span
+                      key={win}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/25 bg-emerald-500/10 px-3 py-1 text-xs text-emerald-200"
+                    >
+                      <Check className="h-3 w-3 text-emerald-300" />
+                      {win}
+                    </span>
+                  ))}
+
+                  {savedPulseSummary.patternTitles.map((pattern) => (
+                    <span
+                      key={pattern}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/25 bg-amber-500/10 px-3 py-1 text-xs text-amber-200/90"
+                    >
+                      <Feather className="h-3 w-3 text-amber-300/80" />
+                      {pattern}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* 3. Contextual Gentle Next Steps */}
+        <div className="flex flex-wrap items-center justify-center gap-2.5">
+          {isHeavy ? (
+            <>
+              <button
+                type="button"
+                onClick={openPauseGround}
+                className="inline-flex items-center gap-1.5 rounded-full bg-emerald-400/90 text-zinc-950 hover:bg-emerald-300 px-5 py-2.5 text-xs font-medium transition cursor-pointer"
+              >
+                <Wind className="h-3.5 w-3.5" />
+                Pause &amp; Ground (60s)
+              </button>
+              <Link
+                href="/"
+                onClick={() => sfx.tick(500)}
+                className="rounded-full border border-[var(--border-strong)] px-5 py-2.5 text-xs text-zinc-200 hover:bg-white/[0.05] transition"
+              >
+                Back to Summary
+              </Link>
+            </>
+          ) : (
+            <>
+              <Link
+                href="/"
+                onClick={() => sfx.tick(500)}
+                className="rounded-full bg-zinc-100 text-zinc-950 px-5 py-2.5 text-xs font-medium hover:bg-white transition"
+              >
+                Back to Summary
+              </Link>
+
+              {isStirred || hasPatternNoticed ? (
+                <Link
+                  href="/talk"
+                  onClick={() => sfx.tick(520)}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] px-4 py-2.5 text-xs text-zinc-200 hover:bg-white/[0.05] transition"
+                >
+                  <MessageCircleHeart className="h-3.5 w-3.5 text-emerald-300/90" />
+                  Talk it through
+                </Link>
+              ) : hasQuietWins ? (
+                <button
+                  type="button"
+                  onClick={() => void handleKeepPulseWin()}
+                  disabled={savedAsWin}
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-4 py-2.5 text-xs transition ${
+                    savedAsWin
+                      ? "border-emerald-400/30 bg-emerald-500/12 text-emerald-200 cursor-default"
+                      : "border-[var(--border-strong)] text-zinc-200 hover:bg-white/[0.05] cursor-pointer"
+                  }`}
+                >
+                  {savedAsWin ? (
+                    <>
+                      <Check className="h-3.5 w-3.5 text-emerald-300" />
+                      Kept in Small Wins
+                    </>
+                  ) : (
+                    <>
+                      <Flower2 className="h-3.5 w-3.5 text-amber-300/90" />
+                      Keep as a Small Win
+                    </>
+                  )}
+                </button>
+              ) : (
+                <Link
+                  href="/practice"
+                  onClick={() => sfx.tick(500)}
+                  className="rounded-full border border-[var(--border-strong)] px-4 py-2.5 text-xs text-zinc-200 hover:bg-white/[0.05] transition"
+                >
+                  Try a 1-min Practice
+                </Link>
+              )}
+            </>
+          )}
+
+          <button
+            type="button"
+            onClick={reset}
+            className="px-3 py-2 text-xs text-zinc-500 hover:text-zinc-200 transition cursor-pointer"
+          >
+            Check in again
+          </button>
+        </div>
+
+        {/* Media / Biometric Recording Details (My Reflection) */}
         {(savedRecord.mediaPath || savedRecord.transcript || savedRecord.prosody) && (
-          <div className="space-y-3 border-t border-white/[0.06] pt-6">
+          <div className="space-y-3 border-t border-[var(--border-subtle)] pt-6">
             {savedRecord.prosody && (
               <div className="flex flex-wrap gap-3 text-[11px] font-mono text-zinc-400">
                 {savedRecord.prosody.calmnessIndex !== undefined && (
@@ -691,80 +979,51 @@ function DailyContent() {
           </div>
         )}
 
-        {savedRecord.analysis && <LinguisticScoreCard analysis={savedRecord.analysis} />}
+        {/* 4. Optional Deeper Reflection Footer (Tucked away on quick Pulses; expanded for My Reflection or Local AI) */}
+        {shouldShowAnalysisCard && savedRecord.analysis && (
+          <LinguisticScoreCard analysis={savedRecord.analysis} />
+        )}
 
-        {todayWave.length >= 2 && (
-          <div className="mirror-card rounded-2xl px-4 py-3.5 space-y-2.5">
-            <div className="text-[11px] uppercase tracking-[0.14em] text-zinc-500 text-center">
-              Today&apos;s wave ({todayWave.length} check-ins)
-            </div>
-            <div className="flex flex-wrap items-center justify-center gap-1.5">
-              {todayWave.map((p, idx) => {
-                const meta = getPulseWaveMeta(p.anxietyScore);
-                const t = formatLocalTime(p.createdAt);
-                return (
-                  <React.Fragment key={p.id}>
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.025] px-2.5 py-1 text-xs text-zinc-300">
-                      <PatternStatusGlyph stage={meta.stage} className="h-3.5 w-3.5" showTooltip={false} />
-                      {t && <span className="text-zinc-500">{t}</span>}
-                      <span>{meta.label}</span>
-                    </span>
-                    {idx < todayWave.length - 1 && (
-                      <span className="text-[11px] text-zinc-600" aria-hidden>
-                        →
-                      </span>
-                    )}
-                  </React.Fragment>
-                );
-              })}
+        {!isWebMode() && isReflectingThis && (
+          <div className="flex justify-center">
+            <div className="inline-flex items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-white/[0.03] px-3.5 py-1.5 text-xs text-zinc-400">
+              <Loader2 className="h-3.5 w-3.5 animate-spin text-emerald-400" />
+              {savedRecord.mediaPath && !savedRecord.transcript
+                ? "Transcribing & reflecting quietly in the background - feel free to leave anytime"
+                : "Deepening reflection quietly on your Mac - feel free to leave anytime"}
             </div>
           </div>
         )}
 
-        {savedRecord.anxietyScore >= 7 && (
-          <div className="rounded-2xl border border-emerald-400/20 bg-emerald-500/[0.06] px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="space-y-0.5 text-center sm:text-left">
-              <div className="text-xs font-medium text-emerald-200">
-                Carrying a heavy wave right now?
-              </div>
-              <p className="text-xs text-zinc-400">
-                Naming it helps - a 60-second breath can help your body settle too.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={openPauseGround}
-              className="inline-flex items-center justify-center gap-1.5 rounded-full border border-emerald-400/35 bg-emerald-500/15 hover:bg-emerald-500/25 px-4 py-2 text-xs font-medium text-emerald-100 transition cursor-pointer shrink-0"
-            >
-              <Wind className="h-3.5 w-3.5" />
-              Pause &amp; Ground (60s)
-            </button>
+        {savedSourceMode === "pulse" && !hasOllamaReflection && !isReflectingThis && (
+          <div className="flex flex-wrap items-center justify-center gap-4 border-t border-[var(--border-subtle)] pt-5">
+            {!isWebMode() && !savedRecord.id.startsWith("temp-") && (
+              <button
+                type="button"
+                onClick={() => {
+                  sfx.tick(560);
+                  void runDeferredReflection(savedRecord.id);
+                }}
+                className="inline-flex items-center gap-1.5 text-xs text-zinc-400 hover:text-zinc-100 transition cursor-pointer"
+              >
+                <Sparkles className="h-3.5 w-3.5 text-emerald-400/90" />
+                Reflect deeper with local AI
+              </button>
+            )}
+            {savedPulseSummary?.customNote && savedRecord.analysis && (
+              <button
+                type="button"
+                onClick={() => {
+                  sfx.tick(480);
+                  setShowLanguageNotes((v) => !v);
+                }}
+                className="text-xs text-zinc-500 hover:text-zinc-200 transition cursor-pointer"
+              >
+                {showLanguageNotes ? "Hide language notes" : "See language notes"}
+              </button>
+            )}
           </div>
         )}
-
-        <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-          <Link
-            href="/"
-            onClick={() => sfx.tick(500)}
-            className="rounded-full bg-zinc-100 text-zinc-950 px-5 py-2 text-xs font-medium hover:bg-white transition"
-          >
-            Back to Summary
-          </Link>
-          <Link
-            href="/practice"
-            onClick={() => sfx.tick(500)}
-            className="rounded-full border border-white/10 px-5 py-2 text-xs text-zinc-300 hover:bg-white/[0.05] transition"
-          >
-            Try a 1-min Practice
-          </Link>
-          <button
-            type="button"
-            onClick={reset}
-            className="px-3 py-2 text-xs text-zinc-500 hover:text-zinc-200 cursor-pointer"
-          >
-            Check in again
-          </button>
-        </div>
       </motion.div>
     );
   }
