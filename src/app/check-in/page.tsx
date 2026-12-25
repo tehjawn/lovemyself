@@ -20,6 +20,7 @@ import {
   Sparkles,
   Trash2,
   Volume2,
+  Wind,
 } from "lucide-react";
 import {
   CONTEXT_TAG_OPTIONS,
@@ -33,7 +34,7 @@ import { LinguisticScoreCard } from "@/components/LinguisticScoreCard";
 import { PatternPicker } from "@/components/PatternPicker";
 import { getPersonalNames, subscribePersonalNames } from "@/lib/appSpace";
 import { audioSanctuary } from "@/lib/audioController";
-import { getLocalDateKey, isTodayEntry } from "@/lib/dateUtils";
+import { formatLocalTime, getLocalDateKey, isTodayEntry } from "@/lib/dateUtils";
 import { sfx } from "@/lib/sfx";
 import {
   isWebMode,
@@ -122,6 +123,20 @@ function getHeavinessLabel(score: number): string {
   return "Overwhelming";
 }
 
+function getPulseWaveMeta(anxietyScore: number): { label: string; dotClass: string } {
+  if (anxietyScore <= 2) return { label: "Calm", dotClass: "bg-emerald-400" };
+  if (anxietyScore <= 4) return { label: "Steady", dotClass: "bg-emerald-300/80" };
+  if (anxietyScore <= 6) return { label: "Stirred", dotClass: "bg-zinc-400" };
+  if (anxietyScore <= 8) return { label: "Heavy", dotClass: "bg-amber-400" };
+  return { label: "Overwhelmed", dotClass: "bg-rose-400" };
+}
+
+function openPauseGround() {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent("lovemyself:open-pause"));
+  }
+}
+
 function getTimeOfDayGreeting(): string {
   const hour = new Date().getHours();
   if (hour < 12) return "Good morning";
@@ -198,7 +213,12 @@ function DailyContent() {
   const [recentLogs, setRecentLogs] = useState<CheckInRecord[]>([]);
   const [showRecent, setShowRecent] = useState(false);
 
-  const todayPulse = recentLogs.find((log) => isTodayEntry(log.entryDate)) ?? null;
+  const todayPulses = recentLogs.filter((log) => isTodayEntry(log.entryDate));
+  const todayWave = [...todayPulses].reverse();
+  const latestTodayPulse = todayPulses[0] ?? null;
+  const highStressToday =
+    todayPulses.length >= 3 && (latestTodayPulse?.anxietyScore ?? 0) >= 6;
+  const latestFeelsHeavy = (latestTodayPulse?.anxietyScore ?? 0) >= 7;
 
   const runDeferredReflection = async (checkInId: string) => {
     if (isWebMode()) return;
@@ -227,10 +247,10 @@ function DailyContent() {
 
   const loadRecent = () => {
     if (isWebMode()) {
-      setRecentLogs(webListCheckIns(5));
+      setRecentLogs(webListCheckIns(20));
       return;
     }
-    fetch("/api/check-ins?limit=5")
+    fetch("/api/check-ins?limit=20")
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         if (d?.checkIns) setRecentLogs(d.checkIns);
@@ -619,6 +639,55 @@ function DailyContent() {
 
         {savedRecord.analysis && <LinguisticScoreCard analysis={savedRecord.analysis} />}
 
+        {todayWave.length >= 2 && (
+          <div className="mirror-card rounded-2xl px-4 py-3.5 space-y-2.5">
+            <div className="text-[11px] uppercase tracking-[0.14em] text-zinc-500 text-center">
+              Today&apos;s wave ({todayWave.length} check-ins)
+            </div>
+            <div className="flex flex-wrap items-center justify-center gap-1.5">
+              {todayWave.map((p, idx) => {
+                const meta = getPulseWaveMeta(p.anxietyScore);
+                const t = formatLocalTime(p.createdAt);
+                return (
+                  <React.Fragment key={p.id}>
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.025] px-2.5 py-1 text-xs text-zinc-300">
+                      <span className={`h-2 w-2 rounded-full ${meta.dotClass}`} />
+                      {t && <span className="text-zinc-500">{t}</span>}
+                      <span>{meta.label}</span>
+                    </span>
+                    {idx < todayWave.length - 1 && (
+                      <span className="text-[11px] text-zinc-600" aria-hidden>
+                        →
+                      </span>
+                    )}
+                  </React.Fragment>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {savedRecord.anxietyScore >= 7 && (
+          <div className="rounded-2xl border border-emerald-400/20 bg-emerald-500/[0.06] px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="space-y-0.5 text-center sm:text-left">
+              <div className="text-xs font-medium text-emerald-200">
+                Carrying a heavy wave right now?
+              </div>
+              <p className="text-xs text-zinc-400">
+                Naming it helps - a 60-second breath can help your body settle too.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={openPauseGround}
+              className="inline-flex items-center justify-center gap-1.5 rounded-full border border-emerald-400/35 bg-emerald-500/15 hover:bg-emerald-500/25 px-4 py-2 text-xs font-medium text-emerald-100 transition cursor-pointer shrink-0"
+            >
+              <Wind className="h-3.5 w-3.5" />
+              Pause &amp; Ground (60s)
+            </button>
+          </div>
+        )}
+
         <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
           <Link
             href="/"
@@ -639,7 +708,7 @@ function DailyContent() {
             onClick={reset}
             className="px-3 py-2 text-xs text-zinc-500 hover:text-zinc-200 cursor-pointer"
           >
-            Log another
+            Check in again
           </button>
         </div>
       </motion.div>
@@ -663,7 +732,7 @@ function DailyContent() {
                 : "text-zinc-400 hover:text-zinc-100"
             }`}
           >
-            Daily Pulse · 20s
+            Pulse · 20s
           </button>
           <button
             type="button"
@@ -780,7 +849,7 @@ function DailyContent() {
                         }}
                         className="h-14 w-14 rounded-full border border-emerald-400/35 bg-emerald-400/12 flex items-center justify-center"
                       >
-                        {todayPulse ? (
+                        {latestTodayPulse ? (
                           <Check className="h-5 w-5 text-emerald-300" />
                         ) : (
                           <div className="h-3.5 w-3.5 rounded-full bg-emerald-300/85" />
@@ -789,42 +858,89 @@ function DailyContent() {
                     </div>
 
                     <div className="space-y-2.5 max-w-md">
-                      {todayPulse ? (
+                      {latestTodayPulse ? (
                         <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/25 bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-200">
                           <Check className="h-3.5 w-3.5 text-emerald-300" />
-                          Checked in today · Steadiness {todayPulse.moodScore ?? "-"}/10
+                          {todayPulses.length === 1
+                            ? "1 check-in today"
+                            : `${todayPulses.length} check-ins today`}{" "}
+                          · Steadiness {latestTodayPulse.moodScore ?? "-"}/10
                         </div>
                       ) : (
                         <div className="text-xs uppercase tracking-[0.16em] text-zinc-500">
-                          Daily Pulse · 20 seconds
+                          Pulse · 20 seconds
                         </div>
                       )}
                       <h1 className="text-3xl sm:text-4xl text-zinc-50 leading-tight">
                         {greeting}.
                       </h1>
                       <p className="text-sm text-zinc-400 leading-relaxed">
-                        {todayPulse
-                          ? "Today's pulse is already saved. Check in again anytime if your mood shifts or you'd like to add another note."
-                          : "Take one slow breath. Five quiet taps to notice how you're feeling right now."}
+                        {highStressToday
+                          ? "You've checked in a few times while things feel heavy. You can log another pulse anytime, or pause tracking for a 60-second breath."
+                          : latestTodayPulse
+                            ? "Check in as often as you need today. Watching how your mood moves helps remind you that hard waves pass."
+                            : "Take one slow breath. Check in as often as you need today - five quiet taps to notice how you feel right now."}
                       </p>
                     </div>
 
+                    {/* Today's Wave - shows how feelings rose & settled across the day */}
+                    {todayWave.length > 0 && (
+                      <div className="w-full max-w-lg rounded-2xl border border-[var(--border-subtle)] bg-white/[0.02] px-4 py-3 space-y-2">
+                        <div className="text-[11px] uppercase tracking-[0.14em] text-zinc-500">
+                          Today&apos;s wave
+                        </div>
+                        <div className="flex flex-wrap items-center justify-center gap-1.5">
+                          {todayWave.map((p, idx) => {
+                            const meta = getPulseWaveMeta(p.anxietyScore);
+                            const t = formatLocalTime(p.createdAt);
+                            return (
+                              <React.Fragment key={p.id}>
+                                <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.025] px-2.5 py-1 text-xs text-zinc-300">
+                                  <span className={`h-2 w-2 rounded-full ${meta.dotClass}`} />
+                                  {t && <span className="text-zinc-500">{t}</span>}
+                                  <span>{meta.label}</span>
+                                </span>
+                                {idx < todayWave.length - 1 && (
+                                  <span className="text-[11px] text-zinc-600" aria-hidden>
+                                    →
+                                  </span>
+                                )}
+                              </React.Fragment>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+
                     <div className="flex flex-col items-center gap-3 pt-1">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          sfx.tick(560);
-                          goToStep(1);
-                        }}
-                        className={
-                          todayPulse
-                            ? "inline-flex items-center gap-2 rounded-full border border-[var(--border-strong)] bg-white/[0.04] text-zinc-200 hover:bg-white/[0.08] hover:text-zinc-50 px-6 py-2.5 text-sm font-medium transition cursor-pointer"
-                            : "inline-flex items-center gap-2 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-7 py-3 text-sm font-medium transition cursor-pointer"
-                        }
-                      >
-                        {todayPulse ? "Log another pulse" : "Begin check-in"}
-                        <ArrowRight className="h-4 w-4" />
-                      </button>
+                      <div className="flex flex-wrap items-center justify-center gap-2.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            sfx.tick(560);
+                            goToStep(1);
+                          }}
+                          className={
+                            latestTodayPulse
+                              ? "inline-flex items-center gap-2 rounded-full border border-[var(--border-strong)] bg-white/[0.05] text-zinc-100 hover:bg-white/[0.09] px-6 py-2.5 text-sm font-medium transition cursor-pointer"
+                              : "inline-flex items-center gap-2 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-7 py-3 text-sm font-medium transition cursor-pointer"
+                          }
+                        >
+                          {latestTodayPulse ? "Check in again" : "Begin check-in"}
+                          <ArrowRight className="h-4 w-4" />
+                        </button>
+
+                        {(highStressToday || latestFeelsHeavy) && (
+                          <button
+                            type="button"
+                            onClick={openPauseGround}
+                            className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/12 hover:bg-emerald-500/20 px-5 py-2.5 text-sm font-medium text-emerald-200 transition cursor-pointer"
+                          >
+                            <Wind className="h-4 w-4" />
+                            Pause &amp; Ground (60s)
+                          </button>
+                        )}
+                      </div>
 
                       <button
                         type="button"
@@ -960,6 +1076,18 @@ function DailyContent() {
                                 );
                               })}
                             </div>
+                            {(feelingId === "heavy" || feelingId === "flooded") && (
+                              <div className="pt-2 flex items-center justify-center">
+                                <button
+                                  type="button"
+                                  onClick={openPauseGround}
+                                  className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/25 bg-emerald-500/10 hover:bg-emerald-500/18 px-3.5 py-1.5 text-xs text-emerald-200 transition cursor-pointer"
+                                >
+                                  <Wind className="h-3.5 w-3.5" />
+                                  Need to settle first? Try 60s Pause &amp; Ground
+                                </button>
+                              </div>
+                            )}
                           </motion.div>
                         )}
                       </AnimatePresence>
@@ -1487,7 +1615,10 @@ function DailyContent() {
                 <div key={c.id} className="py-4 space-y-3">
                   <div className="flex items-center justify-between text-xs">
                     <div className="flex items-center gap-3 font-mono text-zinc-400">
-                      <span>{c.entryDate}</span>
+                      <span>
+                        {c.entryDate}
+                        {formatLocalTime(c.createdAt) ? ` · ${formatLocalTime(c.createdAt)}` : ""}
+                      </span>
                       <span>Heaviness {c.anxietyScore}/10</span>
                       {c.analysis && (
                         <span className="text-emerald-400">

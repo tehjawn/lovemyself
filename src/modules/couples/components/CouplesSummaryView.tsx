@@ -165,7 +165,8 @@ export function CouplesSummaryView() {
   }
 
   const latestPulse = bundle?.pulses[0] ?? null;
-  const pulseToday = Boolean(latestPulse && isTodayEntry(latestPulse.entryDate));
+  const todayPulses = (bundle?.pulses || []).filter((p) => isTodayEntry(p.entryDate));
+  const pulseToday = todayPulses.length > 0;
   const latestAppreciation = bundle?.appreciations[0] ?? null;
 
   // Warm Name Personalization Banner (shown cleanly until both first names are set or when editing)
@@ -238,7 +239,7 @@ export function CouplesSummaryView() {
             onClick={() => sfx.tick(580)}
             className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 px-5 py-2.5 text-xs font-medium hover:bg-white transition shrink-0 self-start sm:self-center"
           >
-            Start Couples Check-in <ArrowRight className="h-3.5 w-3.5" />
+            Start Couples Self-Check <ArrowRight className="h-3.5 w-3.5" />
           </Link>
         </section>
 
@@ -251,13 +252,13 @@ export function CouplesSummaryView() {
           >
             <div className="space-y-2">
               <span className="inline-flex rounded-full bg-emerald-500/12 text-emerald-300 px-2.5 py-0.5 text-[11px] font-medium">
-                Step 1 · 3 min
+                Step 1 · 3 min · anytime
               </span>
               <h2 className="font-serif-soft text-lg text-zinc-100 group-hover:text-zinc-50">
-                Couples Check-in
+                Couples Self-Check
               </h2>
               <p className="text-xs text-zinc-400 leading-relaxed">
-                Map your 6 relationship pillars together and get one calm weekly focus script.
+                Map your 6 relationship pillars together whenever you want a fuller snapshot and one calm focus script.
               </p>
             </div>
             <span className="inline-flex items-center gap-1 text-xs text-zinc-300 group-hover:text-zinc-50 font-medium">
@@ -273,11 +274,14 @@ export function CouplesSummaryView() {
             <div className="space-y-2">
               {pulseToday ? (
                 <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/12 text-emerald-300 px-2.5 py-0.5 text-[11px] font-medium">
-                  <Check className="h-3 w-3" /> Done today
+                  <Check className="h-3 w-3" />{" "}
+                  {todayPulses.length === 1
+                    ? "1 check-in today"
+                    : `${todayPulses.length} check-ins today`}
                 </span>
               ) : (
                 <span className="inline-flex rounded-full bg-amber-500/12 text-amber-200 px-2.5 py-0.5 text-[11px] font-medium">
-                  Step 2 · 20 sec
+                  Step 2 · 20 sec · as needed
                 </span>
               )}
               <h2 className="font-serif-soft text-lg text-zinc-100 group-hover:text-zinc-50">
@@ -285,7 +289,7 @@ export function CouplesSummaryView() {
               </h2>
               <p className="text-xs text-zinc-400 leading-relaxed">
                 {pulseToday
-                  ? "Today's shared pulse is logged - tap to add another note anytime."
+                  ? "Check in again anytime today as your shared mood shifts."
                   : "Share how connected you feel right now, plus one appreciation or tiny need."}
               </p>
             </div>
@@ -298,7 +302,7 @@ export function CouplesSummaryView() {
             >
               {pulseToday ? (
                 <>
-                  <Check className="h-3.5 w-3.5" /> Logged today
+                  <Check className="h-3.5 w-3.5" /> Check in again
                 </>
               ) : (
                 "Check in"
@@ -412,7 +416,8 @@ export function CouplesSummaryView() {
           >
             {pulseToday ? (
               <>
-                <Check className="h-3.5 w-3.5 text-emerald-300" /> Pulse logged
+                <Check className="h-3.5 w-3.5 text-emerald-300" />{" "}
+                {todayPulses.length === 1 ? "1 today" : `${todayPulses.length} today`} · +
               </>
             ) : (
               <>
@@ -425,7 +430,7 @@ export function CouplesSummaryView() {
             onClick={() => sfx.tick(540)}
             className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] px-4 py-2.5 text-xs text-zinc-300 hover:text-zinc-50 hover:bg-white/[0.04] transition"
           >
-            Check in
+            Self-Check
           </Link>
         </div>
       </section>
@@ -449,14 +454,18 @@ export function CouplesSummaryView() {
             </div>
             <div className="min-w-0">
               <div className="text-xs font-medium text-zinc-100">
-                {pulseToday ? "Today's shared pulse logged" : "Ready for a Together Pulse"}
+                {todayPulses.length >= 2
+                  ? `${todayPulses.length} shared pulses today`
+                  : pulseToday
+                    ? "1 shared pulse today"
+                    : "Ready for a Together Pulse"}
               </div>
               <div className="text-xs text-zinc-400 truncate">
                 {latestPulse
                   ? `Connection ${latestPulse.connectionScore}/5 · ${speakerDisplayName(
                       latestPulse.speaker,
                       names
-                    )}`
+                    )} · Check in anytime`
                   : "20 seconds to check in on how you're feeling together"}
               </div>
             </div>

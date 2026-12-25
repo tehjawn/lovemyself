@@ -181,10 +181,10 @@ export function RemindersControl({ align = "left" }: { align?: "left" | "right" 
             )}
           </div>
 
-          {/* 2. Weekly Check-in Reminder */}
+          {/* 2. Self-Check Reminder */}
           <div className="space-y-2 border-t border-[var(--border-subtle)] pt-3">
             <div className="flex items-center justify-between">
-              <span className="text-xs text-zinc-200">Weekly Check-in</span>
+              <span className="text-xs text-zinc-200">Self-Check</span>
               <button
                 type="button"
                 onClick={() => {

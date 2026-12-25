@@ -991,7 +991,7 @@ export function TalkView() {
                   setIncludeContext((v) => !v);
                   sfx.tick(500);
                 }}
-                title="Include your saved Patterns & Weekly Check-in focus so replies stay tailored to you"
+                title="Include your saved Patterns & Self-Check focus so replies stay tailored to you"
                 className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs transition cursor-pointer border ${
                   includeContext
                     ? "border-amber-400/30 bg-amber-500/10 text-amber-200"

@@ -25,3 +25,18 @@ export function formatClockSeconds(seconds: number): string {
   const s = safe % 60;
   return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 }
+
+/**
+ * Formats an ISO timestamp or SQLite UTC timestamp ("YYYY-MM-DD HH:MM:SS")
+ * as a concise local time string (e.g., "2:15 PM").
+ */
+export function formatLocalTime(ts: string | null | undefined): string {
+  if (!ts) return "";
+  const normalized =
+    /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}(:\d{2})?$/.test(ts)
+      ? `${ts.replace(" ", "T")}Z`
+      : ts;
+  const d = new Date(normalized);
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+}

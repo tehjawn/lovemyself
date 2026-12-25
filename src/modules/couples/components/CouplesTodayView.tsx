@@ -13,7 +13,7 @@ import {
   type PersonalNames,
 } from "@/lib/appSpace";
 import { createCouplesPulse, loadCouplesData } from "@/lib/couplesStore";
-import { isTodayEntry } from "@/lib/dateUtils";
+import { formatLocalTime, isTodayEntry } from "@/lib/dateUtils";
 import { sfx } from "@/lib/sfx";
 import { PartnerSpeakerPill } from "@/modules/couples/components/PartnerSpeakerPill";
 import { PassRevealCard } from "@/modules/couples/components/PassRevealCard";
@@ -157,8 +157,10 @@ export function CouplesTodayView() {
   const activeLevel =
     CONNECTION_LEVELS.find((l) => l.value === connectionScore) ?? CONNECTION_LEVELS[3];
 
-  const todaySharedPulse =
-    bundle?.pulses.find((p) => isTodayEntry(p.entryDate)) ?? null;
+  const todaySharedPulses = (bundle?.pulses || []).filter((p) =>
+    isTodayEntry(p.entryDate)
+  );
+  const todaySharedWave = [...todaySharedPulses].reverse();
 
   return (
     <div className="max-w-3xl mx-auto space-y-8">
@@ -196,9 +198,12 @@ export function CouplesTodayView() {
           })}
         </div>
 
-        {todaySharedPulse && tab === "pulse" && (
+        {todaySharedPulses.length > 0 && tab === "pulse" && (
           <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/25 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-200">
-            <Check className="h-3 w-3 text-emerald-300" /> Checked in today
+            <Check className="h-3 w-3 text-emerald-300" />{" "}
+            {todaySharedPulses.length === 1
+              ? "1 check-in today"
+              : `${todaySharedPulses.length} check-ins today`}
           </span>
         )}
       </div>
@@ -244,6 +249,44 @@ export function CouplesTodayView() {
           prefixLabel="Sharing as"
         />
       </header>
+
+      {todaySharedWave.length > 0 && (
+        <div className="rounded-2xl border border-[var(--border-subtle)] bg-white/[0.02] px-4 py-3 space-y-2">
+          <div className="text-[11px] uppercase tracking-[0.14em] text-zinc-500">
+            Today&apos;s shared wave
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {todaySharedWave.map((p, idx) => {
+              const lvl =
+                CONNECTION_LEVELS.find((l) => l.value === p.connectionScore) ??
+                CONNECTION_LEVELS[2];
+              const dotClass =
+                p.connectionScore >= 4
+                  ? "bg-emerald-400"
+                  : p.connectionScore === 3
+                    ? "bg-zinc-400"
+                    : p.connectionScore === 2
+                      ? "bg-amber-400"
+                      : "bg-cyan-400";
+              const t = formatLocalTime(p.createdAt);
+              return (
+                <React.Fragment key={p.id}>
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.025] px-2.5 py-1 text-xs text-zinc-300">
+                    <span className={`h-2 w-2 rounded-full ${dotClass}`} />
+                    {t && <span className="text-zinc-500">{t}</span>}
+                    <span>{lvl.label}</span>
+                  </span>
+                  {idx < todaySharedWave.length - 1 && (
+                    <span className="text-[11px] text-zinc-600" aria-hidden>
+                      →
+                    </span>
+                  )}
+                </React.Fragment>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       <form onSubmit={handleSave} className="mirror-card rounded-3xl p-6 sm:p-8 space-y-7">
         {/* 5-Circle Connection Scale */}
@@ -357,7 +400,7 @@ export function CouplesTodayView() {
             type="submit"
             disabled={saving}
             className={
-              todaySharedPulse
+              todaySharedPulses.length > 0
                 ? "inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-white/[0.04] text-zinc-200 hover:bg-white/[0.08] hover:text-zinc-50 px-5 py-2.5 text-xs font-medium transition cursor-pointer disabled:opacity-50"
                 : "inline-flex items-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-6 py-2.5 text-xs font-medium transition cursor-pointer disabled:opacity-50"
             }
@@ -365,7 +408,7 @@ export function CouplesTodayView() {
             <Plus className="h-3.5 w-3.5" />
             {saving
               ? "Saving..."
-              : todaySharedPulse
+              : todaySharedPulses.length > 0
                 ? "Add another pulse"
                 : "Save Together Pulse"}
           </button>

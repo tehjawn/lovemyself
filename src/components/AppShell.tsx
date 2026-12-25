@@ -62,7 +62,7 @@ const MYSELF_NAV_GROUPS = [
     items: [
       { href: "/", label: "Summary", icon: LayoutGrid },
       { href: "/check-in", label: "Today", icon: PlusCircle },
-      { href: "/assessment", label: "Weekly Check-in", icon: ClipboardCheck },
+      { href: "/assessment", label: "Self-Check", icon: ClipboardCheck },
     ],
   },
   {
@@ -89,7 +89,7 @@ const OURSELVES_NAV_GROUPS = [
     items: [
       { href: "/us", label: "Our Summary", icon: LayoutGrid },
       { href: "/us/today", label: "Together", icon: PlusCircle },
-      { href: "/us/check-in", label: "Couples Check-in", icon: ClipboardCheck },
+      { href: "/us/check-in", label: "Couples Self-Check", icon: ClipboardCheck },
     ],
   },
   {
@@ -201,7 +201,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     }
   }, [pathname]);
 
-  // Keyboard shortcut Cmd/Ctrl + Shift + G for Pause & Ground
+  // Keyboard shortcut Cmd/Ctrl + Shift + G and global event trigger for Pause & Ground
   useEffect(() => {
     const onShortcut = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === "g") {
@@ -210,8 +210,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         sfx.tick(480);
       }
     };
+    const onOpenPause = () => {
+      setPauseOpen(true);
+      sfx.tick(480);
+    };
     window.addEventListener("keydown", onShortcut);
-    return () => window.removeEventListener("keydown", onShortcut);
+    window.addEventListener("lovemyself:open-pause", onOpenPause);
+    return () => {
+      window.removeEventListener("keydown", onShortcut);
+      window.removeEventListener("lovemyself:open-pause", onOpenPause);
+    };
   }, []);
 
   // Close mobile drawer automatically on route change

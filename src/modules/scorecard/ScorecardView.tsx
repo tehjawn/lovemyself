@@ -126,7 +126,7 @@ export function ScorecardView() {
   const [attempts, setAttempts] = useState<AssessmentAttempt[]>([]);
   const [analytics, setAnalytics] = useState<AnalyticsSnapshot | null>(null);
   const [practiceSessions, setPracticeSessions] = useState<PracticeSessionRecord[]>([]);
-  const [latestCheckIn, setLatestCheckIn] = useState<CheckInRecord | null>(null);
+  const [recentCheckIns, setRecentCheckIns] = useState<CheckInRecord[]>([]);
   const [latestWin, setLatestWin] = useState<SmallWinRecord | null>(null);
   const [selectedDim, setSelectedDim] = useState<DimensionId | null>(null);
   const [myName, setMyName] = useState("");
@@ -144,8 +144,7 @@ export function ScorecardView() {
           setAttempts(att);
           setAnalytics(webComputeAnalytics());
           setPracticeSessions(webListPractice());
-          const checkIns = webListCheckIns(5);
-          setLatestCheckIn(checkIns[0] ?? null);
+          setRecentCheckIns(webListCheckIns(15));
           const wins = webListWins();
           setLatestWin(wins[0] ?? null);
         })
@@ -157,14 +156,14 @@ export function ScorecardView() {
       loadAssessmentAttempts(),
       fetch("/api/analytics").then((r) => (r.ok ? r.json() : null)),
       fetch("/api/practice").then((r) => (r.ok ? r.json() : { sessions: [] })),
-      fetch("/api/check-ins?limit=3").then((r) => (r.ok ? r.json() : { checkIns: [] })),
+      fetch("/api/check-ins?limit=15").then((r) => (r.ok ? r.json() : { checkIns: [] })),
       fetch("/api/wins").then((r) => (r.ok ? r.json() : { wins: [] })),
     ])
       .then(([att, aData, pData, cData, wData]) => {
         setAttempts(att);
         setAnalytics(aData);
         setPracticeSessions(pData.sessions || []);
-        setLatestCheckIn((cData?.checkIns || [])[0] ?? null);
+        setRecentCheckIns(cData?.checkIns || []);
         setLatestWin((wData?.wins || [])[0] ?? null);
       })
       .finally(() => setLoading(false));
@@ -209,9 +208,12 @@ export function ScorecardView() {
     );
   }
 
-  const pulseLoggedToday = Boolean(latestCheckIn && isTodayEntry(latestCheckIn.entryDate));
+  const todayPulses = recentCheckIns.filter((c) => isTodayEntry(c.entryDate));
+  const latestTodayPulse = todayPulses[0] ?? null;
+  const firstTodayPulse = todayPulses[todayPulses.length - 1] ?? null;
+  const pulseLoggedToday = todayPulses.length > 0;
 
-  // Warm, inviting first-run starting path when the user hasn't completed a Weekly Check-in yet
+  // Warm, inviting first-run starting path when the user hasn't completed a Self-Check yet
   if (!evaluation) {
     return (
       <motion.div
@@ -261,7 +263,7 @@ export function ScorecardView() {
               onClick={() => sfx.tick(580)}
               className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 px-5 py-2.5 text-xs font-medium hover:bg-white transition"
             >
-              Start Weekly Check-in <ArrowRight className="h-3.5 w-3.5" />
+              Start Self-Check <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </div>
         </section>
@@ -275,13 +277,13 @@ export function ScorecardView() {
           >
             <div className="space-y-2">
               <span className="inline-flex rounded-full bg-emerald-500/12 text-emerald-300 px-2.5 py-0.5 text-[11px] font-medium">
-                Step 1 · 4 min
+                Step 1 · 4 min · anytime
               </span>
               <h2 className="font-serif-soft text-lg text-zinc-100 group-hover:text-zinc-50">
-                Weekly Check-in
+                Self-Check
               </h2>
               <p className="text-xs text-zinc-400 leading-relaxed">
-                Map your 6 emotional maturity strengths, gentle growth areas, and everyday scripts.
+                Map your 6 emotional maturity strengths, gentle growth areas, and everyday scripts whenever you want a fuller snapshot.
               </p>
             </div>
             <span className="inline-flex items-center gap-1 text-xs text-zinc-300 group-hover:text-zinc-50 font-medium">
@@ -297,20 +299,23 @@ export function ScorecardView() {
             <div className="space-y-2">
               {pulseLoggedToday ? (
                 <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/12 text-emerald-300 px-2.5 py-0.5 text-[11px] font-medium">
-                  <Check className="h-3 w-3" /> Done today
+                  <Check className="h-3 w-3" />{" "}
+                  {todayPulses.length === 1
+                    ? "1 check-in today"
+                    : `${todayPulses.length} check-ins today`}
                 </span>
               ) : (
                 <span className="inline-flex rounded-full bg-amber-500/12 text-amber-200 px-2.5 py-0.5 text-[11px] font-medium">
-                  Step 2 · 20 sec
+                  Step 2 · 20 sec · as needed
                 </span>
               )}
               <h2 className="font-serif-soft text-lg text-zinc-100 group-hover:text-zinc-50">
-                Daily Pulse
+                Pulse
               </h2>
               <p className="text-xs text-zinc-400 leading-relaxed">
                 {pulseLoggedToday
-                  ? "Today's pulse is already logged - come back anytime you want to reflect."
-                  : "Notice how you feel right now in a few quiet taps - no long journaling required."}
+                  ? "Check in again anytime today as your mood shifts - see how waves rise and settle."
+                  : "Check in as often as you need today in a few quiet taps - no long journaling required."}
               </p>
             </div>
             <span
@@ -322,7 +327,7 @@ export function ScorecardView() {
             >
               {pulseLoggedToday ? (
                 <>
-                  <Check className="h-3.5 w-3.5" /> Logged today
+                  <Check className="h-3.5 w-3.5" /> Check in again
                 </>
               ) : (
                 "Check in"
@@ -444,8 +449,8 @@ export function ScorecardView() {
             onClick={() => sfx.tick(560)}
             title={
               pulseLoggedToday
-                ? "Today's pulse is logged - tap to log another or reflect"
-                : "Log your quick Daily Pulse"
+                ? "Check in again anytime today"
+                : "Log a quick 20-second Pulse"
             }
             className={
               pulseLoggedToday
@@ -455,11 +460,12 @@ export function ScorecardView() {
           >
             {pulseLoggedToday ? (
               <>
-                <Check className="h-3.5 w-3.5 text-emerald-300" /> Pulse logged
+                <Check className="h-3.5 w-3.5 text-emerald-300" />{" "}
+                {todayPulses.length === 1 ? "1 today" : `${todayPulses.length} today`} · +
               </>
             ) : (
               <>
-                <Plus className="h-3.5 w-3.5" /> Daily Pulse
+                <Plus className="h-3.5 w-3.5" /> Pulse
               </>
             )}
           </Link>
@@ -468,7 +474,7 @@ export function ScorecardView() {
             onClick={() => sfx.tick(540)}
             className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] px-4 py-2.5 text-xs text-zinc-300 hover:text-zinc-50 hover:bg-white/[0.04] transition"
           >
-            {latestAttempt ? "Check in" : "Weekly Check-in"}
+            Self-Check
           </Link>
         </div>
       </section>
@@ -496,12 +502,18 @@ export function ScorecardView() {
             </div>
             <div className="min-w-0">
               <div className="text-xs font-medium text-zinc-100">
-                {pulseLoggedToday ? "Today's pulse logged" : "Ready for a 20s pulse"}
+                {todayPulses.length >= 2
+                  ? `${todayPulses.length} pulses today`
+                  : pulseLoggedToday
+                    ? "1 pulse today"
+                    : "Ready for a 20s pulse"}
               </div>
               <div className="text-xs text-zinc-400 truncate">
-                {pulseLoggedToday
-                  ? `Steadiness ${latestCheckIn?.moodScore ?? "-"}/10 · Tap to reflect more`
-                  : "A quick check-in to notice how you feel right now"}
+                {todayPulses.length >= 2 && firstTodayPulse && latestTodayPulse
+                  ? `Steadiness ${firstTodayPulse.moodScore ?? "-"} → ${latestTodayPulse.moodScore ?? "-"}/10 · See today's wave`
+                  : pulseLoggedToday
+                    ? `Steadiness ${latestTodayPulse?.moodScore ?? "-"}/10 · Check in again anytime`
+                    : "Check in as often as you need to notice how you feel"}
               </div>
             </div>
           </div>

@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowLeft, ArrowRight, RotateCcw, Sparkles } from "lucide-react";
+import { ArrowLeft, ArrowRight, RotateCcw, Sparkles, Wind } from "lucide-react";
 import {
   formatPartnerLabels,
   getPersonalNames,
@@ -140,15 +140,43 @@ export function CouplesCheckInView() {
       <div className="max-w-2xl mx-auto py-8 text-center space-y-8">
         <div className="space-y-2.5">
           <div className="text-xs text-zinc-500">
-            Couples Check-in · 18 questions · ~3 min
+            Couples Self-Check · 18 questions · ~3 min · anytime
           </div>
           <h1 className="text-3xl sm:text-4xl text-zinc-50 leading-tight">
             How are things feeling for {labels.pairTitle}?
           </h1>
           <p className="text-sm text-zinc-400 max-w-md mx-auto leading-relaxed">
-            Answer together on the couch, or take turns from your own point of view. No right or
-            wrong scores - just gentle clarity.
+            Answer together on the couch, or take turns from your own point of view. No schedule and
+            no right or wrong scores - just gentle clarity.
           </p>
+        </div>
+
+        <div className="rounded-2xl border border-[var(--border-subtle)] bg-white/[0.02] px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-left">
+          <p className="text-xs text-zinc-400 leading-relaxed">
+            <span className="text-zinc-200 font-medium">Best in a calmer moment.</span>{" "}
+            Taking a fuller snapshot mid-argument can make scores feel sharper than how you usually connect.
+          </p>
+          <div className="flex items-center gap-2 shrink-0">
+            <Link
+              href="/us/today"
+              onClick={() => sfx.tick(500)}
+              className="rounded-full border border-[var(--border-subtle)] px-3 py-1.5 text-xs text-zinc-300 hover:text-zinc-100 hover:bg-white/[0.05] transition"
+            >
+              Together Pulse
+            </Link>
+            <button
+              type="button"
+              onClick={() => {
+                if (typeof window !== "undefined") {
+                  window.dispatchEvent(new CustomEvent("lovemyself:open-pause"));
+                }
+              }}
+              className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/25 bg-emerald-500/10 hover:bg-emerald-500/18 px-3 py-1.5 text-xs text-emerald-200 transition cursor-pointer"
+            >
+              <Wind className="h-3.5 w-3.5" />
+              Pause (60s)
+            </button>
+          </div>
         </div>
 
         <div className="flex justify-center">
@@ -172,7 +200,7 @@ export function CouplesCheckInView() {
             }}
             className="inline-flex items-center gap-2 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-7 py-3 text-sm font-medium transition cursor-pointer"
           >
-            Begin Check-in <ArrowRight className="h-4 w-4" />
+            Begin Self-Check <ArrowRight className="h-4 w-4" />
           </button>
 
           {latest && (
@@ -278,7 +306,7 @@ export function CouplesCheckInView() {
       <section className="flex flex-col sm:flex-row sm:items-end justify-between gap-5 border-b border-[var(--border-subtle)] pb-7">
         <div className="space-y-2">
           <div className="text-xs text-zinc-500">
-            Couples Check-in · {labels.pairTitle}
+            Couples Self-Check · {labels.pairTitle}
           </div>
           <div className="flex flex-wrap items-baseline gap-3">
             <span className="font-serif-soft text-5xl text-zinc-50">

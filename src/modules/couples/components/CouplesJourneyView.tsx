@@ -103,18 +103,18 @@ export function CouplesJourneyView() {
         </div>
       </div>
 
-      {/* Couples Check-in Trajectory */}
+      {/* Couples Self-Check Trajectory */}
       <div className="mirror-card rounded-3xl p-6 space-y-4">
         <div className="flex items-center justify-between gap-2">
           <div>
-            <h2 className="font-serif-soft text-lg text-zinc-100">Couples Check-in Over Time</h2>
+            <h2 className="font-serif-soft text-lg text-zinc-100">Couples Self-Check Over Time</h2>
             <p className="text-xs text-zinc-400">Overall harmony alongside safety, communication &amp; repair</p>
           </div>
           <Link
             href="/us/check-in"
             className="rounded-full border border-[var(--border-strong)] px-3.5 py-1.5 text-xs text-zinc-200 hover:bg-white/[0.06] transition"
           >
-            Check in
+            Self-Check
           </Link>
         </div>
         <div className="h-64">
@@ -134,7 +134,7 @@ export function CouplesJourneyView() {
             </ResponsiveContainer>
           ) : (
             <div className="flex h-full items-center justify-center text-xs text-zinc-400">
-              Complete your first Couples Check-in to start your shared timeline.
+              Complete your first Couples Self-Check to start your shared timeline.
             </div>
           )}
         </div>

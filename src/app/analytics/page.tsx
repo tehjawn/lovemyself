@@ -160,12 +160,12 @@ export default function AnalyticsPage() {
         </p>
       </div>
 
-      {/* Row 0: Weekly Check-in Trajectory Over Time */}
+      {/* Row 0: Self-Check Trajectory Over Time */}
       <div className="mirror-card rounded-3xl p-6 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-base font-medium text-zinc-100">
-              Weekly Check-in
+              Self-Check
             </h2>
             <p className="text-xs text-zinc-500 mt-0.5">
               How your 6 skills shift over time
@@ -176,8 +176,8 @@ export default function AnalyticsPage() {
             className="rounded-full border border-[var(--border-strong)] px-3.5 py-1.5 text-xs text-zinc-200 hover:bg-white/[0.06] transition"
           >
             {data.assessmentTimeline && data.assessmentTimeline.length > 0
-              ? `${data.assessmentTimeline.length} check-in${data.assessmentTimeline.length === 1 ? "" : "s"} · Check in →`
-              : "Weekly Check-in →"}
+              ? `${data.assessmentTimeline.length} snapshot${data.assessmentTimeline.length === 1 ? "" : "s"} · Self-Check →`
+              : "Self-Check →"}
           </Link>
         </div>
 
@@ -235,7 +235,7 @@ export default function AnalyticsPage() {
           </div>
         ) : (
           <div className="flex h-28 items-center justify-center text-xs text-zinc-500">
-            Complete your first Weekly Check-in to begin tracking trends over time.
+            Complete your first Self-Check to begin tracking trends over time.
           </div>
         )}
       </div>
@@ -438,7 +438,7 @@ export default function AnalyticsPage() {
               })
             ) : (
               <div className="sm:col-span-2 flex h-28 items-center justify-center text-xs text-zinc-500">
-                Add context tags during Daily Pulse to see which days feel calmest.
+                Add context tags during a Pulse to see which days feel calmest.
               </div>
             )}
           </div>
@@ -500,7 +500,7 @@ export default function AnalyticsPage() {
                   Feelings Named Lately
                 </h2>
                 <p className="text-xs text-zinc-500">
-                  Emotional vocabulary you&apos;ve noticed in Daily Pulse
+                  Emotional vocabulary you&apos;ve noticed in Pulse check-ins
                 </p>
               </div>
               <Link
@@ -526,7 +526,7 @@ export default function AnalyticsPage() {
               </div>
             ) : (
               <div className="flex h-16 items-center justify-center text-center text-xs text-zinc-500">
-                Tap optional feeling words during Daily Pulse to see what shows up most.
+                Tap optional feeling words during a Pulse to see what shows up most.
               </div>
             )}
           </div>

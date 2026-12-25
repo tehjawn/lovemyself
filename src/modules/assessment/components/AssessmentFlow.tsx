@@ -12,6 +12,7 @@ import {
   RotateCcw,
   Sparkles,
   Volume2,
+  Wind,
 } from "lucide-react";
 
 const CalmRadarChart = dynamic(
@@ -331,7 +332,7 @@ export function AssessmentFlow() {
         const data = webUpdateMarker({
           id: markerId,
           status: nextStatus,
-          historyNote: `Aligned from Weekly Quiz (${dimensionLabel} ${score}%)`,
+          historyNote: `Aligned from Self-Check (${dimensionLabel} ${score}%)`,
         });
         setMarkers(data.markers);
         setSyncedMarkerIds((prev) => [...prev, markerId]);
@@ -344,7 +345,7 @@ export function AssessmentFlow() {
         body: JSON.stringify({
           id: markerId,
           status: nextStatus,
-          historyNote: `Aligned from Weekly Quiz (${dimensionLabel} ${score}%)`,
+          historyNote: `Aligned from Self-Check (${dimensionLabel} ${score}%)`,
         }),
       });
       if (res.ok) {
@@ -369,12 +370,41 @@ export function AssessmentFlow() {
       >
         <div className="space-y-3">
           <div className="text-xs text-zinc-500">
-            {ASSESSMENT_QUESTIONS.length} questions · ~4 min
+            {ASSESSMENT_QUESTIONS.length} questions · ~4 min · anytime you want a fuller snapshot
           </div>
-          <h1 className="text-3xl text-zinc-50">Weekly Check-in</h1>
+          <h1 className="text-3xl text-zinc-50">Self-Check</h1>
           <p className="text-sm text-zinc-400">
-            Answer honestly for how you usually feel and respond - no right or wrong answers.
+            Answer honestly for how you usually feel and respond - no schedule, no right or wrong answers.
           </p>
+        </div>
+
+        {/* Gentle clinical guardrail against mid-panic harsh self-scoring */}
+        <div className="rounded-2xl border border-[var(--border-subtle)] bg-white/[0.02] px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <p className="text-xs text-zinc-400 leading-relaxed">
+            <span className="text-zinc-200 font-medium">Best in a steadier moment.</span>{" "}
+            If you&apos;re feeling anxious or flooded right now, long reflections can feel harsher than reality.
+          </p>
+          <div className="flex items-center gap-2 shrink-0">
+            <Link
+              href="/check-in"
+              onClick={() => sfx.tick(500)}
+              className="rounded-full border border-[var(--border-subtle)] px-3 py-1.5 text-xs text-zinc-300 hover:text-zinc-100 hover:bg-white/[0.05] transition"
+            >
+              20s Pulse
+            </Link>
+            <button
+              type="button"
+              onClick={() => {
+                if (typeof window !== "undefined") {
+                  window.dispatchEvent(new CustomEvent("lovemyself:open-pause"));
+                }
+              }}
+              className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/25 bg-emerald-500/10 hover:bg-emerald-500/18 px-3 py-1.5 text-xs text-emerald-200 transition cursor-pointer"
+            >
+              <Wind className="h-3.5 w-3.5" />
+              Pause (60s)
+            </button>
+          </div>
         </div>
 
         {/* Last Attempt Preview (if available) */}

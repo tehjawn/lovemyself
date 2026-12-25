@@ -271,7 +271,7 @@ export function OfflineBanner({
                       <Check className="h-3.5 w-3.5 text-emerald-400 shrink-0 mt-0.5" />
                       <span>
                         <strong className="font-medium text-zinc-100">Works offline now:</strong>{" "}
-                        Summary, Daily Pulse, Small Wins, Patterns, Weekly Check-in, Practice &amp;
+                        Summary, Pulse, Small Wins, Patterns, Self-Check, Practice &amp;
                         20 Markers (saved locally &amp; auto-synced).
                       </span>
                     </div>
