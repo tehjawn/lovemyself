@@ -1,8 +1,9 @@
 import fs from "fs";
 import path from "path";
-import os from "os";
+import crypto from "crypto";
 import { execFile } from "child_process";
 import { promisify } from "util";
+import { ensureDataDirectories } from "@/db";
 import { getLocalSettings } from "@/lib/settings";
 
 const execFileAsync = promisify(execFile);
@@ -81,7 +82,8 @@ export async function transcribeMediaLocally(
     };
   }
 
-  const tmpWav = path.join(os.tmpdir(), `mirror-${Date.now()}.wav`);
+  const { tmpDir } = ensureDataDirectories();
+  const tmpWav = path.join(tmpDir, `mirror-${crypto.randomBytes(8).toString("hex")}.wav`);
   let inputPath = absoluteMediaPath;
 
   try {
@@ -107,6 +109,11 @@ export async function transcribeMediaLocally(
         "pcm_s16le",
         tmpWav,
       ]);
+      try {
+        fs.chmodSync(tmpWav, 0o600);
+      } catch {
+        // ignore
+      }
       inputPath = tmpWav;
     }
 

@@ -1007,7 +1007,14 @@ export function webBuildExport(format: "json" | "markdown"): {
 
 export function webWipeAllData() {
   if (typeof window === "undefined") return;
-  for (const key of Object.values(KEYS)) {
+  const extraKeys = [
+    "loveourselves_data_v1",
+    "lovemyself_personal_names_v1",
+    "lovemyself_active_space_v1",
+    "lovemyself_offline_cache_v1",
+    "lovemyself_offline_queue_v1",
+  ];
+  for (const key of [...Object.values(KEYS), ...extraKeys]) {
     try {
       window.localStorage.removeItem(key);
     } catch {

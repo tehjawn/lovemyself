@@ -191,7 +191,7 @@ export function EncryptedSyncCard({ onMerged }: { onMerged?: () => void }) {
               type={showExportPass ? "text" : "password"}
               value={exportPass}
               onChange={(e) => setExportPass(e.target.value)}
-              placeholder="Passphrase (4+ characters)..."
+              placeholder="Passphrase (8+ characters)..."
               autoComplete="new-password"
               className="mirror-input w-full rounded-xl pl-3.5 pr-10 py-2 text-xs text-zinc-100 placeholder:text-zinc-500"
             />
@@ -206,7 +206,7 @@ export function EncryptedSyncCard({ onMerged }: { onMerged?: () => void }) {
           </div>
           <button
             type="submit"
-            disabled={exportPass.trim().length < 4 || exportBusy}
+            disabled={exportPass.trim().length < 8 || exportBusy}
             className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-4 py-2 text-xs font-medium transition cursor-pointer disabled:opacity-45"
           >
             <Download className="h-3.5 w-3.5" />

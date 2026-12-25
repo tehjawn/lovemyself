@@ -74,14 +74,20 @@ export async function POST(request: Request) {
         );
       }
 
-      // Overwrite & unlink local media files, exports, and cached TTS clips
+      // Overwrite & unlink local media files, exports, temp audio, and cached TTS clips
       const audioCacheDir = path.join(paths.root, "audio-cache");
-      for (const dir of [paths.mediaDir, paths.exportsDir, audioCacheDir]) {
+      const tmpDir = path.join(paths.root, "tmp");
+      for (const dir of [paths.mediaDir, paths.exportsDir, audioCacheDir, tmpDir]) {
         if (fs.existsSync(dir)) {
           for (const file of fs.readdirSync(dir)) {
             secureDeleteFile(path.join(dir, file));
           }
         }
+      }
+
+      // Clear in-memory Kokoro TTS RAM cache as well
+      if (globalThis.__mirrorTtsMemCache) {
+        globalThis.__mirrorTtsMemCache.clear();
       }
 
       const now = new Date().toISOString();
@@ -94,22 +100,29 @@ export async function POST(request: Request) {
         sqlite.prepare("DELETE FROM maturity_markers").run();
         sqlite.prepare("DELETE FROM maturity_assessments").run();
         sqlite.prepare("DELETE FROM practice_sessions").run();
-        try {
-          sqlite.prepare("DELETE FROM small_wins").run();
-        } catch {
-          // ignore if table not yet initialized
-        }
-        try {
-          sqlite.prepare("DELETE FROM soft_spots").run();
-        } catch {
-          // ignore if table not yet initialized
-        }
-        try {
-          sqlite.prepare("DELETE FROM custom_scenarios").run();
-          sqlite.prepare("DELETE FROM talk_messages").run();
-          sqlite.prepare("DELETE FROM talk_sessions").run();
-        } catch {
-          // ignore if tables not yet initialized
+
+        const optionalTables = [
+          "small_wins",
+          "soft_spots",
+          "custom_scenarios",
+          "talk_messages",
+          "talk_sessions",
+          "couples_talk_messages",
+          "couples_talk_sessions",
+          "couples_pass_reveals",
+          "couples_practice",
+          "couples_loops",
+          "couples_appreciations",
+          "couples_assessments",
+          "couples_pulses",
+          "couples_profile",
+        ];
+        for (const tbl of optionalTables) {
+          try {
+            sqlite.prepare(`DELETE FROM ${tbl}`).run();
+          } catch {
+            // ignore if table not yet initialized
+          }
         }
 
         const insertMarker = sqlite.prepare(`
@@ -121,11 +134,14 @@ export async function POST(request: Request) {
         }
       });
       tx();
+      // Truncate WAL journal so deleted rows cannot persist in mirror.db-wal
+      sqlite.pragma("wal_checkpoint(TRUNCATE)");
       sqlite.exec("VACUUM;");
 
       return NextResponse.json({
         ok: true,
-        message: "Secure wipe completed. All journals, biometrics, reviews, and media files were overwritten and erased.",
+        message:
+          "Secure wipe completed. All LoveMyself & LoveOurselves journals, talks, biometrics, reviews, and media files were overwritten and erased.",
       });
     }
 

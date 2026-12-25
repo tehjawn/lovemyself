@@ -104,9 +104,36 @@ export async function GET() {
   }
 }
 
+const MAX_SYNC_BYTES = 20 * 1024 * 1024; // 20 MB safety cap
+const MAX_RECORDS_PER_TABLE = 2000;
+
+function capArray<T>(items: T[] | undefined | null): T[] {
+  return Array.isArray(items) ? items.slice(0, MAX_RECORDS_PER_TABLE) : [];
+}
+
+function capStr(val: unknown, maxLen: number): string {
+  return String(val ?? "").slice(0, maxLen);
+}
+
 export async function POST(request: Request) {
   try {
-    const payload = (await request.json()) as SyncPayload;
+    const contentLength = Number(request.headers.get("content-length") || 0);
+    if (contentLength > MAX_SYNC_BYTES) {
+      return NextResponse.json(
+        { error: "Sync snapshot exceeds 20 MB safety limit." },
+        { status: 413 }
+      );
+    }
+
+    const rawBody = await request.text();
+    if (Buffer.byteLength(rawBody, "utf8") > MAX_SYNC_BYTES) {
+      return NextResponse.json(
+        { error: "Sync snapshot exceeds 20 MB safety limit." },
+        { status: 413 }
+      );
+    }
+
+    const payload = JSON.parse(rawBody) as SyncPayload;
     if (!payload || payload.version !== 1 || !payload.myself) {
       return NextResponse.json({ error: "Invalid sync payload" }, { status: 400 });
     }
@@ -157,27 +184,27 @@ export async function POST(request: Request) {
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)
       `);
 
-      for (const c of payload.myself.checkIns || []) {
+      for (const c of capArray(payload.myself.checkIns)) {
         if (!c?.id) continue;
         const r = insertCheckIn.run(
-          c.id,
-          c.entryDate,
-          c.createdAt,
-          c.updatedAt || c.createdAt,
+          capStr(c.id, 128),
+          capStr(c.entryDate, 32),
+          capStr(c.createdAt, 64),
+          capStr(c.updatedAt || c.createdAt, 64),
           Math.max(1, Math.min(10, Math.round(Number(c.anxietyScore ?? 5)))),
           Math.max(1, Math.min(10, Math.round(Number(c.moodScore ?? 6)))),
           JSON.stringify(c.tensionMap || []),
-          c.triggerText || "",
-          c.underlyingFear || "",
-          c.restraintWin || "",
-          c.journalText || "",
+          capStr(c.triggerText, 4000),
+          capStr(c.underlyingFear, 4000),
+          capStr(c.restraintWin, 4000),
+          capStr(c.journalText, 20000),
           JSON.stringify(c.contextTags || []),
           JSON.stringify(c.feelingWords || []),
           JSON.stringify(c.linkedMarkerIds || []),
           null,
-          c.mediaType || null,
+          c.mediaType === "audio" || c.mediaType === "video" ? c.mediaType : null,
           c.mediaDurationSec ?? null,
-          c.transcript || null,
+          c.transcript ? capStr(c.transcript, 30000) : null,
           c.transcriptSource || "none",
           c.prosody ? JSON.stringify(c.prosody) : null
         );
@@ -208,7 +235,7 @@ export async function POST(request: Request) {
           id, created_at, overall_score, dimension_scores_json, answers_json, archetype_name
         ) VALUES (?, ?, ?, ?, ?, ?)
       `);
-      for (const a of payload.myself.assessments || []) {
+      for (const a of capArray(payload.myself.assessments)) {
         if (!a?.id) continue;
         const r = insertAssessment.run(
           a.id,
@@ -226,7 +253,7 @@ export async function POST(request: Request) {
           id, title, note, sticker, win_date, pinned, created_at
         ) VALUES (?, ?, ?, ?, ?, ?, ?)
       `);
-      for (const w of payload.myself.wins || []) {
+      for (const w of capArray(payload.myself.wins)) {
         if (!w?.id) continue;
         const r = insertWin.run(
           w.id,
@@ -247,7 +274,7 @@ export async function POST(request: Request) {
           last_visited_at, last_handled_at, created_at, updated_at
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `);
-      for (const p of payload.myself.patterns || []) {
+      for (const p of capArray(payload.myself.patterns)) {
         if (!p?.id) continue;
         const r = insertPattern.run(
           p.id,
@@ -274,7 +301,7 @@ export async function POST(request: Request) {
           id, scenario_id, scenario_title, dimension, score, grounded_choices, total_steps, created_at
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
       `);
-      for (const s of payload.myself.practiceSessions || []) {
+      for (const s of capArray(payload.myself.practiceSessions)) {
         if (!s?.id) continue;
         const r = insertPractice.run(
           s.id,
@@ -298,7 +325,7 @@ export async function POST(request: Request) {
             gratitude_note, need_note, loop_ids_json
           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
         `);
-        for (const p of us.pulses || []) {
+        for (const p of capArray(us.pulses)) {
           if (!p?.id) continue;
           const r = insPulse.run(
             p.id,
@@ -319,7 +346,7 @@ export async function POST(request: Request) {
             id, created_at, speaker, overall_score, pillar_scores_json, answers_json, archetype_name
           ) VALUES (?, ?, ?, ?, ?, ?, ?)
         `);
-        for (const a of us.assessments || []) {
+        for (const a of capArray(us.assessments)) {
           if (!a?.id) continue;
           const r = insAssess.run(
             a.id,
@@ -338,7 +365,7 @@ export async function POST(request: Request) {
             id, author, title, note, sticker, entry_date, pinned, created_at
           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
         `);
-        for (const a of us.appreciations || []) {
+        for (const a of capArray(us.appreciations)) {
           if (!a?.id) continue;
           const r = insApp.run(
             a.id,
@@ -360,7 +387,7 @@ export async function POST(request: Request) {
             created_at, updated_at
           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `);
-        for (const l of us.loops || []) {
+        for (const l of capArray(us.loops)) {
           if (!l?.id) continue;
           const r = insLoop.run(
             l.id,
@@ -386,7 +413,7 @@ export async function POST(request: Request) {
             id, entry_date, prompt_id, prompt_text, partner_a_answer, partner_b_answer, created_at
           ) VALUES (?, ?, ?, ?, ?, ?, ?)
         `);
-        for (const rev of us.passReveals || []) {
+        for (const rev of capArray(us.passReveals)) {
           if (!rev?.id) continue;
           const r = insRev.run(
             rev.id,
@@ -405,7 +432,7 @@ export async function POST(request: Request) {
             id, scenario_id, scenario_title, pillar, score, feeling, created_at
           ) VALUES (?, ?, ?, ?, ?, ?, ?)
         `);
-        for (const pr of us.practiceSessions || []) {
+        for (const pr of capArray(us.practiceSessions)) {
           if (!pr?.id) continue;
           const r = insPrac.run(
             pr.id,

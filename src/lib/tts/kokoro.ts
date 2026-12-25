@@ -1,6 +1,5 @@
 import fs from "fs";
 import path from "path";
-import os from "os";
 import crypto from "crypto";
 import { execFile } from "child_process";
 import { promisify } from "util";
@@ -121,9 +120,14 @@ export function warmupKokoro(): void {
 }
 
 async function fallbackMacOsSayToWav(text: string, outWavPath: string): Promise<boolean> {
-  const tmpAiff = path.join(os.tmpdir(), `mirror-tts-${Date.now()}.aiff`);
+  const { tmpDir } = ensureDataDirectories();
+  const nonce = crypto.randomBytes(8).toString("hex");
+  const tmpTxt = path.join(tmpDir, `mirror-tts-${nonce}.txt`);
+  const tmpAiff = path.join(tmpDir, `mirror-tts-${nonce}.aiff`);
   try {
-    await execFileAsync("say", ["-v", "Samantha", "-r", "168", "-o", tmpAiff, text], {
+    // Write spoken text to an owner-only file so macOS `say` can never parse leading dashes as CLI flags
+    fs.writeFileSync(tmpTxt, text, { mode: 0o600 });
+    await execFileAsync("say", ["-v", "Samantha", "-r", "168", "-f", tmpTxt, "-o", tmpAiff], {
       timeout: 20000,
     });
     await execFileAsync(
@@ -131,15 +135,25 @@ async function fallbackMacOsSayToWav(text: string, outWavPath: string): Promise<
       ["-y", "-loglevel", "error", "-i", tmpAiff, "-ar", "24000", "-ac", "1", outWavPath],
       { timeout: 15000 }
     );
-    return fs.existsSync(outWavPath);
+    if (fs.existsSync(outWavPath)) {
+      try {
+        fs.chmodSync(outWavPath, 0o600);
+      } catch {
+        // ignore
+      }
+      return true;
+    }
+    return false;
   } catch {
     return false;
   } finally {
-    if (fs.existsSync(tmpAiff)) {
-      try {
-        fs.unlinkSync(tmpAiff);
-      } catch {
-        // ignore
+    for (const f of [tmpTxt, tmpAiff]) {
+      if (fs.existsSync(f)) {
+        try {
+          fs.unlinkSync(f);
+        } catch {
+          // ignore
+        }
       }
     }
   }
@@ -194,14 +208,19 @@ export async function synthesizeSpeechLocally(
       if (typeof audio.toBlob === "function") {
         const blob = audio.toBlob();
         wavBuffer = Buffer.from(await blob.arrayBuffer());
-        // Write to disk cache asynchronously so HTTP response isn't blocked on disk I/O
-        void fs.promises.writeFile(cachePath, wavBuffer).catch(() => {});
+        // Write to disk cache asynchronously with owner-only permissions
+        void fs.promises.writeFile(cachePath, wavBuffer, { mode: 0o600 }).catch(() => {});
       } else if (typeof audio.toWav === "function") {
         const wav = audio.toWav();
         wavBuffer = Buffer.from(wav instanceof Uint8Array ? wav : new Uint8Array(wav));
-        void fs.promises.writeFile(cachePath, wavBuffer).catch(() => {});
+        void fs.promises.writeFile(cachePath, wavBuffer, { mode: 0o600 }).catch(() => {});
       } else {
         await audio.save(cachePath);
+        try {
+          fs.chmodSync(cachePath, 0o600);
+        } catch {
+          // ignore
+        }
         wavBuffer = fs.readFileSync(cachePath);
       }
 

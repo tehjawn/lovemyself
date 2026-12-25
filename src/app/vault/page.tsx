@@ -314,6 +314,10 @@ export default function VaultPage() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Action failed");
+      if (action === "secure_wipe") {
+        // Also clear browser-side offline caches, names, and LoveOurselves snapshot
+        webWipeAllData();
+      }
       setWipePhrase("");
       flash(data.message);
       loadAll();

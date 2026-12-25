@@ -1,8 +1,8 @@
 import fs from "fs";
-import os from "os";
 import path from "path";
 import crypto from "crypto";
 import { NextResponse } from "next/server";
+import { ensureDataDirectories } from "@/db";
 import { checkWhisperHealth, transcribeMediaLocally } from "@/lib/stt/whisper";
 
 export const dynamic = "force-dynamic";
@@ -54,13 +54,14 @@ export async function POST(req: Request) {
     }
 
     const ext = pickExtension(file.type, file.name);
+    const { tmpDir } = ensureDataDirectories();
     tempPath = path.join(
-      os.tmpdir(),
-      `lovemyself-stt-${crypto.randomBytes(6).toString("hex")}${ext}`
+      tmpDir,
+      `lovemyself-stt-${crypto.randomBytes(8).toString("hex")}${ext}`
     );
 
     const arrayBuffer = await file.arrayBuffer();
-    await fs.promises.writeFile(tempPath, Buffer.from(arrayBuffer));
+    await fs.promises.writeFile(tempPath, Buffer.from(arrayBuffer), { mode: 0o600 });
 
     const result = await transcribeMediaLocally(tempPath);
 

@@ -24,12 +24,13 @@ export function getMirrorPaths() {
     mediaDir: path.join(root, "media"),
     modelsDir: path.join(root, "models"),
     exportsDir: path.join(root, "exports"),
+    tmpDir: path.join(root, "tmp"),
   };
 }
 
 export function ensureDataDirectories() {
   const paths = getMirrorPaths();
-  for (const dir of [paths.root, paths.mediaDir, paths.modelsDir, paths.exportsDir]) {
+  for (const dir of [paths.root, paths.mediaDir, paths.modelsDir, paths.exportsDir, paths.tmpDir]) {
     if (!fs.existsSync(dir)) {
       fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
     }
@@ -331,6 +332,11 @@ export function getSqlite(): Database.Database {
   }
 
   const sqlite = new Database(dbPath);
+  try {
+    fs.chmodSync(dbPath, 0o600);
+  } catch {
+    // non-fatal on filesystems without POSIX mode bits
+  }
   initializeDatabase(sqlite);
   globalThis.__mirrorSqlite = sqlite;
   return sqlite;

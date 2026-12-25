@@ -57,6 +57,8 @@ interface EncryptedEnvelope {
 }
 
 const PBKDF2_ITERATIONS = 210_000;
+const MIN_PBKDF2_ITERATIONS = 100_000;
+const MAX_PBKDF2_ITERATIONS = 1_000_000;
 
 function bytesToBase64(bytes: Uint8Array): string {
   let binary = "";
@@ -108,8 +110,8 @@ export async function encryptSyncPayload(
   payload: SyncPayload,
   passphrase: string
 ): Promise<string> {
-  if (!passphrase || passphrase.length < 4) {
-    throw new Error("Please use a passphrase of at least 4 characters.");
+  if (!passphrase || passphrase.length < 8) {
+    throw new Error("Please use a passphrase of at least 8 characters for strong encryption.");
   }
   const salt = new Uint8Array(new ArrayBuffer(16));
   const iv = new Uint8Array(new ArrayBuffer(12));
@@ -160,6 +162,13 @@ export async function decryptSyncPayload(
   const iv = base64ToBytes(envelope.ivB64);
   const ciphertext = base64ToBytes(envelope.ciphertextB64);
   const iterations = Number(envelope.iterations) || PBKDF2_ITERATIONS;
+  if (
+    !Number.isFinite(iterations) ||
+    iterations < MIN_PBKDF2_ITERATIONS ||
+    iterations > MAX_PBKDF2_ITERATIONS
+  ) {
+    throw new Error("Encrypted file has unsupported key derivation parameters.");
+  }
 
   try {
     const key = await deriveAesKey(passphrase, salt, iterations);

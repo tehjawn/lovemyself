@@ -26,6 +26,7 @@ export function getLocalSettings(): LocalSettings {
 export function isLocalhostUrl(urlStr: string): boolean {
   try {
     const parsed = new URL(urlStr);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return false;
     return (
       parsed.hostname === "127.0.0.1" ||
       parsed.hostname === "localhost" ||
@@ -38,6 +39,7 @@ export function isLocalhostUrl(urlStr: string): boolean {
 
 const TRUSTED_WHISPER_DIRS = ["/opt/homebrew/bin/", "/usr/local/bin/", "/usr/bin/"];
 const ALLOWED_WHISPER_NAMES = new Set(["whisper-cli", "whisper-cpp", "whisper"]);
+const SAFE_MODEL_NAME_RE = /^[a-zA-Z0-9._:/-]{1,120}$/;
 
 function isSafeWhisperBin(raw: string): boolean {
   const trimmed = raw.trim();
@@ -54,6 +56,7 @@ function isSafeWhisperBin(raw: string): boolean {
 function isSafeWhisperModel(raw: string): boolean {
   const trimmed = raw.trim();
   if (!trimmed || trimmed.includes("..") || trimmed.includes("\0")) return false;
+  if (!path.isAbsolute(trimmed)) return false;
   return /\.(bin|gguf)$/i.test(trimmed);
 }
 
@@ -74,7 +77,11 @@ export function updateLocalSettings(partial: Partial<LocalSettings>): LocalSetti
       upsert.run("ollamaBaseUrl", partial.ollamaBaseUrl.replace(/\/+$/, ""), now);
     }
     if (partial.ollamaModel !== undefined) {
-      upsert.run("ollamaModel", partial.ollamaModel.trim(), now);
+      const model = partial.ollamaModel.trim();
+      if (!SAFE_MODEL_NAME_RE.test(model)) {
+        throw new Error("Invalid Ollama model name.");
+      }
+      upsert.run("ollamaModel", model, now);
     }
     if (partial.whisperBinPath !== undefined) {
       if (!isSafeWhisperBin(partial.whisperBinPath)) {
