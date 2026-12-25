@@ -25,6 +25,7 @@ import {
   ResponsiveContainer,
   Tooltip,
   XAxis,
+  YAxis,
 } from "recharts";
 import { audioSanctuary } from "@/lib/audioController";
 import { sfx } from "@/lib/sfx";
@@ -106,13 +107,9 @@ function MaturityRing({
           {score}
           <span className="text-lg text-zinc-500">%</span>
         </span>
-        {delta !== null && delta !== 0 && (
-          <span
-            className={`text-[10px] mt-1 font-medium ${
-              delta > 0 ? "text-emerald-400" : "text-rose-400"
-            }`}
-          >
-            {delta > 0 ? `+${delta}%` : `${delta}%`}
+        {delta !== null && delta > 0 && (
+          <span className="text-[10px] mt-1 font-medium text-emerald-400">
+            +{delta}%
           </span>
         )}
       </div>
@@ -562,9 +559,11 @@ export function ScorecardView() {
                       className={`inline-flex h-6 w-6 items-center justify-center rounded-full ${
                         dim.percent >= 75
                           ? "bg-emerald-500/12 text-emerald-400"
-                          : dim.percent >= 55
+                          : dim.percent >= 60
                             ? "bg-white/[0.06] text-zinc-300"
-                            : "bg-amber-500/12 text-amber-300"
+                            : dim.percent >= 42
+                              ? "bg-amber-500/12 text-amber-300"
+                              : "bg-cyan-500/12 text-cyan-300"
                       }`}
                     >
                       <DimensionIcon dimension={dim.dimension} className="h-3.5 w-3.5" />
@@ -577,13 +576,9 @@ export function ScorecardView() {
                     </TermTooltip>
                   </span>
                   <div className="flex items-center gap-2">
-                    {delta !== null && delta !== 0 && (
-                      <span
-                        className={`text-xs ${
-                          delta > 0 ? "text-emerald-400" : "text-rose-400"
-                        }`}
-                      >
-                        {delta > 0 ? `+${delta}%` : `${delta}%`}
+                    {delta !== null && delta > 0 && (
+                      <span className="text-xs text-emerald-400">
+                        +{delta}%
                       </span>
                     )}
                     <span className="text-zinc-400 tabular-nums">{dim.percent}%</span>
@@ -711,6 +706,7 @@ export function ScorecardView() {
                     interval="preserveStartEnd"
                     padding={{ left: 6, right: 6 }}
                   />
+                  <YAxis hide domain={[0, 100]} />
                   <Tooltip
                     contentStyle={{
                       backgroundColor: "var(--tooltip-bg)",

@@ -221,7 +221,7 @@ export function evaluateClinicalFrameworks(
 }
 
 export function getDimensionBand(percent: number): {
-  label: "Strong" | "Steady" | "Growing" | "Tender";
+  label: "Strong" | "Steady" | "Growing" | "Building";
   colorClass: string;
   barClass: string;
 } {
@@ -236,20 +236,20 @@ export function getDimensionBand(percent: number): {
     return {
       label: "Steady",
       colorClass: "text-zinc-300",
-      barClass: "bg-zinc-300/75",
+      barClass: "bg-zinc-300/70",
     };
   }
   if (percent >= 42) {
     return {
       label: "Growing",
       colorClass: "text-amber-300",
-      barClass: "bg-amber-400/80",
+      barClass: "bg-amber-400/75",
     };
   }
   return {
-    label: "Tender",
-    colorClass: "text-rose-400",
-    barClass: "bg-rose-400/80",
+    label: "Building",
+    colorClass: "text-cyan-300",
+    barClass: "bg-cyan-400/70",
   };
 }
 

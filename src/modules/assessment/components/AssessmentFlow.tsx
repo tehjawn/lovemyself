@@ -59,8 +59,8 @@ const CIRCLE_SCALE: {
     value: 1,
     label: "Never",
     sizeClass: "h-12 w-12 sm:h-14 sm:w-14",
-    activeClass: "border-rose-400 bg-rose-400/85 scale-105 shadow-[0_0_18px_rgba(200,142,127,0.3)]",
-    hoverClass: "hover:border-rose-400/70 hover:bg-rose-400/12",
+    activeClass: "border-cyan-400 bg-cyan-400/80 scale-105 shadow-[0_0_18px_rgba(163,178,186,0.28)]",
+    hoverClass: "hover:border-cyan-400/70 hover:bg-cyan-400/12",
   },
   {
     value: 2,
@@ -105,17 +105,13 @@ function formatShortDate(iso: string) {
 }
 
 function DeltaBadge({ delta }: { delta: number | null }) {
-  if (delta === null) return null;
+  if (delta === null || delta < 0) return null;
   if (delta === 0) {
-    return <span className="font-mono text-[11px] text-zinc-500">0%</span>;
+    return <span className="text-[11px] text-zinc-500">Steady</span>;
   }
   return (
-    <span
-      className={`font-mono text-[11px] ${
-        delta > 0 ? "text-emerald-400" : "text-rose-400"
-      }`}
-    >
-      {delta > 0 ? `+${delta}%` : `${delta}%`}
+    <span className="font-mono text-[11px] text-emerald-400">
+      +{delta}%
     </span>
   );
 }
@@ -603,7 +599,7 @@ export function AssessmentFlow() {
       : activeEvaluation.archetype.tone === "amber"
         ? "border-amber-500/25 bg-amber-500/10 text-amber-300"
         : activeEvaluation.archetype.tone === "rose"
-          ? "border-rose-500/25 bg-rose-500/10 text-rose-300"
+          ? "border-cyan-400/25 bg-cyan-500/10 text-cyan-200"
           : "border-white/15 bg-white/[0.05] text-zinc-200";
 
   return (
@@ -764,9 +760,11 @@ export function AssessmentFlow() {
                     className={`h-full rounded-full transition-all duration-500 ${
                       dim.percent >= 75
                         ? "bg-emerald-400/80"
-                        : dim.percent >= 50
-                          ? "bg-zinc-300/75"
-                          : "bg-amber-400/80"
+                        : dim.percent >= 60
+                          ? "bg-zinc-300/70"
+                          : dim.percent >= 42
+                            ? "bg-amber-400/75"
+                            : "bg-cyan-400/70"
                     }`}
                   />
                 </div>
