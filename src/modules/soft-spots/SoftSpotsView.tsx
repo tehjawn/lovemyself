@@ -1164,7 +1164,11 @@ export function SoftSpotsView() {
                       </div>
                       <GripVertical
                         aria-hidden
-                        className="h-4 w-4 text-zinc-600 group-hover:text-zinc-400 transition shrink-0 mt-1 cursor-grab"
+                        className={`h-3.5 w-3.5 transition-all duration-200 shrink-0 -mr-1 mt-1 cursor-grab ${
+                          isDragging
+                            ? "opacity-95 text-emerald-300"
+                            : "opacity-15 text-zinc-500 group-hover:opacity-75 group-hover:text-zinc-300"
+                        }`}
                       />
                     </div>
 
@@ -1215,7 +1219,7 @@ export function SoftSpotsView() {
                     }}
                     role="button"
                     tabIndex={0}
-                    className={`group group/veil w-full px-3.5 sm:px-5 py-3.5 text-left transition flex items-center justify-between gap-4 select-none ${
+                    className={`group group/veil w-full pl-2 pr-3.5 sm:pl-2.5 sm:pr-5 py-3.5 text-left transition flex items-center justify-between gap-4 select-none ${
                       isDragging
                         ? "opacity-50 bg-white/[0.05] cursor-grabbing"
                         : isDropTarget
@@ -1223,10 +1227,14 @@ export function SoftSpotsView() {
                           : "hover:bg-white/[0.03] cursor-pointer"
                     }`}
                   >
-                    <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                    <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
                       <GripVertical
                         aria-hidden
-                        className="h-4 w-4 text-zinc-600/80 group-hover:text-zinc-400 transition shrink-0 cursor-grab"
+                        className={`h-3.5 w-3.5 transition-all duration-200 shrink-0 cursor-grab ${
+                          isDragging
+                            ? "opacity-95 text-emerald-300"
+                            : "opacity-15 text-zinc-500 group-hover:opacity-75 group-hover:text-zinc-300"
+                        }`}
                       />
                       <div
                         className={`flex h-9 w-9 items-center justify-center rounded-xl shrink-0 ${emblemMeta.bgClass}`}
@@ -1234,7 +1242,7 @@ export function SoftSpotsView() {
                         <SoftSpotEmblem id={spot.emblem} className="h-6 w-6" />
                       </div>
                       <span
-                        className={`font-serif-soft text-base text-zinc-100 group-hover:text-zinc-50 truncate ${veilTextClass}`}
+                        className={`font-serif-soft text-base text-zinc-100 group-hover:text-zinc-50 truncate pl-0.5 ${veilTextClass}`}
                       >
                         {spot.title}
                       </span>
