@@ -29,6 +29,7 @@ import {
   type SoftSpotRecord,
 } from "@/types/mirror";
 import { LinguisticScoreCard } from "@/components/LinguisticScoreCard";
+import { PatternPicker } from "@/components/PatternPicker";
 import { audioSanctuary } from "@/lib/audioController";
 import { sfx } from "@/lib/sfx";
 import {
@@ -1043,39 +1044,17 @@ function DailyContent() {
                         </div>
                       </div>
 
-                      {softSpots.length > 0 && (
-                        <div className="space-y-2 pt-1">
-                          <div className="text-xs text-zinc-500">
-                            Did any pattern come up today?
-                          </div>
-                          <div className="flex flex-wrap gap-1.5">
-                            {softSpots.slice(0, 8).map((spot) => {
-                              const selected = visitedSoftSpotIds.includes(spot.id);
-                              return (
-                                <button
-                                  key={spot.id}
-                                  type="button"
-                                  onClick={() => {
-                                    sfx.tick(520);
-                                    setVisitedSoftSpotIds((prev) =>
-                                      prev.includes(spot.id)
-                                        ? prev.filter((id) => id !== spot.id)
-                                        : [...prev, spot.id]
-                                    );
-                                  }}
-                                  className={`rounded-full px-3 py-1.5 text-xs transition cursor-pointer border ${
-                                    selected
-                                      ? "border-amber-400/50 bg-amber-500/18 text-amber-100 font-medium"
-                                      : "border-transparent bg-white/[0.03] text-zinc-400 hover:text-zinc-200"
-                                  }`}
-                                >
-                                  {spot.title}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      )}
+                      <PatternPicker
+                        patterns={softSpots}
+                        selectedIds={visitedSoftSpotIds}
+                        onChangeSelected={setVisitedSoftSpotIds}
+                        onPatternCreated={(nextPatterns, createdId) => {
+                          setSoftSpots(nextPatterns);
+                          setVisitedSoftSpotIds((prev) =>
+                            prev.includes(createdId) ? prev : [...prev, createdId]
+                          );
+                        }}
+                      />
                     </div>
 
                     {error && <div className="text-xs text-rose-300 text-center">{error}</div>}
