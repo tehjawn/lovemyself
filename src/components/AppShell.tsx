@@ -31,6 +31,7 @@ import {
 } from "lucide-react";
 import { AudioSanctuaryControl } from "@/components/AudioSanctuaryPopover";
 import { BrandSpaceSwitcher } from "@/components/BrandSpaceSwitcher";
+import { InitialLaunchSplash } from "@/components/InitialLaunchSplash";
 import { OfflineBanner } from "@/components/OfflineBanner";
 import { RemindersControl } from "@/components/RemindersPopover";
 import {
@@ -201,7 +202,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           updateOnboardingState(patch);
         }
       } else if (!initialOnboarding.introSeen) {
-        welcomeTimer = setTimeout(() => setWelcomeOpen(true), 420);
+        welcomeTimer = setTimeout(() => setWelcomeOpen(true), 980);
       }
     };
 
@@ -421,6 +422,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <MotionConfig reducedMotion="user">
+    <InitialLaunchSplash />
     <div className="relative min-h-screen bg-[var(--bg-obsidian)] text-[var(--text-primary)] overflow-x-clip transition-colors duration-200">
       {/* Subtle warm atmospheric wash (shifts gently warmer in LoveOurselves) */}
       <div

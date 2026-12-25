@@ -519,6 +519,66 @@ html[data-theme="light"] .recharts-legend-item-text {
   animation: pattern-steady-core 3.4s ease-in-out infinite;
 }
 
+/* Initial launch splash: calm breathing core + lively counter-rotating orbital arcs */
+@keyframes launch-orbit-cw {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes launch-orbit-ccw {
+  0% {
+    transform: rotate(360deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes launch-core-breathe {
+  0%, 100% {
+    transform: scale(0.92);
+    opacity: 0.82;
+  }
+  50% {
+    transform: scale(1.14);
+    opacity: 1;
+  }
+}
+
+@keyframes launch-halo-pulse {
+  0%, 100% {
+    transform: scale(0.94);
+    opacity: 0.32;
+  }
+  50% {
+    transform: scale(1.12);
+    opacity: 0.62;
+  }
+}
+
+.launch-orbit-outer {
+  transform-origin: 48px 48px;
+  animation: launch-orbit-cw 2.1s cubic-bezier(0.45, 0.12, 0.55, 0.88) infinite;
+}
+
+.launch-orbit-inner {
+  transform-origin: 48px 48px;
+  animation: launch-orbit-ccw 2.8s linear infinite;
+}
+
+.launch-core-dot {
+  transform-origin: 48px 48px;
+  animation: launch-core-breathe 2.1s ease-in-out infinite;
+}
+
+.launch-halo {
+  animation: launch-halo-pulse 2.8s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .pattern-frame-1 {
     opacity: 1 !important;
@@ -530,7 +590,11 @@ html[data-theme="light"] .recharts-legend-item-text {
     animation: none !important;
   }
   .pattern-steady-halo,
-  .pattern-steady-core {
+  .pattern-steady-core,
+  .launch-orbit-outer,
+  .launch-orbit-inner,
+  .launch-core-dot,
+  .launch-halo {
     animation: none !important;
   }
 }
