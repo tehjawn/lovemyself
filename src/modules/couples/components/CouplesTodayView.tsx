@@ -13,7 +13,7 @@ import {
   type PersonalNames,
 } from "@/lib/appSpace";
 import { createCouplesPulse, loadCouplesData } from "@/lib/couplesStore";
-import { formatLocalTime, isTodayEntry } from "@/lib/dateUtils";
+import { formatLocalTime, getLocalDateKey, isTodayEntry } from "@/lib/dateUtils";
 import { sfx } from "@/lib/sfx";
 import { PatternStatusGlyph } from "@/components/PatternStatusGlyph";
 import { PartnerSpeakerPill } from "@/modules/couples/components/PartnerSpeakerPill";
@@ -98,23 +98,44 @@ export function CouplesTodayView() {
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (saving) return;
+
+    const payload = {
+      speaker,
+      connectionScore,
+      tags,
+      gratitudeNote,
+      needNote,
+      loopIds,
+    };
+
+    const prevBundle = bundle;
+    const optimisticPulse = {
+      id: `temp-us-pulse-${Date.now()}`,
+      entryDate: getLocalDateKey(),
+      createdAt: new Date().toISOString(),
+      ...payload,
+    };
+
+    if (bundle) {
+      setBundle({
+        ...bundle,
+        pulses: [optimisticPulse, ...bundle.pulses],
+      });
+    }
+    setSaved(true);
+    setTags([]);
+    setGratitudeNote("");
+    setNeedNote("");
+    setLoopIds([]);
+    sfx.chime();
+
     setSaving(true);
     try {
-      const next = await createCouplesPulse({
-        speaker,
-        connectionScore,
-        tags,
-        gratitudeNote,
-        needNote,
-        loopIds,
-      });
+      const next = await createCouplesPulse(payload);
       setBundle(next);
-      setSaved(true);
-      setTags([]);
-      setGratitudeNote("");
-      setNeedNote("");
-      setLoopIds([]);
-      sfx.chime();
+    } catch {
+      setBundle(prevBundle);
+      setSaved(false);
     } finally {
       setSaving(false);
     }

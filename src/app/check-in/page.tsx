@@ -421,17 +421,60 @@ function DailyContent() {
         return;
       }
 
+      // Optimistic 0ms transition to the Saved confirmation & Today's wave
+      const tempId = `temp-pulse-${Date.now()}`;
+      const nowIso = new Date().toISOString();
+      const optimisticRecord: CheckInRecord = {
+        id: tempId,
+        entryDate: payload.entryDate,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+        anxietyScore: payload.anxietyScore,
+        moodScore: payload.moodScore,
+        tensionMap: [],
+        triggerText: payload.triggerText,
+        underlyingFear: "",
+        restraintWin: payload.restraintWin,
+        journalText: payload.journalText,
+        contextTags: payload.contextTags,
+        feelingWords: payload.feelingWords,
+        linkedMarkerIds: [],
+        mediaPath: null,
+        mediaType: null,
+        mediaDurationSec: null,
+        transcript: null,
+        transcriptSource: "none",
+        prosody: null,
+        isDemo: false,
+        analysis: null,
+      };
+      const prevLogs = recentLogs;
+      const spotIdsToTouch = [...visitedSoftSpotIds];
+
+      sfx.chime();
+      setSavedRecord(optimisticRecord);
+      setRecentLogs((prev) => [optimisticRecord, ...prev]);
+
       const res = await fetch("/api/check-ins", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Could not save daily pulse");
+      if (!res.ok) {
+        setSavedRecord(null);
+        setRecentLogs(prevLogs);
+        throw new Error(data.error || "Could not save pulse");
+      }
 
-      if (visitedSoftSpotIds.length > 0) {
-        await Promise.all(
-          visitedSoftSpotIds.map((spotId) =>
+      setSavedRecord((curr) => (curr?.id === tempId ? data.checkIn : curr));
+      setRecentLogs((prev) =>
+        prev.map((item) => (item.id === tempId ? data.checkIn : item))
+      );
+
+      if (spotIdsToTouch.length > 0) {
+        void Promise.all(
+          spotIdsToTouch.map((spotId) =>
             fetch(`/api/soft-spots/${spotId}`, {
               method: "PATCH",
               headers: { "Content-Type": "application/json" },
@@ -440,10 +483,6 @@ function DailyContent() {
           )
         );
       }
-
-      sfx.chime();
-      setSavedRecord(data.checkIn);
-      loadRecent();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Save failed");
     } finally {
@@ -525,8 +564,16 @@ function DailyContent() {
       loadRecent();
       return;
     }
-    await fetch(`/api/check-ins/${id}`, { method: "DELETE" });
-    loadRecent();
+    const snapshot = recentLogs;
+    setRecentLogs((prev) => prev.filter((item) => item.id !== id));
+    try {
+      const res = await fetch(`/api/check-ins/${id}`, { method: "DELETE" });
+      if (!res.ok) {
+        setRecentLogs(snapshot);
+      }
+    } catch {
+      setRecentLogs(snapshot);
+    }
   };
 
   const reset = () => {
@@ -583,7 +630,10 @@ function DailyContent() {
                 : "Deepening reflection quietly on your Mac - feel free to leave anytime"}
             </div>
           )}
-          {!isWebMode() && !isReflectingThis && !hasOllamaReflection && (
+          {!isWebMode() &&
+            !isReflectingThis &&
+            !hasOllamaReflection &&
+            !savedRecord.id.startsWith("temp-") && (
             <div className="pt-1">
               <button
                 type="button"

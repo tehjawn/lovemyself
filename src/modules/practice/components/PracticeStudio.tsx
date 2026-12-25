@@ -257,6 +257,19 @@ export function PracticeStudio() {
       (h) => h.choice.quality === "grounded"
     ).length;
 
+    const tempSessionId = `temp-practice-${Date.now()}`;
+    const optimisticSession: PracticeSessionRecord = {
+      id: tempSessionId,
+      createdAt: new Date().toISOString(),
+      scenarioId: activeScenario.id,
+      scenarioTitle: activeScenario.title,
+      dimension: activeScenario.dimension,
+      score: avgScore,
+      groundedChoices: groundedCount,
+      totalSteps: nextHistory.length,
+      feeling: null,
+    };
+
     try {
       if (isWebMode()) {
         const { session, sessions: updated } = webSavePractice({
@@ -270,6 +283,7 @@ export function PracticeStudio() {
         setLastSessionId(session.id);
         setSessions(updated);
       } else {
+        setSessions((prev) => [optimisticSession, ...prev]);
         const res = await fetch("/api/practice", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -352,12 +366,20 @@ export function PracticeStudio() {
   const deleteCustomScenario = async (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
     sfx.tick(340);
-    const res = await fetch(`/api/practice?customScenarioId=${encodeURIComponent(id)}`, {
-      method: "DELETE",
-    });
-    if (res.ok) {
-      const data = await res.json();
-      setCustomScenarios(data.customScenarios || []);
+    const snapshot = customScenarios;
+    setCustomScenarios((prev) => prev.filter((s) => s.id !== id));
+    try {
+      const res = await fetch(`/api/practice?customScenarioId=${encodeURIComponent(id)}`, {
+        method: "DELETE",
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setCustomScenarios(data.customScenarios || []);
+      } else {
+        setCustomScenarios(snapshot);
+      }
+    } catch {
+      setCustomScenarios(snapshot);
     }
   };
 

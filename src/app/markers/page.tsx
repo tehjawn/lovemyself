@@ -57,40 +57,83 @@ export default function MarkersPage() {
 
   const saveEdit = async () => {
     if (!selected) return;
+    const target = selected;
+    const nextStatus = draftStatus;
+    const nextTakeaway = draftTakeaway;
+    const nextNotes = draftNotes;
+    const nextHistoryNote = historyNote.trim() || undefined;
+
+    if (isWebMode()) {
+      const data = webUpdateMarker({
+        id: target.id,
+        status: nextStatus,
+        takeaway: nextTakeaway,
+        notes: nextNotes,
+        historyNote: nextHistoryNote,
+      });
+      setMarkers(data.markers);
+      setHistory(data.history);
+      sfx.statusShift(nextStatus === "strong" || nextStatus === "building");
+      setSelected(null);
+      return;
+    }
+
+    // Optimistically update marker, prepend history entry if status/note changed, and close drawer immediately
+    const prevMarkers = markers;
+    const prevHistory = history;
+    const nowIso = new Date().toISOString();
+
+    setMarkers((prev) =>
+      prev.map((m) =>
+        m.id === target.id
+          ? {
+              ...m,
+              status: nextStatus,
+              takeaway: nextTakeaway,
+              notes: nextNotes,
+              updatedAt: nowIso,
+            }
+          : m
+      )
+    );
+    if (nextStatus !== target.status || nextHistoryNote) {
+      const optimisticEntry: MarkerHistoryEntry = {
+        id: -Date.now(),
+        markerId: target.id,
+        previousStatus: target.status,
+        newStatus: nextStatus,
+        note: nextHistoryNote || `Updated to ${nextStatus}`,
+        recordedAt: nowIso,
+      };
+      setHistory((prev) => [optimisticEntry, ...prev]);
+    }
+    sfx.statusShift(nextStatus === "strong" || nextStatus === "building");
+    setSelected(null);
+
     setSaving(true);
     try {
-      if (isWebMode()) {
-        const data = webUpdateMarker({
-          id: selected.id,
-          status: draftStatus,
-          takeaway: draftTakeaway,
-          notes: draftNotes,
-          historyNote: historyNote.trim() || undefined,
-        });
-        setMarkers(data.markers);
-        setHistory(data.history);
-        sfx.statusShift(draftStatus === "strong" || draftStatus === "building");
-        setSelected(null);
-        return;
-      }
       const res = await fetch("/api/markers", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          id: selected.id,
-          status: draftStatus,
-          takeaway: draftTakeaway,
-          notes: draftNotes,
-          historyNote: historyNote.trim() || undefined,
+          id: target.id,
+          status: nextStatus,
+          takeaway: nextTakeaway,
+          notes: nextNotes,
+          historyNote: nextHistoryNote,
         }),
       });
       if (res.ok) {
         const data = await res.json();
         setMarkers(data.markers);
         setHistory(data.history);
-        sfx.statusShift(draftStatus === "strong" || draftStatus === "building");
-        setSelected(null);
+      } else {
+        setMarkers(prevMarkers);
+        setHistory(prevHistory);
       }
+    } catch {
+      setMarkers(prevMarkers);
+      setHistory(prevHistory);
     } finally {
       setSaving(false);
     }

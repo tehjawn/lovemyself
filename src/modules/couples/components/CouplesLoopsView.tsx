@@ -152,24 +152,50 @@ export function CouplesLoopsView() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim() || saving) return;
+
+    const payload = {
+      title: title.trim(),
+      emblem,
+      stage,
+      pauseSignal: pauseSignal.trim(),
+      partnerAFeels: partnerAFeels.trim(),
+      partnerBFeels: partnerBFeels.trim(),
+      repairRitual: repairRitual.trim(),
+      pillar: null,
+    };
+    const currentEditingId = editingId;
+    const snapshot = loops;
+    const nowIso = new Date().toISOString();
+
+    if (currentEditingId) {
+      setLoops((prev) =>
+        prev.map((l) =>
+          l.id === currentEditingId ? { ...l, ...payload, updatedAt: nowIso } : l
+        )
+      );
+    } else {
+      const optimistic: CouplesLoopRecord = {
+        id: `temp-loop-${Date.now()}`,
+        ...payload,
+        cameUpCount: 0,
+        repairedCount: 0,
+        lastRepairedAt: null,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      };
+      setLoops((prev) => [optimistic, ...prev]);
+    }
+    sfx.chime();
+    resetForm(true);
+
     setSaving(true);
     try {
-      const payload = {
-        title: title.trim(),
-        emblem,
-        stage,
-        pauseSignal: pauseSignal.trim(),
-        partnerAFeels: partnerAFeels.trim(),
-        partnerBFeels: partnerBFeels.trim(),
-        repairRitual: repairRitual.trim(),
-        pillar: null,
-      };
-      const next = editingId
-        ? await updateCouplesLoop(editingId, payload)
+      const next = currentEditingId
+        ? await updateCouplesLoop(currentEditingId, payload)
         : await createCouplesLoop(payload);
       setLoops(next.loops);
-      sfx.chime();
-      resetForm(true);
+    } catch {
+      setLoops(snapshot);
     } finally {
       setSaving(false);
     }
@@ -178,14 +204,46 @@ export function CouplesLoopsView() {
   const handleAction = async (id: string, action: "came_up" | "repaired") => {
     if (action === "repaired") sfx.chime();
     else sfx.tick(480);
-    const next = await updateCouplesLoop(id, { action });
-    setLoops(next.loops);
+
+    const snapshot = loops;
+    const nowIso = new Date().toISOString();
+    setLoops((prev) =>
+      prev.map((l) =>
+        l.id === id
+          ? {
+              ...l,
+              cameUpCount: action === "came_up" ? l.cameUpCount + 1 : l.cameUpCount,
+              repairedCount:
+                action === "repaired" ? l.repairedCount + 1 : l.repairedCount,
+              lastRepairedAt: action === "repaired" ? nowIso : l.lastRepairedAt,
+              updatedAt: nowIso,
+            }
+          : l
+      )
+    );
+    try {
+      const next = await updateCouplesLoop(id, { action });
+      setLoops(next.loops);
+    } catch {
+      setLoops(snapshot);
+    }
   };
 
   const handleStage = async (id: string, nextStage: CouplesLoopStage) => {
     sfx.tick(540);
-    const next = await updateCouplesLoop(id, { stage: nextStage });
-    setLoops(next.loops);
+    const snapshot = loops;
+    const nowIso = new Date().toISOString();
+    setLoops((prev) =>
+      prev.map((l) =>
+        l.id === id ? { ...l, stage: nextStage, updatedAt: nowIso } : l
+      )
+    );
+    try {
+      const next = await updateCouplesLoop(id, { stage: nextStage });
+      setLoops(next.loops);
+    } catch {
+      setLoops(snapshot);
+    }
   };
 
   const handleDelete = (id: string) => {

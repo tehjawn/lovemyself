@@ -327,19 +327,37 @@ export function AssessmentFlow() {
     dimensionLabel: string,
     score: number
   ) => {
+    if (isWebMode()) {
+      const data = webUpdateMarker({
+        id: markerId,
+        status: nextStatus,
+        historyNote: `Aligned from Self-Check (${dimensionLabel} ${score}%)`,
+      });
+      setMarkers(data.markers);
+      setSyncedMarkerIds((prev) =>
+        prev.includes(markerId) ? prev : [...prev, markerId]
+      );
+      sfx.statusShift(nextStatus === "strong" || nextStatus === "building");
+      return;
+    }
+
+    // Optimistically reflect marker alignment immediately
+    const prevMarkers = markers;
+    const prevSynced = syncedMarkerIds;
+    setMarkers((prev) =>
+      prev.map((m) =>
+        m.id === markerId
+          ? { ...m, status: nextStatus, updatedAt: new Date().toISOString() }
+          : m
+      )
+    );
+    setSyncedMarkerIds((prev) =>
+      prev.includes(markerId) ? prev : [...prev, markerId]
+    );
+    sfx.statusShift(nextStatus === "strong" || nextStatus === "building");
+
     setSyncingMarkerId(markerId);
     try {
-      if (isWebMode()) {
-        const data = webUpdateMarker({
-          id: markerId,
-          status: nextStatus,
-          historyNote: `Aligned from Self-Check (${dimensionLabel} ${score}%)`,
-        });
-        setMarkers(data.markers);
-        setSyncedMarkerIds((prev) => [...prev, markerId]);
-        sfx.statusShift(nextStatus === "strong" || nextStatus === "building");
-        return;
-      }
       const res = await fetch("/api/markers", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -352,9 +370,13 @@ export function AssessmentFlow() {
       if (res.ok) {
         const data = await res.json();
         setMarkers(data.markers || []);
-        setSyncedMarkerIds((prev) => [...prev, markerId]);
-        sfx.statusShift(nextStatus === "strong" || nextStatus === "building");
+      } else {
+        setMarkers(prevMarkers);
+        setSyncedMarkerIds(prevSynced);
       }
+    } catch {
+      setMarkers(prevMarkers);
+      setSyncedMarkerIds(prevSynced);
     } finally {
       setSyncingMarkerId(null);
     }

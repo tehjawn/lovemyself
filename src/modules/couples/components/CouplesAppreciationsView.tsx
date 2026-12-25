@@ -19,6 +19,7 @@ import {
   loadCouplesData,
   togglePinCouplesAppreciation,
 } from "@/lib/couplesStore";
+import { getLocalDateKey } from "@/lib/dateUtils";
 import { sfx } from "@/lib/sfx";
 import { PartnerSpeakerPill } from "@/modules/couples/components/PartnerSpeakerPill";
 import type { CouplesAppreciationRecord } from "@/modules/couples/types";
@@ -69,20 +70,38 @@ export function CouplesAppreciationsView() {
     e.preventDefault();
     const cleaned = title.trim();
     if (!cleaned || saving) return;
+
+    const payload = {
+      author,
+      title: cleaned,
+      note,
+      sticker,
+    };
+    const snapshot = items;
+    const optimistic: CouplesAppreciationRecord = {
+      id: `temp-appr-${Date.now()}`,
+      author: payload.author,
+      title: payload.title,
+      note: payload.note.trim(),
+      sticker: payload.sticker,
+      entryDate: getLocalDateKey(),
+      pinned: false,
+      createdAt: new Date().toISOString(),
+    };
+
+    const idx = WIN_STICKERS.findIndex((s) => s.id === sticker);
+    setItems((prev) => [optimistic, ...prev]);
+    setTitle("");
+    setNote("");
+    setSticker(WIN_STICKERS[(idx + 1) % WIN_STICKERS.length].id);
+    sfx.chime();
+
     setSaving(true);
     try {
-      const next = await createCouplesAppreciation({
-        author,
-        title: cleaned,
-        note,
-        sticker,
-      });
+      const next = await createCouplesAppreciation(payload);
       setItems(next.appreciations);
-      setTitle("");
-      setNote("");
-      const idx = WIN_STICKERS.findIndex((s) => s.id === sticker);
-      setSticker(WIN_STICKERS[(idx + 1) % WIN_STICKERS.length].id);
-      sfx.chime();
+    } catch {
+      setItems(snapshot);
     } finally {
       setSaving(false);
     }
@@ -90,8 +109,21 @@ export function CouplesAppreciationsView() {
 
   const handleTogglePin = async (id: string) => {
     sfx.tick(620);
-    const next = await togglePinCouplesAppreciation(id);
-    setItems(next.appreciations);
+    const snapshot = items;
+    setItems((prev) =>
+      [...prev]
+        .map((item) => (item.id === id ? { ...item, pinned: !item.pinned } : item))
+        .sort((a, b) => {
+          if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+          return b.createdAt.localeCompare(a.createdAt);
+        })
+    );
+    try {
+      const next = await togglePinCouplesAppreciation(id);
+      setItems(next.appreciations);
+    } catch {
+      setItems(snapshot);
+    }
   };
 
   const handleDelete = (id: string) => {

@@ -190,36 +190,75 @@ export function EpiphaniesView() {
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!insight.trim() || saving) return;
-    setSaving(true);
-    try {
-      const payload = {
-        insight: insight.trim(),
-        context: context.trim(),
-        theme,
-        entryDate: getLocalDateKey(),
-        pinned,
-      };
-      if (webMode) {
-        const res = webAddEpiphany(payload);
-        setEpiphanies(res.epiphanies);
-        setActivityCounts(webGetEpiphanyActivityCounts());
-      } else {
-        const res = await fetch("/api/epiphanies", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
-        });
-        if (res.ok) {
-          const data = await res.json();
-          setEpiphanies(data.epiphanies || []);
-          if (data.activityCounts) setActivityCounts(data.activityCounts);
-        }
-      }
+
+    const payload = {
+      insight: insight.trim(),
+      context: context.trim(),
+      theme,
+      entryDate: getLocalDateKey(),
+      pinned,
+    };
+
+    if (webMode) {
+      const res = webAddEpiphany(payload);
+      setEpiphanies(res.epiphanies);
+      setActivityCounts(webGetEpiphanyActivityCounts());
       setInsight("");
       setContext("");
       setPinned(false);
       setShowOptions(false);
       sfx.chime();
+      return;
+    }
+
+    const snapshot = epiphanies;
+    const optimistic: EpiphanyRecord = {
+      id: `temp-epiphany-${Date.now()}`,
+      insight: payload.insight,
+      context: payload.context,
+      theme: payload.theme,
+      sourceAuthor: null,
+      sourceLibraryId: null,
+      entryDate: payload.entryDate,
+      pinned: payload.pinned,
+      createdAt: new Date().toISOString(),
+    };
+
+    setEpiphanies((prev) =>
+      [optimistic, ...prev].sort((a, b) => {
+        if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+        return (
+          b.entryDate.localeCompare(a.entryDate) ||
+          b.createdAt.localeCompare(a.createdAt)
+        );
+      })
+    );
+    setActivityCounts((prev) => ({
+      ...prev,
+      personalEpiphanies: prev.personalEpiphanies + 1,
+    }));
+    setInsight("");
+    setContext("");
+    setPinned(false);
+    setShowOptions(false);
+    sfx.chime();
+
+    setSaving(true);
+    try {
+      const res = await fetch("/api/epiphanies", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setEpiphanies(data.epiphanies || []);
+        if (data.activityCounts) setActivityCounts(data.activityCounts);
+      } else {
+        setEpiphanies(snapshot);
+      }
+    } catch {
+      setEpiphanies(snapshot);
     } finally {
       setSaving(false);
     }
@@ -227,6 +266,7 @@ export function EpiphaniesView() {
 
   const handleTogglePin = async (item: EpiphanyRecord) => {
     sfx.tick(item.pinned ? 460 : 580);
+    const snapshot = epiphanies;
     const nextPinned = !item.pinned;
     setEpiphanies((prev) =>
       [...prev]
@@ -243,11 +283,16 @@ export function EpiphaniesView() {
       webUpdateEpiphany(item.id, { pinned: nextPinned });
       return;
     }
-    await fetch(`/api/epiphanies/${encodeURIComponent(item.id)}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ pinned: nextPinned }),
-    });
+    try {
+      const res = await fetch(`/api/epiphanies/${encodeURIComponent(item.id)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pinned: nextPinned }),
+      });
+      if (!res.ok) setEpiphanies(snapshot);
+    } catch {
+      setEpiphanies(snapshot);
+    }
   };
 
   const startEdit = (item: EpiphanyRecord) => {
@@ -261,36 +306,30 @@ export function EpiphaniesView() {
   const saveEdit = async (id: string) => {
     if (!editInsight.trim()) return;
     sfx.tick(580);
+    const snapshot = epiphanies;
+    const nextFields = {
+      insight: editInsight.trim(),
+      context: editContext.trim(),
+      theme: editTheme,
+    };
     setEpiphanies((prev) =>
-      prev.map((e) =>
-        e.id === id
-          ? {
-              ...e,
-              insight: editInsight.trim(),
-              context: editContext.trim(),
-              theme: editTheme,
-            }
-          : e
-      )
+      prev.map((e) => (e.id === id ? { ...e, ...nextFields } : e))
     );
     setEditingId(null);
     if (webMode) {
-      webUpdateEpiphany(id, {
-        insight: editInsight.trim(),
-        context: editContext.trim(),
-        theme: editTheme,
-      });
+      webUpdateEpiphany(id, nextFields);
       return;
     }
-    await fetch(`/api/epiphanies/${encodeURIComponent(id)}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        insight: editInsight.trim(),
-        context: editContext.trim(),
-        theme: editTheme,
-      }),
-    });
+    try {
+      const res = await fetch(`/api/epiphanies/${encodeURIComponent(id)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(nextFields),
+      });
+      if (!res.ok) setEpiphanies(snapshot);
+    } catch {
+      setEpiphanies(snapshot);
+    }
   };
 
   const handleDelete = (item: EpiphanyRecord) => {
@@ -418,15 +457,34 @@ export function EpiphaniesView() {
       setActivityCounts(webGetEpiphanyActivityCounts());
       return;
     }
-    const res = await fetch("/api/epiphanies", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    if (res.ok) {
-      const data = await res.json();
-      setEpiphanies(data.epiphanies || []);
-      if (data.activityCounts) setActivityCounts(data.activityCounts);
+
+    const snapshot = epiphanies;
+    const optimistic: EpiphanyRecord = {
+      id: `temp-lib-${Date.now()}`,
+      ...payload,
+      createdAt: new Date().toISOString(),
+    };
+    setEpiphanies((prev) => [optimistic, ...prev]);
+    setActivityCounts((prev) => ({
+      ...prev,
+      personalEpiphanies: prev.personalEpiphanies + 1,
+    }));
+
+    try {
+      const res = await fetch("/api/epiphanies", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setEpiphanies(data.epiphanies || []);
+        if (data.activityCounts) setActivityCounts(data.activityCounts);
+      } else {
+        setEpiphanies(snapshot);
+      }
+    } catch {
+      setEpiphanies(snapshot);
     }
   };
 

@@ -100,40 +100,60 @@ export function SmallWinsView() {
     const cleaned = title.trim();
     if (!cleaned || saving) return;
 
-    setSaving(true);
-    try {
-      if (isWebMode()) {
-        const { wins: next } = webAddWin({
-          title: cleaned,
-          note: note.trim(),
-          sticker,
-          winDate,
-        });
-        setWins(next);
-      } else {
-        const res = await fetch("/api/wins", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            title: cleaned,
-            note: note.trim(),
-            sticker,
-            winDate,
-          }),
-        });
-        if (res.ok) {
-          const data = await res.json();
-          setWins(data.wins || []);
-        }
-      }
+    const payload = {
+      title: cleaned,
+      note: note.trim(),
+      sticker,
+      winDate,
+    };
 
+    const idx = WIN_STICKERS.findIndex((s) => s.id === sticker);
+    const nextSticker = WIN_STICKERS[(idx + 1) % WIN_STICKERS.length].id;
+
+    if (isWebMode()) {
+      const { wins: next } = webAddWin(payload);
+      setWins(next);
       sfx.chime();
       setTitle("");
       setNote("");
       setShowDetails(false);
-      // Gently cycle to the next sticker so the board naturally feels playful & varied
-      const idx = WIN_STICKERS.findIndex((s) => s.id === sticker);
-      setSticker(WIN_STICKERS[(idx + 1) % WIN_STICKERS.length].id);
+      setSticker(nextSticker);
+      return;
+    }
+
+    const snapshot = wins;
+    const optimisticWin: SmallWinRecord = {
+      id: `temp-win-${Date.now()}`,
+      title: payload.title,
+      note: payload.note,
+      sticker: payload.sticker,
+      winDate: payload.winDate,
+      pinned: false,
+      createdAt: new Date().toISOString(),
+    };
+
+    setWins((prev) => [optimisticWin, ...prev]);
+    sfx.chime();
+    setTitle("");
+    setNote("");
+    setShowDetails(false);
+    setSticker(nextSticker);
+
+    setSaving(true);
+    try {
+      const res = await fetch("/api/wins", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setWins(data.wins || []);
+      } else {
+        setWins(snapshot);
+      }
+    } catch {
+      setWins(snapshot);
     } finally {
       setSaving(false);
     }
@@ -145,9 +165,22 @@ export function SmallWinsView() {
       setWins(webTogglePinWin(id));
       return;
     }
-    const res = await fetch(`/api/wins/${id}`, { method: "PATCH" });
-    if (res.ok) {
-      loadWins();
+    const snapshot = wins;
+    setWins((prev) =>
+      [...prev]
+        .map((w) => (w.id === id ? { ...w, pinned: !w.pinned } : w))
+        .sort((a, b) => {
+          if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+          return b.winDate.localeCompare(a.winDate) || b.createdAt.localeCompare(a.createdAt);
+        })
+    );
+    try {
+      const res = await fetch(`/api/wins/${id}`, { method: "PATCH" });
+      if (!res.ok) {
+        setWins(snapshot);
+      }
+    } catch {
+      setWins(snapshot);
     }
   };
 

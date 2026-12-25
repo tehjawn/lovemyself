@@ -474,50 +474,80 @@ export function SoftSpotsView() {
     const cleaned = title.trim();
     if (!cleaned || saving) return;
 
+    const payload = {
+      title: cleaned,
+      emblem,
+      stage,
+      gentleAnchor: gentleAnchor.trim(),
+      protecting: protecting.trim(),
+      bodyCues,
+      oldReflexes,
+      dimension,
+    };
+
+    const currentEditingId = editingId;
+
+    if (isWebMode()) {
+      if (currentEditingId) {
+        setSpots(webUpdateSoftSpot(currentEditingId, payload));
+      } else {
+        const { softSpots } = webAddSoftSpot(payload);
+        setSpots(softSpots);
+      }
+      sfx.chime();
+      resetComposer(true);
+      return;
+    }
+
+    // Optimistically apply create or edit immediately so UI feels 0ms instant
+    const snapshot = spots;
+    const nowIso = new Date().toISOString();
+    if (currentEditingId) {
+      setSpots((prev) =>
+        prev.map((s) =>
+          s.id === currentEditingId
+            ? { ...s, ...payload, updatedAt: nowIso }
+            : s
+        )
+      );
+    } else {
+      const optimisticSpot: SoftSpotRecord = {
+        id: `temp-spot-${Date.now()}`,
+        ...payload,
+        visitedCount: 0,
+        handledCount: 0,
+        lastVisitedAt: null,
+        lastHandledAt: null,
+        sortOrder: 0,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      };
+      setSpots((prev) => [optimisticSpot, ...prev]);
+    }
+    sfx.chime();
+    resetComposer(true);
+
     setSaving(true);
     try {
-      const payload = {
-        title: cleaned,
-        emblem,
-        stage,
-        gentleAnchor: gentleAnchor.trim(),
-        protecting: protecting.trim(),
-        bodyCues,
-        oldReflexes,
-        dimension,
-      };
-
-      if (editingId) {
-        if (isWebMode()) {
-          setSpots(webUpdateSoftSpot(editingId, payload));
-        } else {
-          const res = await fetch(`/api/soft-spots/${editingId}`, {
+      const res = currentEditingId
+        ? await fetch(`/api/soft-spots/${currentEditingId}`, {
             method: "PATCH",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(payload),
+          })
+        : await fetch("/api/soft-spots", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
           });
-          if (res.ok) {
-            const data = await res.json();
-            setSpots(data.softSpots || []);
-          }
-        }
-      } else if (isWebMode()) {
-        const { softSpots } = webAddSoftSpot(payload);
-        setSpots(softSpots);
+      if (res.ok) {
+        const data = await res.json();
+        setSpots(data.softSpots || []);
       } else {
-        const res = await fetch("/api/soft-spots", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
-        });
-        if (res.ok) {
-          const data = await res.json();
-          setSpots(data.softSpots || []);
-        }
+        setSpots(snapshot);
       }
-
-      sfx.chime();
-      resetComposer(true);
+    } catch {
+      setSpots(snapshot);
     } finally {
       setSaving(false);
     }
@@ -544,14 +574,28 @@ export function SoftSpotsView() {
       return;
     }
 
-    const res = await fetch(`/api/soft-spots/${spot.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ stage: nextStage }),
-    });
-    if (res.ok) {
-      const data = await res.json();
-      setSpots(data.softSpots || []);
+    const snapshot = spots;
+    const nowIso = new Date().toISOString();
+    setSpots((prev) =>
+      prev.map((s) =>
+        s.id === spot.id ? { ...s, stage: nextStage, updatedAt: nowIso } : s
+      )
+    );
+
+    try {
+      const res = await fetch(`/api/soft-spots/${spot.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ stage: nextStage }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setSpots(data.softSpots || []);
+      } else {
+        setSpots(snapshot);
+      }
+    } catch {
+      setSpots(snapshot);
     }
   };
 
@@ -569,14 +613,39 @@ export function SoftSpotsView() {
       return;
     }
 
-    const res = await fetch(`/api/soft-spots/${spot.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action }),
-    });
-    if (res.ok) {
-      const data = await res.json();
-      setSpots(data.softSpots || []);
+    const snapshot = spots;
+    const nowIso = new Date().toISOString();
+    setSpots((prev) =>
+      prev.map((s) =>
+        s.id === spot.id
+          ? {
+              ...s,
+              visitedCount:
+                action === "visited" ? s.visitedCount + 1 : s.visitedCount,
+              handledCount:
+                action === "handled" ? s.handledCount + 1 : s.handledCount,
+              lastVisitedAt: action === "visited" ? nowIso : s.lastVisitedAt,
+              lastHandledAt: action === "handled" ? nowIso : s.lastHandledAt,
+              updatedAt: nowIso,
+            }
+          : s
+      )
+    );
+
+    try {
+      const res = await fetch(`/api/soft-spots/${spot.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setSpots(data.softSpots || []);
+      } else {
+        setSpots(snapshot);
+      }
+    } catch {
+      setSpots(snapshot);
     }
   };
 
@@ -586,14 +655,20 @@ export function SoftSpotsView() {
       ? `What helped: ${spot.gentleAnchor}`
       : "Noticed an old pattern and chose a steadier response.";
 
+    sfx.chime();
+    setSavedWinSpotIds((prev) => ({ ...prev, [spot.id]: true }));
+
     if (isWebMode()) {
       webAddWin({
         title: winTitle,
         note: winNote,
         sticker: "sprout",
       });
-    } else {
-      await fetch("/api/wins", {
+      return;
+    }
+
+    try {
+      const res = await fetch("/api/wins", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -602,10 +677,12 @@ export function SoftSpotsView() {
           sticker: "sprout",
         }),
       });
+      if (!res.ok) {
+        setSavedWinSpotIds((prev) => ({ ...prev, [spot.id]: false }));
+      }
+    } catch {
+      setSavedWinSpotIds((prev) => ({ ...prev, [spot.id]: false }));
     }
-
-    sfx.chime();
-    setSavedWinSpotIds((prev) => ({ ...prev, [spot.id]: true }));
   };
 
   const handleDelete = (id: string) => {
