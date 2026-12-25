@@ -103,7 +103,7 @@ export default function PatternReviewPage() {
             type="button"
             disabled={Boolean(generating)}
             onClick={() => runReview("weekly")}
-            className="inline-flex items-center gap-2 rounded-xl bg-zinc-100 text-zinc-950 px-4 py-2.5 text-xs font-semibold hover:bg-white transition cursor-pointer disabled:opacity-60"
+            className="inline-flex items-center gap-2 rounded-full bg-zinc-100 text-zinc-950 px-5 py-2.5 text-xs font-medium hover:bg-white transition cursor-pointer disabled:opacity-60"
           >
             {generating === "weekly" ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -116,7 +116,7 @@ export default function PatternReviewPage() {
             type="button"
             disabled={Boolean(generating)}
             onClick={() => runReview("monthly")}
-            className="inline-flex items-center gap-2 rounded-xl border border-white/12 bg-white/[0.04] px-4 py-2.5 text-xs font-medium text-zinc-200 hover:bg-white/[0.08] transition cursor-pointer disabled:opacity-60"
+            className="inline-flex items-center gap-2 rounded-full border border-[var(--border-strong)] bg-white/[0.04] px-5 py-2.5 text-xs font-medium text-zinc-200 hover:bg-white/[0.08] transition cursor-pointer disabled:opacity-60"
           >
             {generating === "monthly" ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />

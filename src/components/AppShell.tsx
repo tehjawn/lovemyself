@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import {
   ArrowUpRight,
   BarChart3,
@@ -166,6 +166,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const isTalkRoute = pathname.startsWith("/talk");
 
   return (
+    <MotionConfig reducedMotion="user">
     <div className="relative min-h-screen bg-[var(--bg-obsidian)] text-[var(--text-primary)] overflow-x-clip transition-colors duration-200">
       {/* Subtle warm atmospheric wash */}
       <div
@@ -229,20 +230,32 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         key={item.href}
                         href={item.href}
                         onClick={() => sfx.tick(active ? 440 : 540)}
-                        className={`group flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors duration-150 ${
+                        className={`relative group flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors duration-200 ${
                           active
-                            ? "bg-white/[0.08] text-zinc-50"
+                            ? "text-zinc-50"
                             : "text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100"
                         }`}
                       >
+                        {active && (
+                          <motion.span
+                            layoutId="desktop-nav-active"
+                            transition={{
+                              type: "spring",
+                              stiffness: 360,
+                              damping: 32,
+                              mass: 0.7,
+                            }}
+                            className="absolute inset-0 rounded-xl bg-white/[0.08]"
+                          />
+                        )}
                         <Icon
-                          className={`h-[18px] w-[18px] transition-colors ${
+                          className={`relative z-10 h-[18px] w-[18px] transition-colors ${
                             active
                               ? "text-zinc-100"
                               : "text-zinc-500 group-hover:text-zinc-200"
                           }`}
                         />
-                        <span>{item.label}</span>
+                        <span className="relative z-10">{item.label}</span>
                       </Link>
                     );
                   })}
@@ -423,13 +436,25 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           />
 
           {isTalkRoute ? (
-            <div className="flex-1 min-h-0 flex flex-col mx-auto w-full max-w-4xl px-4 sm:px-6 md:px-10">
+            <motion.div
+              key={pathname}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.36, ease: [0.22, 1, 0.36, 1] }}
+              className="flex-1 min-h-0 flex flex-col mx-auto w-full max-w-4xl px-4 sm:px-6 md:px-10"
+            >
               {children}
-            </div>
+            </motion.div>
           ) : (
-            <div className="mx-auto max-w-6xl px-5 py-7 sm:px-6 sm:py-8 md:px-12 md:py-11">
+            <motion.div
+              key={pathname}
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.38, ease: [0.22, 1, 0.36, 1] }}
+              className="mx-auto max-w-6xl px-5 py-7 sm:px-6 sm:py-8 md:px-12 md:py-11"
+            >
               {children}
-            </div>
+            </motion.div>
           )}
         </main>
       </div>
@@ -633,5 +658,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           document.body
         )}
     </div>
+    </MotionConfig>
   );
 }

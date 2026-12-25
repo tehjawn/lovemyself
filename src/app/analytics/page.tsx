@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import { motion } from "framer-motion";
 import {
   Area,
   AreaChart,
@@ -123,11 +124,12 @@ export default function AnalyticsPage() {
 
   if (!data) {
     return (
-      <div className="space-y-4">
-        <div className="h-8 w-64 rounded-xl bg-white/[0.04] animate-pulse" />
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          <div className="h-72 rounded-2xl bg-white/[0.03] animate-pulse" />
-          <div className="h-72 rounded-2xl bg-white/[0.03] animate-pulse" />
+      <div className="space-y-6">
+        <div className="h-9 w-64 rounded-2xl mirror-shimmer" />
+        <div className="h-72 rounded-3xl mirror-shimmer" />
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="h-72 rounded-3xl mirror-shimmer" />
+          <div className="h-72 rounded-3xl mirror-shimmer" />
         </div>
       </div>
     );
@@ -137,7 +139,12 @@ export default function AnalyticsPage() {
     BODY_REGIONS.find((r) => r.id === id)?.label || id;
 
   return (
-    <div className="space-y-7">
+    <motion.div
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
+      className="space-y-7"
+    >
       <div>
         <h1 className="text-3xl font-semibold tracking-tight text-zinc-50">
           Your Growth Over Time
@@ -512,6 +519,6 @@ export default function AnalyticsPage() {
           </div>
         </div>
       </div>
-    </div>
+    </motion.div>
   );
 }

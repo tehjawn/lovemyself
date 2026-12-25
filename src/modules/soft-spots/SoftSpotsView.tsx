@@ -868,7 +868,7 @@ export function SoftSpotsView() {
       {loading ? (
         <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
           {[0, 1, 2].map((i) => (
-            <div key={i} className="h-32 rounded-2xl mirror-card animate-pulse" />
+            <div key={i} className="h-32 rounded-2xl mirror-shimmer" />
           ))}
         </section>
       ) : spots.length === 0 || showStarters ? (

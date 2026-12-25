@@ -316,6 +316,43 @@ input[type="range"].mirror-slider::-webkit-slider-thumb:hover {
   border: 1px solid var(--border-subtle);
 }
 
+/* Soft, organic breathing shimmer for loading states (replaces harsh pulse) */
+@keyframes mirror-shimmer-wave {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.mirror-shimmer {
+  background-color: var(--bg-surface);
+  background-image: linear-gradient(
+    110deg,
+    transparent 25%,
+    rgba(235, 228, 218, 0.055) 45%,
+    rgba(235, 228, 218, 0.09) 50%,
+    rgba(235, 228, 218, 0.055) 55%,
+    transparent 75%
+  );
+  background-size: 240% 100%;
+  animation: mirror-shimmer-wave 2.4s ease-in-out infinite;
+  border: 1px solid var(--border-subtle);
+}
+
+html[data-theme="light"] .mirror-shimmer {
+  background-color: #f3ede4;
+  background-image: linear-gradient(
+    110deg,
+    transparent 25%,
+    rgba(255, 255, 255, 0.45) 45%,
+    rgba(255, 255, 255, 0.72) 50%,
+    rgba(255, 255, 255, 0.45) 55%,
+    transparent 75%
+  );
+}
+
 /* Light Mode utility remapping (exact class matching so hover:* never leaks to resting state) */
 html[data-theme="light"] [class*="border-white"],
 html[data-theme="light"] [class*="border-[#efeae1]"] {

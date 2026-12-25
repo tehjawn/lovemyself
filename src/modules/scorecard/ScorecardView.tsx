@@ -187,9 +187,13 @@ export function ScorecardView() {
 
   if (loading) {
     return (
-      <div className="max-w-4xl mx-auto space-y-8 animate-pulse">
-        <div className="h-28 rounded-3xl bg-white/[0.03]" />
-        <div className="h-64 rounded-3xl bg-white/[0.03]" />
+      <div className="max-w-5xl mx-auto space-y-8">
+        <div className="h-32 rounded-3xl mirror-shimmer" />
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div className="h-16 rounded-2xl mirror-shimmer" />
+          <div className="h-16 rounded-2xl mirror-shimmer" />
+        </div>
+        <div className="h-72 rounded-3xl mirror-shimmer" />
       </div>
     );
   }

@@ -761,16 +761,23 @@ export function PracticeStudio() {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {featuredScenarios.map((scenario) => {
+          {featuredScenarios.map((scenario, idx) => {
             const isRecommended = recommendedDims.includes(scenario.dimension);
             const bestScore = bestScoreByScenario.get(scenario.id);
 
             return (
-              <button
+              <motion.button
                 key={scenario.id}
                 type="button"
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{
+                  duration: 0.34,
+                  delay: idx * 0.045,
+                  ease: [0.22, 1, 0.36, 1],
+                }}
                 onClick={() => startScenario(scenario)}
-                className="group mirror-card rounded-2xl hover:border-[var(--border-strong)] p-5 text-left transition space-y-3 cursor-pointer flex flex-col justify-between"
+                className="group mirror-card rounded-2xl hover:border-[var(--border-strong)] hover:-translate-y-0.5 p-5 text-left transition duration-200 space-y-3 cursor-pointer flex flex-col justify-between"
               >
                 <div className="space-y-2">
                   <div className="flex items-center justify-between gap-2 text-[11px]">
@@ -812,7 +819,7 @@ export function PracticeStudio() {
                     <ArrowRight className="h-3.5 w-3.5 group-hover:translate-x-0.5 transition-transform" />
                   </span>
                 </div>
-              </button>
+              </motion.button>
             );
           })}
         </div>
