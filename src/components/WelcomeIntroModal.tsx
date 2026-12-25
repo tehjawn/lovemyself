@@ -163,15 +163,15 @@ export function WelcomeIntroModal({
                     transition={{ duration: 0.28, ease: EASE }}
                     className="flex flex-col items-center text-center space-y-5"
                   >
-                    <div className="relative flex h-20 w-20 items-center justify-center">
+                    <div className="relative flex h-24 w-24 items-center justify-center">
                       <motion.div
                         aria-hidden
                         animate={{ scale: [1, 1.18, 1], opacity: [0.3, 0.58, 0.3] }}
                         transition={{ duration: 4.8, repeat: Infinity, ease: "easeInOut" }}
                         className="absolute inset-0 rounded-full bg-emerald-400/20 blur-xl"
                       />
-                      <div className="relative flex h-14 w-14 items-center justify-center rounded-full border border-[var(--border-strong)] bg-white/[0.04]">
-                        <div className="h-4 w-4 rounded-full bg-[var(--text-primary)] opacity-85" />
+                      <div className="relative flex h-16 w-16 items-center justify-center rounded-full border border-[var(--border-strong)] bg-white/[0.04]">
+                        <div className="h-4.5 w-4.5 rounded-full bg-[var(--text-primary)] opacity-85" />
                       </div>
                     </div>
 
@@ -179,11 +179,11 @@ export function WelcomeIntroModal({
                       <div className="text-[11px] uppercase tracking-[0.14em] text-zinc-500">
                         Welcome to LoveMyself
                       </div>
-                      <h2 className="font-serif-soft text-2xl sm:text-3xl text-zinc-50 leading-snug">
-                        A quiet space that&apos;s 100% yours.
+                      <h2 className="font-serif-soft text-3xl text-zinc-50 leading-snug">
+                        A quiet space, 100% yours.
                       </h2>
-                      <p className="text-sm text-zinc-400 leading-relaxed">
-                        Everything stays privately on your device - no accounts, no cloud, no streaks, and no pressure.
+                      <p className="text-sm text-zinc-400">
+                        Private on your device. No accounts or streaks.
                       </p>
                     </div>
 
@@ -213,41 +213,59 @@ export function WelcomeIntroModal({
                     animate={{ opacity: 1, x: 0 }}
                     exit={{ opacity: 0, x: direction * -14 }}
                     transition={{ duration: 0.28, ease: EASE }}
-                    className="space-y-5"
+                    className="space-y-6"
                   >
                     <div className="text-center space-y-2">
                       <div className="text-[11px] uppercase tracking-[0.14em] text-zinc-500">
                         Start simple
                       </div>
-                      <h2 className="font-serif-soft text-2xl sm:text-3xl text-zinc-50 leading-snug">
+                      <h2 className="font-serif-soft text-3xl text-zinc-50 leading-snug">
                         {firstNameLabel
                           ? `Two gentle habits, ${firstNameLabel}.`
-                          : "Start with two gentle habits."}
+                          : "Two gentle habits."}
                       </h2>
-                      <p className="text-xs text-zinc-400 max-w-sm mx-auto leading-relaxed">
-                        You don&apos;t need to learn every screen at once. These two are all it takes to begin.
+                      <p className="text-sm text-zinc-400">
+                        All you need to begin.
                       </p>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                      <div className="rounded-2xl border border-[var(--border-subtle)] bg-white/[0.025] p-4 space-y-2">
-                        <div className="flex items-center gap-2 text-amber-200">
-                          <PlusCircle className="h-4 w-4" />
-                          <span className="text-xs font-medium">Today · 20s Pulse</span>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-1">
+                      <div className="rounded-3xl border border-[var(--border-subtle)] bg-white/[0.025] p-5 space-y-3.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-amber-400/12 text-amber-200">
+                            <PlusCircle className="h-5.5 w-5.5" />
+                          </div>
+                          <span className="rounded-full bg-amber-400/10 px-2.5 py-0.5 text-[11px] font-medium text-amber-200/90">
+                            20s
+                          </span>
                         </div>
-                        <p className="text-xs text-zinc-400 leading-relaxed">
-                          Tap how you feel as often as you need throughout the day and watch tough waves settle.
-                        </p>
+                        <div className="space-y-1">
+                          <h3 className="font-serif-soft text-xl text-zinc-50">
+                            Today
+                          </h3>
+                          <p className="text-xs text-zinc-400 leading-relaxed">
+                            Check in as feelings shift.
+                          </p>
+                        </div>
                       </div>
 
-                      <div className="rounded-2xl border border-[var(--border-subtle)] bg-white/[0.025] p-4 space-y-2">
-                        <div className="flex items-center gap-2 text-emerald-300">
-                          <ClipboardCheck className="h-4 w-4" />
-                          <span className="text-xs font-medium">Self-Check · ~4 min</span>
+                      <div className="rounded-3xl border border-[var(--border-subtle)] bg-white/[0.025] p-5 space-y-3.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-400/12 text-emerald-300">
+                            <ClipboardCheck className="h-5.5 w-5.5" />
+                          </div>
+                          <span className="rounded-full bg-emerald-400/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-300/90">
+                            4 min
+                          </span>
                         </div>
-                        <p className="text-xs text-zinc-400 leading-relaxed">
-                          Take a fuller snapshot in a steadier moment to see your 6 emotional strengths and gentle focus scripts.
-                        </p>
+                        <div className="space-y-1">
+                          <h3 className="font-serif-soft text-xl text-zinc-50">
+                            Self-Check
+                          </h3>
+                          <p className="text-xs text-zinc-400 leading-relaxed">
+                            Map your 6 emotional strengths.
+                          </p>
+                        </div>
                       </div>
                     </div>
                   </motion.div>
@@ -260,41 +278,42 @@ export function WelcomeIntroModal({
                     animate={{ opacity: 1, x: 0 }}
                     exit={{ opacity: 0, x: direction * -14 }}
                     transition={{ duration: 0.28, ease: EASE }}
-                    className="space-y-5 text-center"
+                    className="space-y-6 text-center"
                   >
                     <div className="space-y-2">
                       <div className="text-[11px] uppercase tracking-[0.14em] text-zinc-500">
                         Always within reach
                       </div>
-                      <h2 className="font-serif-soft text-2xl sm:text-3xl text-zinc-50 leading-snug">
+                      <h2 className="font-serif-soft text-3xl text-zinc-50 leading-snug">
                         Help when a wave hits.
                       </h2>
-                      <p className="text-xs text-zinc-400 max-w-sm mx-auto leading-relaxed">
-                        Whenever your chest feels tight or thoughts speed up, tap{" "}
-                        <span className="text-emerald-200 font-medium">Pause &amp; Ground</span>{" "}
-                        in the bottom-left (or press <span className="font-mono text-zinc-300">Cmd+Shift+G</span>) for a 60-second reset.
+                      <p className="text-sm text-zinc-400">
+                        A 60-second breath reset, anytime you need it.
                       </p>
                     </div>
 
-                    <div className="flex flex-col items-center gap-3 pt-1">
-                      <div className="inline-flex items-center gap-2.5 rounded-full border border-emerald-400/25 bg-emerald-500/[0.08] px-4 py-2 text-xs text-emerald-200">
-                        <Wind className="h-3.5 w-3.5 text-emerald-300" />
+                    <div className="flex flex-col items-center gap-4 pt-1">
+                      <div className="inline-flex items-center gap-3 rounded-2xl border border-emerald-400/25 bg-emerald-500/[0.09] px-5 py-3 text-sm font-medium text-emerald-200">
+                        <Wind className="h-5 w-5 text-emerald-300" />
                         <span>Pause &amp; Ground · 60s</span>
+                        <span className="rounded-md bg-emerald-400/12 px-1.5 py-0.5 font-mono text-[10px] text-emerald-200/80">
+                          Cmd+Shift+G
+                        </span>
                       </div>
 
-                      <div className="flex flex-wrap items-center justify-center gap-3 pt-1 text-xs text-zinc-400">
-                        <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] px-3 py-1">
-                          <PatternStatusGlyph stage="tender" className="h-4 w-4" showTooltip={false} />
+                      <div className="flex flex-wrap items-center justify-center gap-2.5 text-xs text-zinc-300">
+                        <span className="inline-flex items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-white/[0.025] px-3.5 py-1.5">
+                          <PatternStatusGlyph stage="tender" className="h-5 w-5" showTooltip={false} />
                           Heavy
                         </span>
                         <span className="text-zinc-600" aria-hidden>→</span>
-                        <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] px-3 py-1">
-                          <PatternStatusGlyph stage="noticing" className="h-4 w-4" showTooltip={false} />
+                        <span className="inline-flex items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-white/[0.025] px-3.5 py-1.5">
+                          <PatternStatusGlyph stage="noticing" className="h-5 w-5" showTooltip={false} />
                           Shifting
                         </span>
                         <span className="text-zinc-600" aria-hidden>→</span>
-                        <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] px-3 py-1">
-                          <PatternStatusGlyph stage="softening" className="h-4 w-4" showTooltip={false} />
+                        <span className="inline-flex items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-white/[0.025] px-3.5 py-1.5">
+                          <PatternStatusGlyph stage="softening" className="h-5 w-5" showTooltip={false} />
                           Steadier
                         </span>
                       </div>
@@ -315,27 +334,24 @@ export function WelcomeIntroModal({
                       <div className="text-[11px] uppercase tracking-[0.14em] text-zinc-500">
                         Quiet start
                       </div>
-                      <h2 className="font-serif-soft text-2xl sm:text-3xl text-zinc-50 leading-snug">
-                        The rest unfolds as you go.
+                      <h2 className="font-serif-soft text-3xl text-zinc-50 leading-snug">
+                        The rest unfolds gently.
                       </h2>
-                      <p className="text-xs text-zinc-400 max-w-sm mx-auto leading-relaxed">
-                        We&apos;ll keep your sidebar calm at first with just <span className="text-zinc-200">Summary</span>,{" "}
-                        <span className="text-zinc-200">Today</span>, and <span className="text-zinc-200">Self-Check</span>.
-                        Deeper tools like Talk, Practice, Patterns, Small Wins, and Epiphanies sit neatly under{" "}
-                        <span className="text-zinc-200">More tools</span> whenever you&apos;re ready.
+                      <p className="text-sm text-zinc-400">
+                        Extra tools stay tucked away until you&apos;re ready.
                       </p>
                     </div>
 
-                    {/* Mini quiet sidebar preview pill */}
-                    <div className="mx-auto inline-flex flex-col items-start gap-1.5 rounded-2xl border border-[var(--border-subtle)] bg-white/[0.02] px-4 py-3 text-xs text-zinc-300">
-                      <div className="flex items-center gap-2 text-zinc-100">
-                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                    {/* Visual quiet sidebar preview */}
+                    <div className="mx-auto inline-flex flex-col items-start gap-2 rounded-2xl border border-[var(--border-subtle)] bg-white/[0.025] px-5 py-3.5 text-sm text-zinc-200">
+                      <div className="flex items-center gap-2.5 font-medium text-zinc-100">
+                        <span className="h-2 w-2 rounded-full bg-emerald-400" />
                         Summary · Today · Self-Check
                       </div>
-                      <div className="flex items-center gap-1.5 text-[11px] text-zinc-500 pl-3.5">
-                        <Sparkles className="h-3 w-3" />
+                      <div className="flex items-center gap-2 text-xs text-zinc-400 pl-4">
+                        <Sparkles className="h-3.5 w-3.5 text-zinc-500" />
                         More tools (6)
-                        <ChevronDown className="h-3 w-3" />
+                        <ChevronDown className="h-3.5 w-3.5 text-zinc-500" />
                       </div>
                     </div>
 
@@ -353,7 +369,7 @@ export function WelcomeIntroModal({
                         onClick={() => finishIntro("/assessment")}
                         className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-[var(--border-strong)] bg-white/[0.03] hover:bg-white/[0.07] px-6 py-2.5 text-xs font-medium text-zinc-200 transition cursor-pointer"
                       >
-                        Take my first Self-Check (~4 min)
+                        Take my first Self-Check
                       </button>
                       <button
                         type="button"

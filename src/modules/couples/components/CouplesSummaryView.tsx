@@ -7,9 +7,11 @@ import { motion } from "framer-motion";
 import {
   ArrowRight,
   Check,
+  ClipboardCheck,
   Copy,
   HeartHandshake,
   Plus,
+  PlusCircle,
   Sparkles,
   Volume2,
 } from "lucide-react";
@@ -248,18 +250,25 @@ export function CouplesSummaryView() {
           <Link
             href="/us/check-in"
             onClick={() => sfx.tick(560)}
-            className="group mirror-card rounded-3xl p-5 hover:border-[var(--border-strong)] transition flex flex-col justify-between gap-4"
+            className="group mirror-card rounded-3xl p-6 hover:border-[var(--border-strong)] transition flex flex-col justify-between gap-5"
           >
-            <div className="space-y-2">
-              <span className="inline-flex rounded-full bg-emerald-500/12 text-emerald-300 px-2.5 py-0.5 text-[11px] font-medium">
-                Step 1 · 3 min · anytime
-              </span>
-              <h2 className="font-serif-soft text-lg text-zinc-100 group-hover:text-zinc-50">
-                Couples Self-Check
-              </h2>
-              <p className="text-xs text-zinc-400 leading-relaxed">
-                Map your 6 relationship pillars together whenever you want a fuller snapshot and one calm focus script.
-              </p>
+            <div className="space-y-3.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-500/12 text-emerald-300">
+                  <ClipboardCheck className="h-5.5 w-5.5" />
+                </div>
+                <span className="rounded-full bg-emerald-500/12 text-emerald-300 px-2.5 py-0.5 text-[11px] font-medium">
+                  3 min
+                </span>
+              </div>
+              <div className="space-y-1">
+                <h2 className="font-serif-soft text-xl text-zinc-100 group-hover:text-zinc-50">
+                  Couples Self-Check
+                </h2>
+                <p className="text-xs text-zinc-400 leading-relaxed">
+                  Map your 6 shared pillars together.
+                </p>
+              </div>
             </div>
             <span className="inline-flex items-center gap-1 text-xs text-zinc-300 group-hover:text-zinc-50 font-medium">
               Begin <ArrowRight className="h-3.5 w-3.5 group-hover:translate-x-0.5 transition-transform" />
@@ -269,29 +278,31 @@ export function CouplesSummaryView() {
           <Link
             href="/us/today"
             onClick={() => sfx.tick(540)}
-            className="group mirror-card rounded-3xl p-5 hover:border-[var(--border-strong)] transition flex flex-col justify-between gap-4"
+            className="group mirror-card rounded-3xl p-6 hover:border-[var(--border-strong)] transition flex flex-col justify-between gap-5"
           >
-            <div className="space-y-2">
-              {pulseToday ? (
-                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/12 text-emerald-300 px-2.5 py-0.5 text-[11px] font-medium">
-                  <Check className="h-3 w-3" />{" "}
-                  {todayPulses.length === 1
-                    ? "1 check-in today"
-                    : `${todayPulses.length} check-ins today`}
-                </span>
-              ) : (
-                <span className="inline-flex rounded-full bg-amber-500/12 text-amber-200 px-2.5 py-0.5 text-[11px] font-medium">
-                  Step 2 · 20 sec · as needed
-                </span>
-              )}
-              <h2 className="font-serif-soft text-lg text-zinc-100 group-hover:text-zinc-50">
-                Together Pulse
-              </h2>
-              <p className="text-xs text-zinc-400 leading-relaxed">
-                {pulseToday
-                  ? "Check in again anytime today as your shared mood shifts."
-                  : "Share how connected you feel right now, plus one appreciation or tiny need."}
-              </p>
+            <div className="space-y-3.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-amber-500/12 text-amber-200">
+                  <PlusCircle className="h-5.5 w-5.5" />
+                </div>
+                {pulseToday ? (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/12 text-emerald-300 px-2.5 py-0.5 text-[11px] font-medium">
+                    <Check className="h-3 w-3" /> {todayPulses.length} today
+                  </span>
+                ) : (
+                  <span className="rounded-full bg-amber-500/12 text-amber-200 px-2.5 py-0.5 text-[11px] font-medium">
+                    20s
+                  </span>
+                )}
+              </div>
+              <div className="space-y-1">
+                <h2 className="font-serif-soft text-xl text-zinc-100 group-hover:text-zinc-50">
+                  Together Pulse
+                </h2>
+                <p className="text-xs text-zinc-400 leading-relaxed">
+                  Share how connected you feel.
+                </p>
+              </div>
             </div>
             <span
               className={`inline-flex items-center gap-1 text-xs font-medium ${
@@ -314,18 +325,25 @@ export function CouplesSummaryView() {
           <Link
             href="/us/appreciations"
             onClick={() => sfx.tick(520)}
-            className="group mirror-card rounded-3xl p-5 hover:border-[var(--border-strong)] transition flex flex-col justify-between gap-4"
+            className="group mirror-card rounded-3xl p-6 hover:border-[var(--border-strong)] transition flex flex-col justify-between gap-5"
           >
-            <div className="space-y-2">
-              <span className="inline-flex rounded-full bg-white/[0.06] text-zinc-300 px-2.5 py-0.5 text-[11px] font-medium">
-                Step 3 · Anytime
-              </span>
-              <h2 className="font-serif-soft text-lg text-zinc-100 group-hover:text-zinc-50">
-                Appreciations Jar
-              </h2>
-              <p className="text-xs text-zinc-400 leading-relaxed">
-                Keep little moments you love about each other in one warm shared place.
-              </p>
+            <div className="space-y-3.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white/[0.06] text-amber-200">
+                  <Sparkles className="h-5.5 w-5.5" />
+                </div>
+                <span className="rounded-full bg-white/[0.06] text-zinc-300 px-2.5 py-0.5 text-[11px] font-medium">
+                  Anytime
+                </span>
+              </div>
+              <div className="space-y-1">
+                <h2 className="font-serif-soft text-xl text-zinc-100 group-hover:text-zinc-50">
+                  Appreciations
+                </h2>
+                <p className="text-xs text-zinc-400 leading-relaxed">
+                  Keep small moments you love.
+                </p>
+              </div>
             </div>
             <span className="inline-flex items-center gap-1 text-xs text-zinc-300 group-hover:text-zinc-50 font-medium">
               Open <ArrowRight className="h-3.5 w-3.5 group-hover:translate-x-0.5 transition-transform" />

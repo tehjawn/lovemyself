@@ -9,9 +9,12 @@ import {
   Check,
   ChevronDown,
   ChevronUp,
+  ClipboardCheck,
   Copy,
   Feather,
+  Flower2,
   Plus,
+  PlusCircle,
   Sparkles,
   Volume2,
 } from "lucide-react";
@@ -285,18 +288,25 @@ export function ScorecardView() {
           <Link
             href="/assessment"
             onClick={() => sfx.tick(560)}
-            className="group mirror-card rounded-3xl p-5 hover:border-[var(--border-strong)] transition flex flex-col justify-between gap-4"
+            className="group mirror-card rounded-3xl p-6 hover:border-[var(--border-strong)] transition flex flex-col justify-between gap-5"
           >
-            <div className="space-y-2">
-              <span className="inline-flex rounded-full bg-emerald-500/12 text-emerald-300 px-2.5 py-0.5 text-[11px] font-medium">
-                Step 1 · 4 min · anytime
-              </span>
-              <h2 className="font-serif-soft text-lg text-zinc-100 group-hover:text-zinc-50">
-                Self-Check
-              </h2>
-              <p className="text-xs text-zinc-400 leading-relaxed">
-                Map your 6 emotional maturity strengths, gentle growth areas, and everyday scripts whenever you want a fuller snapshot.
-              </p>
+            <div className="space-y-3.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-500/12 text-emerald-300">
+                  <ClipboardCheck className="h-5.5 w-5.5" />
+                </div>
+                <span className="rounded-full bg-emerald-500/12 text-emerald-300 px-2.5 py-0.5 text-[11px] font-medium">
+                  4 min
+                </span>
+              </div>
+              <div className="space-y-1">
+                <h2 className="font-serif-soft text-xl text-zinc-100 group-hover:text-zinc-50">
+                  Self-Check
+                </h2>
+                <p className="text-xs text-zinc-400 leading-relaxed">
+                  Map your 6 emotional strengths.
+                </p>
+              </div>
             </div>
             <span className="inline-flex items-center gap-1 text-xs text-zinc-300 group-hover:text-zinc-50 font-medium">
               Begin <ArrowRight className="h-3.5 w-3.5 group-hover:translate-x-0.5 transition-transform" />
@@ -306,29 +316,31 @@ export function ScorecardView() {
           <Link
             href="/check-in"
             onClick={() => sfx.tick(540)}
-            className="group mirror-card rounded-3xl p-5 hover:border-[var(--border-strong)] transition flex flex-col justify-between gap-4"
+            className="group mirror-card rounded-3xl p-6 hover:border-[var(--border-strong)] transition flex flex-col justify-between gap-5"
           >
-            <div className="space-y-2">
-              {pulseLoggedToday ? (
-                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/12 text-emerald-300 px-2.5 py-0.5 text-[11px] font-medium">
-                  <Check className="h-3 w-3" />{" "}
-                  {todayPulses.length === 1
-                    ? "1 check-in today"
-                    : `${todayPulses.length} check-ins today`}
-                </span>
-              ) : (
-                <span className="inline-flex rounded-full bg-amber-500/12 text-amber-200 px-2.5 py-0.5 text-[11px] font-medium">
-                  Step 2 · 20 sec · as needed
-                </span>
-              )}
-              <h2 className="font-serif-soft text-lg text-zinc-100 group-hover:text-zinc-50">
-                Pulse
-              </h2>
-              <p className="text-xs text-zinc-400 leading-relaxed">
-                {pulseLoggedToday
-                  ? "Check in again anytime today as your mood shifts - see how waves rise and settle."
-                  : "Check in as often as you need today in a few quiet taps - no long journaling required."}
-              </p>
+            <div className="space-y-3.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-amber-500/12 text-amber-200">
+                  <PlusCircle className="h-5.5 w-5.5" />
+                </div>
+                {pulseLoggedToday ? (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/12 text-emerald-300 px-2.5 py-0.5 text-[11px] font-medium">
+                    <Check className="h-3 w-3" /> {todayPulses.length} today
+                  </span>
+                ) : (
+                  <span className="rounded-full bg-amber-500/12 text-amber-200 px-2.5 py-0.5 text-[11px] font-medium">
+                    20s
+                  </span>
+                )}
+              </div>
+              <div className="space-y-1">
+                <h2 className="font-serif-soft text-xl text-zinc-100 group-hover:text-zinc-50">
+                  Today
+                </h2>
+                <p className="text-xs text-zinc-400 leading-relaxed">
+                  Check in as feelings shift.
+                </p>
+              </div>
             </div>
             <span
               className={`inline-flex items-center gap-1 text-xs font-medium ${
@@ -351,20 +363,31 @@ export function ScorecardView() {
           <Link
             href={latestWin ? "/patterns" : "/wins"}
             onClick={() => sfx.tick(520)}
-            className="group mirror-card rounded-3xl p-5 hover:border-[var(--border-strong)] transition flex flex-col justify-between gap-4"
+            className="group mirror-card rounded-3xl p-6 hover:border-[var(--border-strong)] transition flex flex-col justify-between gap-5"
           >
-            <div className="space-y-2">
-              <span className="inline-flex rounded-full bg-white/[0.06] text-zinc-300 px-2.5 py-0.5 text-[11px] font-medium">
-                Step 3 · Anytime
-              </span>
-              <h2 className="font-serif-soft text-lg text-zinc-100 group-hover:text-zinc-50">
-                {latestWin ? "Notice a Pattern" : "Keep a Small Win"}
-              </h2>
-              <p className="text-xs text-zinc-400 leading-relaxed">
-                {latestWin
-                  ? "Name recurring loops you want to handle more calmly next time."
-                  : "Save one tiny moment you're proud of - every calm breath counts."}
-              </p>
+            <div className="space-y-3.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white/[0.06] text-zinc-200">
+                  {latestWin ? (
+                    <Feather className="h-5.5 w-5.5" />
+                  ) : (
+                    <Flower2 className="h-5.5 w-5.5" />
+                  )}
+                </div>
+                <span className="rounded-full bg-white/[0.06] text-zinc-300 px-2.5 py-0.5 text-[11px] font-medium">
+                  Anytime
+                </span>
+              </div>
+              <div className="space-y-1">
+                <h2 className="font-serif-soft text-xl text-zinc-100 group-hover:text-zinc-50">
+                  {latestWin ? "Patterns" : "Small Wins"}
+                </h2>
+                <p className="text-xs text-zinc-400 leading-relaxed">
+                  {latestWin
+                    ? "Name loops to meet calmly."
+                    : "Keep one tiny win today."}
+                </p>
+              </div>
             </div>
             <span className="inline-flex items-center gap-1 text-xs text-zinc-300 group-hover:text-zinc-50 font-medium">
               Open <ArrowRight className="h-3.5 w-3.5 group-hover:translate-x-0.5 transition-transform" />
