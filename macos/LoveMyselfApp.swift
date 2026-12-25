@@ -49,6 +49,7 @@ final class LoveMyselfApp: NSObject, NSApplicationDelegate, WKNavigationDelegate
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .default()
         config.userContentController.add(self, name: "lovemyselfReminders")
+        config.userContentController.add(self, name: "lovemyselfServer")
         config.mediaTypesRequiringUserActionForPlayback = []
 
         webView = WKWebView(frame: .zero, configuration: config)
@@ -127,14 +128,43 @@ final class LoveMyselfApp: NSObject, NSApplicationDelegate, WKNavigationDelegate
 
             if let repoDir = self.findLocalRepoDir() {
                 self.launchLocalServer(in: repoDir)
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) {
-                    self.isLocalServerReachable { nowReady in
-                        self.baseURLString = nowReady ? localURLString : hostedURLString
-                        self.loadPath("/")
-                    }
+                self.waitForLocalServer(attemptsRemaining: 12) { nowReady in
+                    self.baseURLString = nowReady ? localURLString : hostedURLString
+                    self.loadPath("/")
                 }
             } else {
                 self.baseURLString = hostedURLString
+                self.loadPath("/")
+            }
+        }
+    }
+
+    private func waitForLocalServer(attemptsRemaining: Int, completion: @escaping (Bool) -> Void) {
+        isLocalServerReachable { [weak self] ready in
+            if ready || attemptsRemaining <= 0 {
+                completion(ready)
+                return
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                self?.waitForLocalServer(attemptsRemaining: attemptsRemaining - 1, completion: completion)
+            }
+        }
+    }
+
+    @objc private func restartLocalServer() {
+        if let proc = localServerProcess, proc.isRunning {
+            proc.terminate()
+            localServerProcess = nil
+        }
+        guard let repoDir = findLocalRepoDir() else {
+            showMainWindow(path: "/")
+            return
+        }
+        launchLocalServer(in: repoDir)
+        waitForLocalServer(attemptsRemaining: 14) { [weak self] ready in
+            guard let self else { return }
+            if ready {
+                self.baseURLString = localURLString
                 self.loadPath("/")
             }
         }
@@ -176,6 +206,8 @@ final class LoveMyselfApp: NSObject, NSApplicationDelegate, WKNavigationDelegate
         menu.addItem(withTitle: "20s Daily Pulse", action: #selector(menuOpenDaily), keyEquivalent: "")
         menu.addItem(withTitle: "Weekly Quiz", action: #selector(menuOpenQuiz), keyEquivalent: "")
         menu.addItem(withTitle: "Practice", action: #selector(menuOpenPractice), keyEquivalent: "")
+        menu.addItem(.separator())
+        menu.addItem(withTitle: "Restart Local Server", action: #selector(restartLocalServer), keyEquivalent: "")
         menu.addItem(.separator())
         menu.addItem(withTitle: "Quit LoveMyself", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         statusItem.menu = menu
@@ -236,6 +268,13 @@ final class LoveMyselfApp: NSObject, NSApplicationDelegate, WKNavigationDelegate
         _ userContentController: WKUserContentController,
         didReceive message: WKScriptMessage
     ) {
+        if message.name == "lovemyselfServer" {
+            DispatchQueue.main.async { [weak self] in
+                self?.restartLocalServer()
+            }
+            return
+        }
+
         guard message.name == "lovemyselfReminders",
               let body = message.body as? [String: Any],
               let action = body["action"] as? String
@@ -379,6 +418,30 @@ final class LoveMyselfApp: NSObject, NSApplicationDelegate, WKNavigationDelegate
 
     func downloadDidFinish(_ download: WKDownload) {
         // Reveal saved export/ICS quietly in Finder if helpful
+    }
+
+    func webView(
+        _ webView: WKWebView,
+        didFailProvisionalNavigation navigation: WKNavigation!,
+        withError error: Error
+    ) {
+        let nsErr = error as NSError
+        if nsErr.code == NSURLErrorCancelled { return }
+        let html = """
+        <!doctype html><html><head><meta charset="utf-8"><style>
+        body{margin:0;background:#181614;color:#e7e0d5;font-family:-apple-system,system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;padding:24px;}
+        .card{max-width:420px;background:#221f1c;border:1px solid rgba(235,228,218,0.12);border-radius:24px;padding:28px;text-align:center;}
+        h1{font-family:Georgia,serif;font-weight:500;font-size:24px;margin:0 0 10px;}
+        p{font-size:14px;line-height:1.6;color:#b2a799;margin:0 0 18px;}
+        button{background:#e5ddd2;color:#181614;border:0;border-radius:999px;padding:10px 18px;font-size:13px;font-weight:600;cursor:pointer;margin:4px;}
+        </style></head><body><div class="card">
+        <h1>Starting your local server...</h1>
+        <p>LoveMyself couldn't reach port 3434 yet. You can restart the local server right here or retry.</p>
+        <button onclick="window.webkit.messageHandlers.lovemyselfServer.postMessage({action:'restart'})">Restart Local Server</button>
+        <button onclick="location.reload()" style="background:transparent;color:#e5ddd2;border:1px solid rgba(235,228,218,0.2);">Retry</button>
+        </div></body></html>
+        """
+        webView.loadHTMLString(html, baseURL: nil)
     }
 
     func webView(

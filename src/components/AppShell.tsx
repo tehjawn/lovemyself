@@ -23,7 +23,14 @@ import {
   X,
 } from "lucide-react";
 import { AudioSanctuaryControl } from "@/components/AudioSanctuaryPopover";
+import { OfflineBanner } from "@/components/OfflineBanner";
 import { RemindersControl } from "@/components/RemindersPopover";
+import {
+  getOfflineState,
+  installOfflineResilience,
+  subscribeOfflineState,
+  type OfflineSyncState,
+} from "@/lib/offlineSync";
 import { sfx } from "@/lib/sfx";
 import { isWebMode } from "@/lib/webStore";
 
@@ -60,29 +67,50 @@ interface HealthSummary {
 }
 
 export function AppShell({ children }: { children: React.ReactNode }) {
+  // Install offline fetch interceptor synchronously before any child useEffect fetches
+  if (typeof window !== "undefined") {
+    installOfflineResilience();
+  }
+
   const pathname = usePathname();
   const [theme, setTheme] = useState<"dark" | "light">("dark");
   const [health, setHealth] = useState<HealthSummary | null>(null);
+  const [offlineState, setOfflineState] = useState<OfflineSyncState>(getOfflineState);
+  const [troubleshootOpen, setTroubleshootOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
 
   const webMode = isWebMode();
 
   useEffect(() => {
+    installOfflineResilience();
+    const unsubOffline = subscribeOfflineState(setOfflineState);
+
     setMounted(true);
     const current = document.documentElement.getAttribute("data-theme");
     if (current === "light" || current === "dark") {
       setTheme(current);
     }
 
-    if (webMode) return;
+    if (webMode) return () => unsubOffline();
 
-    fetch("/api/health")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (d) setHealth(d);
-      })
-      .catch(() => {});
+    const fetchHealth = () => {
+      fetch("/api/health")
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (d) setHealth(d);
+        })
+        .catch(() => {});
+    };
+
+    fetchHealth();
+    const onSynced = () => fetchHealth();
+    window.addEventListener("lovemyself:synced", onSynced);
+
+    return () => {
+      unsubOffline();
+      window.removeEventListener("lovemyself:synced", onSynced);
+    };
   }, [webMode]);
 
   // Close mobile drawer automatically on route change
@@ -117,8 +145,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     sfx.tick(next === "light" ? 640 : 460);
   };
 
+  const serverOffline = !webMode && offlineState.status === "offline";
   const allLocalReady = Boolean(
-    health?.sqliteReady &&
+    !serverOffline &&
+      health?.sqliteReady &&
       health?.ollama.reachable &&
       health?.ollama.modelInstalled &&
       health?.whisper.ready
@@ -279,18 +309,41 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </Link>
 
             <div className="flex items-center justify-between gap-2 px-2 py-1 text-[11px] text-zinc-500">
-              <span className="flex items-center gap-1.5 pl-1 whitespace-nowrap shrink-0">
-                <span
-                  className={`h-1.5 w-1.5 rounded-full shrink-0 ${
-                    webMode || allLocalReady ? "bg-emerald-400/90" : "bg-zinc-500"
+              {webMode ? (
+                <span className="flex items-center gap-1.5 pl-1 whitespace-nowrap shrink-0">
+                  <span className="h-1.5 w-1.5 rounded-full shrink-0 bg-emerald-400/90" />
+                  On-device
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    sfx.tick(520);
+                    setTroubleshootOpen(true);
+                  }}
+                  title="Local server status & offline troubleshooting"
+                  className={`flex items-center gap-1.5 pl-1 pr-1.5 py-0.5 rounded-lg whitespace-nowrap shrink-0 transition cursor-pointer hover:bg-white/[0.05] ${
+                    serverOffline ? "text-amber-300" : "text-zinc-500 hover:text-zinc-300"
                   }`}
-                />
-                {webMode
-                  ? "On-device"
-                  : allLocalReady
-                    ? "Local · Ready"
-                    : "Local · Offline"}
-              </span>
+                >
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full shrink-0 ${
+                      serverOffline
+                        ? "bg-amber-400 animate-pulse"
+                        : allLocalReady
+                          ? "bg-emerald-400/90"
+                          : "bg-zinc-500"
+                    }`}
+                  />
+                  {serverOffline
+                    ? offlineState.pendingCount > 0
+                      ? `Offline · ${offlineState.pendingCount}`
+                      : "Local · Paused"
+                    : allLocalReady
+                      ? "Local · Ready"
+                      : "Local · Offline"}
+                </button>
+              )}
 
               <div className="flex items-center gap-0.5 shrink-0">
                 <button
@@ -362,6 +415,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <AudioSanctuaryControl align="right" />
             </div>
           </header>
+
+          <OfflineBanner
+            troubleshootOpen={troubleshootOpen}
+            onCloseTroubleshoot={() => setTroubleshootOpen(false)}
+            onOpenTroubleshoot={() => setTroubleshootOpen(true)}
+          />
 
           {isTalkRoute ? (
             <div className="flex-1 min-h-0 flex flex-col mx-auto w-full max-w-4xl px-4 sm:px-6 md:px-10">
@@ -531,18 +590,41 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       />
                     </Link>
 
-                    <div className="flex items-center gap-1.5 px-3.5 pt-1 text-[11px] text-zinc-500">
-                      <span
-                        className={`h-1.5 w-1.5 rounded-full ${
-                          webMode || allLocalReady ? "bg-emerald-400/90" : "bg-zinc-500"
+                    {webMode ? (
+                      <div className="flex items-center gap-1.5 px-3.5 pt-1 text-[11px] text-zinc-500">
+                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-400/90" />
+                        Private · On-device
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMobileMenuOpen(false);
+                          setTroubleshootOpen(true);
+                          sfx.tick(520);
+                        }}
+                        className={`flex items-center gap-1.5 px-3.5 py-1.5 text-[11px] rounded-xl transition cursor-pointer hover:bg-white/[0.04] ${
+                          serverOffline ? "text-amber-300" : "text-zinc-500"
                         }`}
-                      />
-                      {webMode
-                        ? "Private · On-device"
-                        : allLocalReady
-                          ? "Local · Ready"
-                          : "Local · Offline"}
-                    </div>
+                      >
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full ${
+                            serverOffline
+                              ? "bg-amber-400 animate-pulse"
+                              : allLocalReady
+                                ? "bg-emerald-400/90"
+                                : "bg-zinc-500"
+                          }`}
+                        />
+                        {serverOffline
+                          ? offlineState.pendingCount > 0
+                            ? `Offline · ${offlineState.pendingCount} pending`
+                            : "Local · Paused (Troubleshoot)"
+                          : allLocalReady
+                            ? "Local · Ready"
+                            : "Local · Offline"}
+                      </button>
+                    )}
                   </div>
                 </motion.aside>
               </div>
