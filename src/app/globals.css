@@ -486,27 +486,27 @@ html[data-theme="light"] .recharts-legend-item-text {
 }
 
 .pattern-frame.pattern-frame-1 {
-  animation: pattern-step-1 1.35s steps(1, end) infinite;
-}
-
-.pattern-frame.pattern-frame-2 {
-  animation: pattern-step-2 1.35s steps(1, end) infinite;
-}
-
-.pattern-frame.pattern-frame-3 {
-  animation: pattern-step-3 1.35s steps(1, end) infinite;
-}
-
-.pattern-wave.pattern-frame-1 {
   animation: pattern-step-1 1.65s steps(1, end) infinite;
 }
 
-.pattern-wave.pattern-frame-2 {
+.pattern-frame.pattern-frame-2 {
   animation: pattern-step-2 1.65s steps(1, end) infinite;
 }
 
-.pattern-wave.pattern-frame-3 {
+.pattern-frame.pattern-frame-3 {
   animation: pattern-step-3 1.65s steps(1, end) infinite;
+}
+
+.pattern-wave.pattern-frame-1 {
+  animation: pattern-step-1 1.95s steps(1, end) infinite;
+}
+
+.pattern-wave.pattern-frame-2 {
+  animation: pattern-step-2 1.95s steps(1, end) infinite;
+}
+
+.pattern-wave.pattern-frame-3 {
+  animation: pattern-step-3 1.95s steps(1, end) infinite;
 }
 
 .pattern-steady-halo {
