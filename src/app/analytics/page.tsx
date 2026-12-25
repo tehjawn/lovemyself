@@ -505,7 +505,7 @@ export default function AnalyticsPage() {
               </div>
               <Link
                 href="/check-in"
-                className="text-xs text-zinc-400 hover:text-zinc-100 transition"
+                className="text-xs text-zinc-400 hover:text-zinc-100 transition whitespace-nowrap shrink-0"
               >
                 Check in →
               </Link>
