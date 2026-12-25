@@ -195,6 +195,17 @@ function DailyContent() {
   const [recentLogs, setRecentLogs] = useState<CheckInRecord[]>([]);
   const [showRecent, setShowRecent] = useState(false);
 
+  const nowDate = new Date();
+  const todayUtcKey = nowDate.toISOString().slice(0, 10);
+  const todayLocalKey = `${nowDate.getFullYear()}-${String(nowDate.getMonth() + 1).padStart(
+    2,
+    "0"
+  )}-${String(nowDate.getDate()).padStart(2, "0")}`;
+  const todayPulse =
+    recentLogs.find(
+      (log) => log.entryDate === todayLocalKey || log.entryDate === todayUtcKey
+    ) ?? null;
+
   const runDeferredReflection = async (checkInId: string) => {
     if (isWebMode()) return;
     setReflectingId(checkInId);
@@ -768,19 +779,32 @@ function DailyContent() {
                         }}
                         className="h-14 w-14 rounded-full border border-emerald-400/35 bg-emerald-400/12 flex items-center justify-center"
                       >
-                        <div className="h-3.5 w-3.5 rounded-full bg-emerald-300/85" />
+                        {todayPulse ? (
+                          <Check className="h-5 w-5 text-emerald-300" />
+                        ) : (
+                          <div className="h-3.5 w-3.5 rounded-full bg-emerald-300/85" />
+                        )}
                       </motion.div>
                     </div>
 
                     <div className="space-y-2.5 max-w-md">
-                      <div className="text-xs uppercase tracking-[0.16em] text-zinc-500">
-                        Daily Pulse · 20 seconds
-                      </div>
+                      {todayPulse ? (
+                        <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/25 bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-200">
+                          <Check className="h-3.5 w-3.5 text-emerald-300" />
+                          Checked in today · Steadiness {todayPulse.moodScore ?? "-"}/10
+                        </div>
+                      ) : (
+                        <div className="text-xs uppercase tracking-[0.16em] text-zinc-500">
+                          Daily Pulse · 20 seconds
+                        </div>
+                      )}
                       <h1 className="text-3xl sm:text-4xl text-zinc-50 leading-tight">
                         {greeting}.
                       </h1>
                       <p className="text-sm text-zinc-400 leading-relaxed">
-                        Take one slow breath. Five quiet taps to notice how you&apos;re feeling right now.
+                        {todayPulse
+                          ? "Today's pulse is already saved. Check in again anytime if your mood shifts or you'd like to add another note."
+                          : "Take one slow breath. Five quiet taps to notice how you're feeling right now."}
                       </p>
                     </div>
 
@@ -791,9 +815,13 @@ function DailyContent() {
                           sfx.tick(560);
                           goToStep(1);
                         }}
-                        className="inline-flex items-center gap-2 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-7 py-3 text-sm font-medium transition cursor-pointer"
+                        className={
+                          todayPulse
+                            ? "inline-flex items-center gap-2 rounded-full border border-[var(--border-strong)] bg-white/[0.04] text-zinc-200 hover:bg-white/[0.08] hover:text-zinc-50 px-6 py-2.5 text-sm font-medium transition cursor-pointer"
+                            : "inline-flex items-center gap-2 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-7 py-3 text-sm font-medium transition cursor-pointer"
+                        }
                       >
-                        Begin check-in
+                        {todayPulse ? "Log another pulse" : "Begin check-in"}
                         <ArrowRight className="h-4 w-4" />
                       </button>
 

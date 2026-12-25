@@ -150,11 +150,29 @@ export function CouplesTodayView() {
   const activeLevel =
     CONNECTION_LEVELS.find((l) => l.value === connectionScore) ?? CONNECTION_LEVELS[3];
 
+  const nowDate = new Date();
+  const todayUtcKey = nowDate.toISOString().slice(0, 10);
+  const todayLocalKey = `${nowDate.getFullYear()}-${String(nowDate.getMonth() + 1).padStart(
+    2,
+    "0"
+  )}-${String(nowDate.getDate()).padStart(2, "0")}`;
+  const todaySharedPulse =
+    bundle?.pulses.find(
+      (p) => p.entryDate === todayLocalKey || p.entryDate === todayUtcKey
+    ) ?? null;
+
   return (
     <div className="max-w-3xl mx-auto space-y-9">
       <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div className="space-y-1">
-          <div className="text-xs text-zinc-500">Together Pulse · {labels.pairTitle}</div>
+        <div className="space-y-1.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs text-zinc-500">Together Pulse · {labels.pairTitle}</span>
+            {todaySharedPulse && (
+              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/25 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-200">
+                <Check className="h-3 w-3 text-emerald-300" /> Checked in today
+              </span>
+            )}
+          </div>
           <h1 className="text-2xl sm:text-3xl text-zinc-50 leading-tight">
             How are we feeling today?
           </h1>
@@ -279,10 +297,18 @@ export function CouplesTodayView() {
           <button
             type="submit"
             disabled={saving}
-            className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-6 py-2.5 text-xs font-medium transition cursor-pointer disabled:opacity-50"
+            className={
+              todaySharedPulse
+                ? "inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-white/[0.04] text-zinc-200 hover:bg-white/[0.08] hover:text-zinc-50 px-5 py-2.5 text-xs font-medium transition cursor-pointer disabled:opacity-50"
+                : "inline-flex items-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-6 py-2.5 text-xs font-medium transition cursor-pointer disabled:opacity-50"
+            }
           >
             <Plus className="h-3.5 w-3.5" />
-            {saving ? "Saving..." : "Save Together Pulse"}
+            {saving
+              ? "Saving..."
+              : todaySharedPulse
+                ? "Add another pulse"
+                : "Save Together Pulse"}
           </button>
         </div>
       </form>

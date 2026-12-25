@@ -205,8 +205,15 @@ export function ScorecardView() {
     );
   }
 
-  const todayIso = new Date().toISOString().slice(0, 10);
-  const pulseLoggedToday = Boolean(latestCheckIn && latestCheckIn.entryDate === todayIso);
+  const now = new Date();
+  const todayUtc = now.toISOString().slice(0, 10);
+  const todayLocal = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(
+    now.getDate()
+  ).padStart(2, "0")}`;
+  const pulseLoggedToday = Boolean(
+    latestCheckIn &&
+      (latestCheckIn.entryDate === todayLocal || latestCheckIn.entryDate === todayUtc)
+  );
 
   // Warm, inviting first-run starting path when the user hasn't completed a Weekly Check-in yet
   if (!evaluation) {
@@ -292,9 +299,15 @@ export function ScorecardView() {
             className="group mirror-card rounded-3xl p-5 hover:border-[var(--border-strong)] transition flex flex-col justify-between gap-4"
           >
             <div className="space-y-2">
-              <span className="inline-flex rounded-full bg-amber-500/12 text-amber-200 px-2.5 py-0.5 text-[11px] font-medium">
-                Step 2 · 20 sec
-              </span>
+              {pulseLoggedToday ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/12 text-emerald-300 px-2.5 py-0.5 text-[11px] font-medium">
+                  <Check className="h-3 w-3" /> Done today
+                </span>
+              ) : (
+                <span className="inline-flex rounded-full bg-amber-500/12 text-amber-200 px-2.5 py-0.5 text-[11px] font-medium">
+                  Step 2 · 20 sec
+                </span>
+              )}
               <h2 className="font-serif-soft text-lg text-zinc-100 group-hover:text-zinc-50">
                 Daily Pulse
               </h2>
@@ -304,8 +317,20 @@ export function ScorecardView() {
                   : "Notice how you feel right now in a few quiet taps - no long journaling required."}
               </p>
             </div>
-            <span className="inline-flex items-center gap-1 text-xs text-zinc-300 group-hover:text-zinc-50 font-medium">
-              {pulseLoggedToday ? "Logged today" : "Check in"}{" "}
+            <span
+              className={`inline-flex items-center gap-1 text-xs font-medium ${
+                pulseLoggedToday
+                  ? "text-emerald-300/90 group-hover:text-emerald-200"
+                  : "text-zinc-300 group-hover:text-zinc-50"
+              }`}
+            >
+              {pulseLoggedToday ? (
+                <>
+                  <Check className="h-3.5 w-3.5" /> Logged today
+                </>
+              ) : (
+                "Check in"
+              )}{" "}
               <ArrowRight className="h-3.5 w-3.5 group-hover:translate-x-0.5 transition-transform" />
             </span>
           </Link>
@@ -421,9 +446,26 @@ export function ScorecardView() {
           <Link
             href="/check-in"
             onClick={() => sfx.tick(560)}
-            className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 px-5 py-2.5 text-xs font-medium hover:bg-white transition"
+            title={
+              pulseLoggedToday
+                ? "Today's pulse is logged - tap to log another or reflect"
+                : "Log your quick Daily Pulse"
+            }
+            className={
+              pulseLoggedToday
+                ? "inline-flex items-center gap-1.5 rounded-full border border-emerald-400/25 bg-emerald-500/10 text-emerald-200 px-4 py-2.5 text-xs font-medium hover:bg-emerald-500/15 transition"
+                : "inline-flex items-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 px-5 py-2.5 text-xs font-medium hover:bg-white transition"
+            }
           >
-            <Plus className="h-3.5 w-3.5" /> Daily Pulse
+            {pulseLoggedToday ? (
+              <>
+                <Check className="h-3.5 w-3.5 text-emerald-300" /> Pulse logged
+              </>
+            ) : (
+              <>
+                <Plus className="h-3.5 w-3.5" /> Daily Pulse
+              </>
+            )}
           </Link>
           <Link
             href="/assessment"

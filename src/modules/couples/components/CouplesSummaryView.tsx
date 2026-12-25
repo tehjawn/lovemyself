@@ -160,9 +160,16 @@ export function CouplesSummaryView() {
     );
   }
 
-  const todayIso = new Date().toISOString().slice(0, 10);
+  const now = new Date();
+  const todayUtc = now.toISOString().slice(0, 10);
+  const todayLocal = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(
+    now.getDate()
+  ).padStart(2, "0")}`;
   const latestPulse = bundle?.pulses[0] ?? null;
-  const pulseToday = Boolean(latestPulse && latestPulse.entryDate === todayIso);
+  const pulseToday = Boolean(
+    latestPulse &&
+      (latestPulse.entryDate === todayLocal || latestPulse.entryDate === todayUtc)
+  );
   const latestAppreciation = bundle?.appreciations[0] ?? null;
 
   // Warm Name Personalization Banner (shown cleanly until both first names are set or when editing)
@@ -268,9 +275,15 @@ export function CouplesSummaryView() {
             className="group mirror-card rounded-3xl p-5 hover:border-[var(--border-strong)] transition flex flex-col justify-between gap-4"
           >
             <div className="space-y-2">
-              <span className="inline-flex rounded-full bg-amber-500/12 text-amber-200 px-2.5 py-0.5 text-[11px] font-medium">
-                Step 2 · 20 sec
-              </span>
+              {pulseToday ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/12 text-emerald-300 px-2.5 py-0.5 text-[11px] font-medium">
+                  <Check className="h-3 w-3" /> Done today
+                </span>
+              ) : (
+                <span className="inline-flex rounded-full bg-amber-500/12 text-amber-200 px-2.5 py-0.5 text-[11px] font-medium">
+                  Step 2 · 20 sec
+                </span>
+              )}
               <h2 className="font-serif-soft text-lg text-zinc-100 group-hover:text-zinc-50">
                 Together Pulse
               </h2>
@@ -280,8 +293,20 @@ export function CouplesSummaryView() {
                   : "Share how connected you feel right now, plus one appreciation or tiny need."}
               </p>
             </div>
-            <span className="inline-flex items-center gap-1 text-xs text-zinc-300 group-hover:text-zinc-50 font-medium">
-              {pulseToday ? "Logged today" : "Check in"}{" "}
+            <span
+              className={`inline-flex items-center gap-1 text-xs font-medium ${
+                pulseToday
+                  ? "text-emerald-300/90 group-hover:text-emerald-200"
+                  : "text-zinc-300 group-hover:text-zinc-50"
+              }`}
+            >
+              {pulseToday ? (
+                <>
+                  <Check className="h-3.5 w-3.5" /> Logged today
+                </>
+              ) : (
+                "Check in"
+              )}{" "}
               <ArrowRight className="h-3.5 w-3.5 group-hover:translate-x-0.5 transition-transform" />
             </span>
           </Link>
@@ -378,9 +403,26 @@ export function CouplesSummaryView() {
           <Link
             href="/us/today"
             onClick={() => sfx.tick(560)}
-            className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 px-5 py-2.5 text-xs font-medium hover:bg-white transition"
+            title={
+              pulseToday
+                ? "Today's shared pulse is logged - tap to add another note"
+                : "Log your Together Pulse"
+            }
+            className={
+              pulseToday
+                ? "inline-flex items-center gap-1.5 rounded-full border border-emerald-400/25 bg-emerald-500/10 text-emerald-200 px-4 py-2.5 text-xs font-medium hover:bg-emerald-500/15 transition"
+                : "inline-flex items-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 px-5 py-2.5 text-xs font-medium hover:bg-white transition"
+            }
           >
-            <Plus className="h-3.5 w-3.5" /> Together Pulse
+            {pulseToday ? (
+              <>
+                <Check className="h-3.5 w-3.5 text-emerald-300" /> Pulse logged
+              </>
+            ) : (
+              <>
+                <Plus className="h-3.5 w-3.5" /> Together Pulse
+              </>
+            )}
           </Link>
           <Link
             href="/us/check-in"
