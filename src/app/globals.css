@@ -436,3 +436,101 @@ html[data-theme="light"] .recharts-legend-item-text {
     scroll-behavior: auto !important;
   }
 }
+
+/* Hand-drawn sketchbook looping frames for Pattern status glyphs */
+@keyframes pattern-step-1 {
+  0%, 33.3% { opacity: 1; }
+  33.4%, 100% { opacity: 0; }
+}
+
+@keyframes pattern-step-2 {
+  0%, 33.3% { opacity: 0; }
+  33.4%, 66.6% { opacity: 1; }
+  66.7%, 100% { opacity: 0; }
+}
+
+@keyframes pattern-step-3 {
+  0%, 66.6% { opacity: 0; }
+  66.7%, 100% { opacity: 1; }
+}
+
+@keyframes pattern-steady-halo {
+  0%, 100% {
+    transform: scale(0.86);
+    opacity: 0.28;
+  }
+  50% {
+    transform: scale(1.12);
+    opacity: 0.72;
+  }
+}
+
+@keyframes pattern-steady-core {
+  0%, 100% {
+    transform: scale(0.92);
+    opacity: 0.78;
+  }
+  50% {
+    transform: scale(1.06);
+    opacity: 1;
+  }
+}
+
+.pattern-frame-1 {
+  opacity: 1;
+}
+
+.pattern-frame-2,
+.pattern-frame-3 {
+  opacity: 0;
+}
+
+.pattern-frame.pattern-frame-1 {
+  animation: pattern-step-1 1.35s steps(1, end) infinite;
+}
+
+.pattern-frame.pattern-frame-2 {
+  animation: pattern-step-2 1.35s steps(1, end) infinite;
+}
+
+.pattern-frame.pattern-frame-3 {
+  animation: pattern-step-3 1.35s steps(1, end) infinite;
+}
+
+.pattern-wave.pattern-frame-1 {
+  animation: pattern-step-1 1.65s steps(1, end) infinite;
+}
+
+.pattern-wave.pattern-frame-2 {
+  animation: pattern-step-2 1.65s steps(1, end) infinite;
+}
+
+.pattern-wave.pattern-frame-3 {
+  animation: pattern-step-3 1.65s steps(1, end) infinite;
+}
+
+.pattern-steady-halo {
+  transform-origin: 14px 14px;
+  animation: pattern-steady-halo 3.4s ease-in-out infinite;
+}
+
+.pattern-steady-core {
+  transform-origin: 14px 14px;
+  animation: pattern-steady-core 3.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pattern-frame-1 {
+    opacity: 1 !important;
+    animation: none !important;
+  }
+  .pattern-frame-2,
+  .pattern-frame-3 {
+    opacity: 0 !important;
+    animation: none !important;
+  }
+  .pattern-steady-halo,
+  .pattern-steady-core {
+    animation: none !important;
+  }
+}

@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import {
   ensureSoftSpotsTable,
   listSoftSpots,
+  reorderSoftSpots,
   VALID_DIMENSIONS,
   VALID_EMBLEMS,
   VALID_STAGES,
@@ -63,6 +64,12 @@ export async function POST(request: Request) {
     const now = new Date().toISOString();
     const id = crypto.randomUUID();
     const sqlite = ensureSoftSpotsTable();
+    const minRow = sqlite
+      .prepare("SELECT MIN(sort_order) as minOrder FROM soft_spots")
+      .get() as { minOrder: number | null } | undefined;
+    const nextOrder =
+      minRow && typeof minRow.minOrder === "number" ? minRow.minOrder - 1 : 0;
+
     sqlite
       .prepare(
         `
@@ -70,8 +77,8 @@ export async function POST(request: Request) {
         id, title, emblem, stage, gentle_anchor, protecting,
         body_cues_json, old_reflexes_json, dimension,
         visited_count, handled_count, last_visited_at, last_handled_at,
-        created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, NULL, NULL, ?, ?)
+        sort_order, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, NULL, NULL, ?, ?, ?)
     `
       )
       .run(
@@ -84,6 +91,7 @@ export async function POST(request: Request) {
         JSON.stringify(bodyCues),
         JSON.stringify(oldReflexes),
         dimension,
+        nextOrder,
         now,
         now
       );
@@ -94,6 +102,27 @@ export async function POST(request: Request) {
   } catch (err) {
     return NextResponse.json(
       { error: err instanceof Error ? err.message : "Failed to save pattern" },
+      { status: 500 }
+    );
+  }
+}
+
+export async function PATCH(request: Request) {
+  try {
+    const body = (await request.json()) as {
+      action?: string;
+      orderedIds?: string[];
+    };
+
+    if (body.action === "reorder" && Array.isArray(body.orderedIds)) {
+      const softSpots = reorderSoftSpots(body.orderedIds);
+      return NextResponse.json({ softSpots });
+    }
+
+    return NextResponse.json({ error: "Unsupported action" }, { status: 400 });
+  } catch (err) {
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : "Failed to reorder patterns" },
       { status: 500 }
     );
   }

@@ -15,6 +15,7 @@ import {
   EyeOff,
   Feather,
   Flower2,
+  GripVertical,
   LayoutGrid,
   List,
   Pencil,
@@ -23,6 +24,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import { PatternStatusGlyph } from "@/components/PatternStatusGlyph";
 import { DimensionIcon } from "@/components/SemanticIcons";
 import {
   SOFT_SPOT_EMBLEMS,
@@ -35,6 +37,7 @@ import {
   webAddWin,
   webDeleteSoftSpot,
   webListSoftSpots,
+  webReorderSoftSpots,
   webTouchSoftSpot,
   webUpdateSoftSpot,
 } from "@/lib/webStore";
@@ -47,7 +50,7 @@ import type {
 } from "@/types/mirror";
 
 const VEIL_STORAGE_KEY = "lovemyself_soft_veil_v1";
-const VIEW_MODE_KEY = "lovemyself_soft_spots_view_v1";
+const VIEW_MODE_KEY = "lovemyself_soft_spots_view_v2";
 
 const STAGE_META: {
   id: SoftSpotStage;
@@ -184,8 +187,16 @@ export function SoftSpotsView() {
   const [spots, setSpots] = useState<SoftSpotRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [veilOn, setVeilOn] = useState(false);
-  const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
+  const [viewMode, setViewMode] = useState<"grid" | "list">("list");
   const [mounted, setMounted] = useState(false);
+
+  // Tactile drag-and-drop state (works across both list & grid views)
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+  const [dragOverId, setDragOverId] = useState<string | null>(null);
+  const didReorderRef = useRef(false);
+  const justDraggedRef = useRef(false);
+  const spotsRef = useRef<SoftSpotRecord[]>([]);
+  spotsRef.current = spots;
 
   // Master/Detail modal state
   const [selectedSpotId, setSelectedSpotId] = useState<string | null>(null);
@@ -296,6 +307,101 @@ export function SoftSpotsView() {
     } catch {
       // ignore
     }
+  };
+
+  const persistSpotOrder = async (orderedList: SoftSpotRecord[]) => {
+    const orderedIds = orderedList.map((s) => s.id);
+    if (isWebMode()) {
+      webReorderSoftSpots(orderedIds);
+      return;
+    }
+    try {
+      await fetch("/api/soft-spots", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "reorder", orderedIds }),
+      });
+    } catch {
+      // optimistic UI already reflects order
+    }
+  };
+
+  const moveSpotRelative = (fromId: string, toId: string) => {
+    if (fromId === toId) return;
+    setSpots((prev) => {
+      const fromIndex = prev.findIndex((s) => s.id === fromId);
+      const toIndex = prev.findIndex((s) => s.id === toId);
+      if (fromIndex === -1 || toIndex === -1) return prev;
+      const next = [...prev];
+      const [moved] = next.splice(fromIndex, 1);
+      next.splice(toIndex, 0, moved);
+      return next;
+    });
+    didReorderRef.current = true;
+  };
+
+  const handleDragStartItem = (e: React.DragEvent, id: string) => {
+    setDraggingId(id);
+    setDragOverId(id);
+    didReorderRef.current = false;
+    e.dataTransfer.effectAllowed = "move";
+    try {
+      e.dataTransfer.setData("text/plain", id);
+    } catch {
+      // ignore
+    }
+    sfx.tick(480);
+  };
+
+  const handleDragOverItem = (e: React.DragEvent, targetId: string) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "move";
+    if (!draggingId || draggingId === targetId) return;
+    setDragOverId(targetId);
+    moveSpotRelative(draggingId, targetId);
+  };
+
+  const finishDrag = () => {
+    if (didReorderRef.current) {
+      justDraggedRef.current = true;
+      sfx.tick(600);
+      void persistSpotOrder(spotsRef.current);
+      setTimeout(() => {
+        justDraggedRef.current = false;
+      }, 140);
+    }
+    setDraggingId(null);
+    setDragOverId(null);
+    didReorderRef.current = false;
+  };
+
+  const handleKeyboardReorder = (
+    e: React.KeyboardEvent,
+    spotId: string,
+    visibleList: SoftSpotRecord[]
+  ) => {
+    if (!e.altKey && (e.key === "Enter" || e.key === " ")) {
+      e.preventDefault();
+      setSelectedSpotId(spotId);
+      setCelebrateSpotId(null);
+      sfx.tick(540);
+      return;
+    }
+    if (!e.altKey || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
+    e.preventDefault();
+    const idx = visibleList.findIndex((s) => s.id === spotId);
+    const targetIdx = e.key === "ArrowUp" ? idx - 1 : idx + 1;
+    if (idx === -1 || targetIdx < 0 || targetIdx >= visibleList.length) return;
+    const targetId = visibleList[targetIdx].id;
+    const current = [...spotsRef.current];
+    const fromFull = current.findIndex((s) => s.id === spotId);
+    const toFull = current.findIndex((s) => s.id === targetId);
+    if (fromFull === -1 || toFull === -1) return;
+    const [moved] = current.splice(fromFull, 1);
+    current.splice(toFull, 0, moved);
+    setSpots(current);
+    sfx.tick(580);
+    void persistSpotOrder(current);
   };
 
   const resetComposer = (closeAfter = false) => {
@@ -933,13 +1039,20 @@ export function SoftSpotsView() {
                       setStageFilter(s.id);
                       sfx.tick(520);
                     }}
-                    className={`rounded-full px-3 py-1.5 text-xs transition cursor-pointer ${
+                    className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs transition cursor-pointer ${
                       active
                         ? "bg-zinc-100 text-zinc-950 font-medium"
                         : "border border-[var(--border-subtle)] text-zinc-400 hover:text-zinc-200"
                     }`}
                   >
-                    {s.label} ({count})
+                    <PatternStatusGlyph
+                      stage={s.id}
+                      className="h-4 w-4"
+                      showTooltip={false}
+                    />
+                    <span>
+                      {s.label} ({count})
+                    </span>
                   </button>
                 );
               })}
@@ -953,26 +1066,13 @@ export function SoftSpotsView() {
                 </div>
               )}
 
-              {/* Grid / List View Toggle */}
+              {/* List / Grid View Toggle (List first as default) */}
               <div className="inline-flex items-center rounded-full border border-[var(--border-subtle)] bg-white/[0.02] p-0.5">
-                <button
-                  type="button"
-                  onClick={() => changeViewMode("grid")}
-                  aria-label="Grid view"
-                  title="Compact grid view"
-                  className={`rounded-full p-1.5 transition cursor-pointer ${
-                    viewMode === "grid"
-                      ? "bg-zinc-100 text-zinc-950"
-                      : "text-zinc-400 hover:text-zinc-200"
-                  }`}
-                >
-                  <LayoutGrid className="h-3.5 w-3.5" />
-                </button>
                 <button
                   type="button"
                   onClick={() => changeViewMode("list")}
                   aria-label="List view"
-                  title="Compact list view"
+                  title="List view"
                   className={`rounded-full p-1.5 transition cursor-pointer ${
                     viewMode === "list"
                       ? "bg-zinc-100 text-zinc-950"
@@ -981,58 +1081,102 @@ export function SoftSpotsView() {
                 >
                   <List className="h-3.5 w-3.5" />
                 </button>
+                <button
+                  type="button"
+                  onClick={() => changeViewMode("grid")}
+                  aria-label="Grid view"
+                  title="Grid view"
+                  className={`rounded-full p-1.5 transition cursor-pointer ${
+                    viewMode === "grid"
+                      ? "bg-zinc-100 text-zinc-950"
+                      : "text-zinc-400 hover:text-zinc-200"
+                  }`}
+                >
+                  <LayoutGrid className="h-3.5 w-3.5" />
+                </button>
               </div>
             </div>
           </div>
 
-          {/* Compact Master Grid OR Compact Master List */}
+          {visibleSpots.length >= 2 && (
+            <div className="flex items-center justify-between px-1 text-[11px] text-zinc-500">
+              <span>Drag to order by what feels most present to focus on</span>
+              <span className="hidden sm:inline">Top = most present</span>
+            </div>
+          )}
+
+          {/* Master Grid OR Master List with Smooth Drag-and-Drop & Animated Status Glyphs */}
           {viewMode === "grid" ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
               {visibleSpots.map((spot) => {
                 const emblemMeta =
                   SOFT_SPOT_EMBLEMS.find((e) => e.id === spot.emblem) ??
                   SOFT_SPOT_EMBLEMS[0];
-                const stageMeta =
-                  STAGE_META.find((s) => s.id === spot.stage) ?? STAGE_META[0];
+                const isDragging = draggingId === spot.id;
+                const isDropTarget = dragOverId === spot.id && draggingId && draggingId !== spot.id;
 
                 return (
-                  <button
+                  <motion.div
                     key={spot.id}
-                    type="button"
+                    layout
+                    transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                    draggable
+                    onDragStart={(e) =>
+                      handleDragStartItem(e as unknown as React.DragEvent, spot.id)
+                    }
+                    onDragOver={(e) =>
+                      handleDragOverItem(e as unknown as React.DragEvent, spot.id)
+                    }
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      finishDrag();
+                    }}
+                    onDragEnd={finishDrag}
+                    onKeyDown={(e) => handleKeyboardReorder(e, spot.id, visibleSpots)}
                     onClick={() => {
+                      if (justDraggedRef.current) return;
                       setSelectedSpotId(spot.id);
                       setCelebrateSpotId(null);
                       sfx.tick(540);
                     }}
-                    className="group group/veil mirror-card rounded-2xl p-4 sm:p-5 text-left hover:border-[var(--border-strong)] transition cursor-pointer flex flex-col justify-between gap-4"
+                    role="button"
+                    tabIndex={0}
+                    className={`group group/veil mirror-card rounded-2xl p-4 sm:p-5 text-left transition flex flex-col justify-between gap-4 select-none ${
+                      isDragging
+                        ? "opacity-55 scale-[0.985] border-emerald-400/45 cursor-grabbing"
+                        : isDropTarget
+                          ? "border-emerald-400/40 bg-emerald-500/[0.04] cursor-grab"
+                          : "hover:border-[var(--border-strong)] cursor-pointer"
+                    }`}
                   >
-                    <div className="flex items-start gap-3">
-                      <div
-                        className={`flex h-10 w-10 items-center justify-center rounded-xl shrink-0 ${emblemMeta.bgClass}`}
-                      >
-                        <SoftSpotEmblem id={spot.emblem} className="h-7 w-7" />
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-start gap-3 min-w-0">
+                        <div
+                          className={`flex h-10 w-10 items-center justify-center rounded-xl shrink-0 ${emblemMeta.bgClass}`}
+                        >
+                          <SoftSpotEmblem id={spot.emblem} className="h-7 w-7" />
+                        </div>
+                        <h2
+                          className={`font-serif-soft text-base text-zinc-100 group-hover:text-zinc-50 leading-snug ${veilTextClass}`}
+                        >
+                          {spot.title}
+                        </h2>
                       </div>
-                      <h2
-                        className={`font-serif-soft text-base text-zinc-100 group-hover:text-zinc-50 leading-snug ${veilTextClass}`}
-                      >
-                        {spot.title}
-                      </h2>
+                      <GripVertical
+                        aria-hidden
+                        className="h-4 w-4 text-zinc-600 group-hover:text-zinc-400 transition shrink-0 mt-1 cursor-grab"
+                      />
                     </div>
 
                     <div className="flex items-center justify-between gap-2 pt-1">
-                      <span
-                        className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${stageMeta.pillActive}`}
-                      >
-                        <span className={`h-1.5 w-1.5 rounded-full ${stageMeta.dotColor}`} />
-                        {stageMeta.label}
-                      </span>
+                      <PatternStatusGlyph stage={spot.stage} className="h-6 w-6" />
 
                       <span className="inline-flex items-center gap-1 text-xs text-zinc-500 group-hover:text-zinc-200 transition">
                         {spot.handledCount > 0 ? `${spot.handledCount} calm` : "Open"}
                         <ChevronRight className="h-3.5 w-3.5 group-hover:translate-x-0.5 transition-transform" />
                       </span>
                     </div>
-                  </button>
+                  </motion.div>
                 );
               })}
             </div>
@@ -1042,21 +1186,48 @@ export function SoftSpotsView() {
                 const emblemMeta =
                   SOFT_SPOT_EMBLEMS.find((e) => e.id === spot.emblem) ??
                   SOFT_SPOT_EMBLEMS[0];
-                const stageMeta =
-                  STAGE_META.find((s) => s.id === spot.stage) ?? STAGE_META[0];
+                const isDragging = draggingId === spot.id;
+                const isDropTarget = dragOverId === spot.id && draggingId && draggingId !== spot.id;
 
                 return (
-                  <button
+                  <motion.div
                     key={spot.id}
-                    type="button"
+                    layout
+                    transition={{ type: "spring", stiffness: 440, damping: 36 }}
+                    draggable
+                    onDragStart={(e) =>
+                      handleDragStartItem(e as unknown as React.DragEvent, spot.id)
+                    }
+                    onDragOver={(e) =>
+                      handleDragOverItem(e as unknown as React.DragEvent, spot.id)
+                    }
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      finishDrag();
+                    }}
+                    onDragEnd={finishDrag}
+                    onKeyDown={(e) => handleKeyboardReorder(e, spot.id, visibleSpots)}
                     onClick={() => {
+                      if (justDraggedRef.current) return;
                       setSelectedSpotId(spot.id);
                       setCelebrateSpotId(null);
                       sfx.tick(540);
                     }}
-                    className="group group/veil w-full px-4 sm:px-5 py-3.5 text-left hover:bg-white/[0.03] transition flex items-center justify-between gap-4 cursor-pointer"
+                    role="button"
+                    tabIndex={0}
+                    className={`group group/veil w-full px-3.5 sm:px-5 py-3.5 text-left transition flex items-center justify-between gap-4 select-none ${
+                      isDragging
+                        ? "opacity-50 bg-white/[0.05] cursor-grabbing"
+                        : isDropTarget
+                          ? "bg-emerald-500/[0.05] cursor-grab"
+                          : "hover:bg-white/[0.03] cursor-pointer"
+                    }`}
                   >
-                    <div className="flex items-center gap-3 min-w-0">
+                    <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                      <GripVertical
+                        aria-hidden
+                        className="h-4 w-4 text-zinc-600/80 group-hover:text-zinc-400 transition shrink-0 cursor-grab"
+                      />
                       <div
                         className={`flex h-9 w-9 items-center justify-center rounded-xl shrink-0 ${emblemMeta.bgClass}`}
                       >
@@ -1075,15 +1246,10 @@ export function SoftSpotsView() {
                           {spot.handledCount} calm
                         </span>
                       )}
-                      <span
-                        className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${stageMeta.pillActive}`}
-                      >
-                        <span className={`h-1.5 w-1.5 rounded-full ${stageMeta.dotColor}`} />
-                        {stageMeta.label}
-                      </span>
+                      <PatternStatusGlyph stage={spot.stage} className="h-6 w-6" />
                       <ChevronRight className="h-4 w-4 text-zinc-500 group-hover:text-zinc-200 group-hover:translate-x-0.5 transition" />
                     </div>
-                  </button>
+                  </motion.div>
                 );
               })}
             </div>
@@ -1181,13 +1347,18 @@ export function SoftSpotsView() {
                               key={s.id}
                               type="button"
                               onClick={() => handleStageChange(spot, s.id)}
-                              className={`rounded-full px-3 py-1 text-xs border transition cursor-pointer ${
+                              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs border transition cursor-pointer ${
                                 active
                                   ? `${s.pillActive} font-medium`
                                   : "border-transparent bg-white/[0.03] text-zinc-400 hover:text-zinc-200"
                               }`}
                             >
-                              {s.label}
+                              <PatternStatusGlyph
+                                stage={s.id}
+                                className="h-4 w-4"
+                                showTooltip={false}
+                              />
+                              <span>{s.label}</span>
                             </button>
                           );
                         })}

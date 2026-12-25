@@ -285,6 +285,28 @@ function initializeDatabase(sqlite: Database.Database) {
     // non-fatal
   }
 
+  // Safe additive migration for soft_spots.sort_order so user drag-drop priority persists
+  try {
+    const cols = sqlite
+      .prepare("PRAGMA table_info(soft_spots)")
+      .all() as { name: string }[];
+    if (!cols.some((c) => c.name === "sort_order")) {
+      sqlite.exec(
+        "ALTER TABLE soft_spots ADD COLUMN sort_order INTEGER NOT NULL DEFAULT 0"
+      );
+      const existing = sqlite
+        .prepare("SELECT id FROM soft_spots ORDER BY updated_at DESC, created_at DESC")
+        .all() as { id: string }[];
+      const setOrder = sqlite.prepare("UPDATE soft_spots SET sort_order = ? WHERE id = ?");
+      const tx = sqlite.transaction(() => {
+        existing.forEach((row, idx) => setOrder.run(idx, row.id));
+      });
+      tx();
+    }
+  } catch {
+    // non-fatal
+  }
+
   // Seed default 20 Emotional Maturity Markers on fresh database
   const markerCount = sqlite
     .prepare("SELECT COUNT(*) as count FROM maturity_markers")

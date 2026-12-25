@@ -926,11 +926,18 @@ export function webGetEpiphanyActivityCounts() {
 // ---------- Soft Spots ----------
 export function webListSoftSpots(): SoftSpotRecord[] {
   const list = readJson<SoftSpotRecord[]>(KEYS.softSpots, []);
-  return [...list].sort(
-    (a, b) =>
+  const hasExplicitOrder = list.some((s) => typeof s.sortOrder === "number");
+  return [...list].sort((a, b) => {
+    if (hasExplicitOrder) {
+      const ao = typeof a.sortOrder === "number" ? a.sortOrder : Number.MAX_SAFE_INTEGER;
+      const bo = typeof b.sortOrder === "number" ? b.sortOrder : Number.MAX_SAFE_INTEGER;
+      if (ao !== bo) return ao - bo;
+    }
+    return (
       b.updatedAt.localeCompare(a.updatedAt) ||
       b.createdAt.localeCompare(a.createdAt)
-  );
+    );
+  });
 }
 
 export function webAddSoftSpot(input: {
@@ -944,6 +951,11 @@ export function webAddSoftSpot(input: {
   dimension?: string | null;
 }): { softSpot: SoftSpotRecord; softSpots: SoftSpotRecord[] } {
   const now = new Date().toISOString();
+  const existing = readJson<SoftSpotRecord[]>(KEYS.softSpots, []);
+  const minOrder = existing.reduce(
+    (min, s) => (typeof s.sortOrder === "number" && s.sortOrder < min ? s.sortOrder : min),
+    0
+  );
   const softSpot: SoftSpotRecord = {
     id: uid("soft"),
     title: input.title.trim(),
@@ -958,13 +970,11 @@ export function webAddSoftSpot(input: {
     handledCount: 0,
     lastVisitedAt: null,
     lastHandledAt: null,
+    sortOrder: existing.length > 0 ? minOrder - 1 : 0,
     createdAt: now,
     updatedAt: now,
   };
-  const updated = [softSpot, ...readJson<SoftSpotRecord[]>(KEYS.softSpots, [])].slice(
-    0,
-    200
-  );
+  const updated = [softSpot, ...existing].slice(0, 200);
   writeJson(KEYS.softSpots, updated);
   return { softSpot, softSpots: webListSoftSpots() };
 }
@@ -1023,6 +1033,17 @@ export function webDeleteSoftSpot(id: string): SoftSpotRecord[] {
   const updated = readJson<SoftSpotRecord[]>(KEYS.softSpots, []).filter(
     (s) => s.id !== id
   );
+  writeJson(KEYS.softSpots, updated);
+  return webListSoftSpots();
+}
+
+export function webReorderSoftSpots(orderedIds: string[]): SoftSpotRecord[] {
+  const rank = new Map(orderedIds.map((id, idx) => [id, idx]));
+  const list = readJson<SoftSpotRecord[]>(KEYS.softSpots, []);
+  const updated = list.map((s) => ({
+    ...s,
+    sortOrder: rank.has(s.id) ? rank.get(s.id)! : orderedIds.length + 10,
+  }));
   writeJson(KEYS.softSpots, updated);
   return webListSoftSpots();
 }

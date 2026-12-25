@@ -226,6 +226,7 @@ export interface SoftSpotRecord {
   handledCount: number;
   lastVisitedAt: string | null;
   lastHandledAt: string | null;
+  sortOrder?: number;
   createdAt: string;
   updatedAt: string;
 }

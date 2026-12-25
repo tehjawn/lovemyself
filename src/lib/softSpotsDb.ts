@@ -48,7 +48,9 @@ export function ensureSoftSpotsTable() {
 export function listSoftSpots(): SoftSpotRecord[] {
   const sqlite = ensureSoftSpotsTable();
   const rows = sqlite
-    .prepare("SELECT * FROM soft_spots ORDER BY updated_at DESC, created_at DESC LIMIT 200")
+    .prepare(
+      "SELECT * FROM soft_spots ORDER BY sort_order ASC, updated_at DESC, created_at DESC LIMIT 200"
+    )
     .all() as Record<string, unknown>[];
 
   return rows.map((r) => ({
@@ -72,7 +74,27 @@ export function listSoftSpots(): SoftSpotRecord[] {
     handledCount: Number(r.handled_count) || 0,
     lastVisitedAt: r.last_visited_at ? String(r.last_visited_at) : null,
     lastHandledAt: r.last_handled_at ? String(r.last_handled_at) : null,
+    sortOrder: typeof r.sort_order === "number" ? r.sort_order : Number(r.sort_order) || 0,
     createdAt: String(r.created_at),
     updatedAt: String(r.updated_at),
   }));
+}
+
+export function reorderSoftSpots(orderedIds: string[]): SoftSpotRecord[] {
+  const sqlite = ensureSoftSpotsTable();
+  const cleanIds = orderedIds
+    .map((id) => String(id).trim())
+    .filter(Boolean)
+    .slice(0, 300);
+
+  if (cleanIds.length > 0) {
+    const update = sqlite.prepare("UPDATE soft_spots SET sort_order = ? WHERE id = ?");
+    const tx = sqlite.transaction(() => {
+      cleanIds.forEach((id, index) => {
+        update.run(index, id);
+      });
+    });
+    tx();
+  }
+  return listSoftSpots();
 }
