@@ -207,6 +207,7 @@ final class LoveMyselfApp: NSObject, NSApplicationDelegate, WKNavigationDelegate
         menu.addItem(withTitle: "Weekly Quiz", action: #selector(menuOpenQuiz), keyEquivalent: "")
         menu.addItem(withTitle: "Practice", action: #selector(menuOpenPractice), keyEquivalent: "")
         menu.addItem(.separator())
+        menu.addItem(withTitle: "Check for Updates...", action: #selector(menuOpenUpdates), keyEquivalent: "")
         menu.addItem(withTitle: "Restart Local Server", action: #selector(restartLocalServer), keyEquivalent: "")
         menu.addItem(.separator())
         menu.addItem(withTitle: "Quit LoveMyself", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
@@ -217,6 +218,7 @@ final class LoveMyselfApp: NSObject, NSApplicationDelegate, WKNavigationDelegate
     @objc private func menuOpenDaily() { showMainWindow(path: "/check-in") }
     @objc private func menuOpenQuiz() { showMainWindow(path: "/assessment") }
     @objc private func menuOpenPractice() { showMainWindow(path: "/practice") }
+    @objc private func menuOpenUpdates() { showMainWindow(path: "/vault#updates") }
 
     private func setupMainMenu() {
         let mainMenu = NSMenu()
@@ -257,6 +259,17 @@ final class LoveMyselfApp: NSObject, NSApplicationDelegate, WKNavigationDelegate
         webView.reload()
     }
 
+    private func relaunchApplication() {
+        let appURL = Bundle.main.bundleURL
+        let config = NSWorkspace.OpenConfiguration()
+        config.createsNewApplicationInstance = true
+        NSWorkspace.shared.openApplication(at: appURL, configuration: config) { _, _ in
+            DispatchQueue.main.async {
+                NSApp.terminate(nil)
+            }
+        }
+    }
+
     // MARK: - Native macOS Notification Center (Daily & Weekly Reminders)
 
     private func setupNotifications() {
@@ -269,8 +282,14 @@ final class LoveMyselfApp: NSObject, NSApplicationDelegate, WKNavigationDelegate
         didReceive message: WKScriptMessage
     ) {
         if message.name == "lovemyselfServer" {
+            let body = message.body as? [String: Any]
+            let action = (body?["action"] as? String) ?? "restart"
             DispatchQueue.main.async { [weak self] in
-                self?.restartLocalServer()
+                if action == "relaunchApp" {
+                    self?.relaunchApplication()
+                } else {
+                    self?.restartLocalServer()
+                }
             }
             return
         }

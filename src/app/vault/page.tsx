@@ -30,6 +30,13 @@ const EncryptedSyncCard = dynamic(
     loading: () => <div className="h-56 rounded-3xl mirror-shimmer" />,
   }
 );
+const AppUpdateCard = dynamic(
+  () => import("@/components/AppUpdateCard").then((m) => m.AppUpdateCard),
+  {
+    ssr: false,
+    loading: () => <div className="h-32 rounded-3xl mirror-shimmer" />,
+  }
+);
 import {
   getPersonalNames,
   subscribePersonalNames,
@@ -976,6 +983,9 @@ export default function VaultPage() {
           )}
         </section>
       )}
+
+      {/* Section 2.4: Local Mac App Updates (GitHub pull + safe rebuild + restart) */}
+      <AppUpdateCard />
 
       {/* Section 2.5: Phone & Mac Encrypted Sync (.lovemyself) */}
       <EncryptedSyncCard onMerged={loadAll} />

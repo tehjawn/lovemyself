@@ -24,6 +24,7 @@ import {
   Moon,
   PlusCircle,
   Repeat,
+  RotateCcw,
   Search,
   SlidersHorizontal,
   Sparkles,
@@ -160,6 +161,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [troubleshootOpen, setTroubleshootOpen] = useState(false);
   const [pauseOpen, setPauseOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [updateCount, setUpdateCount] = useState(0);
   const [isMac, setIsMac] = useState(true);
   const [welcomeOpen, setWelcomeOpen] = useState(false);
   const [onboarding, setOnboarding] = useState<OnboardingState>({
@@ -278,6 +280,52 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     const onSynced = () => fetchHealth();
     window.addEventListener("lovemyself:synced", onSynced);
 
+    // Quietly check GitHub once per 10-minute session window in Local Mac mode
+    let updateCheckTimer: ReturnType<typeof setTimeout> | null = null;
+    const onUpdateInfo = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ behindCount?: number }>).detail;
+      if (typeof detail?.behindCount === "number") {
+        setUpdateCount(detail.behindCount);
+      }
+    };
+    window.addEventListener("lovemyself:update-info", onUpdateInfo);
+
+    try {
+      const cachedRaw = window.sessionStorage.getItem("lovemyself_update_check_v1");
+      const cached = cachedRaw
+        ? (JSON.parse(cachedRaw) as { checkedAt?: number; behindCount?: number })
+        : null;
+      const fresh = cached?.checkedAt && Date.now() - cached.checkedAt < 10 * 60 * 1000;
+      if (fresh && typeof cached.behindCount === "number") {
+        setUpdateCount(cached.behindCount);
+      } else {
+        updateCheckTimer = setTimeout(() => {
+          fetch("/api/system/update?fetch=1", { cache: "no-store" })
+            .then((r) => (r.ok ? r.json() : null))
+            .then((d) => {
+              if (d?.supported && typeof d.behindCount === "number") {
+                setUpdateCount(d.behindCount);
+                try {
+                  window.sessionStorage.setItem(
+                    "lovemyself_update_check_v1",
+                    JSON.stringify({
+                      checkedAt: Date.now(),
+                      behindCount: d.behindCount,
+                      latestCommit: d.latestCommit || "",
+                    })
+                  );
+                } catch {
+                  // ignore
+                }
+              }
+            })
+            .catch(() => {});
+        }, 3500);
+      }
+    } catch {
+      // ignore
+    }
+
     return () => {
       if (welcomeTimer) clearTimeout(welcomeTimer);
       unsubOffline();
@@ -286,6 +334,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       unsubOnboarding();
       window.removeEventListener("lovemyself:open-welcome", onOpenWelcome);
       window.removeEventListener("lovemyself:synced", onSynced);
+      window.removeEventListener("lovemyself:update-info", onUpdateInfo);
+      if (updateCheckTimer) clearTimeout(updateCheckTimer);
     };
   }, [webMode]);
 
@@ -663,6 +713,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <ArrowUpRight className="h-3.5 w-3.5" />
                 </a>
               </>
+            )}
+            {!webMode && updateCount > 0 && (
+              <Link
+                href="/vault#updates"
+                onClick={() => sfx.tick(560)}
+                title="A newer version is ready on GitHub - open Settings to restart and update"
+                className="flex items-center justify-between rounded-xl border border-emerald-400/25 bg-emerald-500/[0.08] hover:bg-emerald-500/[0.14] px-3 py-1.5 text-xs text-emerald-200 transition-colors mb-1"
+              >
+                <span className="flex items-center gap-2 font-medium">
+                  <RotateCcw className="h-3.5 w-3.5 text-emerald-300" />
+                  Restart to update
+                </span>
+                <span className="font-mono text-[10px] text-emerald-300/90">
+                  {updateCount} new
+                </span>
+              </Link>
             )}
             <button
               type="button"
@@ -1070,6 +1136,25 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                           <ArrowUpRight className="h-3.5 w-3.5" />
                         </a>
                       </>
+                    )}
+
+                    {!webMode && updateCount > 0 && (
+                      <Link
+                        href="/vault#updates"
+                        onClick={() => {
+                          setMobileMenuOpen(false);
+                          sfx.tick(560);
+                        }}
+                        className="flex items-center justify-between rounded-xl border border-emerald-400/25 bg-emerald-500/[0.08] px-3.5 py-2 text-xs font-medium text-emerald-200 hover:bg-emerald-500/[0.14] transition"
+                      >
+                        <span className="flex items-center gap-2">
+                          <RotateCcw className="h-3.5 w-3.5 text-emerald-300" />
+                          Restart to update
+                        </span>
+                        <span className="font-mono text-[10px] text-emerald-300/90">
+                          {updateCount} new
+                        </span>
+                      </Link>
                     )}
 
                     <button

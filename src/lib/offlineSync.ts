@@ -737,6 +737,7 @@ function handleOfflineMutation(
 
 function isAiOnlyRequest(pathname: string, method: string, rawBody: string | null): boolean {
   if (pathname.startsWith("/api/tts") || pathname.startsWith("/api/stt")) return true;
+  if (pathname.startsWith("/api/system/update")) return true;
   if ((pathname === "/api/talk" || pathname === "/api/couples/talk") && method === "POST") return true;
   if (pathname === "/api/reviews" && method === "POST") return true;
   if (pathname === "/api/practice" && method === "POST" && rawBody?.includes('"generate"')) {

@@ -321,6 +321,19 @@ export function CommandPaletteModal({
         icon: SlidersHorizontal,
         run: () => navigate("/vault"),
       },
+      ...(!isWebMode()
+        ? [
+            {
+              id: "control-updates",
+              group: "Controls" as const,
+              title: "Check for App Updates",
+              subtitle: "Pull latest GitHub build and restart local Mac server",
+              keywords: "update restart upgrade github pull latest version mac app",
+              icon: Repeat,
+              run: () => navigate("/vault#updates"),
+            },
+          ]
+        : []),
       {
         id: "control-tour",
         group: "Controls",
