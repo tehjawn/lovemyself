@@ -5,7 +5,7 @@ import { isWebMode } from "@/lib/webStore";
 
 export type VoiceId = "af_bella" | "af_nicole" | "af_sky" | "bf_emma";
 
-export const VOICE_SPEED_OPTIONS = [0.9, 1.0, 1.15, 1.25, 1.4] as const;
+export const VOICE_SPEED_OPTIONS = [0.5, 1.0, 1.25, 1.5, 2.0] as const;
 export type VoiceSpeedOption = (typeof VOICE_SPEED_OPTIONS)[number];
 export const DEFAULT_VOICE_SPEED = 1.25;
 
@@ -13,13 +13,13 @@ export function normalizeVoiceSpeed(input?: number): number {
   if (typeof input !== "number" || !Number.isFinite(input)) {
     return DEFAULT_VOICE_SPEED;
   }
-  const clamped = Math.min(1.6, Math.max(0.75, input));
+  const clamped = Math.min(2.0, Math.max(0.5, input));
   return Math.round(clamped * 100) / 100;
 }
 
 export function formatVoiceSpeed(speed: number): string {
   const s = normalizeVoiceSpeed(speed);
-  if (s === 1) return "1x";
+  if (Number.isInteger(s)) return `${s}x`;
   return `${Number(s.toFixed(2))}x`;
 }
 
@@ -28,7 +28,7 @@ export interface AudioSanctuaryPrefs {
   ambientVolume: number; // 0.05 - 0.6
   voiceGuideOn: boolean;
   voiceId: VoiceId;
-  voiceSpeed: number; // 0.75 - 1.6 (default 1.25)
+  voiceSpeed: number; // 0.5 - 2.0 (default 1.25)
   sfxOn: boolean;
 }
 
@@ -249,7 +249,7 @@ class MirrorAudioController {
       // If user adjusted speed while this clip was downloading, match immediately
       const desired = normalizeVoiceSpeed(this.prefs.voiceSpeed);
       if (baseSpeed > 0 && Math.abs(desired - baseSpeed) > 0.01) {
-        audio.playbackRate = Math.min(2, Math.max(0.5, desired / baseSpeed));
+        audio.playbackRate = Math.min(2.5, Math.max(0.4, desired / baseSpeed));
       }
       let settled = false;
       const finish = (ok: boolean) => {
@@ -369,7 +369,7 @@ class MirrorAudioController {
 
     if (partial.voiceSpeed !== undefined && this.currentAudio && this.currentAudioBaseSpeed > 0) {
       const ratio = this.prefs.voiceSpeed / this.currentAudioBaseSpeed;
-      this.currentAudio.playbackRate = Math.min(2, Math.max(0.5, ratio));
+      this.currentAudio.playbackRate = Math.min(2.5, Math.max(0.4, ratio));
     }
 
     if (partial.ambientOn !== undefined) {

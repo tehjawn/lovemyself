@@ -1034,9 +1034,9 @@ export function TalkView() {
                   type="button"
                   onClick={() => {
                     const next = audioSanctuary.cycleVoiceSpeed();
-                    sfx.tick(520 + Math.round((next - 0.9) * 260));
+                    sfx.tick(480 + Math.round((next - 0.5) * 140));
                   }}
-                  title="Tap to adjust voice speaking pace (0.9x - 1.4x)"
+                  title="Tap to adjust voice speaking pace (0.5x - 2x)"
                   aria-label={`Voice speaking pace ${formatVoiceSpeed(voiceSpeed)} (click to change)`}
                   className="border-l border-emerald-400/25 rounded-r-full pl-2 pr-2.5 py-1.5 font-mono text-[11px] text-emerald-200/90 hover:text-emerald-50 hover:bg-emerald-400/10 transition cursor-pointer"
                 >

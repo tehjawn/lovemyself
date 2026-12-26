@@ -269,7 +269,7 @@ export function AudioSanctuaryControl({
                           type="button"
                           onClick={() => {
                             audioSanctuary.updatePrefs({ voiceSpeed: spd });
-                            sfx.tick(520 + Math.round((spd - 0.9) * 260));
+                            sfx.tick(480 + Math.round((spd - 0.5) * 140));
                           }}
                           aria-pressed={active}
                           className={`rounded-lg py-1 font-mono text-[10px] transition cursor-pointer ${

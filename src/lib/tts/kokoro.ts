@@ -23,8 +23,8 @@ export const KOKORO_VOICES: {
 const VALID_VOICES = new Set<string>(KOKORO_VOICES.map((v) => v.id));
 
 export const DEFAULT_TTS_SPEED = 1.25;
-export const MIN_TTS_SPEED = 0.75;
-export const MAX_TTS_SPEED = 1.6;
+export const MIN_TTS_SPEED = 0.5;
+export const MAX_TTS_SPEED = 2.0;
 
 export function normalizeTtsSpeed(input?: number): number {
   if (typeof input !== "number" || !Number.isFinite(input)) {
