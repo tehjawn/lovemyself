@@ -482,11 +482,15 @@ export function ScorecardView() {
               <span aria-hidden>·</span>
               <TermTooltip
                 title={`Emotional Maturity Age (${emotionalAge.display})`}
-                definition={emotionalAge.tooltip}
+                definition={`${emotionalAge.tooltip} Tap to see how each emotional age shows up in everyday moments.`}
               >
-                <span className="text-zinc-400">
+                <Link
+                  href="/emotional-age"
+                  onClick={() => sfx.tick(540)}
+                  className="text-zinc-400 hover:text-zinc-100 transition"
+                >
                   Emotional age {emotionalAge.display}
-                </span>
+                </Link>
               </TermTooltip>
               {emotionalAgeDelta !== null && emotionalAgeDelta > 0 && (
                 <span className="text-emerald-400/90 text-[11px]">

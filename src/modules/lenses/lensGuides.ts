@@ -296,7 +296,7 @@ export const LENS_GUIDES: Record<FrameworkIconKey, LensGuide> = {
     },
     science: {
       whyItWorks:
-        "Roughly 80% of vagus nerve fibers run *upward* from body to brain. Changing your breath rhythm, posture, or gaze sends a direct physical 'you are safe now' signal back to your mind.",
+        "Roughly 80% of vagus nerve fibers run upward from body to brain. Changing your breath rhythm, posture, or gaze sends a direct physical 'you are safe now' signal back to your mind.",
       keyFindings: [
         "Longer exhales activate parasympathetic 'vagal brake' pathways, slowing heart rate within 3-4 breaths.",
         "Warm tone of voice and soft eye contact are biological cues of safety ('neuroception').",
@@ -367,7 +367,7 @@ export const LENS_GUIDES: Record<FrameworkIconKey, LensGuide> = {
       ],
     },
     practice: {
-      spotIt: "You feel 100% certain you know *why* someone did something hurtful, and it sounds unkind.",
+      spotIt: "You feel 100% certain you know why someone did something hurtful, and it sounds unkind.",
       microRep: "Pause and ask: 'If they weren't trying to hurt me, what stress or fear might have been behind that moment?'",
       phrase: "I want to make sure I'm not filling in the blanks - how did that moment feel on your side?",
     },
@@ -394,7 +394,7 @@ export const LENS_GUIDES: Record<FrameworkIconKey, LensGuide> = {
       whyItWorks:
         "Self-criticism triggers the threat-defense system (cortisol & adrenaline). Self-compassion activates the mammalian caregiving system (oxytocin & calm), which directly boosts willingness to repair.",
       keyFindings: [
-        "Research shows self-compassionate people take *more* personal responsibility for mistakes, not less.",
+        "Research shows self-compassionate people take more personal responsibility for mistakes, not less.",
         "Lower shame predicts faster, more sincere apologies without 'but...' disclaimers.",
       ],
     },
