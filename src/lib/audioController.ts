@@ -5,11 +5,30 @@ import { isWebMode } from "@/lib/webStore";
 
 export type VoiceId = "af_bella" | "af_nicole" | "af_sky" | "bf_emma";
 
+export const VOICE_SPEED_OPTIONS = [0.9, 1.0, 1.15, 1.25, 1.4] as const;
+export type VoiceSpeedOption = (typeof VOICE_SPEED_OPTIONS)[number];
+export const DEFAULT_VOICE_SPEED = 1.25;
+
+export function normalizeVoiceSpeed(input?: number): number {
+  if (typeof input !== "number" || !Number.isFinite(input)) {
+    return DEFAULT_VOICE_SPEED;
+  }
+  const clamped = Math.min(1.6, Math.max(0.75, input));
+  return Math.round(clamped * 100) / 100;
+}
+
+export function formatVoiceSpeed(speed: number): string {
+  const s = normalizeVoiceSpeed(speed);
+  if (s === 1) return "1x";
+  return `${Number(s.toFixed(2))}x`;
+}
+
 export interface AudioSanctuaryPrefs {
   ambientOn: boolean;
   ambientVolume: number; // 0.05 - 0.6
   voiceGuideOn: boolean;
   voiceId: VoiceId;
+  voiceSpeed: number; // 0.75 - 1.6 (default 1.25)
   sfxOn: boolean;
 }
 
@@ -20,6 +39,7 @@ export const DEFAULT_AUDIO_PREFS: AudioSanctuaryPrefs = {
   ambientVolume: 0.24,
   voiceGuideOn: !isWebMode(),
   voiceId: "af_nicole",
+  voiceSpeed: DEFAULT_VOICE_SPEED,
   sfxOn: true,
 };
 
@@ -62,6 +82,7 @@ class MirrorAudioController {
 
   // Voice Guide playback + client LRU cache + pipelined sentence queue
   private currentAudio: HTMLAudioElement | null = null;
+  private currentAudioBaseSpeed = DEFAULT_VOICE_SPEED;
   private currentObjectUrl: string | null = null;
   private abortController: AbortController | null = null;
   private speaking = false;
@@ -69,7 +90,7 @@ class MirrorAudioController {
   private clipCache = new Map<string, Blob>();
   private clipInFlight = new Map<string, Promise<Blob | null>>();
   private speakRunId = 0;
-  private streamQueue: { text: string; voice: VoiceId; runId: number }[] = [];
+  private streamQueue: { text: string; voice: VoiceId; speed: number; runId: number }[] = [];
   private streamDraining = false;
 
   constructor() {
@@ -78,7 +99,11 @@ class MirrorAudioController {
         const raw = window.localStorage.getItem(PREFS_KEY);
         if (raw) {
           const parsed = JSON.parse(raw);
-          this.prefs = { ...DEFAULT_AUDIO_PREFS, ...parsed };
+          this.prefs = {
+            ...DEFAULT_AUDIO_PREFS,
+            ...parsed,
+            voiceSpeed: normalizeVoiceSpeed(parsed?.voiceSpeed),
+          };
           sfx.enabled = this.prefs.sfxOn;
         }
       } catch {
@@ -103,19 +128,21 @@ class MirrorAudioController {
     fetch("/api/tts", { method: "GET", cache: "no-store" }).catch(() => {});
   }
 
-  private cacheKey(voice: VoiceId, text: string): string {
-    return `${voice}::${text.replace(/\s+/g, " ").trim().slice(0, 480)}`;
+  private cacheKey(voice: VoiceId, speed: number, text: string): string {
+    return `${voice}@${speed.toFixed(2)}::${text.replace(/\s+/g, " ").trim().slice(0, 480)}`;
   }
 
   private fetchClip(
     text: string,
     voice: VoiceId,
+    speed: number,
     signal?: AbortSignal
   ): Promise<Blob | null> {
     const cleaned = text.replace(/\s+/g, " ").trim().slice(0, 480);
     if (!cleaned || isWebMode()) return Promise.resolve(null);
 
-    const key = this.cacheKey(voice, cleaned);
+    const normalizedSpeed = normalizeVoiceSpeed(speed);
+    const key = this.cacheKey(voice, normalizedSpeed, cleaned);
     const cached = this.clipCache.get(key);
     if (cached) return Promise.resolve(cached);
 
@@ -128,7 +155,7 @@ class MirrorAudioController {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           signal,
-          body: JSON.stringify({ text: cleaned, voice }),
+          body: JSON.stringify({ text: cleaned, voice, speed: normalizedSpeed }),
         });
         if (!res.ok) return null;
         const blob = await res.blob();
@@ -153,14 +180,15 @@ class MirrorAudioController {
    * Pre-synthesizes upcoming text quietly in the background (e.g. next quiz question
    * or upcoming streaming sentence) so playback starts with 0ms delay.
    */
-  prefetch(text: string, voice?: VoiceId) {
+  prefetch(text: string, voice?: VoiceId, speed?: number) {
     if (typeof window === "undefined" || isWebMode()) return;
     if (!this.prefs.voiceGuideOn) return;
     const chunks = this.splitIntoSentences(text);
     if (chunks.length === 0) return;
     const v = voice || this.prefs.voiceId;
+    const s = normalizeVoiceSpeed(speed ?? this.prefs.voiceSpeed);
     // Prefetch first sentence (highest priority for instant start)
-    void this.fetchClip(chunks[0], v);
+    void this.fetchClip(chunks[0], v, s);
   }
 
   private splitIntoSentences(text: string): string[] {
@@ -186,7 +214,7 @@ class MirrorAudioController {
     return merged;
   }
 
-  private playBlob(blob: Blob, runId: number): Promise<void> {
+  private playBlob(blob: Blob, runId: number, baseSpeed: number): Promise<void> {
     return new Promise((resolve) => {
       if (this.speakRunId !== runId || this.micMuted) {
         resolve();
@@ -200,6 +228,12 @@ class MirrorAudioController {
       this.currentObjectUrl = url;
       const audio = new Audio(url);
       this.currentAudio = audio;
+      this.currentAudioBaseSpeed = baseSpeed;
+      // If user adjusted speed while this clip was downloading, match immediately
+      const desired = normalizeVoiceSpeed(this.prefs.voiceSpeed);
+      if (baseSpeed > 0 && Math.abs(desired - baseSpeed) > 0.01) {
+        audio.playbackRate = Math.min(2, Math.max(0.5, desired / baseSpeed));
+      }
       const finish = () => {
         if (this.currentAudio === audio) this.currentAudio = null;
         resolve();
@@ -255,9 +289,19 @@ class MirrorAudioController {
   }
 
   updatePrefs(partial: Partial<AudioSanctuaryPrefs>) {
-    this.prefs = { ...this.prefs, ...partial };
+    const nextPrefs: AudioSanctuaryPrefs = {
+      ...this.prefs,
+      ...partial,
+      voiceSpeed: normalizeVoiceSpeed(partial.voiceSpeed ?? this.prefs.voiceSpeed),
+    };
+    this.prefs = nextPrefs;
     sfx.enabled = this.prefs.sfxOn;
     this.persist();
+
+    if (partial.voiceSpeed !== undefined && this.currentAudio && this.currentAudioBaseSpeed > 0) {
+      const ratio = this.prefs.voiceSpeed / this.currentAudioBaseSpeed;
+      this.currentAudio.playbackRate = Math.min(2, Math.max(0.5, ratio));
+    }
 
     if (partial.ambientOn !== undefined) {
       if (partial.ambientOn) {
@@ -277,6 +321,15 @@ class MirrorAudioController {
     }
 
     this.emit();
+  }
+
+  /** Cycles cleanly through supported neural TTS pace presets */
+  cycleVoiceSpeed(): number {
+    const current = normalizeVoiceSpeed(this.prefs.voiceSpeed);
+    const idx = VOICE_SPEED_OPTIONS.findIndex((opt) => Math.abs(opt - current) < 0.02);
+    const next = VOICE_SPEED_OPTIONS[(idx + 1) % VOICE_SPEED_OPTIONS.length];
+    this.updatePrefs({ voiceSpeed: next });
+    return next;
   }
 
   /** Pause ambient & speech cleanly whenever the user records microphone audio */
@@ -530,7 +583,7 @@ class MirrorAudioController {
   enqueueSentence(
     sentence: string,
     runId: number,
-    options?: { force?: boolean; voice?: VoiceId }
+    options?: { force?: boolean; voice?: VoiceId; speed?: number }
   ) {
     if (typeof window === "undefined" || isWebMode() || this.micMuted) return;
     if (!options?.force && !this.prefs.voiceGuideOn) return;
@@ -540,10 +593,11 @@ class MirrorAudioController {
     if (!cleaned) return;
 
     const voice = options?.voice || this.prefs.voiceId;
+    const speed = normalizeVoiceSpeed(options?.speed ?? this.prefs.voiceSpeed);
     // Start synthesis immediately in background!
-    void this.fetchClip(cleaned, voice);
+    void this.fetchClip(cleaned, voice, speed);
 
-    this.streamQueue.push({ text: cleaned, voice, runId });
+    this.streamQueue.push({ text: cleaned, voice, speed, runId });
     if (!this.streamDraining) {
       void this.drainStreamQueue();
     }
@@ -563,9 +617,9 @@ class MirrorAudioController {
         this.emit();
       }
 
-      const blob = await this.fetchClip(next.text, next.voice);
+      const blob = await this.fetchClip(next.text, next.voice, next.speed);
       if (!blob || this.speakRunId !== next.runId || this.micMuted) break;
-      await this.playBlob(blob, next.runId);
+      await this.playBlob(blob, next.runId, next.speed);
     }
 
     this.streamDraining = false;
@@ -581,7 +635,7 @@ class MirrorAudioController {
    * Splits multi-sentence text into pipelined chunks: plays Sentence 1 right away
    * while Sentence 2 synthesizes in the background for minimal perceived latency.
    */
-  async speak(text: string, options?: { force?: boolean; voice?: VoiceId }) {
+  async speak(text: string, options?: { force?: boolean; voice?: VoiceId; speed?: number }) {
     if (typeof window === "undefined") return;
     if (isWebMode()) return;
     if (!options?.force && !this.prefs.voiceGuideOn) return;
@@ -605,15 +659,18 @@ class MirrorAudioController {
       for (let i = 0; i < chunks.length; i++) {
         if (this.speakRunId !== runId || controller.signal.aborted) return;
 
+        // Always respect live pace changes for upcoming sentences
+        const currentSpeed = normalizeVoiceSpeed(options?.speed ?? this.prefs.voiceSpeed);
+
         // Pre-fetch the next sentence in parallel while we fetch/play this one
         if (i + 1 < chunks.length) {
-          void this.fetchClip(chunks[i + 1], voice);
+          void this.fetchClip(chunks[i + 1], voice, currentSpeed);
         }
 
-        const blob = await this.fetchClip(chunks[i], voice, controller.signal);
+        const blob = await this.fetchClip(chunks[i], voice, currentSpeed, controller.signal);
         if (!blob || this.speakRunId !== runId || controller.signal.aborted) return;
 
-        await this.playBlob(blob, runId);
+        await this.playBlob(blob, runId, currentSpeed);
       }
     } finally {
       if (this.speakRunId === runId) {

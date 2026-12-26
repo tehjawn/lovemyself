@@ -11,7 +11,11 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    const body = (await request.json()) as { text?: string; voice?: string };
+    const body = (await request.json()) as {
+      text?: string;
+      voice?: string;
+      speed?: number;
+    };
     const text = (body.text || "").trim();
     if (!text) {
       return NextResponse.json({ error: "Text is required" }, { status: 400 });
@@ -19,7 +23,8 @@ export async function POST(request: Request) {
 
     const { wavBuffer, engine, cached } = await synthesizeSpeechLocally(
       text,
-      body.voice
+      body.voice,
+      body.speed
     );
 
     return new NextResponse(new Uint8Array(wavBuffer), {

@@ -6,6 +6,8 @@ import { ArrowUpRight, Music2, Play, Sparkles, Volume2, VolumeX, Waves } from "l
 import {
   audioSanctuary,
   DEFAULT_AUDIO_PREFS,
+  formatVoiceSpeed,
+  VOICE_SPEED_OPTIONS,
   type AudioSanctuaryPrefs,
   type VoiceId,
 } from "@/lib/audioController";
@@ -243,6 +245,43 @@ export function AudioSanctuaryControl({
                       </button>
                     );
                   })}
+                </div>
+
+                {/* Compact Speech Pace Selector */}
+                <div className="space-y-1.5 pt-0.5">
+                  <div className="flex items-center justify-between text-[10px] text-zinc-500">
+                    <span>Pace</span>
+                    <span className="font-mono text-zinc-300">
+                      {formatVoiceSpeed(prefs.voiceSpeed)}
+                    </span>
+                  </div>
+                  <div
+                    role="group"
+                    aria-label="Voice speaking pace"
+                    className="grid grid-cols-5 gap-1 rounded-xl border border-[var(--border-subtle)] bg-white/[0.02] p-0.5"
+                  >
+                    {VOICE_SPEED_OPTIONS.map((spd) => {
+                      const active = Math.abs(prefs.voiceSpeed - spd) < 0.02;
+                      return (
+                        <button
+                          key={spd}
+                          type="button"
+                          onClick={() => {
+                            audioSanctuary.updatePrefs({ voiceSpeed: spd });
+                            sfx.tick(520 + Math.round((spd - 0.9) * 260));
+                          }}
+                          aria-pressed={active}
+                          className={`rounded-lg py-1 font-mono text-[10px] transition cursor-pointer ${
+                            active
+                              ? "bg-white/[0.12] text-zinc-50 font-medium"
+                              : "text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.04]"
+                          }`}
+                        >
+                          {formatVoiceSpeed(spd)}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
 
                 <button

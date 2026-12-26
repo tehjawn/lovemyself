@@ -33,7 +33,11 @@ import {
   type PartnerSpeaker,
   type PersonalNames,
 } from "@/lib/appSpace";
-import { audioSanctuary } from "@/lib/audioController";
+import {
+  audioSanctuary,
+  DEFAULT_VOICE_SPEED,
+  formatVoiceSpeed,
+} from "@/lib/audioController";
 import { sfx } from "@/lib/sfx";
 import { popReadySentences } from "@/lib/textStream";
 import { isWebMode } from "@/lib/webStore";
@@ -89,6 +93,7 @@ export function CouplesTalkView() {
 
   // Voice STT state
   const [isRecording, setIsRecording] = useState(false);
+  const [voiceSpeed, setVoiceSpeed] = useState(DEFAULT_VOICE_SPEED);
   const [transcribing, setTranscribing] = useState(false);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
@@ -112,6 +117,9 @@ export function CouplesTalkView() {
   useEffect(() => {
     setNames(getPersonalNames());
     const unsub = subscribePersonalNames(setNames);
+    const unsubAudio = audioSanctuary.subscribe((prefs) => {
+      setVoiceSpeed(prefs.voiceSpeed);
+    });
     try {
       const saved = window.localStorage.getItem(COUPLES_TTS_KEY);
       if (saved === "false") {
@@ -123,6 +131,7 @@ export function CouplesTalkView() {
     }
     return () => {
       unsub();
+      unsubAudio();
       abortRef.current?.abort();
       if (deleteTimerRef.current) clearTimeout(deleteTimerRef.current);
       if (pendingRef.current) {
@@ -509,18 +518,36 @@ export function CouplesTalkView() {
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2">
-            <button
-              type="button"
-              onClick={toggleTts}
-              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs border transition cursor-pointer ${
+            <div
+              className={`inline-flex items-center rounded-full border transition ${
                 ttsEnabled
                   ? "border-emerald-400/35 bg-emerald-500/12 text-emerald-200"
                   : "border-[var(--border-subtle)] bg-white/[0.02] text-zinc-400"
               }`}
             >
-              {ttsEnabled ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
-              <span className="hidden sm:inline">Voice {ttsEnabled ? "on" : "off"}</span>
-            </button>
+              <button
+                type="button"
+                onClick={toggleTts}
+                className="inline-flex items-center gap-1.5 rounded-l-full px-3 py-1.5 text-xs transition cursor-pointer"
+              >
+                {ttsEnabled ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
+                <span className="hidden sm:inline">Voice {ttsEnabled ? "on" : "off"}</span>
+              </button>
+              {ttsEnabled && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = audioSanctuary.cycleVoiceSpeed();
+                    sfx.tick(520 + Math.round((next - 0.9) * 260));
+                  }}
+                  title="Tap to adjust voice speaking pace (0.9x - 1.4x)"
+                  aria-label={`Voice speaking pace ${formatVoiceSpeed(voiceSpeed)} (click to change)`}
+                  className="border-l border-emerald-400/25 rounded-r-full pl-2 pr-2.5 py-1.5 font-mono text-[11px] text-emerald-200/90 hover:text-emerald-50 hover:bg-emerald-400/10 transition cursor-pointer"
+                >
+                  {formatVoiceSpeed(voiceSpeed)}
+                </button>
+              )}
+            </div>
 
             <button
               type="button"

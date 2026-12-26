@@ -22,6 +22,18 @@ export const KOKORO_VOICES: {
 
 const VALID_VOICES = new Set<string>(KOKORO_VOICES.map((v) => v.id));
 
+export const DEFAULT_TTS_SPEED = 1.25;
+export const MIN_TTS_SPEED = 0.75;
+export const MAX_TTS_SPEED = 1.6;
+
+export function normalizeTtsSpeed(input?: number): number {
+  if (typeof input !== "number" || !Number.isFinite(input)) {
+    return DEFAULT_TTS_SPEED;
+  }
+  const clamped = Math.min(MAX_TTS_SPEED, Math.max(MIN_TTS_SPEED, input));
+  return Math.round(clamped * 100) / 100;
+}
+
 interface KokoroAudioOutput {
   toBlob?: () => Blob;
   toWav?: () => ArrayBuffer | Uint8Array;
@@ -119,15 +131,20 @@ export function warmupKokoro(): void {
   void getKokoro().catch(() => {});
 }
 
-async function fallbackMacOsSayToWav(text: string, outWavPath: string): Promise<boolean> {
+async function fallbackMacOsSayToWav(
+  text: string,
+  outWavPath: string,
+  speed = DEFAULT_TTS_SPEED
+): Promise<boolean> {
   const { tmpDir } = ensureDataDirectories();
   const nonce = crypto.randomBytes(8).toString("hex");
   const tmpTxt = path.join(tmpDir, `mirror-tts-${nonce}.txt`);
   const tmpAiff = path.join(tmpDir, `mirror-tts-${nonce}.aiff`);
+  const wpm = String(Math.round(175 * normalizeTtsSpeed(speed)));
   try {
     // Write spoken text to an owner-only file so macOS `say` can never parse leading dashes as CLI flags
     fs.writeFileSync(tmpTxt, text, { mode: 0o600 });
-    await execFileAsync("say", ["-v", "Samantha", "-r", "168", "-f", tmpTxt, "-o", tmpAiff], {
+    await execFileAsync("say", ["-v", "Samantha", "-r", wpm, "-f", tmpTxt, "-o", tmpAiff], {
       timeout: 20000,
     });
     await execFileAsync(
@@ -161,17 +178,19 @@ async function fallbackMacOsSayToWav(text: string, outWavPath: string): Promise<
 
 export async function synthesizeSpeechLocally(
   rawText: string,
-  voiceInput?: string
+  voiceInput?: string,
+  speedInput?: number
 ): Promise<{ wavBuffer: Buffer; engine: "kokoro-82m" | "macos-say"; cached: boolean }> {
   const cleanText = rawText.replace(/\s+/g, " ").trim().slice(0, 480);
   const voice: KokoroVoiceId =
     voiceInput && VALID_VOICES.has(voiceInput)
       ? (voiceInput as KokoroVoiceId)
       : "af_nicole";
+  const speed = normalizeTtsSpeed(speedInput);
 
   const hash = crypto
     .createHash("sha256")
-    .update(`kokoro-v1:${voice}:${cleanText}`)
+    .update(`kokoro-v2:${voice}:${speed.toFixed(2)}:${cleanText}`)
     .digest("hex")
     .slice(0, 24);
 
@@ -201,8 +220,8 @@ export async function synthesizeSpeechLocally(
   const job = (async (): Promise<{ wavBuffer: Buffer; engine: "kokoro-82m" | "macos-say" }> => {
     try {
       const tts = await getKokoro();
-      // Gently slower speed (0.94) gives an unhurried, calming cadence
-      const audio = await tts.generate(cleanText, { voice, speed: 0.94 });
+      // Native Kokoro neural pacing (no pitch distortion; defaults to 1.25x)
+      const audio = await tts.generate(cleanText, { voice, speed });
 
       let wavBuffer: Buffer;
       if (typeof audio.toBlob === "function") {
@@ -233,7 +252,7 @@ export async function synthesizeSpeechLocally(
         putMemCache(hash, buf);
         return { wavBuffer: buf, engine: "macos-say" };
       }
-      const ok = await fallbackMacOsSayToWav(cleanText, fallbackPath);
+      const ok = await fallbackMacOsSayToWav(cleanText, fallbackPath, speed);
       if (!ok) {
         throw new Error("Offline TTS synthesis unavailable");
       }
