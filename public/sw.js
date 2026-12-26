@@ -2,7 +2,7 @@
 // Caches the local app shell, static chunks, and pages so the UI stays
 // responsive and usable even while the local Mac server is stopped or restarting.
 
-const CACHE_NAME = "lovemyself-shell-v4";
+const CACHE_NAME = "lovemyself-shell-v5";
 const CORE_ROUTES = [
   "/",
   "/check-in",
@@ -125,7 +125,7 @@ self.addEventListener("fetch", (event) => {
   const isRscOrChunk =
     url.searchParams.has("_rsc") ||
     request.headers.get("RSC") === "1" ||
-    url.pathname.startsWith("/_next/static/chunks/");
+    url.pathname.startsWith("/_next/static/");
 
   if (isRscOrChunk) {
     event.respondWith(

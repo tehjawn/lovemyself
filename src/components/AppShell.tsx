@@ -24,6 +24,7 @@ import {
   Moon,
   PlusCircle,
   Repeat,
+  Search,
   SlidersHorizontal,
   Sparkles,
   Sun,
@@ -46,6 +47,10 @@ const PauseGroundModal = dynamic(
 );
 const WelcomeIntroModal = dynamic(
   () => import("@/components/WelcomeIntroModal").then((m) => m.WelcomeIntroModal),
+  { ssr: false }
+);
+const CommandPaletteModal = dynamic(
+  () => import("@/components/CommandPaletteModal").then((m) => m.CommandPaletteModal),
   { ssr: false }
 );
 import {
@@ -154,6 +159,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [offlineState, setOfflineState] = useState<OfflineSyncState>(getOfflineState);
   const [troubleshootOpen, setTroubleshootOpen] = useState(false);
   const [pauseOpen, setPauseOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [isMac, setIsMac] = useState(true);
   const [welcomeOpen, setWelcomeOpen] = useState(false);
   const [onboarding, setOnboarding] = useState<OnboardingState>({
     introSeen: true,
@@ -174,6 +181,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     const unsubOnboarding = subscribeOnboarding(setOnboarding);
 
     setMounted(true);
+    setIsMac(
+      typeof navigator !== "undefined" &&
+        /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent)
+    );
     setNames(getPersonalNames());
     const initialOnboarding = getOnboardingState();
     setOnboarding(initialOnboarding);
@@ -324,9 +335,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     };
   }, [router]);
 
-  // Keyboard shortcut Cmd/Ctrl + Shift + G and global event trigger for Pause & Ground
+  // Global shortcuts: Cmd/Ctrl + K (Search palette) & Cmd/Ctrl + Shift + G (Pause & Ground)
   useEffect(() => {
     const onShortcut = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setPaletteOpen((prev) => !prev);
+        sfx.tick(520);
+        return;
+      }
       if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === "g") {
         e.preventDefault();
         setPauseOpen((prev) => !prev);
@@ -647,6 +664,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </a>
               </>
             )}
+            <button
+              type="button"
+              onClick={() => {
+                sfx.tick(520);
+                setPaletteOpen(true);
+              }}
+              title="Quick search & actions (Cmd/Ctrl + K)"
+              className="w-full flex items-center justify-between rounded-xl px-3 py-1.5 text-xs text-zinc-500 hover:bg-white/[0.03] hover:text-zinc-200 transition-colors cursor-pointer"
+            >
+              <span className="flex items-center gap-2">
+                <Search className="h-3.5 w-3.5" />
+                Search
+              </span>
+              <kbd className="font-mono text-[10px] text-zinc-500/80">
+                {isMac ? "⌘K" : "Ctrl K"}
+              </kbd>
+            </button>
             <Link
               href="/appendix"
               onClick={() => sfx.tick(500)}
@@ -1038,6 +1072,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       </>
                     )}
 
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileMenuOpen(false);
+                        sfx.tick(520);
+                        setTimeout(() => setPaletteOpen(true), 80);
+                      }}
+                      className="w-full flex items-center justify-between rounded-xl px-3.5 py-2 text-xs text-zinc-500 hover:bg-white/[0.04] hover:text-zinc-200 transition cursor-pointer"
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <Search className="h-3.5 w-3.5" />
+                        Search
+                      </span>
+                      <kbd className="font-mono text-[10px] text-zinc-500/80">
+                        {isMac ? "⌘K" : "Ctrl K"}
+                      </kbd>
+                    </button>
+
                     <Link
                       href="/appendix"
                       onClick={() => {
@@ -1131,6 +1183,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         names={names}
         theme={theme}
       />
+
+      {mounted && paletteOpen && (
+        <CommandPaletteModal
+          open={paletteOpen}
+          onClose={() => setPaletteOpen(false)}
+          space={space}
+          theme={theme}
+          onToggleTheme={toggleTheme}
+          onOpenPause={() => setPauseOpen(true)}
+        />
+      )}
 
       {mounted && welcomeOpen && (
         <WelcomeIntroModal

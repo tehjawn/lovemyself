@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import {
@@ -47,6 +47,20 @@ export function AppendixView() {
   const [tab, setTab] = useState<AppendixTab>("concepts");
   const [conceptGroup, setConceptGroup] = useState<ConceptGroup | "all">("all");
   const [query, setQuery] = useState("");
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const sp = new URLSearchParams(window.location.search);
+    const initial = sp.get("q");
+    if (initial) setQuery(initial);
+
+    const onQuery = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ q?: string }>).detail;
+      if (detail?.q) setQuery(detail.q);
+    };
+    window.addEventListener("lovemyself:appendix-query", onQuery);
+    return () => window.removeEventListener("lovemyself:appendix-query", onQuery);
+  }, []);
 
   const q = query.trim().toLowerCase();
 

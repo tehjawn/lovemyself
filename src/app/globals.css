@@ -226,6 +226,10 @@ select:focus-visible,
   outline-offset: 2px;
 }
 
+.palette-input:focus-visible {
+  outline: none;
+}
+
 .mirror-input {
   background: var(--surface-input);
   border: 1px solid var(--border-subtle);
