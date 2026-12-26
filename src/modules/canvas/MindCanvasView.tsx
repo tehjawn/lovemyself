@@ -25,7 +25,7 @@ import {
 } from "lucide-react";
 import { sfx } from "@/lib/sfx";
 import { ASSESSMENT_DIMENSIONS } from "@/modules/assessment/questions";
-import { CanvasEdgesLayer } from "./CanvasEdgesLayer";
+import { CanvasEdgesLayer, type WorldBounds } from "./CanvasEdgesLayer";
 import { CanvasNodeCard } from "./CanvasNodeCard";
 import {
   buildStarterCanvas,
@@ -60,6 +60,7 @@ import {
 const MIN_ZOOM = 0.38;
 const MAX_ZOOM = 1.8;
 const MAX_HISTORY = 30;
+const CULL_BUFFER_PX = 360;
 
 type TrayTab = "patterns" | "epiphanies" | "wins" | "skills" | "pulses";
 
@@ -74,12 +75,19 @@ function makeId(prefix: string): string {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 }
 
-export function MindCanvasView() {
+export function MindCanvasView({ active = true }: { active?: boolean }) {
   const stageRef = useRef<HTMLDivElement | null>(null);
+  const worldLayerRef = useRef<HTMLDivElement | null>(null);
+  const zoomBadgeRef = useRef<HTMLSpanElement | null>(null);
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const vpCommitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const vpRafRef = useRef<number | null>(null);
+  const dragRafRef = useRef<number | null>(null);
+  const pendingDragPosRef = useRef<{ nodeId: string; x: number; y: number } | null>(null);
   const latestDocRef = useRef<CanvasDocument | null>(null);
 
   const [loading, setLoading] = useState(true);
+  const [stageSize, setStageSize] = useState({ width: 960, height: 640 });
   const [sources, setSources] = useState<JourneyCanvasSources>({
     patterns: [],
     epiphanies: [],
@@ -113,6 +121,13 @@ export function MindCanvasView() {
     toX: number;
     toY: number;
   } | null>(null);
+  const [draggingNodeId, setDraggingNodeId] = useState<string | null>(null);
+
+  // Subtle ambient traveling glow on a random connection every ~5-8s
+  const [ambientPulse, setAmbientPulse] = useState<{ edgeId: string; seq: number } | null>(
+    null
+  );
+  const lastPulsedEdgeRef = useRef<string | null>(null);
 
   const [trayOpen, setTrayOpen] = useState(false);
   const [trayTab, setTrayTab] = useState<TrayTab>("patterns");
@@ -120,7 +135,7 @@ export function MindCanvasView() {
   const [fullscreen, setFullscreen] = useState(false);
   const [savedPulse, setSavedPulse] = useState(false);
 
-  // Pointer drag/pan refs (zero React re-renders per pixel while panning/dragging!)
+  // Pointer drag/pan refs
   const interactionRef = useRef<
     | { type: "none" }
     | {
@@ -146,6 +161,38 @@ export function MindCanvasView() {
       }
   >({ type: "none" });
   const spaceDownRef = useRef(false);
+
+  /**
+   * Direct-DOM viewport transform update (zero React re-renders per frame while
+   * panning or pinch-zooming for silky 60-120fps motion even with 300+ cards).
+   */
+  const applyViewportDirect = useCallback((vp: CanvasViewport, commitSoon = true) => {
+    viewportRef.current = vp;
+    if (vpRafRef.current === null) {
+      vpRafRef.current = requestAnimationFrame(() => {
+        vpRafRef.current = null;
+        const cur = viewportRef.current;
+        if (worldLayerRef.current) {
+          worldLayerRef.current.style.transform = `translate3d(${cur.x}px, ${cur.y}px, 0) scale(${cur.zoom})`;
+        }
+        if (stageRef.current) {
+          const step = Math.max(14, Math.round(28 * cur.zoom));
+          stageRef.current.style.backgroundSize = `${step}px ${step}px`;
+          stageRef.current.style.backgroundPosition = `${cur.x}px ${cur.y}px`;
+        }
+        if (zoomBadgeRef.current) {
+          zoomBadgeRef.current.textContent = `${Math.round(cur.zoom * 100)}%`;
+        }
+      });
+    }
+
+    if (commitSoon) {
+      if (vpCommitTimerRef.current) clearTimeout(vpCommitTimerRef.current);
+      vpCommitTimerRef.current = setTimeout(() => {
+        setViewport(viewportRef.current);
+      }, 110);
+    }
+  }, []);
 
   const schedulePersist = useCallback(
     (nextNodes: CanvasNode[], nextEdges: CanvasEdge[], nextViewport: CanvasViewport) => {
@@ -198,57 +245,77 @@ export function MindCanvasView() {
     return map;
   }, []);
 
-  const fitAllNodes = useCallback((targetNodes?: CanvasNode[]) => {
-    const list = targetNodes ?? nodesRef.current;
-    const rect = stageRef.current?.getBoundingClientRect();
-    if (!rect || list.length === 0) {
-      const cx = rect ? rect.width / 2 : 420;
-      const cy = rect ? rect.height / 2 : 280;
-      const vp = { x: cx, y: cy, zoom: 0.92 };
-      setViewport(vp);
-      return;
-    }
+  const fitAllNodes = useCallback(
+    (targetNodes?: CanvasNode[]) => {
+      const list = targetNodes ?? nodesRef.current;
+      const rect = stageRef.current?.getBoundingClientRect();
+      if (!rect || list.length === 0) {
+        const cx = rect ? rect.width / 2 : 420;
+        const cy = rect ? rect.height / 2 : 280;
+        const vp = { x: cx, y: cy, zoom: 0.92 };
+        applyViewportDirect(vp, false);
+        setViewport(vp);
+        return;
+      }
 
-    const heights = measureRenderedHeights();
-    let minX = Infinity;
-    let minY = Infinity;
-    let maxX = -Infinity;
-    let maxY = -Infinity;
-    for (const n of list) {
-      const nh = heights.get(n.id) ?? estimateNodeHeight(n);
-      if (n.x < minX) minX = n.x;
-      if (n.y < minY) minY = n.y;
-      if (n.x + CANVAS_CARD_WIDTH > maxX) maxX = n.x + CANVAS_CARD_WIDTH;
-      if (n.y + nh > maxY) maxY = n.y + nh;
-    }
+      const heights = measureRenderedHeights();
+      let minX = Infinity;
+      let minY = Infinity;
+      let maxX = -Infinity;
+      let maxY = -Infinity;
+      for (const n of list) {
+        const nh = heights.get(n.id) ?? estimateNodeHeight(n);
+        if (n.x < minX) minX = n.x;
+        if (n.y < minY) minY = n.y;
+        if (n.x + CANVAS_CARD_WIDTH > maxX) maxX = n.x + CANVAS_CARD_WIDTH;
+        if (n.y + nh > maxY) maxY = n.y + nh;
+      }
 
-    const padX = 110;
-    const padY = 120;
-    const boundsW = Math.max(320, maxX - minX + padX * 2);
-    const boundsH = Math.max(260, maxY - minY + padY * 2);
-    const zoom = clampZoom(Math.min(1.0, rect.width / boundsW, rect.height / boundsH));
-    const centerX = (minX + maxX) / 2;
-    const centerY = (minY + maxY) / 2;
-    const nextVp: CanvasViewport = {
-      x: Math.round(rect.width / 2 - centerX * zoom),
-      y: Math.round(rect.height / 2 - centerY * zoom),
-      zoom,
+      const padX = 110;
+      const padY = 120;
+      const boundsW = Math.max(320, maxX - minX + padX * 2);
+      const boundsH = Math.max(260, maxY - minY + padY * 2);
+      const zoom = clampZoom(Math.min(1.0, rect.width / boundsW, rect.height / boundsH));
+      const centerX = (minX + maxX) / 2;
+      const centerY = (minY + maxY) / 2;
+      const nextVp: CanvasViewport = {
+        x: Math.round(rect.width / 2 - centerX * zoom),
+        y: Math.round(rect.height / 2 - centerY * zoom),
+        zoom,
+      };
+      applyViewportDirect(nextVp, false);
+      setViewport(nextVp);
+      schedulePersist(list, edgesRef.current, nextVp);
+    },
+    [applyViewportDirect, measureRenderedHeights, schedulePersist]
+  );
+
+  // Track stage container size via ResizeObserver for accurate viewport frustum culling
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const sync = () => {
+      const r = el.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) {
+        setStageSize({ width: Math.round(r.width), height: Math.round(r.height) });
+      }
     };
-    setViewport(nextVp);
-    schedulePersist(list, edgesRef.current, nextVp);
-  }, [measureRenderedHeights, schedulePersist]);
+    sync();
+    const ro = new ResizeObserver(sync);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [loading, fullscreen, active]);
 
   // Initial load: hydrate real Journey items + saved canvas in parallel
   useEffect(() => {
-    let active = true;
+    let activeMount = true;
     Promise.all([loadJourneyCanvasSources(), loadCanvasDocument()])
       .then(([src, savedDoc]) => {
-        if (!active) return;
+        if (!activeMount) return;
         setSources(src);
         const baseDoc = savedDoc
           ? refreshCanvasNodesFromSources(savedDoc, src)
           : buildStarterCanvas(src);
-        // Ensure any previously overlapping cards settle cleanly without overlap
         const deoverlapped = resolveCardOverlaps(baseDoc.nodes);
         const resolved: CanvasDocument = {
           ...baseDoc,
@@ -261,9 +328,9 @@ export function MindCanvasView() {
           !deoverlapped.changed &&
           (savedDoc.viewport.x !== 0 || savedDoc.viewport.y !== 0)
         ) {
+          applyViewportDirect(savedDoc.viewport, false);
           setViewport(savedDoc.viewport);
         } else {
-          // Center cleanly after mount once card heights render
           requestAnimationFrame(() => fitAllNodes(resolved.nodes));
         }
         if (!savedDoc || deoverlapped.changed) {
@@ -271,31 +338,80 @@ export function MindCanvasView() {
         }
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (activeMount) setLoading(false);
       });
 
     return () => {
-      active = false;
+      activeMount = false;
+      if (vpRafRef.current !== null) cancelAnimationFrame(vpRafRef.current);
+      if (dragRafRef.current !== null) cancelAnimationFrame(dragRafRef.current);
+      if (vpCommitTimerRef.current) clearTimeout(vpCommitTimerRef.current);
       if (saveTimerRef.current) {
         clearTimeout(saveTimerRef.current);
         if (latestDocRef.current) saveCanvasDocument(latestDocRef.current);
       }
     };
-  }, [fitAllNodes]);
+  }, [applyViewportDirect, fitAllNodes]);
 
-  // Cursor-centered zoom & smooth trackpad pan on wheel
+  // Subtle ambient traveling light-pulse along a random connection every ~5-8s
+  useEffect(() => {
+    if (!active || loading || edges.length === 0) return;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let clearTimer: ReturnType<typeof setTimeout> | null = null;
+    let seq = 0;
+    let cancelled = false;
+
+    const scheduleNext = (delayMs: number) => {
+      timer = setTimeout(() => {
+        if (cancelled) return;
+        const canAnimate =
+          typeof document !== "undefined" &&
+          document.visibilityState === "visible" &&
+          interactionRef.current.type === "none" &&
+          edgesRef.current.length > 0;
+
+        if (canAnimate) {
+          const list = edgesRef.current;
+          const pool =
+            list.length > 1
+              ? list.filter((e) => e.id !== lastPulsedEdgeRef.current)
+              : list;
+          const picked = pool[Math.floor(Math.random() * pool.length)];
+          if (picked) {
+            lastPulsedEdgeRef.current = picked.id;
+            seq += 1;
+            setAmbientPulse({ edgeId: picked.id, seq });
+            if (clearTimer) clearTimeout(clearTimer);
+            clearTimer = setTimeout(() => {
+              if (!cancelled) setAmbientPulse(null);
+            }, 3100);
+          }
+        }
+        // Calm, irregular organic interval (5.2s to 8.4s) so it feels alive, never mechanical
+        scheduleNext(5200 + Math.floor(Math.random() * 3200));
+      }, delayMs);
+    };
+
+    scheduleNext(2600);
+    return () => {
+      cancelled = true;
+      if (timer) clearTimeout(timer);
+      if (clearTimer) clearTimeout(clearTimer);
+    };
+  }, [active, loading, edges.length]);
+
+  // Cursor-centered zoom & smooth trackpad pan on wheel (zero React re-render per frame!)
   useEffect(() => {
     const el = stageRef.current;
-    if (!el) return;
+    if (!el || !active) return;
 
     const onWheel = (e: WheelEvent) => {
-      // Allow scrolling inside tray panels without intercepting
       if ((e.target as HTMLElement | null)?.closest("[data-canvas-ui]")) return;
       e.preventDefault();
 
       const vp = viewportRef.current;
+      let nextVp: CanvasViewport;
       if (e.ctrlKey || e.metaKey) {
-        // Pinch-to-zoom or Cmd/Ctrl + scroll zooms smoothly toward cursor
         const rect = el.getBoundingClientRect();
         const cursorX = e.clientX - rect.left;
         const cursorY = e.clientY - rect.top;
@@ -303,34 +419,34 @@ export function MindCanvasView() {
         const nextZoom = clampZoom(vp.zoom * factor);
         const worldX = (cursorX - vp.x) / vp.zoom;
         const worldY = (cursorY - vp.y) / vp.zoom;
-        const nextVp: CanvasViewport = {
+        nextVp = {
           x: cursorX - worldX * nextZoom,
           y: cursorY - worldY * nextZoom,
           zoom: nextZoom,
         };
-        setViewport(nextVp);
-        schedulePersist(nodesRef.current, edgesRef.current, nextVp);
       } else {
-        // Two-finger trackpad scroll pans freely just like Figma
-        const nextVp: CanvasViewport = {
+        nextVp = {
           x: vp.x - e.deltaX,
           y: vp.y - e.deltaY,
           zoom: vp.zoom,
         };
-        setViewport(nextVp);
-        schedulePersist(nodesRef.current, edgesRef.current, nextVp);
       }
+      applyViewportDirect(nextVp, true);
+      schedulePersist(nodesRef.current, edgesRef.current, nextVp);
     };
 
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
-  }, [loading, schedulePersist]);
+  }, [active, loading, applyViewportDirect, schedulePersist]);
 
   const handleUndo = useCallback(() => {
     setPast((prev) => {
       if (prev.length === 0) return prev;
       const previous = prev[prev.length - 1];
-      setFuture((f) => [{ nodes: nodesRef.current, edges: edgesRef.current }, ...f.slice(0, MAX_HISTORY - 1)]);
+      setFuture((f) => [
+        { nodes: nodesRef.current, edges: edgesRef.current },
+        ...f.slice(0, MAX_HISTORY - 1),
+      ]);
       setNodes(previous.nodes);
       setEdges(previous.edges);
       schedulePersist(previous.nodes, previous.edges, viewportRef.current);
@@ -343,7 +459,10 @@ export function MindCanvasView() {
     setFuture((prev) => {
       if (prev.length === 0) return prev;
       const next = prev[0];
-      setPast((p) => [...p.slice(-(MAX_HISTORY - 1)), { nodes: nodesRef.current, edges: edgesRef.current }]);
+      setPast((p) => [
+        ...p.slice(-(MAX_HISTORY - 1)),
+        { nodes: nodesRef.current, edges: edgesRef.current },
+      ]);
       setNodes(next.nodes);
       setEdges(next.edges);
       schedulePersist(next.nodes, next.edges, viewportRef.current);
@@ -380,8 +499,9 @@ export function MindCanvasView() {
     [pushHistory, schedulePersist, selectedEdgeId]
   );
 
-  // Keyboard shortcuts: Space-pan, Cmd+Z undo, Cmd+Shift+Z redo, F fit, Delete remove, Esc cancel
+  // Keyboard shortcuts (paused automatically when another Journey tab is active)
   useEffect(() => {
+    if (!active) return;
     const isTypingTarget = (target: EventTarget | null) => {
       if (!(target instanceof HTMLElement)) return false;
       const tag = target.tagName;
@@ -436,7 +556,17 @@ export function MindCanvasView() {
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
     };
-  }, [fitAllNodes, fullscreen, handleRedo, handleUndo, removeEdge, removeNode, selectedEdgeId, selectedNodeId]);
+  }, [
+    active,
+    fitAllNodes,
+    fullscreen,
+    handleRedo,
+    handleUndo,
+    removeEdge,
+    removeNode,
+    selectedEdgeId,
+    selectedNodeId,
+  ]);
 
   const createEdge = useCallback(
     (fromId: string, toId: string) => {
@@ -556,7 +686,7 @@ export function MindCanvasView() {
         y: inter.origY + (e.clientY - inter.startClientY),
         zoom: viewportRef.current.zoom,
       };
-      setViewport(nextVp);
+      applyViewportDirect(nextVp, false);
       return;
     }
 
@@ -567,13 +697,27 @@ export function MindCanvasView() {
       if (!inter.historyPushed) {
         pushHistory();
         inter.historyPushed = true;
+        setDraggingNodeId(inter.nodeId);
       }
       inter.moved = true;
-      const nextX = Math.round(inter.origX + dx);
-      const nextY = Math.round(inter.origY + dy);
-      setNodes((prev) =>
-        prev.map((n) => (n.id === inter.nodeId ? { ...n, x: nextX, y: nextY } : n))
-      );
+      pendingDragPosRef.current = {
+        nodeId: inter.nodeId,
+        x: Math.round(inter.origX + dx),
+        y: Math.round(inter.origY + dy),
+      };
+      // Coalesce to 1 React update per animation frame for smooth 60fps dragging
+      if (dragRafRef.current === null) {
+        dragRafRef.current = requestAnimationFrame(() => {
+          dragRafRef.current = null;
+          const pending = pendingDragPosRef.current;
+          if (!pending) return;
+          setNodes((prev) =>
+            prev.map((n) =>
+              n.id === pending.nodeId ? { ...n, x: pending.x, y: pending.y } : n
+            )
+          );
+        });
+      }
       return;
     }
 
@@ -588,7 +732,6 @@ export function MindCanvasView() {
     if (inter.type === "none") return;
 
     if (inter.type === "connect") {
-      // Detect if pointer released directly over another node card
       const elUnder = document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null;
       const nodeEl = elUnder?.closest("[data-canvas-node]") as HTMLElement | null;
       const targetId = nodeEl?.getAttribute("data-canvas-node");
@@ -597,9 +740,13 @@ export function MindCanvasView() {
       }
       setDraftThread(null);
       setConnectSourceId(null);
-    } else if (inter.type === "drag-node" && inter.moved) {
-      schedulePersist(nodesRef.current, edgesRef.current, viewportRef.current);
+    } else if (inter.type === "drag-node") {
+      setDraggingNodeId(null);
+      if (inter.moved) {
+        schedulePersist(nodesRef.current, edgesRef.current, viewportRef.current);
+      }
     } else if (inter.type === "pan") {
+      setViewport(viewportRef.current);
       schedulePersist(nodesRef.current, edgesRef.current, viewportRef.current);
     }
 
@@ -741,6 +888,7 @@ export function MindCanvasView() {
       y: cy - worldY * nextZoom,
       zoom: nextZoom,
     };
+    applyViewportDirect(nextVp, false);
     setViewport(nextVp);
     schedulePersist(nodesRef.current, edgesRef.current, nextVp);
     sfx.tick(delta > 0 ? 560 : 480);
@@ -751,6 +899,38 @@ export function MindCanvasView() {
     () => new Set(nodes.filter((n) => n.refId).map((n) => `${n.kind}:${n.refId}`)),
     [nodes]
   );
+
+  // Buffered world-space frustum bounds for future-proof scaling to 300+ cards
+  const visibleBounds = useMemo<WorldBounds | null>(() => {
+    if (stageSize.width <= 0 || stageSize.height <= 0) return null;
+    const pad = CULL_BUFFER_PX / Math.max(0.25, viewport.zoom);
+    return {
+      minX: -viewport.x / viewport.zoom - pad,
+      maxX: (stageSize.width - viewport.x) / viewport.zoom + pad,
+      minY: -viewport.y / viewport.zoom - pad,
+      maxY: (stageSize.height - viewport.y) / viewport.zoom + pad,
+    };
+  }, [stageSize.height, stageSize.width, viewport.x, viewport.y, viewport.zoom]);
+
+  const visibleNodes = useMemo(() => {
+    if (!visibleBounds || nodes.length <= 24) return nodes;
+    return nodes.filter((n) => {
+      if (
+        n.id === selectedNodeId ||
+        n.id === draggingNodeId ||
+        n.id === connectSourceId
+      ) {
+        return true;
+      }
+      const nh = estimateNodeHeight(n);
+      return (
+        n.x + CANVAS_CARD_WIDTH >= visibleBounds.minX &&
+        n.x <= visibleBounds.maxX &&
+        n.y + nh >= visibleBounds.minY &&
+        n.y <= visibleBounds.maxY
+      );
+    });
+  }, [connectSourceId, draggingNodeId, nodes, selectedNodeId, visibleBounds]);
 
   // Connected neighbor set for soft focus highlighting
   const activeNeighborIds = useMemo(() => {
@@ -767,7 +947,14 @@ export function MindCanvasView() {
     ? edges.find((e) => e.id === selectedEdgeId) ?? null
     : null;
 
-  const zoneFrames = useMemo(() => computeZoneFrames(nodes), [nodes]);
+  // Defer zone frame recalculation while actively dragging a single node
+  const stableZoneFramesRef = useRef(computeZoneFrames(nodes));
+  const zoneFrames = useMemo(() => {
+    if (draggingNodeId) return stableZoneFramesRef.current;
+    const next = computeZoneFrames(nodes);
+    stableZoneFramesRef.current = next;
+    return next;
+  }, [draggingNodeId, nodes]);
 
   if (loading) {
     return <div className="h-[68vh] min-h-[520px] rounded-3xl mirror-shimmer" />;
@@ -813,8 +1000,9 @@ export function MindCanvasView() {
             : "h-[70vh] min-h-[540px] max-h-[820px] rounded-3xl border border-[var(--border-subtle)]"
         } ${connectMode ? "cursor-crosshair" : "cursor-grab active:cursor-grabbing"}`}
       >
-        {/* World-Space Layer (Single GPU translate3d + scale transform) */}
+        {/* World-Space Layer (Single GPU translate3d + scale transform updated via rAF) */}
         <div
+          ref={worldLayerRef}
           style={{
             transform: `translate3d(${viewport.x}px, ${viewport.y}px, 0) scale(${viewport.zoom})`,
             transformOrigin: "0 0",
@@ -845,12 +1033,14 @@ export function MindCanvasView() {
             </div>
           )}
 
-          {/* Smooth Cubic Bezier Connection Layer */}
+          {/* Smooth Cubic Bezier Connection Layer + Infrequent Traveling Glow */}
           <CanvasEdgesLayer
             nodesById={nodesById}
             edges={edges}
+            visibleBounds={visibleBounds}
             selectedEdgeId={selectedEdgeId}
             selectedNodeId={selectedNodeId}
+            ambientPulse={ambientPulse}
             draftThread={draftThread}
             onSelectEdge={(edgeId) => {
               setSelectedEdgeId(edgeId);
@@ -859,8 +1049,8 @@ export function MindCanvasView() {
             }}
           />
 
-          {/* Memoized Node Cards */}
-          {nodes.map((node) => {
+          {/* Frustum-Culled Memoized Node Cards */}
+          {visibleNodes.map((node) => {
             const dimmed =
               activeNeighborIds !== null && !activeNeighborIds.has(node.id);
             return (
@@ -925,7 +1115,7 @@ export function MindCanvasView() {
             >
               {EDGE_RELATION_LIST.map((rel) => {
                 const meta = EDGE_RELATION_META[rel];
-                const active = selectedEdge.relation === rel;
+                const activeRel = selectedEdge.relation === rel;
                 return (
                   <button
                     key={rel}
@@ -933,7 +1123,7 @@ export function MindCanvasView() {
                     title={meta.description}
                     onClick={() => handleUpdateEdge(selectedEdge.id, { relation: rel })}
                     className={`rounded-full px-2.5 py-1 text-[11px] border transition cursor-pointer ${
-                      active
+                      activeRel
                         ? meta.pillClass
                         : "border-transparent text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.05]"
                     }`}
@@ -1029,7 +1219,7 @@ export function MindCanvasView() {
                   ] as const
                 ).map((t) => {
                   const Icon = t.icon;
-                  const active = trayTab === t.id;
+                  const activeTab = trayTab === t.id;
                   return (
                     <button
                       key={t.id}
@@ -1039,7 +1229,7 @@ export function MindCanvasView() {
                         sfx.tick(500);
                       }}
                       className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] whitespace-nowrap transition cursor-pointer ${
-                        active
+                        activeTab
                           ? "bg-zinc-100 text-zinc-950 font-medium"
                           : "text-zinc-400 hover:text-zinc-100"
                       }`}
@@ -1307,7 +1497,10 @@ export function MindCanvasView() {
             >
               <Minus className="h-3 w-3" />
             </button>
-            <span className="w-10 text-center font-mono text-[11px] text-zinc-400 tabular-nums">
+            <span
+              ref={zoomBadgeRef}
+              className="w-10 text-center font-mono text-[11px] text-zinc-400 tabular-nums"
+            >
               {Math.round(viewport.zoom * 100)}%
             </span>
             <button

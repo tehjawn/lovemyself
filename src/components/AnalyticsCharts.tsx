@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useMemo } from "react";
 import {
   Area,
   AreaChart,
@@ -72,14 +72,33 @@ export interface TensionBarPoint {
   avgAnxiety: number;
 }
 
+const MAX_CHART_POINTS = 96;
+
+/**
+ * Downsamples very long multi-year series cleanly (preserving first, last, and
+ * evenly spaced trend points) so Recharts stays 60fps even after 1,000+ entries.
+ */
+function downsampleSeries<T>(data: T[], maxPoints = MAX_CHART_POINTS): T[] {
+  if (data.length <= maxPoints) return data;
+  const out: T[] = [data[0]];
+  const step = (data.length - 1) / (maxPoints - 1);
+  for (let i = 1; i < maxPoints - 1; i++) {
+    out.push(data[Math.round(i * step)]);
+  }
+  out.push(data[data.length - 1]);
+  return out;
+}
+
 export const AssessmentTrajectoryChart = React.memo(function AssessmentTrajectoryChart({
   data,
 }: {
   data: AssessmentTimelinePoint[];
 }) {
+  const series = useMemo(() => downsampleSeries(data, 60), [data]);
+  const animate = series.length <= 50;
   return (
     <ResponsiveContainer width="100%" height="100%">
-      <LineChart data={data}>
+      <LineChart data={series}>
         <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" />
         <XAxis dataKey="label" stroke="var(--text-secondary)" fontSize={12.5} />
         <YAxis domain={[0, 100]} stroke="var(--text-secondary)" fontSize={12.5} />
@@ -92,6 +111,7 @@ export const AssessmentTrajectoryChart = React.memo(function AssessmentTrajector
           stroke="#a8b19d"
           strokeWidth={2.4}
           dot={{ r: 3.5 }}
+          isAnimationActive={animate}
         />
         <Line
           type="monotone"
@@ -100,6 +120,7 @@ export const AssessmentTrajectoryChart = React.memo(function AssessmentTrajector
           stroke="#cfc4b5"
           strokeWidth={1.3}
           dot={false}
+          isAnimationActive={animate}
         />
         <Line
           type="monotone"
@@ -108,6 +129,7 @@ export const AssessmentTrajectoryChart = React.memo(function AssessmentTrajector
           stroke="#d9c2a5"
           strokeWidth={1.3}
           dot={false}
+          isAnimationActive={animate}
         />
         <Line
           type="monotone"
@@ -116,6 +138,7 @@ export const AssessmentTrajectoryChart = React.memo(function AssessmentTrajector
           stroke="#a99bb2"
           strokeWidth={1.3}
           dot={false}
+          isAnimationActive={animate}
         />
         <Line
           type="monotone"
@@ -124,6 +147,7 @@ export const AssessmentTrajectoryChart = React.memo(function AssessmentTrajector
           stroke="#b4c0c6"
           strokeWidth={1.3}
           dot={false}
+          isAnimationActive={animate}
         />
       </LineChart>
     </ResponsiveContainer>
@@ -135,9 +159,11 @@ export const CalmVsTensionChart = React.memo(function CalmVsTensionChart({
 }: {
   data: AnalyticsTimelinePoint[];
 }) {
+  const series = useMemo(() => downsampleSeries(data), [data]);
+  const animate = series.length <= 60;
   return (
     <ResponsiveContainer width="100%" height="100%">
-      <AreaChart data={data}>
+      <AreaChart data={series}>
         <defs>
           <linearGradient id="matFill" x1="0" y1="0" x2="0" y2="1">
             <stop offset="5%" stopColor="#a8b19d" stopOpacity={0.35} />
@@ -160,6 +186,7 @@ export const CalmVsTensionChart = React.memo(function CalmVsTensionChart({
           stroke="#a8b19d"
           strokeWidth={2}
           fill="url(#matFill)"
+          isAnimationActive={animate}
         />
         <Area
           type="monotone"
@@ -168,6 +195,7 @@ export const CalmVsTensionChart = React.memo(function CalmVsTensionChart({
           stroke="#c88e7f"
           strokeWidth={2}
           fill="url(#reactFill)"
+          isAnimationActive={animate}
         />
       </AreaChart>
     </ResponsiveContainer>
@@ -179,19 +207,21 @@ export const ExpressionChart = React.memo(function ExpressionChart({
 }: {
   data: AnalyticsTimelinePoint[];
 }) {
+  const series = useMemo(() => downsampleSeries(data), [data]);
+  const animate = series.length <= 60;
   return (
     <ResponsiveContainer width="100%" height="100%">
-      <LineChart data={data}>
+      <LineChart data={series}>
         <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" />
         <XAxis dataKey="label" stroke="var(--text-secondary)" fontSize={12.5} />
         <YAxis domain={[0, 100]} stroke="var(--text-secondary)" fontSize={12.5} />
         <Tooltip contentStyle={TOOLTIP_STYLE} />
         <Legend wrapperStyle={{ fontSize: "12.5px", paddingTop: "8px" }} />
-        <Line type="monotone" dataKey="restraint" name="Restraint" stroke="#a8b19d" strokeWidth={2.2} dot={false} />
-        <Line type="monotone" dataKey="overExplaining" name="Over-Explaining" stroke="#c59b7c" strokeWidth={1.6} dot={false} />
-        <Line type="monotone" dataKey="defensiveness" name="Defensiveness" stroke="#c88e7f" strokeWidth={1.6} dot={false} />
-        <Line type="monotone" dataKey="hedging" name="Hedging" stroke="#d9c2a5" strokeWidth={1.5} dot={false} />
-        <Line type="monotone" dataKey="blameShifting" name="Blame-Shifting" stroke="#a99bb2" strokeWidth={1.5} dot={false} />
+        <Line type="monotone" dataKey="restraint" name="Restraint" stroke="#a8b19d" strokeWidth={2.2} dot={false} isAnimationActive={animate} />
+        <Line type="monotone" dataKey="overExplaining" name="Over-Explaining" stroke="#c59b7c" strokeWidth={1.6} dot={false} isAnimationActive={animate} />
+        <Line type="monotone" dataKey="defensiveness" name="Defensiveness" stroke="#c88e7f" strokeWidth={1.6} dot={false} isAnimationActive={animate} />
+        <Line type="monotone" dataKey="hedging" name="Hedging" stroke="#d9c2a5" strokeWidth={1.5} dot={false} isAnimationActive={animate} />
+        <Line type="monotone" dataKey="blameShifting" name="Blame-Shifting" stroke="#a99bb2" strokeWidth={1.5} dot={false} isAnimationActive={animate} />
       </LineChart>
     </ResponsiveContainer>
   );
@@ -202,9 +232,11 @@ export const OuraCorrelationChart = React.memo(function OuraCorrelationChart({
 }: {
   data: SleepCorrelationPoint[];
 }) {
+  const series = useMemo(() => downsampleSeries(data), [data]);
+  const animate = series.length <= 60;
   return (
     <ResponsiveContainer width="100%" height="100%">
-      <ComposedChart data={data}>
+      <ComposedChart data={series}>
         <CartesianGrid strokeDasharray="3 3" stroke="rgba(239,234,225,0.06)" />
         <XAxis dataKey="date" stroke="#8e8376" fontSize={11} />
         <YAxis yAxisId="left" domain={[0, 100]} stroke="#b4c0c6" fontSize={11} />
@@ -219,6 +251,7 @@ export const OuraCorrelationChart = React.memo(function OuraCorrelationChart({
           stroke="#b4c0c6"
           radius={[6, 6, 0, 0]}
           barSize={24}
+          isAnimationActive={animate}
         />
         <Line
           yAxisId="left"
@@ -227,6 +260,7 @@ export const OuraCorrelationChart = React.memo(function OuraCorrelationChart({
           name="HRV (ms)"
           stroke="#a8b19d"
           strokeWidth={2}
+          isAnimationActive={animate}
         />
         <Line
           yAxisId="right"
@@ -235,6 +269,7 @@ export const OuraCorrelationChart = React.memo(function OuraCorrelationChart({
           name="Anxiety (1-10)"
           stroke="#c88e7f"
           strokeWidth={2.2}
+          isAnimationActive={animate}
         />
       </ComposedChart>
     </ResponsiveContainer>
@@ -266,6 +301,7 @@ export const SomaticTensionBarChart = React.memo(function SomaticTensionBarChart
           fill="#c59b7c"
           radius={[0, 6, 6, 0]}
           barSize={14}
+          isAnimationActive={data.length <= 20}
         />
       </BarChart>
     </ResponsiveContainer>

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import {
   AlertTriangle,
@@ -82,7 +82,10 @@ export default function PatternReviewPage() {
     }
   };
 
-  const active = reviews.find((r) => r.id === activeId) || reviews[0] || null;
+  const active = useMemo(
+    () => reviews.find((r) => r.id === activeId) || reviews[0] || null,
+    [reviews, activeId]
+  );
 
   return (
     <div className="space-y-7">
@@ -194,7 +197,7 @@ export default function PatternReviewPage() {
           </div>
 
           {/* 3-Column Structured Synthesis */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 cv-auto">
             {/* Blind Spots */}
             <div className="mirror-card rounded-2xl p-5 space-y-3.5">
               <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-rose-300">

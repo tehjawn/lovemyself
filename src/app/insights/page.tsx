@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import dynamic from "next/dynamic";
-import { AnimatePresence, motion } from "framer-motion";
+import { motion } from "framer-motion";
 import { sfx } from "@/lib/sfx";
 
 const AnalyticsPage = dynamic(() => import("@/app/analytics/page"), {
@@ -50,8 +50,30 @@ const JOURNEY_TABS: { id: JourneyTab; label: string; freq: number }[] = [
   { id: "reviews", label: "Reflections", freq: 580 },
 ];
 
+const prefetchedTabs = new Set<JourneyTab>();
+function prefetchTabChunk(id: JourneyTab) {
+  if (prefetchedTabs.has(id)) return;
+  prefetchedTabs.add(id);
+  if (id === "canvas") void import("@/modules/canvas/MindCanvasView");
+  else if (id === "markers") void import("@/app/markers/page");
+  else if (id === "reviews") void import("@/app/reviews/page");
+  else void import("@/app/analytics/page");
+}
+
 export default function InsightsPage() {
   const [tab, setTab] = useState<JourneyTab>("trends");
+  // Lazy-mount each tab on first visit, then keep it warm so switching is 0ms instant
+  const [visited, setVisited] = useState<Record<JourneyTab, boolean>>({
+    trends: true,
+    canvas: false,
+    markers: false,
+    reviews: false,
+  });
+
+  const selectTab = useCallback((next: JourneyTab) => {
+    setTab(next);
+    setVisited((prev) => (prev[next] ? prev : { ...prev, [next]: true }));
+  }, []);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -63,13 +85,13 @@ export default function InsightsPage() {
       initial === "markers" ||
       initial === "reviews"
     ) {
-      setTab(initial);
+      selectTab(initial);
     }
-  }, []);
+  }, [selectTab]);
 
   return (
     <div className="space-y-8">
-      {/* Clean 4-Tab Switcher with silky sliding active pill */}
+      {/* Clean 4-Tab Switcher with silky sliding active pill + hover prefetch */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-4">
         <div className="inline-flex flex-wrap items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] p-1 text-xs">
           {JOURNEY_TABS.map((t) => {
@@ -78,8 +100,10 @@ export default function InsightsPage() {
               <button
                 key={t.id}
                 type="button"
+                onMouseEnter={() => prefetchTabChunk(t.id)}
+                onFocus={() => prefetchTabChunk(t.id)}
                 onClick={() => {
-                  setTab(t.id);
+                  selectTab(t.id);
                   sfx.tick(t.freq);
                 }}
                 className={`relative rounded-full px-4 py-1.5 font-medium transition-colors cursor-pointer ${
@@ -104,20 +128,27 @@ export default function InsightsPage() {
         </span>
       </div>
 
-      <AnimatePresence mode="wait">
-        <motion.div
-          key={tab}
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -6 }}
-          transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-        >
-          {tab === "trends" && <AnalyticsPage />}
-          {tab === "canvas" && <MindCanvasView />}
-          {tab === "markers" && <MarkersPage />}
-          {tab === "reviews" && <PatternReviewPage />}
-        </motion.div>
-      </AnimatePresence>
+      {/* Keep-alive lazy-mounted tab panels for 0ms switching & preserved Canvas state */}
+      {visited.trends && (
+        <div className={tab === "trends" ? "block" : "hidden"} aria-hidden={tab !== "trends"}>
+          <AnalyticsPage />
+        </div>
+      )}
+      {visited.canvas && (
+        <div className={tab === "canvas" ? "block" : "hidden"} aria-hidden={tab !== "canvas"}>
+          <MindCanvasView active={tab === "canvas"} />
+        </div>
+      )}
+      {visited.markers && (
+        <div className={tab === "markers" ? "block" : "hidden"} aria-hidden={tab !== "markers"}>
+          <MarkersPage />
+        </div>
+      )}
+      {visited.reviews && (
+        <div className={tab === "reviews" ? "block" : "hidden"} aria-hidden={tab !== "reviews"}>
+          <PatternReviewPage />
+        </div>
+      )}
     </div>
   );
 }

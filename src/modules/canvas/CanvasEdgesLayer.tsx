@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useMemo } from "react";
 import {
   CANVAS_CARD_WIDTH,
   EDGE_RELATION_META,
@@ -12,6 +12,13 @@ import {
 interface Point {
   x: number;
   y: number;
+}
+
+export interface WorldBounds {
+  minX: number;
+  maxX: number;
+  minY: number;
+  maxY: number;
 }
 
 function getAnchorPair(a: CanvasNode, b: CanvasNode): {
@@ -66,18 +73,72 @@ function getAnchorPair(a: CanvasNode, b: CanvasNode): {
 export const CanvasEdgesLayer = React.memo(function CanvasEdgesLayer({
   nodesById,
   edges,
+  visibleBounds,
   selectedEdgeId,
   selectedNodeId,
+  ambientPulse,
   draftThread,
   onSelectEdge,
 }: {
   nodesById: Map<string, CanvasNode>;
   edges: CanvasEdge[];
+  visibleBounds: WorldBounds | null;
   selectedEdgeId: string | null;
   selectedNodeId: string | null;
+  ambientPulse: { edgeId: string; seq: number } | null;
   draftThread: { fromId: string; toX: number; toY: number } | null;
   onSelectEdge: (edgeId: string) => void;
 }) {
+  // Memoize cubic bezier path geometry + viewport frustum culling for 200+ edge scaling
+  const preparedEdges = useMemo(() => {
+    const out: {
+      edge: CanvasEdge;
+      d: string;
+      p2: Point;
+      mid: Point;
+      stroke: string;
+      labelText: string;
+    }[] = [];
+
+    for (const edge of edges) {
+      const from = nodesById.get(edge.fromId);
+      const to = nodesById.get(edge.toId);
+      if (!from || !to) continue;
+
+      // Skip edges completely outside the buffered viewport unless selected
+      if (visibleBounds && edge.id !== selectedEdgeId) {
+        const minX = Math.min(from.x, to.x);
+        const maxX = Math.max(from.x, to.x) + CANVAS_CARD_WIDTH;
+        const minY = Math.min(from.y, to.y);
+        const maxY = Math.max(
+          from.y + estimateNodeHeight(from),
+          to.y + estimateNodeHeight(to)
+        );
+        if (
+          maxX < visibleBounds.minX ||
+          minX > visibleBounds.maxX ||
+          maxY < visibleBounds.minY ||
+          minY > visibleBounds.maxY
+        ) {
+          continue;
+        }
+      }
+
+      const meta = EDGE_RELATION_META[edge.relation] || EDGE_RELATION_META.mirrors;
+      const { p1, p2, c1, c2, mid } = getAnchorPair(from, to);
+      const d = `M ${p1.x} ${p1.y} C ${c1.x} ${c1.y}, ${c2.x} ${c2.y}, ${p2.x} ${p2.y}`;
+      out.push({
+        edge,
+        d,
+        p2,
+        mid,
+        stroke: meta.stroke,
+        labelText: (edge.label || meta.label).trim(),
+      });
+    }
+    return out;
+  }, [edges, nodesById, visibleBounds, selectedEdgeId]);
+
   const draftPath = (() => {
     if (!draftThread) return null;
     const from = nodesById.get(draftThread.fromId);
@@ -100,23 +161,15 @@ export const CanvasEdgesLayer = React.memo(function CanvasEdgesLayer({
       height="1"
       aria-hidden
     >
-      {edges.map((edge) => {
-        const from = nodesById.get(edge.fromId);
-        const to = nodesById.get(edge.toId);
-        if (!from || !to) return null;
-
-        const meta = EDGE_RELATION_META[edge.relation] || EDGE_RELATION_META.mirrors;
-        const { p1, p2, c1, c2, mid } = getAnchorPair(from, to);
-        const d = `M ${p1.x} ${p1.y} C ${c1.x} ${c1.y}, ${c2.x} ${c2.y}, ${p2.x} ${p2.y}`;
-
+      {preparedEdges.map(({ edge, d, p2, mid, stroke, labelText }) => {
         const isSelected = selectedEdgeId === edge.id;
         const touchesSelectedNode =
           selectedNodeId !== null &&
           (edge.fromId === selectedNodeId || edge.toId === selectedNodeId);
         const dimmed =
           selectedNodeId !== null && !touchesSelectedNode && !isSelected;
-
-        const labelText = (edge.label || meta.label).trim();
+        const isPulsing =
+          !dimmed && ambientPulse !== null && ambientPulse.edgeId === edge.id;
 
         return (
           <g
@@ -129,7 +182,7 @@ export const CanvasEdgesLayer = React.memo(function CanvasEdgesLayer({
               <path
                 d={d}
                 fill="none"
-                stroke={meta.stroke}
+                stroke={stroke}
                 strokeWidth={6}
                 strokeOpacity={0.18}
                 strokeLinecap="round"
@@ -140,14 +193,40 @@ export const CanvasEdgesLayer = React.memo(function CanvasEdgesLayer({
             <path
               d={d}
               fill="none"
-              stroke={meta.stroke}
+              stroke={stroke}
               strokeWidth={isSelected ? 2.4 : touchesSelectedNode ? 2.1 : 1.6}
               strokeDasharray={edge.relation === "mirrors" ? "5 5" : undefined}
               strokeLinecap="round"
             />
 
+            {/* Infrequent, whisper-soft traveling glow along a random thread (100% GPU CSS) */}
+            {isPulsing && (
+              <g key={`pulse-${ambientPulse.seq}`}>
+                <path
+                  d={d}
+                  pathLength={100}
+                  fill="none"
+                  stroke={stroke}
+                  strokeWidth={6}
+                  strokeOpacity={0.22}
+                  strokeLinecap="round"
+                  className="canvas-thread-pulse"
+                />
+                <path
+                  d={d}
+                  pathLength={100}
+                  fill="none"
+                  stroke={stroke}
+                  strokeWidth={2.2}
+                  strokeOpacity={0.85}
+                  strokeLinecap="round"
+                  className="canvas-thread-pulse"
+                />
+              </g>
+            )}
+
             {/* Soft endpoint anchor bead */}
-            <circle cx={p2.x} cy={p2.y} r={isSelected ? 4 : 3} fill={meta.stroke} />
+            <circle cx={p2.x} cy={p2.y} r={isSelected ? 4 : 3} fill={stroke} />
 
             {/* Wide transparent click target so selecting a thread feels effortless */}
             <path
@@ -179,14 +258,14 @@ export const CanvasEdgesLayer = React.memo(function CanvasEdgesLayer({
                   height={20}
                   rx={10}
                   fill="var(--bg-elevated)"
-                  stroke={meta.stroke}
+                  stroke={stroke}
                   strokeOpacity={isSelected ? 0.7 : 0.35}
                   strokeWidth={1}
                 />
                 <text
                   textAnchor="middle"
                   dominantBaseline="central"
-                  fill={meta.stroke}
+                  fill={stroke}
                   fontSize="10.5"
                   fontFamily="var(--font-sans)"
                 >

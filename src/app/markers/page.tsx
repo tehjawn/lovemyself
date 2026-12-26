@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Check, Clock, Edit3, X } from "lucide-react";
 import type {
@@ -144,20 +144,34 @@ export default function MarkersPage() {
     }
   };
 
-  const counts = {
-    all: markers.length,
-    strong: markers.filter((m) => m.status === "strong").length,
-    building: markers.filter((m) => m.status === "building").length,
-    focus: markers.filter((m) => m.status === "focus").length,
-    therapy: markers.filter((m) => m.status === "therapy").length,
-  };
+  const counts = useMemo(() => {
+    const next = {
+      all: markers.length,
+      strong: 0,
+      building: 0,
+      focus: 0,
+      therapy: 0,
+    };
+    for (const m of markers) {
+      next[m.status] += 1;
+    }
+    return next;
+  }, [markers]);
 
-  const filtered =
-    filter === "all" ? markers : markers.filter((m) => m.status === filter);
+  const markerById = useMemo(
+    () => new Map(markers.map((m) => [m.id, m])),
+    [markers]
+  );
 
-  const selectedHistory = selected
-    ? history.filter((h) => h.markerId === selected.id)
-    : [];
+  const filtered = useMemo(
+    () => (filter === "all" ? markers : markers.filter((m) => m.status === filter)),
+    [markers, filter]
+  );
+
+  const selectedHistory = useMemo(
+    () => (selected ? history.filter((h) => h.markerId === selected.id) : []),
+    [history, selected]
+  );
 
   return (
     <div className="space-y-6">
@@ -258,14 +272,14 @@ export default function MarkersPage() {
 
       {/* Recent Progression Timeline */}
       {history.length > 0 && (
-        <div className="mirror-card rounded-2xl p-5 space-y-3">
+        <div className="mirror-card rounded-2xl p-5 space-y-3 cv-auto">
           <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-zinc-400">
             <Clock className="h-3.5 w-3.5 text-emerald-400" />
             Status Progression History
           </div>
           <div className="space-y-2">
             {history.slice(0, 8).map((h) => {
-              const marker = markers.find((m) => m.id === h.markerId);
+              const marker = markerById.get(h.markerId);
               return (
                 <div
                   key={h.id}

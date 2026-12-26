@@ -640,16 +640,46 @@ html[data-theme="light"] .recharts-legend-item-text {
   animation: launch-halo-pulse 2.8s ease-in-out infinite;
 }
 
+/* Soft, subdued traveling light-pulse along Mind Canvas connections (100% GPU SVG stroke-dashoffset) */
+@keyframes canvas-thread-glow {
+  0% {
+    stroke-dashoffset: 18;
+    opacity: 0;
+  }
+  16% {
+    opacity: 1;
+  }
+  82% {
+    opacity: 0.92;
+  }
+  100% {
+    stroke-dashoffset: -102;
+    opacity: 0;
+  }
+}
+
+.canvas-thread-pulse {
+  stroke-dasharray: 16 104;
+  stroke-dashoffset: 18;
+  opacity: 0;
+  animation: canvas-thread-glow 2.9s cubic-bezier(0.35, 0.05, 0.45, 0.95) 1 forwards;
+}
+
 /* Pause continuous keyframe animations while the tab or window is hidden to save battery & GPU */
 html[data-tab-hidden="1"] .mirror-shimmer,
 html[data-tab-hidden="1"] .pattern-frame,
 html[data-tab-hidden="1"] .pattern-wave,
 html[data-tab-hidden="1"] .pattern-steady-halo,
-html[data-tab-hidden="1"] .pattern-steady-core {
+html[data-tab-hidden="1"] .pattern-steady-core,
+html[data-tab-hidden="1"] .canvas-thread-pulse {
   animation-play-state: paused !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .canvas-thread-pulse {
+    display: none !important;
+    animation: none !important;
+  }
   .pattern-frame-1 {
     opacity: 1 !important;
     animation: none !important;
