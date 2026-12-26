@@ -18,11 +18,13 @@ import type {
   SmallWinRecord,
   SoftSpotRecord,
 } from "@/types/mirror";
-import type {
-  CanvasDocument,
-  CanvasEdge,
-  CanvasNode,
-  JourneyCanvasSources,
+import {
+  CANVAS_CARD_WIDTH,
+  estimateNodeHeight,
+  type CanvasDocument,
+  type CanvasEdge,
+  type CanvasNode,
+  type JourneyCanvasSources,
 } from "./types";
 
 const LOCAL_STORAGE_KEY = "lovemyself_mind_canvas_v1";
@@ -118,38 +120,353 @@ export function createNodeFromPulse(c: CheckInRecord, x: number, y: number): Can
   };
 }
 
+export interface ZoneFrame {
+  id: "inner" | "bridge" | "outer";
+  label: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  toneClass: string;
+  labelClass: string;
+}
+
+const ZONE_CARD_GAP_Y = 30;
+const ZONE_SUBGROUP_GAP_Y = 44;
+const ZONE_SUBCOL_GAP_X = 34;
+const ZONE_CHANNEL_GAP_X = 112;
+const ZONE_PAD_X = 32;
+const ZONE_HEADER_H = 52;
+const ZONE_PAD_BOTTOM = 32;
+
+const STAGE_PRIORITY: Record<string, number> = {
+  tender: 0,
+  noticing: 1,
+  softening: 2,
+};
+
+function getNodeHeight(node: CanvasNode, measured?: Map<string, number>): number {
+  const est = estimateNodeHeight(node);
+  const dom = measured?.get(node.id);
+  return dom && dom > 60 ? Math.max(Math.ceil(dom), est - 24) : est;
+}
+
+function getZoneId(node: CanvasNode): "inner" | "bridge" | "outer" {
+  if (node.kind === "pattern" || node.kind === "pulse") return "inner";
+  if (node.kind === "epiphany" || node.kind === "note") return "bridge";
+  return "outer";
+}
+
 /**
- * Arranges any set of canvas nodes into a calm, breathing Inner <-> Bridge <-> Outer
- * constellation without overlapping cards.
+ * Arranges canvas nodes into 3 clearly organized, overlap-free zones:
+ * - Left (Inner World): Patterns grouped cleanly above Moments
+ * - Center (The Bridge): Epiphanies grouped cleanly above Notes
+ * - Right (Outer World): Core Skills grouped cleanly above Small Wins
+ * Automatically wraps into 2 neat side-by-side columns inside any zone with 5+ cards.
  */
-export function layoutConstellation(nodes: CanvasNode[]): CanvasNode[] {
-  const innerNodes = nodes.filter((n) => n.kind === "pattern" || n.kind === "pulse");
-  const bridgeNodes = nodes.filter((n) => n.kind === "epiphany" || n.kind === "note");
-  const outerNodes = nodes.filter((n) => n.kind === "skill" || n.kind === "win");
+export function layoutConstellation(
+  nodes: CanvasNode[],
+  measuredHeights?: Map<string, number>
+): CanvasNode[] {
+  if (nodes.length === 0) return nodes;
 
-  const placed = new Map<string, { x: number; y: number }>();
+  const patterns = nodes
+    .filter((n) => n.kind === "pattern")
+    .sort((a, b) => (STAGE_PRIORITY[a.stage || "tender"] ?? 1) - (STAGE_PRIORITY[b.stage || "tender"] ?? 1));
+  const pulses = nodes.filter((n) => n.kind === "pulse");
 
-  const placeColumn = (list: CanvasNode[], baseX: number, staggerX: number) => {
-    const spacingY = 166;
-    const totalH = (list.length - 1) * spacingY;
-    const startY = -totalH / 2 - 58;
-    list.forEach((node, idx) => {
-      const wave = idx % 2 === 0 ? -staggerX : staggerX;
-      placed.set(node.id, {
-        x: Math.round(baseX + wave),
-        y: Math.round(startY + idx * spacingY),
+  const epiphanies = nodes
+    .filter((n) => n.kind === "epiphany")
+    .sort((a, b) => (b.tendedCount ?? 0) - (a.tendedCount ?? 0));
+  const notes = nodes.filter((n) => n.kind === "note");
+
+  const skills = nodes
+    .filter((n) => n.kind === "skill")
+    .sort((a, b) => (a.score ?? 100) - (b.score ?? 100));
+  const wins = nodes.filter((n) => n.kind === "win");
+
+  const zoneGroups: { id: "inner" | "bridge" | "outer"; primary: CanvasNode[]; secondary: CanvasNode[] }[] = [
+    { id: "inner", primary: patterns, secondary: pulses },
+    { id: "bridge", primary: epiphanies, secondary: notes },
+    { id: "outer", primary: skills, secondary: wins },
+  ];
+
+  // Lay out each zone locally starting at local (0, 0), then align zones horizontally
+  interface PlacedZone {
+    id: "inner" | "bridge" | "outer";
+    width: number;
+    height: number;
+    items: { id: string; lx: number; ly: number }[];
+  }
+
+  const placedZones: PlacedZone[] = zoneGroups.map(({ id, primary, secondary }) => {
+    const all = [...primary, ...secondary];
+    if (all.length === 0) {
+      return { id, width: CANVAS_CARD_WIDTH, height: 260, items: [] };
+    }
+
+    const useTwoCols = all.length >= 5;
+    if (!useTwoCols) {
+      const items: { id: string; lx: number; ly: number }[] = [];
+      let cursorY = 0;
+
+      primary.forEach((node, idx) => {
+        if (idx > 0) cursorY += ZONE_CARD_GAP_Y;
+        items.push({ id: node.id, lx: 0, ly: cursorY });
+        cursorY += getNodeHeight(node, measuredHeights);
       });
-    });
-  };
 
-  placeColumn(innerNodes, -410, 18);
-  placeColumn(bridgeNodes, -110, 14);
-  placeColumn(outerNodes, 210, 18);
+      if (primary.length > 0 && secondary.length > 0) {
+        cursorY += ZONE_SUBGROUP_GAP_Y;
+      }
+
+      secondary.forEach((node, idx) => {
+        if (idx > 0) cursorY += ZONE_CARD_GAP_Y;
+        items.push({ id: node.id, lx: 0, ly: cursorY });
+        cursorY += getNodeHeight(node, measuredHeights);
+      });
+
+      return { id, width: CANVAS_CARD_WIDTH, height: cursorY, items };
+    }
+
+    // 2 balanced columns inside the zone (masonry by shortest column, preserving group order)
+    const colY = [0, 0];
+    const items: { id: string; lx: number; ly: number }[] = [];
+
+    const placeBatch = (batch: CanvasNode[]) => {
+      for (const node of batch) {
+        const col = colY[0] <= colY[1] ? 0 : 1;
+        const y = colY[col] === 0 ? 0 : colY[col] + ZONE_CARD_GAP_Y;
+        items.push({
+          id: node.id,
+          lx: col * (CANVAS_CARD_WIDTH + ZONE_SUBCOL_GAP_X),
+          ly: y,
+        });
+        colY[col] = y + getNodeHeight(node, measuredHeights);
+      }
+    };
+
+    placeBatch(primary);
+    if (primary.length > 0 && secondary.length > 0) {
+      const barrier = Math.max(colY[0], colY[1]) + (ZONE_SUBGROUP_GAP_Y - ZONE_CARD_GAP_Y);
+      colY[0] = barrier;
+      colY[1] = barrier;
+    }
+    placeBatch(secondary);
+
+    return {
+      id,
+      width: CANVAS_CARD_WIDTH * 2 + ZONE_SUBCOL_GAP_X,
+      height: Math.max(colY[0], colY[1]),
+      items,
+    };
+  });
+
+  const totalWidth =
+    placedZones.reduce((s, z) => s + z.width, 0) +
+    ZONE_CHANNEL_GAP_X * (placedZones.length - 1);
+
+  const coords = new Map<string, { x: number; y: number }>();
+  let cursorX = -Math.round(totalWidth / 2);
+
+  for (const z of placedZones) {
+    const startY = -Math.round(z.height / 2);
+    for (const item of z.items) {
+      coords.set(item.id, {
+        x: Math.round(cursorX + item.lx),
+        y: Math.round(startY + item.ly),
+      });
+    }
+    cursorX += z.width + ZONE_CHANNEL_GAP_X;
+  }
 
   return nodes.map((n) => {
-    const coords = placed.get(n.id);
-    return coords ? { ...n, x: coords.x, y: coords.y } : n;
+    const pos = coords.get(n.id);
+    return pos ? { ...n, x: pos.x, y: pos.y } : n;
   });
+}
+
+/**
+ * Checks whether any two nodes overlap in world coordinates and gently pushes
+ * overlapping cards apart vertically without scrambling a deliberate user layout.
+ */
+export function resolveCardOverlaps(
+  nodes: CanvasNode[],
+  measuredHeights?: Map<string, number>
+): { nodes: CanvasNode[]; changed: boolean } {
+  if (nodes.length < 2) return { nodes, changed: false };
+  const marginX = 24;
+  const marginY = 26;
+
+  const copy = nodes.map((n) => ({ ...n }));
+  let changed = false;
+
+  // Sort top-to-bottom so lower cards shift downward cleanly
+  const order = copy
+    .map((n, idx) => ({ idx, y: n.y, x: n.x }))
+    .sort((a, b) => a.y - b.y || a.x - b.x)
+    .map((o) => o.idx);
+
+  for (let pass = 0; pass < 4; pass++) {
+    let passMoved = false;
+    for (let i = 0; i < order.length; i++) {
+      const a = copy[order[i]];
+      const ah = getNodeHeight(a, measuredHeights);
+      for (let j = i + 1; j < order.length; j++) {
+        const b = copy[order[j]];
+        const bh = getNodeHeight(b, measuredHeights);
+        const overlapX =
+          a.x < b.x + CANVAS_CARD_WIDTH + marginX &&
+          a.x + CANVAS_CARD_WIDTH + marginX > b.x;
+        const overlapY =
+          a.y < b.y + bh + marginY &&
+          a.y + ah + marginY > b.y;
+        if (overlapX && overlapY) {
+          b.y = Math.round(a.y + ah + marginY);
+          changed = true;
+          passMoved = true;
+        }
+      }
+    }
+    if (!passMoved) break;
+  }
+
+  return { nodes: copy, changed };
+}
+
+/**
+ * Computes soft background bounding frames for the Inner World, Bridge, and Outer World
+ * zones so cards always sit comfortably inside their zone with generous padding.
+ */
+export function computeZoneFrames(
+  nodes: CanvasNode[],
+  measuredHeights?: Map<string, number>
+): ZoneFrame[] {
+  const specs: {
+    id: "inner" | "bridge" | "outer";
+    label: string;
+    defaultX: number;
+    toneClass: string;
+    labelClass: string;
+  }[] = [
+    {
+      id: "inner",
+      label: "Inner World · Patterns & Moments",
+      defaultX: -510,
+      toneClass: "border-rose-300/14 bg-rose-500/[0.015]",
+      labelClass: "text-rose-200/45",
+    },
+    {
+      id: "bridge",
+      label: "The Bridge · Epiphanies & Notes",
+      defaultX: -132,
+      toneClass: "border-emerald-300/14 bg-emerald-500/[0.015]",
+      labelClass: "text-emerald-200/45",
+    },
+    {
+      id: "outer",
+      label: "Outer World · Skills & Wins",
+      defaultX: 246,
+      toneClass: "border-amber-200/14 bg-amber-500/[0.015]",
+      labelClass: "text-amber-200/45",
+    },
+  ];
+
+  let globalMinY = Infinity;
+  let globalMaxY = -Infinity;
+  for (const n of nodes) {
+    const h = getNodeHeight(n, measuredHeights);
+    if (n.y < globalMinY) globalMinY = n.y;
+    if (n.y + h > globalMaxY) globalMaxY = n.y + h;
+  }
+  const hasNodes = Number.isFinite(globalMinY);
+  const sharedTop = hasNodes ? Math.round(globalMinY - ZONE_HEADER_H) : -260;
+  const sharedHeight = hasNodes
+    ? Math.max(420, Math.round(globalMaxY - globalMinY + ZONE_HEADER_H + ZONE_PAD_BOTTOM))
+    : 520;
+
+  return specs.map((spec) => {
+    const members = nodes.filter((n) => getZoneId(n) === spec.id);
+    if (members.length === 0) {
+      return {
+        id: spec.id,
+        label: spec.label,
+        x: spec.defaultX - ZONE_PAD_X,
+        y: sharedTop,
+        width: CANVAS_CARD_WIDTH + ZONE_PAD_X * 2,
+        height: sharedHeight,
+        toneClass: spec.toneClass,
+        labelClass: spec.labelClass,
+      };
+    }
+
+    let minX = Infinity;
+    let maxX = -Infinity;
+    for (const m of members) {
+      if (m.x < minX) minX = m.x;
+      if (m.x + CANVAS_CARD_WIDTH > maxX) maxX = m.x + CANVAS_CARD_WIDTH;
+    }
+
+    return {
+      id: spec.id,
+      label: spec.label,
+      x: Math.round(minX - ZONE_PAD_X),
+      y: sharedTop,
+      width: Math.round(maxX - minX + ZONE_PAD_X * 2),
+      height: sharedHeight,
+      toneClass: spec.toneClass,
+      labelClass: spec.labelClass,
+    };
+  });
+}
+
+/**
+ * Finds a clean, non-overlapping spot for a newly added card near a preferred point.
+ */
+export function findOpenSpotNear(
+  nodes: CanvasNode[],
+  preferredX: number,
+  preferredY: number,
+  newNode: CanvasNode,
+  measuredHeights?: Map<string, number>
+): { x: number; y: number } {
+  const newH = getNodeHeight(newNode, measuredHeights);
+  const padX = 24;
+  const padY = 26;
+
+  const collides = (cx: number, cy: number) =>
+    nodes.some((n) => {
+      const nh = getNodeHeight(n, measuredHeights);
+      return (
+        cx < n.x + CANVAS_CARD_WIDTH + padX &&
+        cx + CANVAS_CARD_WIDTH + padX > n.x &&
+        cy < n.y + nh + padY &&
+        cy + newH + padY > n.y
+      );
+    });
+
+  if (!collides(preferredX, preferredY)) {
+    return { x: Math.round(preferredX), y: Math.round(preferredY) };
+  }
+
+  // Spiral outward cleanly in grid steps until an open spot is found
+  const stepX = CANVAS_CARD_WIDTH + 34;
+  const stepY = 190;
+  for (let ring = 1; ring <= 6; ring++) {
+    const candidates: [number, number][] = [
+      [preferredX, preferredY + ring * stepY],
+      [preferredX, preferredY - ring * stepY],
+      [preferredX + ring * stepX, preferredY],
+      [preferredX - ring * stepX, preferredY],
+      [preferredX + ring * stepX, preferredY + ring * stepY],
+      [preferredX - ring * stepX, preferredY + ring * stepY],
+    ];
+    for (const [cx, cy] of candidates) {
+      if (!collides(cx, cy)) return { x: Math.round(cx), y: Math.round(cy) };
+    }
+  }
+
+  return { x: Math.round(preferredX), y: Math.round(preferredY + 220) };
 }
 
 /**

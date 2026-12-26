@@ -2,9 +2,9 @@
 
 import React from "react";
 import {
-  CANVAS_CARD_HEIGHT,
   CANVAS_CARD_WIDTH,
   EDGE_RELATION_META,
+  estimateNodeHeight,
   type CanvasEdge,
   type CanvasNode,
 } from "./types";
@@ -21,10 +21,12 @@ function getAnchorPair(a: CanvasNode, b: CanvasNode): {
   c2: Point;
   mid: Point;
 } {
+  const ah = estimateNodeHeight(a);
+  const bh = estimateNodeHeight(b);
   const ax = a.x + CANVAS_CARD_WIDTH / 2;
-  const ay = a.y + CANVAS_CARD_HEIGHT / 2;
+  const ay = a.y + ah / 2;
   const bx = b.x + CANVAS_CARD_WIDTH / 2;
-  const by = b.y + CANVAS_CARD_HEIGHT / 2;
+  const by = b.y + bh / 2;
 
   const dx = bx - ax;
   const dy = by - ay;
@@ -45,8 +47,8 @@ function getAnchorPair(a: CanvasNode, b: CanvasNode): {
   } else {
     // Vertical connection (top/bottom edges)
     const down = dy >= 0;
-    p1 = { x: ax, y: down ? a.y + CANVAS_CARD_HEIGHT : a.y };
-    p2 = { x: bx, y: down ? b.y : b.y + CANVAS_CARD_HEIGHT };
+    p1 = { x: ax, y: down ? a.y + ah : a.y };
+    p2 = { x: bx, y: down ? b.y : b.y + bh };
     const bend = Math.max(48, Math.min(160, Math.abs(p2.y - p1.y) * 0.48));
     c1 = { x: p1.x, y: p1.y + (down ? bend : -bend) };
     c2 = { x: p2.x, y: p2.y + (down ? -bend : bend) };
@@ -81,7 +83,7 @@ export const CanvasEdgesLayer = React.memo(function CanvasEdgesLayer({
     const from = nodesById.get(draftThread.fromId);
     if (!from) return null;
     const cx = from.x + CANVAS_CARD_WIDTH / 2;
-    const cy = from.y + CANVAS_CARD_HEIGHT / 2;
+    const cy = from.y + estimateNodeHeight(from) / 2;
     const right = draftThread.toX >= cx;
     const p1x = right ? from.x + CANVAS_CARD_WIDTH : from.x;
     const p1y = cy;

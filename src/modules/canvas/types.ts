@@ -158,5 +158,24 @@ export const NOTE_TINT_STYLES: Record<
   },
 };
 
-export const CANVAS_CARD_WIDTH = 248;
-export const CANVAS_CARD_HEIGHT = 124;
+export const CANVAS_CARD_WIDTH = 264;
+export const CANVAS_CARD_HEIGHT = 168;
+
+/**
+ * Conservative height estimate for a canvas card at default Large (18px) scale,
+ * ensuring automatic layouts and bezier edge anchors never overlap cards.
+ */
+export function estimateNodeHeight(node: CanvasNode): number {
+  const titleLines = Math.min(3, Math.max(1, Math.ceil((node.title || "").length / 26)));
+  const bodyLines = node.body
+    ? Math.min(2, Math.max(1, Math.ceil(node.body.length / 34)))
+    : 0;
+  const hasFooter = node.kind === "pattern" || node.kind === "epiphany";
+
+  const base = 74; // padding + top emblem/badge row
+  const titlePx = titleLines * 24;
+  const bodyPx = bodyLines > 0 ? bodyLines * 19 + 8 : 0;
+  const footerPx = hasFooter ? 38 : 0;
+
+  return Math.min(276, Math.max(128, base + titlePx + bodyPx + footerPx));
+}

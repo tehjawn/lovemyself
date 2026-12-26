@@ -29,22 +29,25 @@ import { CanvasEdgesLayer } from "./CanvasEdgesLayer";
 import { CanvasNodeCard } from "./CanvasNodeCard";
 import {
   buildStarterCanvas,
+  computeZoneFrames,
   createNodeFromEpiphany,
   createNodeFromPattern,
   createNodeFromPulse,
   createNodeFromSkill,
   createNodeFromWin,
+  findOpenSpotNear,
   layoutConstellation,
   loadCanvasDocument,
   loadJourneyCanvasSources,
   refreshCanvasNodesFromSources,
+  resolveCardOverlaps,
   saveCanvasDocument,
 } from "./canvasStore";
 import {
-  CANVAS_CARD_HEIGHT,
   CANVAS_CARD_WIDTH,
   EDGE_RELATION_LIST,
   EDGE_RELATION_META,
+  estimateNodeHeight,
   type CanvasDocument,
   type CanvasEdge,
   type CanvasEdgeRelation,
@@ -182,32 +185,48 @@ export function MindCanvasView() {
     };
   }, []);
 
+  const measureRenderedHeights = useCallback((): Map<string, number> => {
+    const map = new Map<string, number>();
+    const root = stageRef.current;
+    if (!root) return map;
+    root.querySelectorAll<HTMLElement>("[data-canvas-node]").forEach((el) => {
+      const id = el.getAttribute("data-canvas-node");
+      if (id && el.offsetHeight > 0) {
+        map.set(id, el.offsetHeight);
+      }
+    });
+    return map;
+  }, []);
+
   const fitAllNodes = useCallback((targetNodes?: CanvasNode[]) => {
     const list = targetNodes ?? nodesRef.current;
     const rect = stageRef.current?.getBoundingClientRect();
     if (!rect || list.length === 0) {
       const cx = rect ? rect.width / 2 : 420;
       const cy = rect ? rect.height / 2 : 280;
-      const vp = { x: cx, y: cy, zoom: 0.95 };
+      const vp = { x: cx, y: cy, zoom: 0.92 };
       setViewport(vp);
       return;
     }
 
+    const heights = measureRenderedHeights();
     let minX = Infinity;
     let minY = Infinity;
     let maxX = -Infinity;
     let maxY = -Infinity;
     for (const n of list) {
+      const nh = heights.get(n.id) ?? estimateNodeHeight(n);
       if (n.x < minX) minX = n.x;
       if (n.y < minY) minY = n.y;
       if (n.x + CANVAS_CARD_WIDTH > maxX) maxX = n.x + CANVAS_CARD_WIDTH;
-      if (n.y + CANVAS_CARD_HEIGHT > maxY) maxY = n.y + CANVAS_CARD_HEIGHT;
+      if (n.y + nh > maxY) maxY = n.y + nh;
     }
 
-    const pad = 90;
-    const boundsW = Math.max(280, maxX - minX + pad * 2);
-    const boundsH = Math.max(220, maxY - minY + pad * 2);
-    const zoom = clampZoom(Math.min(1.05, rect.width / boundsW, rect.height / boundsH));
+    const padX = 110;
+    const padY = 120;
+    const boundsW = Math.max(320, maxX - minX + padX * 2);
+    const boundsH = Math.max(260, maxY - minY + padY * 2);
+    const zoom = clampZoom(Math.min(1.0, rect.width / boundsW, rect.height / boundsH));
     const centerX = (minX + maxX) / 2;
     const centerY = (minY + maxY) / 2;
     const nextVp: CanvasViewport = {
@@ -217,7 +236,7 @@ export function MindCanvasView() {
     };
     setViewport(nextVp);
     schedulePersist(list, edgesRef.current, nextVp);
-  }, [schedulePersist]);
+  }, [measureRenderedHeights, schedulePersist]);
 
   // Initial load: hydrate real Journey items + saved canvas in parallel
   useEffect(() => {
@@ -226,18 +245,28 @@ export function MindCanvasView() {
       .then(([src, savedDoc]) => {
         if (!active) return;
         setSources(src);
-        const resolved = savedDoc
+        const baseDoc = savedDoc
           ? refreshCanvasNodesFromSources(savedDoc, src)
           : buildStarterCanvas(src);
+        // Ensure any previously overlapping cards settle cleanly without overlap
+        const deoverlapped = resolveCardOverlaps(baseDoc.nodes);
+        const resolved: CanvasDocument = {
+          ...baseDoc,
+          nodes: deoverlapped.nodes,
+        };
         setNodes(resolved.nodes);
         setEdges(resolved.edges);
-        if (savedDoc?.viewport && (savedDoc.viewport.x !== 0 || savedDoc.viewport.y !== 0)) {
+        if (
+          savedDoc?.viewport &&
+          !deoverlapped.changed &&
+          (savedDoc.viewport.x !== 0 || savedDoc.viewport.y !== 0)
+        ) {
           setViewport(savedDoc.viewport);
         } else {
-          // Center freshly seeded constellation cleanly after mount
+          // Center cleanly after mount once card heights render
           requestAnimationFrame(() => fitAllNodes(resolved.nodes));
         }
-        if (!savedDoc) {
+        if (!savedDoc || deoverlapped.changed) {
           saveCanvasDocument(resolved);
         }
       })
@@ -584,33 +613,37 @@ export function MindCanvasView() {
     (worldX?: number, worldY?: number) => {
       const rect = stageRef.current?.getBoundingClientRect();
       const vp = viewportRef.current;
-      const x =
+      const preferredX =
         typeof worldX === "number"
-          ? Math.round(worldX - CANVAS_CARD_WIDTH / 2)
-          : Math.round(
-              ((rect ? rect.width / 2 : 420) - vp.x) / vp.zoom -
-                CANVAS_CARD_WIDTH / 2 +
-                (Math.random() - 0.5) * 60
-            );
-      const y =
+          ? worldX - CANVAS_CARD_WIDTH / 2
+          : ((rect ? rect.width / 2 : 420) - vp.x) / vp.zoom - CANVAS_CARD_WIDTH / 2;
+      const preferredY =
         typeof worldY === "number"
-          ? Math.round(worldY - 50)
-          : Math.round(
-              ((rect ? rect.height / 2 : 260) - vp.y) / vp.zoom -
-                60 +
-                (Math.random() - 0.5) * 60
-            );
+          ? worldY - 60
+          : ((rect ? rect.height / 2 : 260) - vp.y) / vp.zoom - 70;
 
-      pushHistory();
-      const note: CanvasNode = {
+      const draftNote: CanvasNode = {
         id: makeId("note"),
         kind: "note",
-        x,
-        y,
+        x: Math.round(preferredX),
+        y: Math.round(preferredY),
         title: "New thought",
         body: "Double-click to write freely...",
         tint: "oat",
       };
+      const spot =
+        typeof worldX === "number"
+          ? { x: Math.round(preferredX), y: Math.round(preferredY) }
+          : findOpenSpotNear(
+              nodesRef.current,
+              preferredX,
+              preferredY,
+              draftNote,
+              measureRenderedHeights()
+            );
+      const note: CanvasNode = { ...draftNote, x: spot.x, y: spot.y };
+
+      pushHistory();
       const nextNodes = [...nodesRef.current, note];
       setNodes(nextNodes);
       setSelectedNodeId(note.id);
@@ -618,7 +651,7 @@ export function MindCanvasView() {
       schedulePersist(nextNodes, edgesRef.current, vp);
       sfx.tick(580);
     },
-    [pushHistory, schedulePersist]
+    [measureRenderedHeights, pushHistory, schedulePersist]
   );
 
   const handleStageDoubleClick = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -661,13 +694,18 @@ export function MindCanvasView() {
       const rect = stageRef.current?.getBoundingClientRect();
       const vp = viewportRef.current;
       const cx = ((rect ? rect.width / 2 : 420) - vp.x) / vp.zoom - CANVAS_CARD_WIDTH / 2;
-      const cy = ((rect ? rect.height / 2 : 260) - vp.y) / vp.zoom - 60;
-      const jitterX = (Math.random() - 0.5) * 90;
-      const jitterY = (Math.random() - 0.5) * 90;
+      const cy = ((rect ? rect.height / 2 : 260) - vp.y) / vp.zoom - 70;
+      const openSpot = findOpenSpotNear(
+        nodesRef.current,
+        cx,
+        cy,
+        node,
+        measureRenderedHeights()
+      );
       const placed: CanvasNode = {
         ...node,
-        x: Math.round(cx + jitterX),
-        y: Math.round(cy + jitterY),
+        x: openSpot.x,
+        y: openSpot.y,
       };
 
       pushHistory();
@@ -677,15 +715,16 @@ export function MindCanvasView() {
       schedulePersist(nextNodes, edgesRef.current, vp);
       sfx.chime();
     },
-    [pushHistory, schedulePersist]
+    [measureRenderedHeights, pushHistory, schedulePersist]
   );
 
   const handleTidyConstellation = () => {
     if (nodesRef.current.length === 0) return;
     pushHistory();
-    const tidied = layoutConstellation(nodesRef.current);
+    const heights = measureRenderedHeights();
+    const tidied = layoutConstellation(nodesRef.current, heights);
     setNodes(tidied);
-    fitAllNodes(tidied);
+    requestAnimationFrame(() => fitAllNodes(tidied));
     sfx.chime();
   };
 
@@ -728,6 +767,8 @@ export function MindCanvasView() {
     ? edges.find((e) => e.id === selectedEdgeId) ?? null
     : null;
 
+  const zoneFrames = useMemo(() => computeZoneFrames(nodes), [nodes]);
+
   if (loading) {
     return <div className="h-[68vh] min-h-[520px] rounded-3xl mirror-shimmer" />;
   }
@@ -743,25 +784,13 @@ export function MindCanvasView() {
       }
     >
       {!fullscreen && (
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h1 className="font-serif-soft text-2xl sm:text-3xl text-zinc-50 leading-tight">
-              Mind Canvas
-            </h1>
-            <p className="text-xs sm:text-sm text-zinc-400 mt-0.5">
-              Arrange your patterns, epiphanies, skills, and small wins in one calm space - drag from a card&apos;s edge dot to connect the dots.
-            </p>
-          </div>
-
-          <div className="flex items-center gap-2 text-[11px] text-zinc-500">
-            {savedPulse ? (
-              <span className="inline-flex items-center gap-1 text-emerald-300">
-                <Check className="h-3 w-3" /> Saved
-              </span>
-            ) : (
-              <span>Double-click canvas to add a note · Pinch or scroll to explore</span>
-            )}
-          </div>
+        <div className="space-y-1">
+          <h1 className="font-serif-soft text-2xl sm:text-3xl text-zinc-50 leading-tight">
+            Mind Canvas
+          </h1>
+          <p className="text-xs sm:text-sm text-zinc-400">
+            Arrange your patterns, epiphanies, skills, and small wins in one calm space - double-click to add a note, or drag from a card&apos;s edge dot to connect.
+          </p>
         </div>
       )}
 
@@ -795,32 +824,24 @@ export function MindCanvasView() {
           {/* Optional whisper-quiet Inner World <-> Outer World spatial landmarks */}
           {showZones && (
             <div className="pointer-events-none" aria-hidden>
-              <div
-                style={{ left: -520, top: -370, width: 410, height: 740 }}
-                className="absolute rounded-[48px] border border-dashed border-rose-300/12 bg-rose-500/[0.015]"
-              >
-                <div className="px-6 pt-5 text-[11px] uppercase tracking-[0.16em] text-rose-200/40">
-                  Inner World · Patterns &amp; Moments
+              {zoneFrames.map((zone) => (
+                <div
+                  key={zone.id}
+                  style={{
+                    left: zone.x,
+                    top: zone.y,
+                    width: zone.width,
+                    height: zone.height,
+                  }}
+                  className={`absolute rounded-[40px] border border-dashed transition-all duration-300 ${zone.toneClass}`}
+                >
+                  <div
+                    className={`px-6 pt-4 text-[11px] uppercase tracking-[0.16em] whitespace-nowrap ${zone.labelClass}`}
+                  >
+                    {zone.label}
+                  </div>
                 </div>
-              </div>
-
-              <div
-                style={{ left: -90, top: -370, width: 280, height: 740 }}
-                className="absolute rounded-[48px] border border-dashed border-emerald-300/12 bg-emerald-500/[0.015]"
-              >
-                <div className="px-6 pt-5 text-[11px] uppercase tracking-[0.16em] text-emerald-200/40">
-                  The Bridge · Epiphanies
-                </div>
-              </div>
-
-              <div
-                style={{ left: 210, top: -370, width: 410, height: 740 }}
-                className="absolute rounded-[48px] border border-dashed border-amber-200/12 bg-amber-500/[0.015]"
-              >
-                <div className="px-6 pt-5 text-[11px] uppercase tracking-[0.16em] text-amber-200/40">
-                  Outer World · Skills &amp; Wins
-                </div>
-              </div>
+              ))}
             </div>
           )}
 
@@ -1180,6 +1201,25 @@ export function MindCanvasView() {
                   ))}
               </div>
             </motion.aside>
+          )}
+        </AnimatePresence>
+
+        {/* Floating Saved Toast (Zero Layout Shift) */}
+        <AnimatePresence>
+          {savedPulse && (
+            <motion.div
+              data-canvas-ui
+              role="status"
+              aria-live="polite"
+              initial={{ opacity: 0, y: 8, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 6, scale: 0.96 }}
+              transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+              className="pointer-events-none absolute bottom-16 right-4 z-30 inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-[var(--bg-elevated)]/95 px-3 py-1.5 text-[11px] font-medium text-emerald-200 shadow-lg backdrop-blur-md"
+            >
+              <Check className="h-3 w-3 text-emerald-300" />
+              Saved
+            </motion.div>
           )}
         </AnimatePresence>
 
