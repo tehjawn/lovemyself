@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { DraftRestoredPill } from "@/components/DraftRestoredPill";
 import { PatternStatusGlyph } from "@/components/PatternStatusGlyph";
+import { TendingDots } from "@/components/TendingDots";
 import { SOFT_SPOT_EMBLEMS, SoftSpotEmblem } from "@/components/SoftSpotEmblems";
 import { UndoToast } from "@/components/UndoToast";
 import { readDraft, useAutoDraft } from "@/lib/draftStore";
@@ -611,6 +612,14 @@ export function CouplesLoopsView() {
                     </span>
                   </div>
                   <div className="flex items-center justify-between gap-2.5 shrink-0">
+                    <div className="hidden sm:flex items-center">
+                      <TendingDots
+                        count={loop.repairedCount}
+                        lastTendedAt={loop.lastRepairedAt}
+                        createdAt={loop.createdAt}
+                        compact
+                      />
+                    </div>
                     <PatternStatusGlyph
                       stage={toPatternStage(loop.stage)}
                       className="h-6 w-6"

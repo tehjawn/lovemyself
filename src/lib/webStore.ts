@@ -840,6 +840,8 @@ export function webAddEpiphany(input: {
   sourceLibraryId?: string | null;
   entryDate?: string;
   pinned?: boolean;
+  tendedCount?: number;
+  lastTendedAt?: string | null;
 }): { epiphany: EpiphanyRecord; epiphanies: EpiphanyRecord[] } {
   const existing = readJson<EpiphanyRecord[]>(KEYS.epiphanies, []);
   if (input.sourceLibraryId) {
@@ -849,6 +851,8 @@ export function webAddEpiphany(input: {
     }
   }
   const now = new Date().toISOString();
+  const tendedCount =
+    typeof input.tendedCount === "number" ? Math.max(0, Math.floor(input.tendedCount)) : 0;
   const epiphany: EpiphanyRecord = {
     id: uid("epi"),
     insight: input.insight.trim().slice(0, 420),
@@ -858,6 +862,9 @@ export function webAddEpiphany(input: {
     sourceLibraryId: input.sourceLibraryId || null,
     entryDate: input.entryDate || now.slice(0, 10),
     pinned: Boolean(input.pinned),
+    tendedCount,
+    lastTendedAt: input.lastTendedAt ?? (tendedCount > 0 ? now : null),
+    archived: false,
     createdAt: now,
   };
   const updated = [epiphany, ...existing].slice(0, 500);
@@ -867,17 +874,39 @@ export function webAddEpiphany(input: {
 
 export function webUpdateEpiphany(
   id: string,
-  patch: { pinned?: boolean; insight?: string; context?: string; theme?: EpiphanyThemeId }
+  patch: {
+    pinned?: boolean;
+    archived?: boolean;
+    insight?: string;
+    context?: string;
+    theme?: EpiphanyThemeId;
+  }
 ): EpiphanyRecord[] {
   const updated = readJson<EpiphanyRecord[]>(KEYS.epiphanies, []).map((e) =>
     e.id === id
       ? {
           ...e,
           pinned: patch.pinned !== undefined ? patch.pinned : e.pinned,
+          archived: patch.archived !== undefined ? patch.archived : Boolean(e.archived),
           insight:
             patch.insight !== undefined ? patch.insight.trim() || e.insight : e.insight,
           context: patch.context !== undefined ? patch.context.trim() : e.context,
           theme: patch.theme !== undefined ? patch.theme : e.theme,
+        }
+      : e
+  );
+  writeJson(KEYS.epiphanies, updated);
+  return webListEpiphanies();
+}
+
+export function webTendEpiphany(id: string): EpiphanyRecord[] {
+  const now = new Date().toISOString();
+  const updated = readJson<EpiphanyRecord[]>(KEYS.epiphanies, []).map((e) =>
+    e.id === id
+      ? {
+          ...e,
+          tendedCount: (e.tendedCount ?? 0) + 1,
+          lastTendedAt: now,
         }
       : e
   );
@@ -947,6 +976,8 @@ export function webAddSoftSpot(input: {
   bodyCues?: string[];
   oldReflexes?: string[];
   dimension?: string | null;
+  handledCount?: number;
+  lastHandledAt?: string | null;
 }): { softSpot: SoftSpotRecord; softSpots: SoftSpotRecord[] } {
   const now = new Date().toISOString();
   const existing = readJson<SoftSpotRecord[]>(KEYS.softSpots, []);
@@ -954,6 +985,8 @@ export function webAddSoftSpot(input: {
     (min, s) => (typeof s.sortOrder === "number" && s.sortOrder < min ? s.sortOrder : min),
     0
   );
+  const handledCount =
+    typeof input.handledCount === "number" ? Math.max(0, Math.floor(input.handledCount)) : 0;
   const softSpot: SoftSpotRecord = {
     id: uid("soft"),
     title: input.title.trim(),
@@ -965,10 +998,11 @@ export function webAddSoftSpot(input: {
     oldReflexes: input.oldReflexes || [],
     dimension: input.dimension ?? null,
     visitedCount: 0,
-    handledCount: 0,
+    handledCount,
     lastVisitedAt: null,
-    lastHandledAt: null,
+    lastHandledAt: input.lastHandledAt ?? (handledCount > 0 ? now : null),
     sortOrder: existing.length > 0 ? minOrder - 1 : 0,
+    archived: false,
     createdAt: now,
     updatedAt: now,
   };
@@ -990,6 +1024,7 @@ export function webUpdateSoftSpot(
       | "bodyCues"
       | "oldReflexes"
       | "dimension"
+      | "archived"
     >
   >
 ): SoftSpotRecord[] {

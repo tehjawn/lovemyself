@@ -1,11 +1,15 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
+import type { DistillApplySelection } from "@/components/DistillModal";
+import { describeTending, TendingDots } from "@/components/TendingDots";
 import { UndoToast } from "@/components/UndoToast";
 import {
+  Archive,
   ArrowRight,
   Check,
   ChevronDown,
@@ -16,14 +20,21 @@ import {
   Feather,
   Flower2,
   GripVertical,
+  Layers,
   LayoutGrid,
   List,
   Pencil,
   Plus,
+  RotateCcw,
   Sparkles,
   Trash2,
   X,
 } from "lucide-react";
+
+const DistillModal = dynamic(
+  () => import("@/components/DistillModal").then((m) => m.DistillModal),
+  { ssr: false }
+);
 import { DraftRestoredPill } from "@/components/DraftRestoredPill";
 import { PatternStatusGlyph } from "@/components/PatternStatusGlyph";
 import { DimensionIcon } from "@/components/SemanticIcons";
@@ -285,7 +296,9 @@ export function SoftSpotsView() {
   }, []);
 
   // Filter & Small Wins celebration bridge state
-  const [stageFilter, setStageFilter] = useState<SoftSpotStage | "all">("all");
+  const [stageFilter, setStageFilter] = useState<SoftSpotStage | "all" | "quiet">("all");
+  const [distillOpen, setDistillOpen] = useState(false);
+  const [showArchived, setShowArchived] = useState(false);
   const [celebrateSpotId, setCelebrateSpotId] = useState<string | null>(null);
   const [savedWinSpotIds, setSavedWinSpotIds] = useState<Record<string, boolean>>({});
 
@@ -806,14 +819,131 @@ export function SoftSpotsView() {
     setPendingDelete(null);
   };
 
+  const activeSpots = useMemo(() => spots.filter((s) => !s.archived), [spots]);
+  const archivedSpots = useMemo(() => spots.filter((s) => Boolean(s.archived)), [spots]);
+
+  const quietSpotIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const s of activeSpots) {
+      if (describeTending(s.handledCount, s.lastHandledAt, s.createdAt).isQuietLately) {
+        ids.add(s.id);
+      }
+    }
+    return ids;
+  }, [activeSpots]);
+
+  const handleRestoreArchived = async (spot: SoftSpotRecord) => {
+    sfx.tick(580);
+    if (isWebMode()) {
+      setSpots(webUpdateSoftSpot(spot.id, { archived: false }));
+      return;
+    }
+    const snapshot = spots;
+    setSpots((prev) =>
+      prev.map((s) => (s.id === spot.id ? { ...s, archived: false } : s))
+    );
+    try {
+      const res = await fetch(`/api/soft-spots/${encodeURIComponent(spot.id)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ archived: false }),
+      });
+      if (!res.ok) setSpots(snapshot);
+    } catch {
+      setSpots(snapshot);
+    }
+  };
+
+  const handleApplyDistill = async ({ clusters, mode }: DistillApplySelection) => {
+    const now = new Date().toISOString();
+    const byId = new Map(activeSpots.map((s) => [s.id, s]));
+
+    if (isWebMode()) {
+      let nextList = spots;
+      for (const c of clusters) {
+        const sources = c.sourceIds.map((id) => byId.get(id)).filter((s): s is SoftSpotRecord => Boolean(s));
+        const lead = sources[0];
+        const mergedCues = [...new Set(sources.flatMap((s) => s.bodyCues))].slice(0, 6);
+        const mergedReflexes = [...new Set(sources.flatMap((s) => s.oldReflexes))].slice(0, 6);
+        const added = webAddSoftSpot({
+          title: c.proposedText,
+          emblem: lead?.emblem || "pebble",
+          stage: lead?.stage || "noticing",
+          gentleAnchor: c.proposedSecondary || lead?.gentleAnchor || "",
+          protecting: lead?.protecting || "",
+          bodyCues: mergedCues,
+          oldReflexes: mergedReflexes,
+          dimension: c.category || lead?.dimension || null,
+          handledCount: c.combinedTendedCount,
+          lastHandledAt: c.combinedTendedCount > 0 ? now : null,
+        });
+        nextList = added.softSpots;
+        for (const sid of c.sourceIds) {
+          nextList =
+            mode === "archive"
+              ? webUpdateSoftSpot(sid, { archived: true })
+              : webDeleteSoftSpot(sid);
+        }
+      }
+      setSpots(nextList);
+      return;
+    }
+
+    for (const c of clusters) {
+      const sources = c.sourceIds.map((id) => byId.get(id)).filter((s): s is SoftSpotRecord => Boolean(s));
+      const lead = sources[0];
+      const mergedCues = [...new Set(sources.flatMap((s) => s.bodyCues))].slice(0, 6);
+      const mergedReflexes = [...new Set(sources.flatMap((s) => s.oldReflexes))].slice(0, 6);
+      await fetch("/api/soft-spots", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: c.proposedText,
+          emblem: lead?.emblem || "pebble",
+          stage: lead?.stage || "noticing",
+          gentleAnchor: c.proposedSecondary || lead?.gentleAnchor || "",
+          protecting: lead?.protecting || "",
+          bodyCues: mergedCues,
+          oldReflexes: mergedReflexes,
+          dimension: c.category || lead?.dimension || null,
+          handledCount: c.combinedTendedCount,
+          lastHandledAt: c.combinedTendedCount > 0 ? now : null,
+        }),
+      });
+      await Promise.all(
+        c.sourceIds.map((sid) =>
+          mode === "archive"
+            ? fetch(`/api/soft-spots/${encodeURIComponent(sid)}`, {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ archived: true }),
+              })
+            : fetch(`/api/soft-spots/${encodeURIComponent(sid)}`, {
+                method: "DELETE",
+              })
+        )
+      );
+    }
+
+    const refreshed = await fetch("/api/soft-spots", { cache: "no-store" });
+    if (refreshed.ok) {
+      const d = await refreshed.json();
+      setSpots(d.softSpots || []);
+    }
+  };
+
   const visibleSpots =
-    stageFilter === "all" ? spots : spots.filter((s) => s.stage === stageFilter);
+    stageFilter === "all"
+      ? activeSpots
+      : stageFilter === "quiet"
+        ? activeSpots.filter((s) => quietSpotIds.has(s.id))
+        : activeSpots.filter((s) => s.stage === stageFilter);
 
   const selectedSpot = selectedSpotId
-    ? spots.find((s) => s.id === selectedSpotId) ?? null
+    ? activeSpots.find((s) => s.id === selectedSpotId) ?? null
     : null;
 
-  const totalHandled = spots.reduce((sum, s) => sum + s.handledCount, 0);
+  const totalHandled = activeSpots.reduce((sum, s) => sum + s.handledCount, 0);
   const veilTextClass = veilOn
     ? "blur-[6px] group-hover/veil:blur-0 focus-within:blur-0 transition duration-200 select-none group-hover/veil:select-auto"
     : "";
@@ -1165,7 +1295,7 @@ export function SoftSpotsView() {
       ) : null}
 
       {/* 4. Master View: Compact Titles Only + Filter Pills + Grid/List Toggle */}
-      {spots.length > 0 && (
+      {activeSpots.length > 0 && (
         <section className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-1.5">
@@ -1181,10 +1311,28 @@ export function SoftSpotsView() {
                     : "border border-[var(--border-subtle)] text-zinc-400 hover:text-zinc-200"
                 }`}
               >
-                All ({spots.length})
+                All ({activeSpots.length})
               </button>
+              {quietSpotIds.size > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStageFilter(stageFilter === "quiet" ? "all" : "quiet");
+                    sfx.tick(510);
+                  }}
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs transition cursor-pointer ${
+                    stageFilter === "quiet"
+                      ? "border border-amber-300/45 bg-amber-500/18 text-amber-100 font-medium"
+                      : "border border-[var(--border-subtle)] text-zinc-400 hover:text-zinc-200"
+                  }`}
+                  title="Patterns you haven't tended yet or haven't revisited in 14+ days"
+                >
+                  <span className="h-1.5 w-1.5 rounded-full bg-amber-300/75" />
+                  Quiet lately
+                </button>
+              )}
               {STAGE_META.map((s) => {
-                const count = spots.filter((sp) => sp.stage === s.id).length;
+                const count = activeSpots.filter((sp) => sp.stage === s.id).length;
                 const active = stageFilter === s.id;
                 return (
                   <button
@@ -1213,11 +1361,26 @@ export function SoftSpotsView() {
               })}
             </div>
 
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2.5">
+              {activeSpots.length >= 3 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    sfx.tick(540);
+                    setDistillOpen(true);
+                  }}
+                  title="Gently weave overlapping patterns into a shorter list"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.025] hover:bg-white/[0.07] hover:border-[var(--border-strong)] px-3 py-1.5 text-xs text-zinc-300 hover:text-zinc-100 transition cursor-pointer shrink-0"
+                >
+                  <Layers className="h-3.5 w-3.5 text-emerald-300/85" />
+                  Distill
+                </button>
+              )}
+
               {totalHandled > 0 && (
-                <div className="hidden sm:inline-flex items-center gap-1.5 text-xs text-emerald-300/90">
+                <div className="hidden md:inline-flex items-center gap-1.5 text-xs text-emerald-300/85">
                   <Feather className="h-3.5 w-3.5" />
-                  {totalHandled} handled calmly
+                  Tended in practice
                 </div>
               )}
 
@@ -1328,10 +1491,20 @@ export function SoftSpotsView() {
                     </div>
 
                     <div className="flex items-center justify-between gap-2 pt-1">
-                      <PatternStatusGlyph stage={spot.stage} className="h-6 w-6" />
+                      <div className="flex items-center gap-2">
+                        <PatternStatusGlyph stage={spot.stage} className="h-6 w-6" />
+                        <TendingDots
+                          count={spot.handledCount}
+                          lastTendedAt={spot.lastHandledAt}
+                          createdAt={spot.createdAt}
+                          onTend={() => void handleTouch(spot, "handled")}
+                          tendLabel="Handled calmly"
+                          compact
+                        />
+                      </div>
 
                       <span className="inline-flex items-center gap-1 text-xs text-zinc-500 group-hover:text-zinc-200 transition">
-                        {spot.handledCount > 0 ? `${spot.handledCount} calm` : "Open"}
+                        Open
                         <ChevronRight className="h-3.5 w-3.5 group-hover:translate-x-0.5 transition-transform" />
                       </span>
                     </div>
@@ -1403,18 +1576,70 @@ export function SoftSpotsView() {
                       </span>
                     </div>
 
-                    <div className="flex items-center gap-3 shrink-0">
-                      {spot.handledCount > 0 && (
-                        <span className="hidden sm:inline text-xs text-emerald-400/90">
-                          {spot.handledCount} calm
-                        </span>
-                      )}
+                    <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+                      <div className="hidden sm:flex items-center">
+                        <TendingDots
+                          count={spot.handledCount}
+                          lastTendedAt={spot.lastHandledAt}
+                          createdAt={spot.createdAt}
+                          onTend={() => void handleTouch(spot, "handled")}
+                          tendLabel="Handled calmly"
+                          compact
+                        />
+                      </div>
                       <PatternStatusGlyph stage={spot.stage} className="h-6 w-6" />
                       <ChevronRight className="h-4 w-4 text-zinc-500 group-hover:text-zinc-200 group-hover:translate-x-0.5 transition" />
                     </div>
                   </motion.div>
                 );
               })}
+            </div>
+          )}
+
+          {/* Quiet collapsible drawer for distilled/archived original patterns */}
+          {archivedSpots.length > 0 && (
+            <div className="pt-4 border-t border-[var(--border-subtle)] space-y-3">
+              <button
+                type="button"
+                onClick={() => {
+                  sfx.tick(480);
+                  setShowArchived((v) => !v);
+                }}
+                className="flex items-center gap-2 text-xs text-zinc-500 hover:text-zinc-200 transition cursor-pointer"
+              >
+                <Archive className="h-3.5 w-3.5" />
+                <span>Distilled originals ({archivedSpots.length})</span>
+                {showArchived ? (
+                  <ChevronUp className="h-3.5 w-3.5" />
+                ) : (
+                  <ChevronDown className="h-3.5 w-3.5" />
+                )}
+              </button>
+
+              {showArchived && (
+                <div className="space-y-2">
+                  {archivedSpots.map((orig) => (
+                    <div
+                      key={orig.id}
+                      className="rounded-2xl border border-[var(--border-subtle)] bg-white/[0.015] px-4 py-3 flex items-center justify-between gap-3"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <SoftSpotEmblem id={orig.emblem} className="h-6 w-6 shrink-0" />
+                        <span className="font-serif-soft text-sm text-zinc-300 truncate">
+                          {orig.title}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => void handleRestoreArchived(orig)}
+                        className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] px-3 py-1 text-[11px] text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.05] transition cursor-pointer shrink-0"
+                      >
+                        <RotateCcw className="h-3 w-3" /> Restore
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           )}
         </section>
@@ -1684,6 +1909,21 @@ export function SoftSpotsView() {
           </AnimatePresence>,
           document.body
         )}
+      <DistillModal
+        open={distillOpen}
+        kind="patterns"
+        items={activeSpots.map((s) => ({
+          id: s.id,
+          text: s.title,
+          secondary: s.gentleAnchor,
+          category: s.dimension || undefined,
+          tendedCount: s.handledCount,
+        }))}
+        quietIds={quietSpotIds}
+        onClose={() => setDistillOpen(false)}
+        onApply={handleApplyDistill}
+      />
+
       <UndoToast
         open={Boolean(pendingDelete)}
         message={

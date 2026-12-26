@@ -34,6 +34,8 @@ export async function POST(request: Request) {
       bodyCues?: string[];
       oldReflexes?: string[];
       dimension?: string | null;
+      handledCount?: number;
+      lastHandledAt?: string | null;
     };
 
     const title = String(body.title || "").trim().slice(0, 180);
@@ -70,6 +72,17 @@ export async function POST(request: Request) {
     const nextOrder =
       minRow && typeof minRow.minOrder === "number" ? minRow.minOrder - 1 : 0;
 
+    const handledCount =
+      typeof body.handledCount === "number" && Number.isFinite(body.handledCount)
+        ? Math.max(0, Math.min(999, Math.floor(body.handledCount)))
+        : 0;
+    const lastHandledAt =
+      typeof body.lastHandledAt === "string" && body.lastHandledAt
+        ? body.lastHandledAt
+        : handledCount > 0
+          ? now
+          : null;
+
     sqlite
       .prepare(
         `
@@ -77,8 +90,8 @@ export async function POST(request: Request) {
         id, title, emblem, stage, gentle_anchor, protecting,
         body_cues_json, old_reflexes_json, dimension,
         visited_count, handled_count, last_visited_at, last_handled_at,
-        sort_order, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, NULL, NULL, ?, ?, ?)
+        sort_order, archived, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, NULL, ?, ?, 0, ?, ?)
     `
       )
       .run(
@@ -91,6 +104,8 @@ export async function POST(request: Request) {
         JSON.stringify(bodyCues),
         JSON.stringify(oldReflexes),
         dimension,
+        handledCount,
+        lastHandledAt,
         nextOrder,
         now,
         now

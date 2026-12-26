@@ -12,7 +12,9 @@ export async function PATCH(
   try {
     const { id } = await context.params;
     const body = (await request.json()) as {
+      action?: "tend";
       pinned?: boolean;
+      archived?: boolean;
       insight?: string;
       context?: string;
       theme?: EpiphanyThemeId;
@@ -25,6 +27,20 @@ export async function PATCH(
 
     if (!existing) {
       return NextResponse.json({ error: "Epiphany not found" }, { status: 404 });
+    }
+
+    if (body.action === "tend") {
+      const now = new Date().toISOString();
+      const nextCount = (Number(existing.tended_count) || 0) + 1;
+      sqlite
+        .prepare("UPDATE epiphanies SET tended_count = ?, last_tended_at = ? WHERE id = ?")
+        .run(nextCount, now, id);
+      return NextResponse.json({
+        updated: true,
+        id,
+        tendedCount: nextCount,
+        lastTendedAt: now,
+      });
     }
 
     const insight =
@@ -41,14 +57,21 @@ export async function PATCH(
         : String(existing.theme || "perspective");
     const pinned =
       body.pinned !== undefined ? (body.pinned ? 1 : 0) : Number(existing.pinned);
+    const archived =
+      body.archived !== undefined ? (body.archived ? 1 : 0) : Number(existing.archived || 0);
 
     sqlite
       .prepare(
-        "UPDATE epiphanies SET insight = ?, context = ?, theme = ?, pinned = ? WHERE id = ?"
+        "UPDATE epiphanies SET insight = ?, context = ?, theme = ?, pinned = ?, archived = ? WHERE id = ?"
       )
-      .run(insight, noteContext, theme, pinned, id);
+      .run(insight, noteContext, theme, pinned, archived, id);
 
-    return NextResponse.json({ updated: true, id, pinned: pinned === 1 });
+    return NextResponse.json({
+      updated: true,
+      id,
+      pinned: pinned === 1,
+      archived: archived === 1,
+    });
   } catch (err) {
     return NextResponse.json(
       { error: err instanceof Error ? err.message : "Failed to update epiphany" },

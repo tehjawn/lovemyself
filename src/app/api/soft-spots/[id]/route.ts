@@ -35,6 +35,7 @@ export async function PATCH(
       bodyCues?: string[];
       oldReflexes?: string[];
       dimension?: string | null;
+      archived?: boolean;
     };
 
     const now = new Date().toISOString();
@@ -105,6 +106,8 @@ export async function PATCH(
             ? body.dimension
             : null
           : (existing.dimension as string | null);
+      const archived =
+        body.archived !== undefined ? (body.archived ? 1 : 0) : Number(existing.archived || 0);
 
       sqlite
         .prepare(
@@ -118,6 +121,7 @@ export async function PATCH(
             body_cues_json = ?,
             old_reflexes_json = ?,
             dimension = ?,
+            archived = ?,
             updated_at = ?
         WHERE id = ?
       `
@@ -131,6 +135,7 @@ export async function PATCH(
           bodyCuesJson,
           oldReflexesJson,
           dimension,
+          archived,
           now,
           id
         );

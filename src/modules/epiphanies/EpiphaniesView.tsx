@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { AnimatePresence, motion } from "framer-motion";
 import {
+  Archive,
   ArrowRight,
   BookOpen,
   Check,
@@ -11,14 +12,18 @@ import {
   ChevronUp,
   Copy,
   Edit3,
+  Layers,
   Pin,
   Plus,
+  RotateCcw,
   Search,
   Shuffle,
   Sparkles,
   Trash2,
 } from "lucide-react";
 import { DraftRestoredPill } from "@/components/DraftRestoredPill";
+import type { DistillApplySelection } from "@/components/DistillModal";
+import { describeTending, TendingDots } from "@/components/TendingDots";
 import { UndoToast } from "@/components/UndoToast";
 import { getLocalDateKey } from "@/lib/dateUtils";
 import { readDraft, useAutoDraft } from "@/lib/draftStore";
@@ -36,6 +41,7 @@ import {
   webListEpiphanies,
   webLoadEpiphanyLibraryState,
   webSaveEpiphanyLibraryState,
+  webTendEpiphany,
   webUpdateEpiphany,
 } from "@/lib/webStore";
 import {
@@ -64,6 +70,10 @@ const TimelessLibraryPanel = dynamic(
       </div>
     ),
   }
+);
+const DistillModal = dynamic(
+  () => import("@/components/DistillModal").then((m) => m.DistillModal),
+  { ssr: false }
 );
 
 const DEFAULT_LIBRARY_STATE: EpiphanyLibraryState = {
@@ -135,11 +145,13 @@ export function EpiphaniesView() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Filter & resurfacing state
-  const [themeFilter, setThemeFilter] = useState<"all" | EpiphanyThemeId>("all");
+  // Filter, resurfacing, distill & archive drawer state
+  const [themeFilter, setThemeFilter] = useState<"all" | "quiet" | EpiphanyThemeId>("all");
   const [search, setSearch] = useState("");
   const [resurfaceOffset, setResurfaceOffset] = useState(0);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [distillOpen, setDistillOpen] = useState(false);
+  const [showArchived, setShowArchived] = useState(false);
 
   // Inline editing
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -191,6 +203,26 @@ export function EpiphaniesView() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [webMode]);
 
+  const activeEpiphanies = useMemo(
+    () => epiphanies.filter((e) => !e.archived),
+    [epiphanies]
+  );
+
+  const archivedEpiphanies = useMemo(
+    () => epiphanies.filter((e) => Boolean(e.archived)),
+    [epiphanies]
+  );
+
+  const quietEpiphanyIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const e of activeEpiphanies) {
+      if (describeTending(e.tendedCount ?? 0, e.lastTendedAt, e.createdAt).isQuietLately) {
+        ids.add(e.id);
+      }
+    }
+    return ids;
+  }, [activeEpiphanies]);
+
   const savedLibraryIds = useMemo(
     () =>
       new Set(
@@ -203,8 +235,11 @@ export function EpiphaniesView() {
 
   const filteredMine = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return epiphanies.filter((e) => {
-      if (themeFilter !== "all" && e.theme !== themeFilter) return false;
+    return activeEpiphanies.filter((e) => {
+      if (themeFilter === "quiet" && !quietEpiphanyIds.has(e.id)) return false;
+      if (themeFilter !== "all" && themeFilter !== "quiet" && e.theme !== themeFilter) {
+        return false;
+      }
       if (!q) return true;
       return (
         e.insight.toLowerCase().includes(q) ||
@@ -212,16 +247,138 @@ export function EpiphaniesView() {
         (e.sourceAuthor || "").toLowerCase().includes(q)
       );
     });
-  }, [epiphanies, themeFilter, search]);
+  }, [activeEpiphanies, themeFilter, quietEpiphanyIds, search]);
 
-  // Pick a calm past epiphany to gently resurface when 2+ entries exist
+  // Gently prioritize quiet/untended past epiphanies when resurfacing
   const resurfacedItem = useMemo(() => {
-    if (epiphanies.length < 2) return null;
-    const pool = epiphanies.slice(1); // prefer older ones over the very newest
-    const seed =
-      (new Date().getDate() + resurfaceOffset) % pool.length;
+    if (activeEpiphanies.length < 2) return null;
+    const quietPool = activeEpiphanies.filter((e) => quietEpiphanyIds.has(e.id));
+    const pool = quietPool.length >= 2 ? quietPool : activeEpiphanies.slice(1);
+    const seed = (new Date().getDate() + resurfaceOffset) % pool.length;
     return pool[seed] ?? null;
-  }, [epiphanies, resurfaceOffset]);
+  }, [activeEpiphanies, quietEpiphanyIds, resurfaceOffset]);
+
+  const handleTend = async (item: EpiphanyRecord) => {
+    const now = new Date().toISOString();
+    sfx.chime();
+    if (webMode) {
+      setEpiphanies(webTendEpiphany(item.id));
+      return;
+    }
+
+    const snapshot = epiphanies;
+    setEpiphanies((prev) =>
+      prev.map((e) =>
+        e.id === item.id
+          ? { ...e, tendedCount: (e.tendedCount ?? 0) + 1, lastTendedAt: now }
+          : e
+      )
+    );
+    try {
+      const res = await fetch(`/api/epiphanies/${encodeURIComponent(item.id)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "tend" }),
+      });
+      if (!res.ok) setEpiphanies(snapshot);
+    } catch {
+      setEpiphanies(snapshot);
+    }
+  };
+
+  const handleRestoreArchived = async (item: EpiphanyRecord) => {
+    sfx.tick(580);
+    if (webMode) {
+      setEpiphanies(webUpdateEpiphany(item.id, { archived: false }));
+      return;
+    }
+    const snapshot = epiphanies;
+    setEpiphanies((prev) =>
+      prev.map((e) => (e.id === item.id ? { ...e, archived: false } : e))
+    );
+    try {
+      const res = await fetch(`/api/epiphanies/${encodeURIComponent(item.id)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ archived: false }),
+      });
+      if (!res.ok) setEpiphanies(snapshot);
+    } catch {
+      setEpiphanies(snapshot);
+    }
+  };
+
+  const handleApplyDistill = async ({ clusters, mode }: DistillApplySelection) => {
+    const today = getLocalDateKey();
+    const now = new Date().toISOString();
+
+    if (webMode) {
+      let nextList = epiphanies;
+      for (const c of clusters) {
+        const themeCandidate = EPIPHANY_THEMES.some((t) => t.id === c.category)
+          ? (c.category as EpiphanyThemeId)
+          : "perspective";
+        const added = webAddEpiphany({
+          insight: c.proposedText,
+          context: c.proposedSecondary || "",
+          theme: themeCandidate,
+          entryDate: today,
+          pinned: c.preservePinned,
+          tendedCount: c.combinedTendedCount,
+          lastTendedAt: c.combinedTendedCount > 0 ? now : null,
+        });
+        nextList = added.epiphanies;
+        for (const sid of c.sourceIds) {
+          nextList =
+            mode === "archive"
+              ? webUpdateEpiphany(sid, { archived: true, pinned: false })
+              : webDeleteEpiphany(sid);
+        }
+      }
+      setEpiphanies(nextList);
+      setActivityCounts(webGetEpiphanyActivityCounts());
+      return;
+    }
+
+    for (const c of clusters) {
+      const themeCandidate = EPIPHANY_THEMES.some((t) => t.id === c.category)
+        ? (c.category as EpiphanyThemeId)
+        : "perspective";
+      await fetch("/api/epiphanies", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          insight: c.proposedText,
+          context: c.proposedSecondary || "",
+          theme: themeCandidate,
+          entryDate: today,
+          pinned: c.preservePinned,
+          tendedCount: c.combinedTendedCount,
+          lastTendedAt: c.combinedTendedCount > 0 ? now : null,
+        }),
+      });
+      await Promise.all(
+        c.sourceIds.map((sid) =>
+          mode === "archive"
+            ? fetch(`/api/epiphanies/${encodeURIComponent(sid)}`, {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ archived: true, pinned: false }),
+              })
+            : fetch(`/api/epiphanies/${encodeURIComponent(sid)}`, {
+                method: "DELETE",
+              })
+        )
+      );
+    }
+
+    const refreshed = await fetch("/api/epiphanies", { cache: "no-store" });
+    if (refreshed.ok) {
+      const d = await refreshed.json();
+      setEpiphanies(d.epiphanies || []);
+      if (d.activityCounts) setActivityCounts(d.activityCounts);
+    }
+  };
 
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -550,7 +707,7 @@ export function EpiphaniesView() {
 
         <div className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] p-1 text-xs self-start sm:self-auto shrink-0">
           {[
-            { id: "mine" as const, label: `My Epiphanies (${epiphanies.length})` },
+            { id: "mine" as const, label: `My Epiphanies (${activeEpiphanies.length})` },
             { id: "library" as const, label: "Library" },
           ].map((item) => {
             const active = tab === item.id;
@@ -754,21 +911,30 @@ export function EpiphaniesView() {
                     &ldquo;{resurfacedItem.insight}&rdquo;
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    sfx.tick(540);
-                    setResurfaceOffset((n) => n + 1);
-                  }}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.03] hover:bg-white/[0.08] px-3.5 py-1.5 text-xs text-zinc-300 transition cursor-pointer shrink-0 self-start sm:self-center"
-                >
-                  <Shuffle className="h-3.5 w-3.5" /> Another
-                </button>
+                <div className="flex flex-wrap items-center gap-2 shrink-0 self-start sm:self-center">
+                  <TendingDots
+                    count={resurfacedItem.tendedCount ?? 0}
+                    lastTendedAt={resurfacedItem.lastTendedAt}
+                    createdAt={resurfacedItem.createdAt}
+                    onTend={() => void handleTend(resurfacedItem)}
+                    tendLabel="Lived this"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      sfx.tick(540);
+                      setResurfaceOffset((n) => n + 1);
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.03] hover:bg-white/[0.08] px-3.5 py-1.5 text-xs text-zinc-300 transition cursor-pointer"
+                  >
+                    <Shuffle className="h-3.5 w-3.5" /> Another
+                  </button>
+                </div>
               </section>
             )}
 
             {/* 3. Filter & Running List */}
-            {epiphanies.length > 0 ? (
+            {activeEpiphanies.length > 0 ? (
               <section className="space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="flex flex-wrap gap-1.5">
@@ -784,10 +950,28 @@ export function EpiphaniesView() {
                           : "border-[var(--border-subtle)] text-zinc-400 hover:text-zinc-100"
                       }`}
                     >
-                      All ({epiphanies.length})
+                      All ({activeEpiphanies.length})
                     </button>
+                    {quietEpiphanyIds.size > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          sfx.tick(510);
+                          setThemeFilter(themeFilter === "quiet" ? "all" : "quiet");
+                        }}
+                        className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs border transition cursor-pointer ${
+                          themeFilter === "quiet"
+                            ? "border-amber-300/45 bg-amber-500/18 text-amber-100 font-medium"
+                            : "border-[var(--border-subtle)] text-zinc-400 hover:text-zinc-100"
+                        }`}
+                        title="Epiphanies you haven't tended yet or haven't revisited in 14+ days"
+                      >
+                        <span className="h-1.5 w-1.5 rounded-full bg-amber-300/75" />
+                        Quiet lately
+                      </button>
+                    )}
                     {EPIPHANY_THEMES.filter((t) =>
-                      epiphanies.some((e) => e.theme === t.id)
+                      activeEpiphanies.some((e) => e.theme === t.id)
                     ).map((t) => {
                       const active = themeFilter === t.id;
                       return (
@@ -810,16 +994,30 @@ export function EpiphaniesView() {
                     })}
                   </div>
 
-                  {epiphanies.length >= 3 && (
-                    <div className="relative w-full sm:w-56">
-                      <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-zinc-500" />
-                      <input
-                        type="text"
-                        value={search}
-                        onChange={(e) => setSearch(e.target.value)}
-                        placeholder="Filter yours..."
-                        className="mirror-input w-full rounded-full pl-8 pr-3 py-1.5 text-xs text-zinc-100 placeholder:text-zinc-500"
-                      />
+                  {activeEpiphanies.length >= 3 && (
+                    <div className="flex items-center gap-2 w-full sm:w-auto">
+                      <div className="relative flex-1 sm:w-48">
+                        <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-zinc-500" />
+                        <input
+                          type="text"
+                          value={search}
+                          onChange={(e) => setSearch(e.target.value)}
+                          placeholder="Filter yours..."
+                          className="mirror-input w-full rounded-full pl-8 pr-3 py-1.5 text-xs text-zinc-100 placeholder:text-zinc-500"
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          sfx.tick(540);
+                          setDistillOpen(true);
+                        }}
+                        title="Gently weave overlapping epiphanies into a shorter list"
+                        className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.025] hover:bg-white/[0.07] hover:border-[var(--border-strong)] px-3 py-1.5 text-xs text-zinc-300 hover:text-zinc-100 transition cursor-pointer shrink-0"
+                      >
+                        <Layers className="h-3.5 w-3.5 text-emerald-300/85" />
+                        Distill
+                      </button>
                     </div>
                   )}
                 </div>
@@ -975,12 +1173,75 @@ export function EpiphaniesView() {
                                 {item.context}
                               </p>
                             )}
+                            <div className="pt-1 flex items-center justify-between gap-2">
+                              <TendingDots
+                                count={item.tendedCount ?? 0}
+                                lastTendedAt={item.lastTendedAt}
+                                createdAt={item.createdAt}
+                                onTend={() => void handleTend(item)}
+                                tendLabel="Lived this"
+                              />
+                              {quietEpiphanyIds.has(item.id) && (item.tendedCount ?? 0) > 0 && (
+                                <span className="text-[11px] text-amber-200/70">
+                                  Quiet lately
+                                </span>
+                              )}
+                            </div>
                           </>
                         )}
                       </article>
                     );
                   })}
                 </div>
+
+                {/* Quiet collapsible drawer for distilled/archived originals */}
+                {archivedEpiphanies.length > 0 && (
+                  <div className="pt-4 border-t border-[var(--border-subtle)] space-y-3">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        sfx.tick(480);
+                        setShowArchived((v) => !v);
+                      }}
+                      className="flex items-center gap-2 text-xs text-zinc-500 hover:text-zinc-200 transition cursor-pointer"
+                    >
+                      <Archive className="h-3.5 w-3.5" />
+                      <span>Distilled originals ({archivedEpiphanies.length})</span>
+                      {showArchived ? (
+                        <ChevronUp className="h-3.5 w-3.5" />
+                      ) : (
+                        <ChevronDown className="h-3.5 w-3.5" />
+                      )}
+                    </button>
+
+                    {showArchived && (
+                      <div className="space-y-2">
+                        {archivedEpiphanies.map((orig) => (
+                          <div
+                            key={orig.id}
+                            className="rounded-2xl border border-[var(--border-subtle)] bg-white/[0.015] px-4 py-3 flex items-start justify-between gap-3"
+                          >
+                            <div className="space-y-1 min-w-0">
+                              <p className="font-serif-soft text-sm text-zinc-300 leading-snug">
+                                {orig.insight}
+                              </p>
+                              <div className="text-[11px] text-zinc-500">
+                                {getThemeMeta(orig.theme).shortLabel} · {orig.entryDate}
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => void handleRestoreArchived(orig)}
+                              className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] px-3 py-1 text-[11px] text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.05] transition cursor-pointer shrink-0"
+                            >
+                              <RotateCcw className="h-3 w-3" /> Restore
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
               </section>
             ) : (
               /* Warm Inviting Empty State */
@@ -1037,6 +1298,22 @@ export function EpiphaniesView() {
           </motion.div>
         )}
       </AnimatePresence>
+
+      <DistillModal
+        open={distillOpen}
+        kind="epiphanies"
+        items={activeEpiphanies.map((e) => ({
+          id: e.id,
+          text: e.insight,
+          secondary: e.context,
+          category: e.theme,
+          tendedCount: e.tendedCount ?? 0,
+          pinned: e.pinned,
+        }))}
+        quietIds={quietEpiphanyIds}
+        onClose={() => setDistillOpen(false)}
+        onApply={handleApplyDistill}
+      />
 
       <UndoToast
         open={Boolean(pendingDelete)}

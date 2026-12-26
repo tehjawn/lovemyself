@@ -31,6 +31,9 @@ function listEpiphanies(): EpiphanyRecord[] {
     sourceLibraryId: r.source_library_id ? String(r.source_library_id) : null,
     entryDate: String(r.entry_date),
     pinned: Number(r.pinned) === 1,
+    tendedCount: Number(r.tended_count) || 0,
+    lastTendedAt: r.last_tended_at ? String(r.last_tended_at) : null,
+    archived: Number(r.archived) === 1,
     createdAt: String(r.created_at),
   }));
 }
@@ -116,6 +119,8 @@ export async function POST(request: Request) {
       sourceLibraryId?: string | null;
       entryDate?: string;
       pinned?: boolean;
+      tendedCount?: number;
+      lastTendedAt?: string | null;
     };
 
     const insight = String(body.insight || "").trim().slice(0, 420);
@@ -162,12 +167,23 @@ export async function POST(request: Request) {
       }
     }
 
+    const tendedCount =
+      typeof body.tendedCount === "number" && Number.isFinite(body.tendedCount)
+        ? Math.max(0, Math.min(999, Math.floor(body.tendedCount)))
+        : 0;
+    const lastTendedAt =
+      typeof body.lastTendedAt === "string" && body.lastTendedAt
+        ? body.lastTendedAt
+        : tendedCount > 0
+          ? now
+          : null;
+
     sqlite
       .prepare(
         `
       INSERT INTO epiphanies (
-        id, insight, context, theme, source_author, source_library_id, entry_date, pinned, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        id, insight, context, theme, source_author, source_library_id, entry_date, pinned, tended_count, last_tended_at, archived, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
     `
       )
       .run(
@@ -179,6 +195,8 @@ export async function POST(request: Request) {
         sourceLibraryId,
         entryDate,
         pinned,
+        tendedCount,
+        lastTendedAt,
         now
       );
 
@@ -191,6 +209,9 @@ export async function POST(request: Request) {
       sourceLibraryId,
       entryDate,
       pinned: pinned === 1,
+      tendedCount,
+      lastTendedAt,
+      archived: false,
       createdAt: now,
     };
 

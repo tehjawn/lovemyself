@@ -312,9 +312,30 @@ function initializeDatabase(sqlite: Database.Database) {
       });
       tx();
     }
+    if (!cols.some((c) => c.name === "archived")) {
+      sqlite.exec("ALTER TABLE soft_spots ADD COLUMN archived INTEGER NOT NULL DEFAULT 0");
+    }
     sqlite.exec(
       "CREATE INDEX IF NOT EXISTS idx_soft_spots_sort_order ON soft_spots(sort_order ASC, updated_at DESC)"
     );
+  } catch {
+    // non-fatal
+  }
+
+  // Safe additive migration for epiphanies tending + archive columns
+  try {
+    const eCols = sqlite
+      .prepare("PRAGMA table_info(epiphanies)")
+      .all() as { name: string }[];
+    if (!eCols.some((c) => c.name === "tended_count")) {
+      sqlite.exec("ALTER TABLE epiphanies ADD COLUMN tended_count INTEGER NOT NULL DEFAULT 0");
+    }
+    if (!eCols.some((c) => c.name === "last_tended_at")) {
+      sqlite.exec("ALTER TABLE epiphanies ADD COLUMN last_tended_at TEXT");
+    }
+    if (!eCols.some((c) => c.name === "archived")) {
+      sqlite.exec("ALTER TABLE epiphanies ADD COLUMN archived INTEGER NOT NULL DEFAULT 0");
+    }
   } catch {
     // non-fatal
   }

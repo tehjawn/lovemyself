@@ -75,6 +75,7 @@ export function listSoftSpots(): SoftSpotRecord[] {
     lastVisitedAt: r.last_visited_at ? String(r.last_visited_at) : null,
     lastHandledAt: r.last_handled_at ? String(r.last_handled_at) : null,
     sortOrder: typeof r.sort_order === "number" ? r.sort_order : Number(r.sort_order) || 0,
+    archived: Number(r.archived) === 1,
     createdAt: String(r.created_at),
     updatedAt: String(r.updated_at),
   }));

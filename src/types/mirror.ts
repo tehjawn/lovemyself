@@ -199,6 +199,9 @@ export interface EpiphanyRecord {
   sourceLibraryId: string | null;
   entryDate: string; // YYYY-MM-DD
   pinned: boolean;
+  tendedCount?: number;
+  lastTendedAt?: string | null;
+  archived?: boolean;
   createdAt: string;
 }
 
@@ -227,6 +230,7 @@ export interface SoftSpotRecord {
   lastVisitedAt: string | null;
   lastHandledAt: string | null;
   sortOrder?: number;
+  archived?: boolean;
   createdAt: string;
   updatedAt: string;
 }
