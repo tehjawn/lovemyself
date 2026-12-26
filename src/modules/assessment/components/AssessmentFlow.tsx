@@ -690,15 +690,11 @@ export function AssessmentFlow() {
                 <span aria-hidden>·</span>
                 <TermTooltip
                   title={`Emotional Maturity Age (${age.display})`}
-                  definition={`${age.tooltip} Tap to see how each emotional age shows up in everyday moments.`}
+                  definition={age.tooltip}
                 >
-                  <Link
-                    href="/emotional-age"
-                    onClick={() => sfx.tick(540)}
-                    className="font-sans text-xs text-zinc-400 hover:text-zinc-100 transition"
-                  >
+                  <span className="font-sans text-xs text-zinc-400">
                     Emotional age {age.display}
-                  </Link>
+                  </span>
                 </TermTooltip>
               </div>
             );

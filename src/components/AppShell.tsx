@@ -9,6 +9,7 @@ import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import {
   ArrowUpRight,
   BarChart3,
+  BookMarked,
   BookOpen,
   ChevronDown,
   ClipboardCheck,
@@ -282,7 +283,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     if (pathname.startsWith("/us")) {
       setSpace("ourselves");
       setActiveSpace("ourselves");
-    } else if (!pathname.startsWith("/vault")) {
+    } else if (!pathname.startsWith("/vault") && !pathname.startsWith("/appendix")) {
       setSpace("myself");
       setActiveSpace("myself");
     }
@@ -646,6 +647,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </a>
               </>
             )}
+            <Link
+              href="/appendix"
+              onClick={() => sfx.tick(500)}
+              className={`flex items-center justify-between rounded-xl px-3 py-1.5 text-xs transition-colors ${
+                pathname.startsWith("/appendix")
+                  ? "bg-white/[0.07] text-zinc-100"
+                  : "text-zinc-500 hover:bg-white/[0.03] hover:text-zinc-200"
+              }`}
+              title="Pocket glossary of concepts, lenses, and app cues"
+            >
+              <span className="flex items-center gap-2">
+                <BookMarked className="h-3.5 w-3.5" />
+                Appendix
+              </span>
+            </Link>
             <Link
               href="/vault"
               onClick={() => sfx.tick(500)}
@@ -1021,6 +1037,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         </a>
                       </>
                     )}
+
+                    <Link
+                      href="/appendix"
+                      onClick={() => {
+                        setMobileMenuOpen(false);
+                        sfx.tick(500);
+                      }}
+                      className={`flex items-center justify-between rounded-xl px-3.5 py-2 text-xs transition ${
+                        pathname.startsWith("/appendix")
+                          ? "bg-white/[0.08] text-zinc-100"
+                          : "text-zinc-500 hover:bg-white/[0.04] hover:text-zinc-200"
+                      }`}
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <BookMarked className="h-3.5 w-3.5" />
+                        Appendix
+                      </span>
+                    </Link>
 
                     <Link
                       href="/vault"
