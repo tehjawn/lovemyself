@@ -35,7 +35,7 @@ export function CalmRadarChart({
         cx="50%"
         cy="50%"
         outerRadius={outerRadius}
-        margin={{ top: 12, right: 38, bottom: 12, left: 38 }}
+        margin={{ top: 16, right: 48, bottom: 16, left: 48 }}
       >
         <PolarGrid stroke="var(--border-strong)" strokeOpacity={0.55} />
         <PolarAngleAxis

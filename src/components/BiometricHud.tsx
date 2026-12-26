@@ -631,7 +631,7 @@ export function BiometricHud({
                   <span>02 · DUAL IRIS</span>
                   <span>{telemetry.signals.gazeStability}% STABLE</span>
                 </div>
-                <svg viewBox="0 0 140 38" className="w-full h-9">
+                <svg viewBox="0 0 140 38" className="w-full h-9 overflow-visible">
                   <path
                     d="M 8 19 Q 36 4 64 19 Q 36 34 8 19 Z"
                     fill="rgba(255,255,255,0.03)"

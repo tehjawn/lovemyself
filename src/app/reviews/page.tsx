@@ -136,7 +136,7 @@ export default function PatternReviewPage() {
 
       {/* Review Selector Strip */}
       {reviews.length > 0 && (
-        <div className="flex gap-2 overflow-x-auto pb-1">
+        <div className="flex gap-2 overflow-x-auto py-1.5 px-1 -mx-1">
           {reviews.map((r) => (
             <button
               key={r.id}

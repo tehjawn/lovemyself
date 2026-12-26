@@ -683,12 +683,12 @@ function DailyContent() {
     const isHeavy = savedRecord.anxietyScore >= 7;
     const isStirred = savedRecord.anxietyScore >= 5 && savedRecord.anxietyScore < 7;
 
-    const haloGlow =
+    const haloGlowGradient =
       waveMeta.stage === "softening"
-        ? "bg-emerald-400/20"
+        ? "radial-gradient(circle, rgba(153,167,141,0.34) 0%, rgba(153,167,141,0.12) 45%, rgba(153,167,141,0) 72%)"
         : waveMeta.stage === "noticing"
-          ? "bg-amber-400/20"
-          : "bg-rose-400/20";
+          ? "radial-gradient(circle, rgba(194,168,136,0.34) 0%, rgba(194,168,136,0.12) 45%, rgba(194,168,136,0) 72%)"
+          : "radial-gradient(circle, rgba(194,142,128,0.34) 0%, rgba(194,142,128,0.12) 45%, rgba(194,142,128,0) 72%)";
     const haloRing =
       waveMeta.stage === "softening"
         ? "border-emerald-400/35 bg-emerald-400/12"
@@ -732,9 +732,10 @@ function DailyContent() {
           <div className="relative flex h-20 w-20 items-center justify-center">
             <motion.div
               aria-hidden
-              animate={{ scale: [1, 1.18, 1], opacity: [0.3, 0.58, 0.3] }}
+              animate={{ scale: [1, 1.16, 1], opacity: [0.45, 0.85, 0.45] }}
               transition={{ duration: 4.8, repeat: Infinity, ease: "easeInOut" }}
-              className={`absolute inset-0 rounded-full blur-xl ${haloGlow}`}
+              style={{ background: haloGlowGradient }}
+              className="pointer-events-none absolute -inset-6 rounded-full"
             />
             <div
               className={`relative flex h-14 w-14 items-center justify-center rounded-full border ${haloRing}`}
@@ -1139,15 +1140,19 @@ function DailyContent() {
                       <motion.div
                         aria-hidden
                         animate={{
-                          scale: [1, 1.18, 1],
-                          opacity: [0.32, 0.62, 0.32],
+                          scale: [1, 1.16, 1],
+                          opacity: [0.45, 0.85, 0.45],
                         }}
                         transition={{
                           duration: 4.8,
                           repeat: Infinity,
                           ease: "easeInOut",
                         }}
-                        className="absolute inset-0 rounded-full bg-emerald-400/20 blur-xl"
+                        style={{
+                          background:
+                            "radial-gradient(circle, rgba(153,167,141,0.34) 0%, rgba(153,167,141,0.12) 45%, rgba(153,167,141,0) 72%)",
+                        }}
+                        className="pointer-events-none absolute -inset-6 rounded-full"
                       />
                       <motion.div
                         aria-hidden

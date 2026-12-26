@@ -360,7 +360,7 @@ export function SmallWinsView() {
               initial={{ opacity: 0, height: 0 }}
               animate={{ opacity: 1, height: "auto" }}
               exit={{ opacity: 0, height: 0 }}
-              className="overflow-hidden"
+              className="overflow-hidden -mx-1 px-1 pb-1"
             >
               <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 pt-1">
                 <input

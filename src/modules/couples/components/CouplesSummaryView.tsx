@@ -62,7 +62,7 @@ function HarmonyRing({ score, delta }: { score: number; delta: number | null }) 
 
   return (
     <div className="relative flex h-[126px] w-[126px] items-center justify-center shrink-0">
-      <svg width={size} height={size} className="-rotate-90">
+      <svg width={size} height={size} className="-rotate-90 overflow-visible">
         <circle
           cx={size / 2}
           cy={size / 2}

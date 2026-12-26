@@ -92,7 +92,7 @@ function MaturityRing({
 
   return (
     <div className="relative flex h-[126px] w-[126px] items-center justify-center shrink-0">
-      <svg width={size} height={size} className="-rotate-90">
+      <svg width={size} height={size} className="-rotate-90 overflow-visible">
         <circle
           cx={size / 2}
           cy={size / 2}
@@ -235,11 +235,15 @@ export function ScorecardView() {
             <div className="relative flex h-24 w-24 items-center justify-center shrink-0">
               <motion.div
                 aria-hidden
-                animate={{ scale: [1, 1.12, 1], opacity: [0.25, 0.55, 0.25] }}
+                animate={{ scale: [1, 1.12, 1], opacity: [0.4, 0.8, 0.4] }}
                 transition={{ duration: 4.8, repeat: Infinity, ease: "easeInOut" }}
-                className="absolute inset-0 rounded-full bg-emerald-400/20 blur-xl"
+                style={{
+                  background:
+                    "radial-gradient(circle, rgba(153,167,141,0.34) 0%, rgba(153,167,141,0.12) 45%, rgba(153,167,141,0) 72%)",
+                }}
+                className="pointer-events-none absolute -inset-6 rounded-full"
               />
-              <svg width={96} height={96} className="-rotate-90">
+              <svg width={96} height={96} className="-rotate-90 overflow-visible">
                 <circle
                   cx={48}
                   cy={48}
@@ -845,7 +849,7 @@ export function ScorecardView() {
               initial={{ opacity: 0, height: 0 }}
               animate={{ opacity: 1, height: "auto" }}
               exit={{ opacity: 0, height: 0 }}
-              className="overflow-hidden"
+              className="overflow-hidden -mx-1.5 px-1.5 pb-1"
             >
               <div className="pt-6 space-y-8">
                 {/* 14 Lenses - Visual-Forward Plain-English Cards linking to /lenses/[id] */}

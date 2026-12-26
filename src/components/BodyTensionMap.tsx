@@ -49,7 +49,7 @@ export function BodyTensionMap({ value, onChange }: Props) {
     <div className="grid grid-cols-1 sm:grid-cols-[164px_1fr] gap-6 items-center">
       {/* Minimalist somatic silhouette */}
       <div className="relative mx-auto flex h-[210px] w-[164px] items-center justify-center">
-        <svg viewBox="0 0 200 230" className="h-full w-full">
+        <svg viewBox="0 0 200 230" className="h-full w-full overflow-visible">
           <circle
             cx="100"
             cy="42"

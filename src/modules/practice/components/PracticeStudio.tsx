@@ -901,7 +901,7 @@ export function PracticeStudio() {
                   onKeyDown={(e) => {
                     if (e.key === "Enter" || e.key === " ") startScenario(scenario);
                   }}
-                  className="group w-full px-5 py-4 text-left hover:bg-white/[0.03] transition flex items-center justify-between gap-4 cursor-pointer"
+                  className="group w-full px-5 py-4 text-left hover:bg-white/[0.03] transition flex items-center justify-between gap-4 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--focus-ring)]"
                 >
                   <div className="min-w-0 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
@@ -1040,7 +1040,7 @@ export function PracticeStudio() {
                         key={scenario.id}
                         type="button"
                         onClick={() => startScenario(scenario)}
-                        className="group w-full px-5 py-4 text-left hover:bg-white/[0.03] transition flex items-center justify-between gap-4 cursor-pointer"
+                        className="group w-full px-5 py-4 text-left hover:bg-white/[0.03] transition flex items-center justify-between gap-4 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--focus-ring)]"
                       >
                         <div className="min-w-0 space-y-1">
                           <div className="font-serif-soft text-base text-zinc-100 group-hover:text-zinc-50 transition">

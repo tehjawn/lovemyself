@@ -213,9 +213,13 @@ export function WelcomeIntroModal({
                     >
                       <motion.div
                         aria-hidden
-                        animate={{ scale: [1, 1.2, 1], opacity: [0.28, 0.56, 0.28] }}
+                        animate={{ scale: [1, 1.16, 1], opacity: [0.42, 0.82, 0.42] }}
                         transition={{ duration: 5.2, repeat: Infinity, ease: "easeInOut" }}
-                        className="absolute inset-0 rounded-full bg-emerald-400/20 blur-xl"
+                        style={{
+                          background:
+                            "radial-gradient(circle, rgba(153,167,141,0.34) 0%, rgba(153,167,141,0.12) 45%, rgba(153,167,141,0) 72%)",
+                        }}
+                        className="pointer-events-none absolute -inset-6 rounded-full"
                       />
                       <div className="relative flex h-16 w-16 items-center justify-center rounded-full border border-[var(--border-strong)] bg-white/[0.04]">
                         <div className="h-4.5 w-4.5 rounded-full bg-[var(--text-primary)] opacity-85" />

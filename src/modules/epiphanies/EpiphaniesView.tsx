@@ -639,7 +639,7 @@ export function EpiphaniesView() {
                     initial={{ opacity: 0, height: 0 }}
                     animate={{ opacity: 1, height: "auto" }}
                     exit={{ opacity: 0, height: 0 }}
-                    className="space-y-3 overflow-hidden pt-2"
+                    className="space-y-3 overflow-hidden -mx-1 px-1 pt-2 pb-1"
                   >
                     <div className="space-y-1.5">
                       <div className="text-[11px] text-zinc-500">Theme</div>

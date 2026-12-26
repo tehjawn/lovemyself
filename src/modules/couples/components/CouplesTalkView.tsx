@@ -185,7 +185,7 @@ export function CouplesTalkView() {
 
   if (webMode) {
     return (
-      <div className="flex-1 min-h-0 overflow-y-auto py-6">
+      <div className="flex-1 min-h-0 overflow-y-auto -mx-3 px-4 sm:-mx-4 sm:px-6 py-6">
         <div className="max-w-3xl mx-auto space-y-8 text-center">
           <div className="mx-auto flex h-16 w-20 items-center justify-center rounded-3xl border border-[var(--border-subtle)] bg-white/[0.03]">
             <OurselvesVennMark />
@@ -611,7 +611,7 @@ export function CouplesTalkView() {
             isNearBottomRef.current = near;
             setShowJump(!near && messages.length > 0);
           }}
-          className="flex-1 min-h-0 overflow-y-auto px-1 sm:px-2 py-6"
+          className="flex-1 min-h-0 overflow-y-auto -mx-3 px-4 sm:-mx-4 sm:px-6 py-6"
         >
           {messages.length === 0 && !thinking ? (
             <div className="min-h-full flex flex-col items-center justify-center text-center space-y-6 py-4">
@@ -696,8 +696,20 @@ export function CouplesTalkView() {
               })}
 
               {thinking && (
-                <div className="flex items-center gap-2.5 text-xs text-zinc-400 py-2">
-                  <span className="h-2.5 w-2.5 rounded-full bg-emerald-400/80 animate-pulse" />
+                <div className="flex items-center gap-3 text-xs text-zinc-400 py-2">
+                  <span className="relative flex h-6 w-6 items-center justify-center shrink-0">
+                    <motion.span
+                      aria-hidden
+                      animate={{ scale: [0.92, 1.24, 0.92], opacity: [0.45, 0.9, 0.45] }}
+                      transition={{ duration: 2.1, repeat: Infinity, ease: "easeInOut" }}
+                      style={{
+                        background:
+                          "radial-gradient(circle, rgba(153,167,141,0.44) 0%, rgba(153,167,141,0.15) 46%, rgba(153,167,141,0) 72%)",
+                      }}
+                      className="pointer-events-none absolute -inset-3 rounded-full"
+                    />
+                    <span className="relative h-2.5 w-2.5 rounded-full bg-emerald-300/90" />
+                  </span>
                   <span>Listening to both sides...</span>
                 </div>
               )}

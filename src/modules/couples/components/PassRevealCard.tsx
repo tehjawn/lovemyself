@@ -423,7 +423,7 @@ export function PassRevealCard({
                 initial={{ opacity: 0, height: 0 }}
                 animate={{ opacity: 1, height: "auto" }}
                 exit={{ opacity: 0, height: 0 }}
-                className="space-y-3 overflow-hidden"
+                className="space-y-3 overflow-hidden -mx-1 px-1 pb-1"
               >
                 {pastReveals.slice(0, 12).map((item) => (
                   <div

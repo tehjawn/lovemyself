@@ -894,7 +894,7 @@ export function SoftSpotsView() {
                   initial={{ opacity: 0, height: 0 }}
                   animate={{ opacity: 1, height: "auto" }}
                   exit={{ opacity: 0, height: 0 }}
-                  className="overflow-hidden"
+                  className="overflow-hidden -mx-1 px-1 pb-1"
                 >
                   <div className="space-y-4 border-t border-[var(--border-subtle)] pt-4">
                     <div className="space-y-2">
@@ -1296,7 +1296,7 @@ export function SoftSpotsView() {
                     }}
                     role="button"
                     tabIndex={0}
-                    className={`group group/veil w-full pl-2 pr-3.5 sm:pl-2.5 sm:pr-5 py-3.5 text-left transition flex items-center justify-between gap-4 select-none ${
+                    className={`group group/veil w-full pl-2 pr-3.5 sm:pl-2.5 sm:pr-5 py-3.5 text-left transition flex items-center justify-between gap-4 select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--focus-ring)] ${
                       isDragging
                         ? "opacity-50 bg-white/[0.05] cursor-grabbing"
                         : isDropTarget

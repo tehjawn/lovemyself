@@ -653,7 +653,7 @@ export function AssessmentFlow() {
     >
       {/* Attempt History Strip (if multiple saved attempts) */}
       {attempts.length > 1 && (
-        <div className="flex items-center gap-2 overflow-x-auto pb-1">
+        <div className="flex items-center gap-2 overflow-x-auto py-1.5 px-1 -mx-1">
           {attempts.slice(0, 6).map((a) => {
             const isCurrent = a.id === activeAttempt.id;
             return (

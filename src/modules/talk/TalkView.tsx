@@ -472,7 +472,7 @@ export function TalkView() {
   // ==================== HOSTED WEB MODE PREVIEW ====================
   if (webMode) {
     return (
-      <div className="flex-1 min-h-0 overflow-y-auto py-6">
+      <div className="flex-1 min-h-0 overflow-y-auto -mx-3 px-4 sm:-mx-4 sm:px-6 py-6">
         <motion.div
           initial={{ opacity: 0, y: 6 }}
           animate={{ opacity: 1, y: 0 }}
@@ -1191,24 +1191,28 @@ export function TalkView() {
         <div
           ref={scrollContainerRef}
           onScroll={handleScroll}
-          className="flex-1 min-h-0 overflow-y-auto px-1 sm:px-2 py-6"
+          className="flex-1 min-h-0 overflow-y-auto -mx-3 px-4 sm:-mx-4 sm:px-6 py-6"
         >
           {messages.length === 0 && !thinking ? (
             <motion.div
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
-              className="min-h-full flex flex-col items-center justify-center text-center space-y-5 sm:space-y-6 py-3"
+              className="min-h-full flex flex-col items-center justify-center text-center space-y-5 sm:space-y-6 pt-6 pb-4"
             >
-              {/* Breathing Presence Orb */}
+              {/* Breathing Presence Orb (radial gradient avoids GPU blur-box clipping) */}
               <div className="relative flex h-16 w-16 sm:h-20 sm:w-20 items-center justify-center">
                 <motion.div
                   aria-hidden
                   animate={{
-                    scale: [1, 1.18, 1],
-                    opacity: [0.3, 0.6, 0.3],
+                    scale: [1, 1.16, 1],
+                    opacity: [0.45, 0.82, 0.45],
                   }}
                   transition={{ duration: 4.8, repeat: Infinity, ease: "easeInOut" }}
-                  className="absolute inset-0 rounded-full bg-emerald-400/20 blur-xl"
+                  style={{
+                    background:
+                      "radial-gradient(circle, rgba(153,167,141,0.34) 0%, rgba(153,167,141,0.12) 45%, rgba(153,167,141,0) 72%)",
+                  }}
+                  className="pointer-events-none absolute -inset-6 rounded-full"
                 />
                 <motion.div
                   aria-hidden
@@ -1388,15 +1392,20 @@ export function TalkView() {
                   >
                     <div className="relative mt-0.5 flex h-6 w-6 items-center justify-center shrink-0">
                       <motion.span
-                        animate={{ scale: [1, 1.35, 1], opacity: [0.35, 0.75, 0.35] }}
+                        aria-hidden
+                        animate={{ scale: [0.92, 1.24, 0.92], opacity: [0.45, 0.9, 0.45] }}
                         transition={{
                           duration: 2.1,
                           repeat: Infinity,
                           ease: "easeInOut",
                         }}
-                        className="absolute inset-0 rounded-full bg-emerald-400/25 blur-sm"
+                        style={{
+                          background:
+                            "radial-gradient(circle, rgba(153,167,141,0.44) 0%, rgba(153,167,141,0.15) 46%, rgba(153,167,141,0) 72%)",
+                        }}
+                        className="pointer-events-none absolute -inset-3 rounded-full"
                       />
-                      <span className="h-2.5 w-2.5 rounded-full bg-emerald-300/90" />
+                      <span className="relative h-2.5 w-2.5 rounded-full bg-emerald-300/90" />
                     </div>
                     <div className="space-y-1.5">
                       <div className="flex items-center gap-2 text-xs text-zinc-300">

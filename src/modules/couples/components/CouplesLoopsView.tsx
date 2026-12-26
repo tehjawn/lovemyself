@@ -352,7 +352,7 @@ export function CouplesLoopsView() {
       {composerOpen && (
         <form onSubmit={handleSubmit} className="mirror-card rounded-3xl p-5 sm:p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 py-1.5 px-1">
               {SOFT_SPOT_EMBLEMS.map((em) => (
                 <button
                   key={em.id}
@@ -542,7 +542,7 @@ export function CouplesLoopsView() {
                   className={
                     viewMode === "grid"
                       ? "group group/veil mirror-card rounded-2xl p-4 sm:p-5 text-left hover:border-[var(--border-strong)] transition cursor-pointer flex flex-col justify-between gap-4"
-                      : "group group/veil w-full px-4 py-3.5 text-left hover:bg-white/[0.03] transition flex items-center justify-between gap-4 cursor-pointer"
+                      : "group group/veil w-full px-4 py-3.5 text-left hover:bg-white/[0.03] transition flex items-center justify-between gap-4 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--focus-ring)]"
                   }
                 >
                   <div className="flex items-start gap-3 min-w-0">

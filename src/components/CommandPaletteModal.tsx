@@ -459,7 +459,7 @@ export function CommandPaletteModal({
           exit={{ opacity: 0 }}
           transition={{ duration: 0.18 }}
           onClick={onClose}
-          className="fixed inset-0 z-[118] flex items-start justify-center bg-black/55 backdrop-blur-sm px-4 pt-[9vh] sm:pt-[11vh]"
+          className="fixed inset-0 z-[118] flex items-start justify-center bg-black/55 backdrop-blur-sm px-4 pt-[7vh] sm:pt-[9vh]"
         >
           <motion.div
             role="dialog"
@@ -502,7 +502,7 @@ export function CommandPaletteModal({
             {/* Quiet Scrollable Results */}
             <div
               ref={listRef}
-              className="max-h-[64vh] overflow-y-auto px-2.5 py-2 space-y-2.5"
+              className="max-h-[min(74vh,600px)] overflow-y-auto px-2.5 pt-2 pb-3 space-y-2"
             >
               {grouped.length === 0 ? (
                 <div className="py-10 text-center text-xs text-zinc-500 space-y-1">
@@ -527,7 +527,7 @@ export function CommandPaletteModal({
                           data-palette-idx={flatIndex}
                           onMouseEnter={() => setActiveIdx(flatIndex)}
                           onClick={item.run}
-                          className={`w-full flex items-center justify-between gap-3 rounded-2xl px-3 py-2 text-left transition cursor-pointer ${
+                          className={`w-full flex items-center justify-between gap-3 rounded-2xl px-3 py-1.5 text-left transition cursor-pointer ${
                             active
                               ? "bg-white/[0.07] text-zinc-50"
                               : "text-zinc-300 hover:bg-white/[0.04]"

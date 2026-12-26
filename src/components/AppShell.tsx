@@ -470,7 +470,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <div className="relative z-10 flex min-h-screen w-full">
         {/* Quiet Warm Stone Sidebar - flush to left edge like a native Mac app */}
         <aside className="hidden lg:flex lg:w-64 lg:flex-col lg:justify-between border-r border-[var(--border-subtle)] bg-[var(--bg-sidebar)] px-5 py-7 sticky top-0 h-screen shrink-0 z-40 transition-colors duration-200">
-          <div className="space-y-6 overflow-y-auto pr-0.5">
+          <div className="space-y-6 overflow-y-auto -mx-1.5 px-1.5 py-1">
             <BrandSpaceSwitcher space={space} names={names} />
 
             <nav aria-label="Main navigation" className="space-y-5">
@@ -552,7 +552,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     animate={{ opacity: 1, height: "auto" }}
                     exit={{ opacity: 0, height: 0 }}
                     transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-                    className="space-y-5 overflow-hidden"
+                    className="space-y-5 overflow-hidden -mx-1 px-1 py-1 -my-1"
                   >
                     {secondaryNavGroups.map((group) => (
                       <div key={`${space}-${group.label}`} className="space-y-1">
@@ -893,7 +893,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
                   className="fixed inset-y-0 left-0 flex w-[82vw] max-w-[300px] flex-col justify-between border-r border-[var(--border-strong)] bg-[var(--bg-sidebar)] px-5 py-6 shadow-2xl"
                 >
-                  <div className="space-y-6 overflow-y-auto">
+                  <div className="space-y-6 overflow-y-auto -mx-1.5 px-1.5 py-1">
                     {/* Drawer Header */}
                     <div className="flex items-center justify-between px-1">
                       <BrandSpaceSwitcher

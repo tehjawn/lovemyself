@@ -337,7 +337,11 @@ export function PauseGroundModal({
                           duration: currentPhase.seconds,
                           ease: "easeInOut",
                         }}
-                        className="absolute h-28 w-28 rounded-full bg-emerald-400/25 blur-2xl"
+                        style={{
+                          background:
+                            "radial-gradient(circle, rgba(153,167,141,0.36) 0%, rgba(153,167,141,0.14) 44%, rgba(153,167,141,0) 72%)",
+                        }}
+                        className="pointer-events-none absolute h-48 w-48 rounded-full"
                       />
                       <motion.div
                         animate={{ scale: currentPhase.scale }}
