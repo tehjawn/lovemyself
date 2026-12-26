@@ -1,12 +1,20 @@
 "use client";
 
 import React, { useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { Check, Loader2, Shield, Sparkles } from "lucide-react";
-import { BiometricHud } from "@/components/BiometricHud";
 import { LinguisticScoreCard } from "@/components/LinguisticScoreCard";
 import type { CheckInRecord, ProsodyMetrics } from "@/types/mirror";
 import { sfx } from "@/lib/sfx";
+
+const BiometricHud = dynamic(
+  () => import("@/components/BiometricHud").then((m) => m.BiometricHud),
+  {
+    ssr: false,
+    loading: () => <div className="h-80 rounded-3xl mirror-shimmer" />,
+  }
+);
 
 export default function LiveMirrorStudioPage() {
   const [blob, setBlob] = useState<Blob | null>(null);

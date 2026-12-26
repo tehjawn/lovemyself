@@ -39,7 +39,7 @@ import {
   type EpiphanyActivityCounts,
   type EpiphanyLibraryState,
   type LibraryEpiphany,
-} from "@/modules/epiphanies/library";
+} from "@/modules/epiphanies/themes";
 import type { EpiphanyRecord, EpiphanyThemeId } from "@/types/mirror";
 
 const TimelessLibraryPanel = dynamic(

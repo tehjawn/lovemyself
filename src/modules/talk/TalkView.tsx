@@ -124,6 +124,100 @@ function formatSeconds(sec: number): string {
   return `${m}:${s < 10 ? "0" : ""}${s}`;
 }
 
+const TalkMessageRow = React.memo(function TalkMessageRow({
+  msg,
+  mode,
+  isActivelyStreaming,
+  isSpeakingThis,
+  isCopied,
+  onCopy,
+}: {
+  msg: TalkMessage;
+  mode: TalkMode;
+  isActivelyStreaming: boolean;
+  isSpeakingThis: boolean;
+  isCopied: boolean;
+  onCopy: (msg: TalkMessage) => void;
+}) {
+  const isUser = msg.role === "user";
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.22 }}
+      className={`flex ${isUser ? "justify-end" : "justify-start"}`}
+    >
+      {isUser ? (
+        <div className="max-w-[85%] sm:max-w-[74%] space-y-1">
+          <div className="rounded-3xl rounded-br-md border border-[var(--border-subtle)] bg-white/[0.065] px-5 py-3.5 text-sm text-zinc-100 leading-relaxed whitespace-pre-wrap">
+            {msg.content}
+          </div>
+          <div className="text-right pr-2 text-[11px] text-zinc-500">
+            {formatMessageTime(msg.createdAt)}
+          </div>
+        </div>
+      ) : (
+        <div className="group max-w-[94%] sm:max-w-[86%] space-y-2.5">
+          {/* Subtle calm presence label */}
+          <div className="flex items-center gap-2 text-[11px] text-zinc-500">
+            <span
+              className={`h-2 w-2 rounded-full ${
+                isActivelyStreaming || isSpeakingThis
+                  ? "bg-emerald-400 animate-pulse"
+                  : "bg-emerald-400/55"
+              }`}
+            />
+            <span>{mode === "roleplay" ? "Practice partner" : "LoveMyself"}</span>
+            {!isActivelyStreaming && (
+              <span className="text-zinc-600">· {formatMessageTime(msg.createdAt)}</span>
+            )}
+          </div>
+
+          <div className="text-base text-zinc-100 leading-[1.72] whitespace-pre-wrap font-serif-soft">
+            {msg.content}
+            {isActivelyStreaming && (
+              <span
+                aria-hidden
+                className="inline-block ml-1 h-4 w-1.5 rounded-full bg-emerald-300/75 align-middle animate-pulse"
+              />
+            )}
+          </div>
+
+          {/* Subtle Gemini/Claude-style action row */}
+          {!isActivelyStreaming && msg.content && (
+            <div className="flex items-center gap-1 pt-0.5 opacity-70 group-hover:opacity-100 transition">
+              <SpeakButton
+                text={msg.content}
+                speechKey={`talk-msg-${msg.id}`}
+                variant="subtle"
+                title="Listen softly"
+              />
+
+              <button
+                type="button"
+                onClick={() => onCopy(msg)}
+                className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.05] transition cursor-pointer"
+                title="Copy message"
+              >
+                {isCopied ? (
+                  <>
+                    <Check className="h-3 w-3 text-emerald-300" /> Copied
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-3 w-3" /> Copy
+                  </>
+                )}
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+    </motion.div>
+  );
+});
+
 export function TalkView() {
   const webMode = isWebMode();
 
@@ -913,7 +1007,7 @@ export function TalkView() {
     setPendingDeleteSession(null);
   };
 
-  const handleCopyMessage = async (msg: TalkMessage) => {
+  const handleCopyMessage = useCallback(async (msg: TalkMessage) => {
     try {
       await navigator.clipboard.writeText(msg.content);
       setCopiedId(msg.id);
@@ -924,7 +1018,7 @@ export function TalkView() {
     } catch {
       // ignore
     }
-  };
+  }, []);
 
   const handleQuickSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -1342,90 +1436,21 @@ export function TalkView() {
           ) : (
             <div className="space-y-7 pb-4">
               {messages.map((msg, idx) => {
-                const isUser = msg.role === "user";
                 const isLastMessage = idx === messages.length - 1;
-                const isActivelyStreamingThis = !isUser && streaming && isLastMessage;
+                const isActivelyStreamingThis =
+                  msg.role !== "user" && streaming && isLastMessage;
                 const isSpeakingThis = speakingMessageId === msg.id && audioSpeaking;
 
                 return (
-                  <motion.div
+                  <TalkMessageRow
                     key={msg.id}
-                    initial={{ opacity: 0, y: 6 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.22 }}
-                    className={`flex ${isUser ? "justify-end" : "justify-start"}`}
-                  >
-                    {isUser ? (
-                      <div className="max-w-[85%] sm:max-w-[74%] space-y-1">
-                        <div className="rounded-3xl rounded-br-md border border-[var(--border-subtle)] bg-white/[0.065] px-5 py-3.5 text-sm text-zinc-100 leading-relaxed whitespace-pre-wrap">
-                          {msg.content}
-                        </div>
-                        <div className="text-right pr-2 text-[11px] text-zinc-500">
-                          {formatMessageTime(msg.createdAt)}
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="group max-w-[94%] sm:max-w-[86%] space-y-2.5">
-                        {/* Subtle calm presence label */}
-                        <div className="flex items-center gap-2 text-[11px] text-zinc-500">
-                          <span
-                            className={`h-2 w-2 rounded-full ${
-                              isActivelyStreamingThis || isSpeakingThis
-                                ? "bg-emerald-400 animate-pulse"
-                                : "bg-emerald-400/55"
-                            }`}
-                          />
-                          <span>
-                            {mode === "roleplay" ? "Practice partner" : "LoveMyself"}
-                          </span>
-                          {!isActivelyStreamingThis && (
-                            <span className="text-zinc-600">
-                              · {formatMessageTime(msg.createdAt)}
-                            </span>
-                          )}
-                        </div>
-
-                        <div className="text-base text-zinc-100 leading-[1.72] whitespace-pre-wrap font-serif-soft">
-                          {msg.content}
-                          {isActivelyStreamingThis && (
-                            <span
-                              aria-hidden
-                              className="inline-block ml-1 h-4 w-1.5 rounded-full bg-emerald-300/75 align-middle animate-pulse"
-                            />
-                          )}
-                        </div>
-
-                        {/* Subtle Gemini/Claude-style action row */}
-                        {!isActivelyStreamingThis && msg.content && (
-                          <div className="flex items-center gap-1 pt-0.5 opacity-70 group-hover:opacity-100 transition">
-                            <SpeakButton
-                              text={msg.content}
-                              speechKey={`talk-msg-${msg.id}`}
-                              variant="subtle"
-                              title="Listen softly"
-                            />
-
-                            <button
-                              type="button"
-                              onClick={() => void handleCopyMessage(msg)}
-                              className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.05] transition cursor-pointer"
-                              title="Copy message"
-                            >
-                              {copiedId === msg.id ? (
-                                <>
-                                  <Check className="h-3 w-3 text-emerald-300" /> Copied
-                                </>
-                              ) : (
-                                <>
-                                  <Copy className="h-3 w-3" /> Copy
-                                </>
-                              )}
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </motion.div>
+                    msg={msg}
+                    mode={mode}
+                    isActivelyStreaming={isActivelyStreamingThis}
+                    isSpeakingThis={isSpeakingThis}
+                    isCopied={copiedId === msg.id}
+                    onCopy={handleCopyMessage}
+                  />
                 );
               })}
 

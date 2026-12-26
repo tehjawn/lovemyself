@@ -1,19 +1,8 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
-import {
-  Area,
-  AreaChart,
-  CartesianGrid,
-  Legend,
-  Line,
-  LineChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
 import {
   formatPartnerLabels,
   getPersonalNames,
@@ -23,13 +12,26 @@ import {
 import { loadCouplesData } from "@/lib/couplesStore";
 import type { CouplesDataBundle } from "@/modules/couples/types";
 
-const TOOLTIP_STYLE = {
-  backgroundColor: "var(--tooltip-bg)",
-  border: "1px solid var(--tooltip-border)",
-  borderRadius: "12px",
-  fontSize: "12px",
-  color: "var(--tooltip-text)",
-};
+const CouplesAssessmentChart = dynamic(
+  () =>
+    import("@/modules/couples/components/CouplesJourneyCharts").then(
+      (m) => m.CouplesAssessmentChart
+    ),
+  {
+    ssr: false,
+    loading: () => <div className="h-full w-full rounded-2xl mirror-shimmer" />,
+  }
+);
+const CouplesPulseChart = dynamic(
+  () =>
+    import("@/modules/couples/components/CouplesJourneyCharts").then(
+      (m) => m.CouplesPulseChart
+    ),
+  {
+    ssr: false,
+    loading: () => <div className="h-full w-full rounded-2xl mirror-shimmer" />,
+  }
+);
 
 export function CouplesJourneyView() {
   const [bundle, setBundle] = useState<CouplesDataBundle | null>(null);
@@ -119,19 +121,7 @@ export function CouplesJourneyView() {
         </div>
         <div className="h-64">
           {assessmentSeries.length > 0 ? (
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={assessmentSeries}>
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" />
-                <XAxis dataKey="label" stroke="var(--text-secondary)" fontSize={12} />
-                <YAxis domain={[0, 100]} stroke="var(--text-secondary)" fontSize={12} />
-                <Tooltip contentStyle={TOOLTIP_STYLE} />
-                <Legend wrapperStyle={{ fontSize: "12px" }} />
-                <Line type="monotone" dataKey="overall" name="Overall %" stroke="#e5ddd2" strokeWidth={2.4} />
-                <Line type="monotone" dataKey="safety" name="Safety" stroke="#99a78d" strokeWidth={1.6} dot={false} />
-                <Line type="monotone" dataKey="communication" name="Communication" stroke="#d4bda0" strokeWidth={1.6} dot={false} />
-                <Line type="monotone" dataKey="repair" name="Repair" stroke="#a3b2ba" strokeWidth={1.6} dot={false} />
-              </LineChart>
-            </ResponsiveContainer>
+            <CouplesAssessmentChart data={assessmentSeries} />
           ) : (
             <div className="flex h-full items-center justify-center text-xs text-zinc-400">
               Complete your first Couples Self-Check to start your shared timeline.
@@ -148,28 +138,7 @@ export function CouplesJourneyView() {
         </div>
         <div className="h-56">
           {pulseSeries.length > 0 ? (
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={pulseSeries}>
-                <defs>
-                  <linearGradient id="usConnGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#99a78d" stopOpacity={0.32} />
-                    <stop offset="95%" stopColor="#99a78d" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" />
-                <XAxis dataKey="label" stroke="var(--text-secondary)" fontSize={12} />
-                <YAxis domain={[0, 100]} stroke="var(--text-secondary)" fontSize={12} />
-                <Tooltip contentStyle={TOOLTIP_STYLE} />
-                <Area
-                  type="monotone"
-                  dataKey="connection"
-                  name="Connection %"
-                  stroke="#99a78d"
-                  strokeWidth={2}
-                  fill="url(#usConnGrad)"
-                />
-              </AreaChart>
-            </ResponsiveContainer>
+            <CouplesPulseChart data={pulseSeries} />
           ) : (
             <div className="flex h-full items-center justify-center text-xs text-zinc-400">
               Log Together Pulses to see your connection rhythm here.

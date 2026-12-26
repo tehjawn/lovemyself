@@ -889,15 +889,26 @@ export async function flushOfflineQueue(): Promise<number> {
   return synced;
 }
 
+function stopHeartbeat() {
+  if (heartbeatTimer) {
+    clearInterval(heartbeatTimer);
+    heartbeatTimer = null;
+  }
+}
+
 function startHeartbeat() {
   if (heartbeatTimer || typeof window === "undefined") return;
   heartbeatTimer = setInterval(() => {
     if (document.visibilityState === "hidden") return;
     if (state.status === "offline" || state.pendingCount > 0) {
       void probeServerHealth();
+    } else {
+      stopHeartbeat();
     }
   }, 6000);
 }
+
+const inFlightGets = new Map<string, Promise<Response>>();
 
 // ---------- Service Worker + Fetch Interceptor Bootstrap ----------
 
@@ -975,76 +986,107 @@ export function installOfflineResilience() {
       );
     }
 
+    // Coalesce concurrent identical cacheable GETs (e.g. AppShell + ScorecardView both hitting /api/analytics)
+    const canDedupeGet =
+      method === "GET" &&
+      !init?.signal &&
+      isCacheableGetPath(parsedUrl.pathname) &&
+      !parsedUrl.searchParams.has("fresh");
+
+    if (canDedupeGet) {
+      const existing = inFlightGets.get(cacheKey);
+      if (existing) {
+        const shared = await existing;
+        return shared.clone();
+      }
+    }
+
     // Online attempt with smart timeout so dead sockets never freeze UI
     const longRunning =
       isAiOnlyRequest(parsedUrl.pathname, method, rawBody) ||
       parsedUrl.pathname.startsWith("/api/sovereignty/export") ||
       isMultipart;
 
-    const controller = !init?.signal && !longRunning ? new AbortController() : null;
-    const timer = controller ? setTimeout(() => controller.abort(), 4500) : null;
+    const executeRequest = async (): Promise<Response> => {
+      const controller = !init?.signal && !longRunning ? new AbortController() : null;
+      const timer = controller ? setTimeout(() => controller.abort(), 4500) : null;
 
-    try {
-      const res = await rawFetch(input, {
-        ...init,
-        ...(controller ? { signal: controller.signal } : {}),
-      });
-      if (timer) clearTimeout(timer);
+      try {
+        const res = await rawFetch!(input, {
+          ...init,
+          ...(controller ? { signal: controller.signal } : {}),
+        });
+        if (timer) clearTimeout(timer);
 
-      if (state.status !== "online") {
-        setState({ status: "online", lastFailureReason: null });
-        if (readQueue().length > 0) void flushOfflineQueue();
-      }
-
-      // Quietly snapshot successful JSON GET responses into local cache
-      if (method === "GET" && res.ok && isCacheableGetPath(parsedUrl.pathname)) {
-        const ct = res.headers.get("content-type") || "";
-        if (ct.includes("application/json")) {
-          res
-            .clone()
-            .json()
-            .then((data) => saveCachedGet(cacheKey, data))
-            .catch(() => {});
+        if (state.status !== "online") {
+          setState({ status: "online", lastFailureReason: null });
+          if (readQueue().length > 0) {
+            void flushOfflineQueue();
+          } else {
+            stopHeartbeat();
+          }
         }
+
+        // Quietly snapshot successful JSON GET responses into local cache
+        if (method === "GET" && res.ok && isCacheableGetPath(parsedUrl.pathname)) {
+          const ct = res.headers.get("content-type") || "";
+          if (ct.includes("application/json")) {
+            res
+              .clone()
+              .json()
+              .then((data) => saveCachedGet(cacheKey, data))
+              .catch(() => {});
+          }
+        }
+
+        return res;
+      } catch (err) {
+        if (timer) clearTimeout(timer);
+
+        // Respect caller-initiated abort (e.g. clicking Stop in /talk)
+        if (init?.signal?.aborted) {
+          throw err;
+        }
+
+        setState({
+          status: "offline",
+          lastCheckedAt: new Date().toISOString(),
+          lastFailureReason: "Local server on port 3434 is unreachable",
+        });
+        startHeartbeat();
+
+        if (method === "GET") {
+          const cached = getCachedGet(cacheKey);
+          return jsonResponse(cached ?? fallbackPayloadForGet(parsedUrl.pathname), 200);
+        }
+
+        if (!isMultipart && (method === "POST" || method === "PATCH" || method === "DELETE")) {
+          return handleOfflineMutation(parsedUrl.pathname, method, rawBody);
+        }
+
+        return jsonResponse(
+          {
+            error:
+              "Local Mac server is paused right now. Restart it to record audio/video or use local AI.",
+            offline: true,
+          },
+          503
+        );
       }
+    };
 
-      return res;
-    } catch (err) {
-      if (timer) clearTimeout(timer);
-
-      // Respect caller-initiated abort (e.g. clicking Stop in /talk)
-      if (init?.signal?.aborted) {
-        throw err;
-      }
-
-      setState({
-        status: "offline",
-        lastCheckedAt: new Date().toISOString(),
-        lastFailureReason: "Local server on port 3434 is unreachable",
+    if (canDedupeGet) {
+      const promise = executeRequest().finally(() => {
+        inFlightGets.delete(cacheKey);
       });
-      startHeartbeat();
-
-      if (method === "GET") {
-        const cached = getCachedGet(cacheKey);
-        return jsonResponse(cached ?? fallbackPayloadForGet(parsedUrl.pathname), 200);
-      }
-
-      if (!isMultipart && (method === "POST" || method === "PATCH" || method === "DELETE")) {
-        return handleOfflineMutation(parsedUrl.pathname, method, rawBody);
-      }
-
-      return jsonResponse(
-        {
-          error:
-            "Local Mac server is paused right now. Restart it to record audio/video or use local AI.",
-          offline: true,
-        },
-        503
-      );
+      inFlightGets.set(cacheKey, promise);
+      const shared = await promise;
+      return shared.clone();
     }
+
+    return executeRequest();
   };
 
-  startHeartbeat();
   window.addEventListener("online", () => void probeServerHealth());
   window.addEventListener("focus", () => {
     if (state.status === "offline" || state.pendingCount > 0) {
@@ -1052,8 +1094,9 @@ export function installOfflineResilience() {
     }
   });
 
-  // Initial lightweight check so queued items sync immediately if server is up
+  // Only start heartbeat or probe if queued items exist
   if (readQueue().length > 0) {
+    startHeartbeat();
     void probeServerHealth();
   }
 }

@@ -1,28 +1,58 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import {
-  Area,
-  AreaChart,
-  Bar,
-  BarChart,
-  CartesianGrid,
-  ComposedChart,
-  Legend,
-  Line,
-  LineChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
 import { BODY_REGIONS } from "@/types/mirror";
 import { StatusPill } from "@/components/StatusPill";
 import { getOuraEnabled, subscribeOuraEnabled } from "@/lib/ouraPreference";
 import { isWebMode, webComputeAnalytics } from "@/lib/webStore";
 import type { MarkerStatus } from "@/types/mirror";
+
+const AssessmentTrajectoryChart = dynamic(
+  () =>
+    import("@/components/AnalyticsCharts").then(
+      (m) => m.AssessmentTrajectoryChart
+    ),
+  {
+    ssr: false,
+    loading: () => <div className="h-full w-full rounded-2xl mirror-shimmer" />,
+  }
+);
+const CalmVsTensionChart = dynamic(
+  () =>
+    import("@/components/AnalyticsCharts").then((m) => m.CalmVsTensionChart),
+  {
+    ssr: false,
+    loading: () => <div className="h-full w-full rounded-2xl mirror-shimmer" />,
+  }
+);
+const ExpressionChart = dynamic(
+  () => import("@/components/AnalyticsCharts").then((m) => m.ExpressionChart),
+  {
+    ssr: false,
+    loading: () => <div className="h-full w-full rounded-2xl mirror-shimmer" />,
+  }
+);
+const OuraCorrelationChart = dynamic(
+  () =>
+    import("@/components/AnalyticsCharts").then((m) => m.OuraCorrelationChart),
+  {
+    ssr: false,
+    loading: () => <div className="h-full w-full rounded-2xl mirror-shimmer" />,
+  }
+);
+const SomaticTensionBarChart = dynamic(
+  () =>
+    import("@/components/AnalyticsCharts").then(
+      (m) => m.SomaticTensionBarChart
+    ),
+  {
+    ssr: false,
+    loading: () => <div className="h-full w-full rounded-2xl mirror-shimmer" />,
+  }
+);
 
 interface AnalyticsData {
   summary: {
@@ -97,13 +127,9 @@ interface AnalyticsData {
   }[];
 }
 
-const TOOLTIP_STYLE = {
-  backgroundColor: "var(--tooltip-bg)",
-  border: "1px solid var(--tooltip-border)",
-  borderRadius: "12px",
-  fontSize: "12px",
-  color: "var(--tooltip-text)",
-};
+const REGION_LABEL_MAP = new Map<string, string>(
+  BODY_REGIONS.map((r) => [r.id, r.label])
+);
 
 export default function AnalyticsPage() {
   const [data, setData] = useState<AnalyticsData | null>(null);
@@ -126,6 +152,15 @@ export default function AnalyticsPage() {
     return unsub;
   }, []);
 
+  const tensionChartData = useMemo(
+    () =>
+      (data?.tensionHeatmap || []).map((t) => ({
+        ...t,
+        name: REGION_LABEL_MAP.get(t.region) || t.region,
+      })),
+    [data?.tensionHeatmap]
+  );
+
   if (!data) {
     return (
       <div className="space-y-6">
@@ -138,9 +173,6 @@ export default function AnalyticsPage() {
       </div>
     );
   }
-
-  const regionLabel = (id: string) =>
-    BODY_REGIONS.find((r) => r.id === id)?.label || id;
 
   return (
     <motion.div
@@ -183,55 +215,7 @@ export default function AnalyticsPage() {
 
         {data.assessmentTimeline && data.assessmentTimeline.length > 0 ? (
           <div className="h-72">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={data.assessmentTimeline}>
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" />
-                <XAxis dataKey="label" stroke="var(--text-secondary)" fontSize={12.5} />
-                <YAxis domain={[0, 100]} stroke="var(--text-secondary)" fontSize={12.5} />
-                <Tooltip contentStyle={TOOLTIP_STYLE} />
-                <Legend wrapperStyle={{ fontSize: "12.5px", paddingTop: "8px" }} />
-                <Line
-                  type="monotone"
-                  dataKey="overallScore"
-                  name="Overall %"
-                  stroke="#a8b19d"
-                  strokeWidth={2.4}
-                  dot={{ r: 3.5 }}
-                />
-                <Line
-                  type="monotone"
-                  dataKey="ownership"
-                  name="Ownership"
-                  stroke="#cfc4b5"
-                  strokeWidth={1.3}
-                  dot={false}
-                />
-                <Line
-                  type="monotone"
-                  dataKey="non_reactive"
-                  name="Non-Reactive"
-                  stroke="#d9c2a5"
-                  strokeWidth={1.3}
-                  dot={false}
-                />
-                <Line
-                  type="monotone"
-                  dataKey="direct_expression"
-                  name="Directness"
-                  stroke="#a99bb2"
-                  strokeWidth={1.3}
-                  dot={false}
-                />
-                <Line
-                  type="monotone"
-                  dataKey="repair"
-                  name="Repair"
-                  stroke="#b4c0c6"
-                  strokeWidth={1.3}
-                  dot={false}
-                />
-              </LineChart>
-            </ResponsiveContainer>
+            <AssessmentTrajectoryChart data={data.assessmentTimeline} />
           </div>
         ) : (
           <div className="flex h-28 items-center justify-center text-xs text-zinc-500">
@@ -252,41 +236,7 @@ export default function AnalyticsPage() {
             </p>
           </div>
           <div className="h-72">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={data.timeline}>
-                <defs>
-                  <linearGradient id="matFill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#a8b19d" stopOpacity={0.35} />
-                    <stop offset="95%" stopColor="#a8b19d" stopOpacity={0} />
-                  </linearGradient>
-                  <linearGradient id="reactFill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#c88e7f" stopOpacity={0.28} />
-                    <stop offset="95%" stopColor="#c88e7f" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" />
-                <XAxis dataKey="label" stroke="var(--text-secondary)" fontSize={12.5} />
-                <YAxis domain={[0, 100]} stroke="var(--text-secondary)" fontSize={12.5} />
-                <Tooltip contentStyle={TOOLTIP_STYLE} />
-                <Legend wrapperStyle={{ fontSize: "12.5px", paddingTop: "8px" }} />
-                <Area
-                  type="monotone"
-                  dataKey="maturitySignal"
-                  name="Maturity Signal"
-                  stroke="#a8b19d"
-                  strokeWidth={2}
-                  fill="url(#matFill)"
-                />
-                <Area
-                  type="monotone"
-                  dataKey="reactivity"
-                  name="Reactivity Avg"
-                  stroke="#c88e7f"
-                  strokeWidth={2}
-                  fill="url(#reactFill)"
-                />
-              </AreaChart>
-            </ResponsiveContainer>
+            <CalmVsTensionChart data={data.timeline} />
           </div>
         </div>
 
@@ -300,20 +250,7 @@ export default function AnalyticsPage() {
             </p>
           </div>
           <div className="h-72">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={data.timeline}>
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" />
-                <XAxis dataKey="label" stroke="var(--text-secondary)" fontSize={12.5} />
-                <YAxis domain={[0, 100]} stroke="var(--text-secondary)" fontSize={12.5} />
-                <Tooltip contentStyle={TOOLTIP_STYLE} />
-                <Legend wrapperStyle={{ fontSize: "12.5px", paddingTop: "8px" }} />
-                <Line type="monotone" dataKey="restraint" name="Restraint" stroke="#a8b19d" strokeWidth={2.2} dot={false} />
-                <Line type="monotone" dataKey="overExplaining" name="Over-Explaining" stroke="#c59b7c" strokeWidth={1.6} dot={false} />
-                <Line type="monotone" dataKey="defensiveness" name="Defensiveness" stroke="#c88e7f" strokeWidth={1.6} dot={false} />
-                <Line type="monotone" dataKey="hedging" name="Hedging" stroke="#d9c2a5" strokeWidth={1.5} dot={false} />
-                <Line type="monotone" dataKey="blameShifting" name="Blame-Shifting" stroke="#a99bb2" strokeWidth={1.5} dot={false} />
-              </LineChart>
-            </ResponsiveContainer>
+            <ExpressionChart data={data.timeline} />
           </div>
         </div>
       </div>
@@ -337,41 +274,7 @@ export default function AnalyticsPage() {
 
         <div className="h-80">
           {data.sleepCorrelation.length > 0 ? (
-            <ResponsiveContainer width="100%" height="100%">
-              <ComposedChart data={data.sleepCorrelation}>
-                <CartesianGrid strokeDasharray="3 3" stroke="rgba(239,234,225,0.06)" />
-                <XAxis dataKey="date" stroke="#8e8376" fontSize={11} />
-                <YAxis yAxisId="left" domain={[0, 100]} stroke="#b4c0c6" fontSize={11} />
-                <YAxis yAxisId="right" orientation="right" domain={[0, 10]} stroke="#c88e7f" fontSize={11} />
-                <Tooltip contentStyle={TOOLTIP_STYLE} />
-                <Legend wrapperStyle={{ fontSize: "11px" }} />
-                <Bar
-                  yAxisId="left"
-                  dataKey="sleepScore"
-                  name="Sleep Score"
-                  fill="rgba(180, 192, 198, 0.28)"
-                  stroke="#b4c0c6"
-                  radius={[6, 6, 0, 0]}
-                  barSize={24}
-                />
-                <Line
-                  yAxisId="left"
-                  type="monotone"
-                  dataKey="hrvMs"
-                  name="HRV (ms)"
-                  stroke="#a8b19d"
-                  strokeWidth={2}
-                />
-                <Line
-                  yAxisId="right"
-                  type="monotone"
-                  dataKey="anxiety"
-                  name="Anxiety (1-10)"
-                  stroke="#c88e7f"
-                  strokeWidth={2.2}
-                />
-              </ComposedChart>
-            </ResponsiveContainer>
+            <OuraCorrelationChart data={data.sleepCorrelation} />
           ) : (
             <div className="flex h-full items-center justify-center text-xs text-zinc-500">
               Import Oura Ring CSV/JSON data in Local Vault to see physiological correlations.
@@ -456,35 +359,8 @@ export default function AnalyticsPage() {
               </p>
             </div>
             <div className="h-44">
-              {data.tensionHeatmap.length > 0 ? (
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart
-                    data={data.tensionHeatmap.map((t) => ({
-                      ...t,
-                      name: regionLabel(t.region),
-                    }))}
-                    layout="vertical"
-                  >
-                    <XAxis type="number" hide />
-                    <YAxis
-                      type="category"
-                      dataKey="name"
-                      width={118}
-                      stroke="var(--text-secondary)"
-                      fontSize={11}
-                      tickLine={false}
-                      axisLine={false}
-                    />
-                    <Tooltip contentStyle={TOOLTIP_STYLE} />
-                    <Bar
-                      dataKey="totalIntensity"
-                      name="Cumulative Intensity"
-                      fill="#c59b7c"
-                      radius={[0, 6, 6, 0]}
-                      barSize={14}
-                    />
-                  </BarChart>
-                </ResponsiveContainer>
+              {tensionChartData.length > 0 ? (
+                <SomaticTensionBarChart data={tensionChartData} />
               ) : (
                 <div className="flex h-full items-center justify-center text-center text-xs text-zinc-500 px-4">
                   Log where tension lands during My Reflection to see your body&apos;s patterns over time.

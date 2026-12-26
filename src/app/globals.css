@@ -399,20 +399,35 @@ html[data-theme="light"] .mirror-shimmer {
   );
 }
 
-/* Light Mode utility remapping (exact class matching so hover:* never leaks to resting state) */
-html[data-theme="light"] [class*="border-white"],
-html[data-theme="light"] [class*="border-[#efeae1]"] {
+/* Off-screen list virtualization for long card grids (keeps scroll & initial layout fast) */
+.cv-auto {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 180px;
+}
+
+/* Light Mode utility remapping (exact class selectors for O(1) style matching, zero substring scans) */
+html[data-theme="light"] .border-white,
+html[data-theme="light"] .border-white\/\[0\.04\],
+html[data-theme="light"] .border-white\/\[0\.05\],
+html[data-theme="light"] .border-white\/\[0\.06\],
+html[data-theme="light"] .border-white\/\[0\.065\],
+html[data-theme="light"] .border-white\/\[0\.07\],
+html[data-theme="light"] .border-white\/\[0\.08\],
+html[data-theme="light"] .border-\[\#efeae1\] {
   border-color: rgba(74, 65, 56, 0.14) !important;
 }
 
-html[data-theme="light"] [class*="border-white/10"],
-html[data-theme="light"] [class*="border-white/12"],
-html[data-theme="light"] [class*="border-white/15"],
-html[data-theme="light"] [class*="border-white/20"] {
+html[data-theme="light"] .border-white\/10,
+html[data-theme="light"] .border-white\/12,
+html[data-theme="light"] .border-white\/15,
+html[data-theme="light"] .border-white\/20,
+html[data-theme="light"] .border-white\/30 {
   border-color: rgba(74, 65, 56, 0.2) !important;
 }
 
-html[data-theme="light"] [class*="divide-white"] > :not(:first-child) {
+html[data-theme="light"] .divide-white > :not(:first-child),
+html[data-theme="light"] .divide-white\/\[0\.05\] > :not(:first-child),
+html[data-theme="light"] .divide-white\/\[0\.06\] > :not(:first-child) {
   border-color: rgba(74, 65, 56, 0.1) !important;
 }
 
@@ -623,6 +638,15 @@ html[data-theme="light"] .recharts-legend-item-text {
 
 .launch-halo {
   animation: launch-halo-pulse 2.8s ease-in-out infinite;
+}
+
+/* Pause continuous keyframe animations while the tab or window is hidden to save battery & GPU */
+html[data-tab-hidden="1"] .mirror-shimmer,
+html[data-tab-hidden="1"] .pattern-frame,
+html[data-tab-hidden="1"] .pattern-wave,
+html[data-tab-hidden="1"] .pattern-steady-halo,
+html[data-tab-hidden="1"] .pattern-steady-core {
+  animation-play-state: paused !important;
 }
 
 @media (prefers-reduced-motion: reduce) {

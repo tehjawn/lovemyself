@@ -39,10 +39,15 @@ import { InitialLaunchSplash } from "@/components/InitialLaunchSplash";
 import { OfflineBanner } from "@/components/OfflineBanner";
 import { PageErrorBoundary } from "@/components/PageErrorBoundary";
 import { RemindersControl } from "@/components/RemindersPopover";
-import {
-  SpaceTransitionOverlay,
-  type SpaceTransitionState,
-} from "@/components/SpaceTransitionOverlay";
+import type { SpaceTransitionState } from "@/components/SpaceTransitionOverlay";
+
+const SpaceTransitionOverlay = dynamic(
+  () =>
+    import("@/components/SpaceTransitionOverlay").then(
+      (m) => m.SpaceTransitionOverlay
+    ),
+  { ssr: false }
+);
 
 const PauseGroundModal = dynamic(
   () => import("@/components/PauseGroundModal").then((m) => m.PauseGroundModal),
@@ -157,6 +162,42 @@ interface HealthSummary {
   whisper: { ready: boolean };
 }
 
+const RouteContentFrame = React.memo(function RouteContentFrame({
+  pathname,
+  isTalkRoute,
+  children,
+}: {
+  pathname: string;
+  isTalkRoute: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <PageErrorBoundary resetKey={pathname}>
+      {isTalkRoute ? (
+        <motion.div
+          key={pathname}
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.36, ease: [0.22, 1, 0.36, 1] }}
+          className="flex-1 min-h-0 flex flex-col mx-auto w-full max-w-4xl px-4 sm:px-6 md:px-10"
+        >
+          {children}
+        </motion.div>
+      ) : (
+        <motion.div
+          key={pathname}
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.38, ease: [0.22, 1, 0.36, 1] }}
+          className="mx-auto max-w-6xl px-5 py-7 sm:px-6 sm:py-8 md:px-12 md:py-11"
+        >
+          {children}
+        </motion.div>
+      )}
+    </PageErrorBoundary>
+  );
+});
+
 export function AppShell({ children }: { children: React.ReactNode }) {
   // Install offline fetch interceptor synchronously before any child useEffect fetches
   if (typeof window !== "undefined") {
@@ -211,6 +252,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     const unsubLock = subscribePrivacyLock(syncLock);
 
     const onVisChange = () => {
+      document.documentElement.setAttribute(
+        "data-tab-hidden",
+        document.visibilityState === "hidden" ? "1" : "0"
+      );
       const cfg = getPrivacyLockConfig();
       if (!cfg?.enabled || cfg.autoLockMinutes === 0) return;
       if (document.visibilityState === "hidden") {
@@ -980,29 +1025,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             onOpenTroubleshoot={() => setTroubleshootOpen(true)}
           />
 
-          <PageErrorBoundary resetKey={pathname}>
-            {isTalkRoute ? (
-              <motion.div
-                key={pathname}
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.36, ease: [0.22, 1, 0.36, 1] }}
-                className="flex-1 min-h-0 flex flex-col mx-auto w-full max-w-4xl px-4 sm:px-6 md:px-10"
-              >
-                {children}
-              </motion.div>
-            ) : (
-              <motion.div
-                key={pathname}
-                initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.38, ease: [0.22, 1, 0.36, 1] }}
-                className="mx-auto max-w-6xl px-5 py-7 sm:px-6 sm:py-8 md:px-12 md:py-11"
-              >
-                {children}
-              </motion.div>
-            )}
-          </PageErrorBoundary>
+          <RouteContentFrame pathname={pathname} isTalkRoute={isTalkRoute}>
+            {children}
+          </RouteContentFrame>
         </main>
       </div>
 
@@ -1335,11 +1360,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           document.body
         )}
 
-      <SpaceTransitionOverlay
-        transition={spaceTransition}
-        names={names}
-        theme={theme}
-      />
+      {mounted && spaceTransition && (
+        <SpaceTransitionOverlay
+          transition={spaceTransition}
+          names={names}
+          theme={theme}
+        />
+      )}
 
       {mounted && paletteOpen && (
         <CommandPaletteModal

@@ -71,6 +71,68 @@ const STARTERS = [
   },
 ];
 
+const CouplesTalkMessageRow = React.memo(function CouplesTalkMessageRow({
+  m,
+  names,
+  streaming,
+  isCopied,
+  onCopy,
+}: {
+  m: CouplesTalkMessage;
+  names: PersonalNames;
+  streaming: boolean;
+  isCopied: boolean;
+  onCopy: (id: string, content: string) => void;
+}) {
+  const isUser = m.role === "user";
+  return (
+    <div className={`flex ${isUser ? "justify-end" : "justify-start"}`}>
+      {isUser ? (
+        <div className="max-w-[84%] sm:max-w-[74%] space-y-1">
+          <div className="text-right pr-2 text-[11px] text-zinc-400">
+            {speakerDisplayName(m.speaker, names)}
+          </div>
+          <div className="rounded-3xl rounded-br-md border border-[var(--border-subtle)] bg-white/[0.065] px-5 py-3.5 text-sm text-zinc-100 leading-relaxed whitespace-pre-wrap">
+            {m.content}
+          </div>
+        </div>
+      ) : (
+        <div className="group max-w-[92%] sm:max-w-[85%] space-y-2">
+          <div className="text-[11px] text-zinc-500">LoveOurselves</div>
+          <div className="font-serif-soft text-base text-zinc-100 leading-[1.7] whitespace-pre-wrap">
+            {m.content}
+          </div>
+          {!streaming && (
+            <div className="flex items-center gap-1 opacity-70 group-hover:opacity-100 transition">
+              <SpeakButton
+                text={m.content}
+                speechKey={`us-talk-msg-${m.id}`}
+                variant="subtle"
+                title="Listen softly"
+              />
+              <button
+                type="button"
+                onClick={() => onCopy(m.id, m.content)}
+                className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] text-zinc-400 hover:text-zinc-100 cursor-pointer"
+              >
+                {isCopied ? (
+                  <>
+                    <Check className="h-3 w-3 text-emerald-400" /> Copied
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-3 w-3" /> Copy
+                  </>
+                )}
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+});
+
 export function CouplesTalkView() {
   const webMode = isWebMode();
 
@@ -93,6 +155,16 @@ export function CouplesTalkView() {
   const [showHistory, setShowHistory] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [showJump, setShowJump] = useState(false);
+
+  const handleCopyMessage = useCallback(async (id: string, content: string) => {
+    try {
+      await navigator.clipboard.writeText(content);
+      setCopiedId(id);
+      setTimeout(() => setCopiedId((curr) => (curr === id ? null : curr)), 1600);
+    } catch {
+      // ignore
+    }
+  }, []);
 
   // Voice STT state
   const [isRecording, setIsRecording] = useState(false);
@@ -701,59 +773,16 @@ export function CouplesTalkView() {
             </div>
           ) : (
             <div className="space-y-6 pb-4">
-              {messages.map((m) => {
-                const isUser = m.role === "user";
-                return (
-                  <div key={m.id} className={`flex ${isUser ? "justify-end" : "justify-start"}`}>
-                    {isUser ? (
-                      <div className="max-w-[84%] sm:max-w-[74%] space-y-1">
-                        <div className="text-right pr-2 text-[11px] text-zinc-400">
-                          {speakerDisplayName(m.speaker, names)}
-                        </div>
-                        <div className="rounded-3xl rounded-br-md border border-[var(--border-subtle)] bg-white/[0.065] px-5 py-3.5 text-sm text-zinc-100 leading-relaxed whitespace-pre-wrap">
-                          {m.content}
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="group max-w-[92%] sm:max-w-[85%] space-y-2">
-                        <div className="text-[11px] text-zinc-500">LoveOurselves</div>
-                        <div className="font-serif-soft text-base text-zinc-100 leading-[1.7] whitespace-pre-wrap">
-                          {m.content}
-                        </div>
-                        {!streaming && (
-                          <div className="flex items-center gap-1 opacity-70 group-hover:opacity-100 transition">
-                            <SpeakButton
-                              text={m.content}
-                              speechKey={`us-talk-msg-${m.id}`}
-                              variant="subtle"
-                              title="Listen softly"
-                            />
-                            <button
-                              type="button"
-                              onClick={async () => {
-                                await navigator.clipboard.writeText(m.content);
-                                setCopiedId(m.id);
-                                setTimeout(() => setCopiedId(null), 1600);
-                              }}
-                              className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] text-zinc-400 hover:text-zinc-100 cursor-pointer"
-                            >
-                              {copiedId === m.id ? (
-                                <>
-                                  <Check className="h-3 w-3 text-emerald-400" /> Copied
-                                </>
-                              ) : (
-                                <>
-                                  <Copy className="h-3 w-3" /> Copy
-                                </>
-                              )}
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
+              {messages.map((m) => (
+                <CouplesTalkMessageRow
+                  key={m.id}
+                  m={m}
+                  names={names}
+                  streaming={streaming}
+                  isCopied={copiedId === m.id}
+                  onCopy={handleCopyMessage}
+                />
+              ))}
 
               {thinking && (
                 <div className="flex items-center gap-3 text-xs text-zinc-400 py-2">

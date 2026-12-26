@@ -1,6 +1,4 @@
 import type { ScenarioChain } from "./types";
-import { EXTRA_SCENARIOS_A } from "./scenariosExtraA";
-import { EXTRA_SCENARIOS_B } from "./scenariosExtraB";
 
 export const FEATURED_SCENARIOS: ScenarioChain[] = [
   {
@@ -1045,14 +1043,4 @@ export const FEATURED_SCENARIOS: ScenarioChain[] = [
       },
     ],
   },
-];
-
-export const MORE_SCENARIOS: ScenarioChain[] = [
-  ...EXTRA_SCENARIOS_A,
-  ...EXTRA_SCENARIOS_B,
-];
-
-export const PRACTICE_SCENARIOS: ScenarioChain[] = [
-  ...FEATURED_SCENARIOS,
-  ...MORE_SCENARIOS,
 ];

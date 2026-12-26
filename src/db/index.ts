@@ -39,6 +39,10 @@ export function ensureDataDirectories() {
 
 const INIT_SQL = `
 PRAGMA journal_mode = WAL;
+PRAGMA synchronous = NORMAL;
+PRAGMA temp_store = MEMORY;
+PRAGMA cache_size = -16000;
+PRAGMA busy_timeout = 5000;
 PRAGMA foreign_keys = ON;
 
 CREATE TABLE IF NOT EXISTS maturity_markers (
@@ -85,6 +89,7 @@ CREATE TABLE IF NOT EXISTS check_ins (
 );
 
 CREATE INDEX IF NOT EXISTS idx_check_ins_entry_date ON check_ins(entry_date DESC);
+CREATE INDEX IF NOT EXISTS idx_check_ins_date_created ON check_ins(entry_date DESC, created_at DESC);
 
 CREATE TABLE IF NOT EXISTS linguistic_analyses (
   id TEXT PRIMARY KEY,
@@ -104,6 +109,9 @@ CREATE TABLE IF NOT EXISTS linguistic_analyses (
 );
 
 CREATE INDEX IF NOT EXISTS idx_linguistic_check_in ON linguistic_analyses(check_in_id);
+CREATE INDEX IF NOT EXISTS idx_linguistic_check_in_created ON linguistic_analyses(check_in_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_marker_history_marker_recorded ON marker_history(marker_id, recorded_at DESC);
+CREATE INDEX IF NOT EXISTS idx_marker_history_recorded ON marker_history(recorded_at DESC);
 
 CREATE TABLE IF NOT EXISTS biometrics (
   id TEXT PRIMARY KEY,
@@ -251,6 +259,7 @@ CREATE TABLE IF NOT EXISTS talk_messages (
 );
 
 CREATE INDEX IF NOT EXISTS idx_talk_messages_session ON talk_messages(session_id, created_at ASC);
+CREATE INDEX IF NOT EXISTS idx_pattern_reviews_created ON pattern_reviews(created_at DESC);
 `;
 
 declare global {
@@ -303,6 +312,9 @@ function initializeDatabase(sqlite: Database.Database) {
       });
       tx();
     }
+    sqlite.exec(
+      "CREATE INDEX IF NOT EXISTS idx_soft_spots_sort_order ON soft_spots(sort_order ASC, updated_at DESC)"
+    );
   } catch {
     // non-fatal
   }

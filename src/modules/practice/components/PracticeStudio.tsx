@@ -37,11 +37,13 @@ import { evaluateAssessment } from "@/modules/assessment/scoring";
 import { ASSESSMENT_DIMENSIONS } from "@/modules/assessment/questions";
 import type { DimensionId } from "@/modules/assessment/types";
 import type { SoftSpotRecord } from "@/types/mirror";
+import { FEATURED_SCENARIOS } from "../scenarios";
 import {
-  FEATURED_SCENARIOS,
-  MORE_SCENARIOS,
-  PRACTICE_SCENARIOS,
-} from "../scenarios";
+  EXTRA_SCENARIO_CATALOG,
+  loadExtraScenarioById,
+  prefetchExtraScenarioChunk,
+  type ExtraScenarioMeta,
+} from "../scenarioCatalog";
 import type {
   PracticeFeeling,
   PracticeSessionRecord,
@@ -214,13 +216,26 @@ export function PracticeStudio() {
     sfx.tick(560);
   };
 
-  const startRandomScenario = () => {
-    const allPool = [...PRACTICE_SCENARIOS, ...customScenarios];
+  const startExtraScenario = async (meta: ExtraScenarioMeta) => {
+    const loaded = await loadExtraScenarioById(meta.id, meta.chunk);
+    if (loaded) startScenario(loaded);
+  };
+
+  const startRandomScenario = async () => {
+    const allPool: (ScenarioChain | ExtraScenarioMeta)[] = [
+      ...FEATURED_SCENARIOS,
+      ...EXTRA_SCENARIO_CATALOG,
+      ...customScenarios,
+    ];
     const excludeId = activeScenario?.id ?? sessions[0]?.scenarioId;
     const pool = allPool.filter((s) => s.id !== excludeId);
     const source = pool.length > 0 ? pool : allPool;
     const picked = source[Math.floor(Math.random() * source.length)];
-    startScenario(picked);
+    if ("nodes" in picked) {
+      startScenario(picked);
+    } else {
+      await startExtraScenario(picked);
+    }
   };
 
   const handleChoose = (choice: ScenarioChoice) => {
@@ -720,7 +735,7 @@ export function PracticeStudio() {
     .filter((dim) => dimensionFilter === "all" || dim.id === dimensionFilter)
     .map((dim) => ({
       dim,
-      scenarios: MORE_SCENARIOS.filter((s) => s.dimension === dim.id),
+      scenarios: EXTRA_SCENARIO_CATALOG.filter((s) => s.dimension === dim.id),
     }))
     .filter((group) => group.scenarios.length > 0);
 
@@ -940,7 +955,7 @@ export function PracticeStudio() {
               More Scenarios
             </h2>
             <p className="text-xs text-zinc-500">
-              {MORE_SCENARIOS.length} more by skill.
+              {EXTRA_SCENARIO_CATALOG.length} more by skill.
             </p>
           </div>
 
@@ -1023,14 +1038,16 @@ export function PracticeStudio() {
                   </span>
                 </div>
 
-                <div className="mirror-card rounded-2xl divide-y divide-[var(--border-subtle)] overflow-hidden">
+                <div className="mirror-card cv-auto rounded-2xl divide-y divide-[var(--border-subtle)] overflow-hidden">
                   {scenarios.map((scenario) => {
                     const bestScore = bestScoreByScenario.get(scenario.id);
                     return (
                       <button
                         key={scenario.id}
                         type="button"
-                        onClick={() => startScenario(scenario)}
+                        onMouseEnter={() => void prefetchExtraScenarioChunk(scenario.chunk)}
+                        onFocus={() => void prefetchExtraScenarioChunk(scenario.chunk)}
+                        onClick={() => void startExtraScenario(scenario)}
                         className="group w-full px-5 py-4 text-left hover:bg-white/[0.03] transition flex items-center justify-between gap-4 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--focus-ring)]"
                       >
                         <div className="min-w-0 space-y-1">

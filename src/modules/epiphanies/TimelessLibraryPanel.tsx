@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useDeferredValue, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Bookmark,
@@ -63,8 +63,10 @@ export function TimelessLibraryPanel({
 
   const isCardOpen = (id: string) => libraryState.browseAll || unlockedSet.has(id);
 
+  const deferredSearch = useDeferredValue(search);
+
   const filteredItems = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = deferredSearch.trim().toLowerCase();
     return TIMELESS_EPIPHANIES.filter((item) => {
       const open = libraryState.browseAll || unlockedSet.has(item.id);
       if (themeFilter === "open" && !open) return false;
@@ -93,7 +95,7 @@ export function TimelessLibraryPanel({
         item.era.toLowerCase().includes(q)
       );
     });
-  }, [themeFilter, search, libraryState.browseAll, unlockedSet]);
+  }, [themeFilter, deferredSearch, libraryState.browseAll, unlockedSet]);
 
   const handleTurnSpecific = async (item: LibraryEpiphany) => {
     if (turnInfo.availableTurns <= 0 || busyId) return;
@@ -330,7 +332,7 @@ export function TimelessLibraryPanel({
                 type="button"
                 disabled={!canTurn || busyId === item.id}
                 onClick={() => void handleTurnSpecific(item)}
-                className={`group rounded-3xl border border-dashed p-5 text-left transition flex flex-col justify-between gap-5 min-h-[188px] ${
+                className={`cv-auto group rounded-3xl border border-dashed p-5 text-left transition flex flex-col justify-between gap-5 min-h-[188px] ${
                   canTurn
                     ? "border-emerald-400/30 bg-emerald-500/[0.03] hover:bg-emerald-500/[0.08] hover:border-emerald-400/50 cursor-pointer"
                     : "border-[var(--border-subtle)] bg-white/[0.015] opacity-75 cursor-default"
@@ -367,7 +369,7 @@ export function TimelessLibraryPanel({
           return (
             <div
               key={item.id}
-              className="mirror-card rounded-3xl p-5 flex flex-col justify-between gap-4"
+              className="cv-auto mirror-card rounded-3xl p-5 flex flex-col justify-between gap-4"
             >
               <div className="space-y-3">
                 <div className="flex items-center justify-between gap-2">

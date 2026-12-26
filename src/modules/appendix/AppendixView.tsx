@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useDeferredValue, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import {
@@ -62,7 +62,8 @@ export function AppendixView() {
     return () => window.removeEventListener("lovemyself:appendix-query", onQuery);
   }, []);
 
-  const q = query.trim().toLowerCase();
+  const deferredQuery = useDeferredValue(query);
+  const q = deferredQuery.trim().toLowerCase();
 
   const matchedConcepts = useMemo(() => {
     return APPENDIX_CONCEPTS.filter((c) => {

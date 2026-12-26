@@ -18,6 +18,25 @@ import {
 import { isWebMode } from "@/lib/webStore";
 import { sfx } from "@/lib/sfx";
 
+// Singleton interval shared across desktop + mobile mounted RemindersControl instances
+let sharedReminderTimer: ReturnType<typeof setInterval> | null = null;
+let latestReminderPrefs: ReminderPrefs = DEFAULT_REMINDER_PREFS;
+let reminderSubscribers = 0;
+
+function syncSharedReminderTimer(prefs: ReminderPrefs) {
+  latestReminderPrefs = prefs;
+  const needed = reminderSubscribers > 0 && (prefs.dailyEnabled || prefs.weeklyEnabled);
+  if (needed && !sharedReminderTimer) {
+    sharedReminderTimer = setInterval(() => {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+      checkAndFireBrowserReminders(latestReminderPrefs);
+    }, 30000);
+  } else if (!needed && sharedReminderTimer) {
+    clearInterval(sharedReminderTimer);
+    sharedReminderTimer = null;
+  }
+}
+
 export function RemindersControl({ align = "left" }: { align?: "left" | "right" }) {
   const [open, setOpen] = useState(false);
   const [prefs, setPrefs] = useState<ReminderPrefs>(DEFAULT_REMINDER_PREFS);
@@ -27,14 +46,21 @@ export function RemindersControl({ align = "left" }: { align?: "left" | "right" 
   const panelRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    setPrefs(loadReminderPrefs());
+    reminderSubscribers += 1;
+    const loaded = loadReminderPrefs();
+    setPrefs(loaded);
+    syncSharedReminderTimer(loaded);
+    return () => {
+      reminderSubscribers = Math.max(0, reminderSubscribers - 1);
+      if (reminderSubscribers === 0 && sharedReminderTimer) {
+        clearInterval(sharedReminderTimer);
+        sharedReminderTimer = null;
+      }
+    };
   }, []);
 
-  // Gentle in-browser reminder check every 30 seconds while open
   useEffect(() => {
-    if (!prefs.dailyEnabled && !prefs.weeklyEnabled) return;
-    const timer = setInterval(() => checkAndFireBrowserReminders(prefs), 30000);
-    return () => clearInterval(timer);
+    syncSharedReminderTimer(prefs);
   }, [prefs]);
 
   const updatePosition = useCallback(() => {

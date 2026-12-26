@@ -320,29 +320,11 @@ export function computeAnalytics() {
       restraint: t.restraint,
     }));
 
-  // Somatic tension heatmap
+  // Single-pass aggregation across check-ins: somatic tension, context tags, feeling words, and linked markers
   const tensionAccumulator = new Map<
     string,
-    { region: string; count: number; totalIntensity: number; avgAnxiety: number; anxietySum: number }
+    { region: string; count: number; totalIntensity: number; anxietySum: number }
   >();
-  for (const c of checkIns) {
-    for (const pt of c.tensionMap) {
-      const curr = tensionAccumulator.get(pt.region) || {
-        region: pt.region,
-        count: 0,
-        totalIntensity: 0,
-        avgAnxiety: 0,
-        anxietySum: 0,
-      };
-      curr.count += 1;
-      curr.totalIntensity += pt.intensity;
-      curr.anxietySum += c.anxietyScore;
-      curr.avgAnxiety = Number((curr.anxietySum / curr.count).toFixed(1));
-      tensionAccumulator.set(pt.region, curr);
-    }
-  }
-
-  // Trigger / Context Tag Reactivity Matrix
   const tagAccumulator = new Map<
     string,
     {
@@ -353,22 +335,67 @@ export function computeAnalytics() {
       defensivenessSum: number;
     }
   >();
+  const feelingCountsMap = new Map<string, number>();
+  const markerTouchCounts = new Map<number, number>();
+
   for (const c of checkIns) {
+    const restraint = c.analysis?.restraint ?? 65;
+    const defensiveness = c.analysis?.defensiveness ?? 30;
+
+    for (const pt of c.tensionMap) {
+      const curr = tensionAccumulator.get(pt.region);
+      if (curr) {
+        curr.count += 1;
+        curr.totalIntensity += pt.intensity;
+        curr.anxietySum += c.anxietyScore;
+      } else {
+        tensionAccumulator.set(pt.region, {
+          region: pt.region,
+          count: 1,
+          totalIntensity: pt.intensity,
+          anxietySum: c.anxietyScore,
+        });
+      }
+    }
+
     for (const tag of c.contextTags) {
-      const curr = tagAccumulator.get(tag) || {
-        tag,
-        count: 0,
-        anxietySum: 0,
-        restraintSum: 0,
-        defensivenessSum: 0,
-      };
-      curr.count += 1;
-      curr.anxietySum += c.anxietyScore;
-      curr.restraintSum += c.analysis?.restraint ?? 65;
-      curr.defensivenessSum += c.analysis?.defensiveness ?? 30;
-      tagAccumulator.set(tag, curr);
+      const curr = tagAccumulator.get(tag);
+      if (curr) {
+        curr.count += 1;
+        curr.anxietySum += c.anxietyScore;
+        curr.restraintSum += restraint;
+        curr.defensivenessSum += defensiveness;
+      } else {
+        tagAccumulator.set(tag, {
+          tag,
+          count: 1,
+          anxietySum: c.anxietyScore,
+          restraintSum: restraint,
+          defensivenessSum: defensiveness,
+        });
+      }
+    }
+
+    for (const w of c.feelingWords || []) {
+      const clean = w.trim();
+      if (!clean) continue;
+      feelingCountsMap.set(clean, (feelingCountsMap.get(clean) || 0) + 1);
+    }
+
+    for (const id of c.linkedMarkerIds) {
+      markerTouchCounts.set(id, (markerTouchCounts.get(id) || 0) + 1);
     }
   }
+
+  const tensionHeatmap = [...tensionAccumulator.values()]
+    .map((t) => ({
+      region: t.region,
+      count: t.count,
+      totalIntensity: t.totalIntensity,
+      avgAnxiety: Number((t.anxietySum / t.count).toFixed(1)),
+      anxietySum: t.anxietySum,
+    }))
+    .sort((a, b) => b.totalIntensity - a.totalIntensity);
 
   const tagHeatmap = [...tagAccumulator.values()]
     .map((t) => ({
@@ -381,33 +408,19 @@ export function computeAnalytics() {
     }))
     .sort((a, b) => b.avgAnxiety - a.avgAnxiety);
 
-  // Emotional granularity - most named feeling words lately
-  const feelingCountsMap = new Map<string, number>();
-  for (const c of checkIns) {
-    for (const w of c.feelingWords || []) {
-      const clean = w.trim();
-      if (!clean) continue;
-      feelingCountsMap.set(clean, (feelingCountsMap.get(clean) || 0) + 1);
-    }
-  }
   const feelingWordCounts = [...feelingCountsMap.entries()]
     .map(([word, count]) => ({ word, count }))
     .sort((a, b) => b.count - a.count)
     .slice(0, 12);
 
   const markerDistribution = {
-    strong: markers.filter((m) => m.status === "strong").length,
-    building: markers.filter((m) => m.status === "building").length,
-    focus: markers.filter((m) => m.status === "focus").length,
-    therapy: markers.filter((m) => m.status === "therapy").length,
+    strong: 0,
+    building: 0,
+    focus: 0,
+    therapy: 0,
   };
-
-  // Linked marker frequency
-  const markerTouchCounts = new Map<number, number>();
-  for (const c of checkIns) {
-    for (const id of c.linkedMarkerIds) {
-      markerTouchCounts.set(id, (markerTouchCounts.get(id) || 0) + 1);
-    }
+  for (const m of markers) {
+    markerDistribution[m.status] += 1;
   }
 
   const mostPracticedMarkers = markers
@@ -471,9 +484,7 @@ export function computeAnalytics() {
     timeline,
     assessmentTimeline,
     sleepCorrelation,
-    tensionHeatmap: [...tensionAccumulator.values()].sort(
-      (a, b) => b.totalIntensity - a.totalIntensity
-    ),
+    tensionHeatmap,
     tagHeatmap,
     feelingWordCounts,
     mostPracticedMarkers,
@@ -482,31 +493,43 @@ export function computeAnalytics() {
 
 export function getStorageStats() {
   const paths = getMirrorPaths();
-  const dbBytes = fs.existsSync(paths.dbPath) ? fs.statSync(paths.dbPath).size : 0;
+  let dbBytes = 0;
+  try {
+    dbBytes = fs.statSync(paths.dbPath).size;
+  } catch {
+    dbBytes = 0;
+  }
+
   let mediaFiles = 0;
   let mediaBytes = 0;
-  if (fs.existsSync(paths.mediaDir)) {
-    for (const file of fs.readdirSync(paths.mediaDir)) {
-      const full = path.join(paths.mediaDir, file);
-      if (fs.statSync(full).isFile()) {
-        mediaFiles++;
-        mediaBytes += fs.statSync(full).size;
+  try {
+    const entries = fs.readdirSync(paths.mediaDir, { withFileTypes: true });
+    for (const entry of entries) {
+      if (!entry.isFile()) continue;
+      mediaFiles++;
+      try {
+        mediaBytes += fs.statSync(path.join(paths.mediaDir, entry.name)).size;
+      } catch {
+        // ignore transient file removal
       }
     }
+  } catch {
+    // mediaDir not yet created
   }
 
   const sqlite = getSqlite();
-  const demoCount = (
-    sqlite
-      .prepare("SELECT COUNT(*) as c FROM check_ins WHERE is_demo = 1")
-      .get() as { c: number }
-  ).c;
-  const totalCheckIns = (
-    sqlite.prepare("SELECT COUNT(*) as c FROM check_ins").get() as { c: number }
-  ).c;
-  const totalBiometrics = (
-    sqlite.prepare("SELECT COUNT(*) as c FROM biometrics").get() as { c: number }
-  ).c;
+  const counts = sqlite
+    .prepare(
+      `SELECT
+        (SELECT COUNT(*) FROM check_ins WHERE is_demo = 1) as demoCount,
+        (SELECT COUNT(*) FROM check_ins) as totalCheckIns,
+        (SELECT COUNT(*) FROM biometrics) as totalBiometrics`
+    )
+    .get() as {
+    demoCount: number;
+    totalCheckIns: number;
+    totalBiometrics: number;
+  };
 
   return {
     dataDir: paths.root,
@@ -517,8 +540,8 @@ export function getStorageStats() {
     dbBytes,
     mediaFiles,
     mediaBytes,
-    demoCount,
-    totalCheckIns,
-    totalBiometrics,
+    demoCount: counts.demoCount,
+    totalCheckIns: counts.totalCheckIns,
+    totalBiometrics: counts.totalBiometrics,
   };
 }
