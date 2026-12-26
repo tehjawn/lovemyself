@@ -759,7 +759,7 @@ export function CouplesTalkView() {
             e.preventDefault();
             void sendMessage();
           }}
-          className="mirror-card rounded-3xl p-2.5 pl-4"
+          className="mirror-card composer-shell rounded-3xl p-2.5 pl-5"
         >
           {isRecording ? (
             <div className="flex items-center justify-between py-1.5 pr-1">
@@ -800,7 +800,7 @@ export function CouplesTalkView() {
                     : `Share as ${speakerDisplayName(speaker, names)}...`
                 }
                 disabled={thinking || streaming || transcribing}
-                className="flex-1 resize-none bg-transparent py-2 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none max-h-[150px]"
+                className="composer-field flex-1 resize-none bg-transparent py-2 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none max-h-[150px] leading-relaxed"
               />
               <button
                 type="button"

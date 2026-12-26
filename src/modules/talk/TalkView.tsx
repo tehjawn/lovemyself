@@ -1489,7 +1489,7 @@ export function TalkView() {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: 4 }}
               onSubmit={handleQuickSave}
-              className="mirror-card rounded-2xl p-2.5 pl-3.5 flex items-center gap-2"
+              className="mirror-card composer-shell rounded-2xl p-2.5 pl-4 flex items-center gap-2"
             >
               <input
                 type="text"
@@ -1501,7 +1501,7 @@ export function TalkView() {
                     ? "Name a small win from this talk..."
                     : "Name a pattern you just noticed..."
                 }
-                className="flex-1 bg-transparent px-1 text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none"
+                className="composer-field flex-1 bg-transparent px-1 text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none"
               />
               <button
                 type="submit"
@@ -1583,10 +1583,10 @@ export function TalkView() {
             e.preventDefault();
             void sendMessage();
           }}
-          className={`mirror-card rounded-3xl p-2.5 pl-4 transition ${
+          className={`mirror-card composer-shell rounded-3xl p-2.5 pl-5 ${
             isRecording
               ? "border-rose-400/45 bg-rose-500/[0.06]"
-              : "focus-within:border-[var(--border-strong)]"
+              : ""
           }`}
         >
           {isRecording ? (
@@ -1639,7 +1639,7 @@ export function TalkView() {
                       : "Write or speak freely... (Enter to send)"
                 }
                 disabled={thinking || streaming || transcribing}
-                className="flex-1 resize-none bg-transparent py-2 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none max-h-[168px] leading-relaxed"
+                className="composer-field flex-1 resize-none bg-transparent py-2 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none max-h-[168px] leading-relaxed"
               />
 
               {/* Voice Input (Local whisper.cpp STT) */}

@@ -576,7 +576,7 @@ export function EpiphaniesView() {
             {/* 1. Zero-Friction Personal Capture Box */}
             <form
               onSubmit={handleAdd}
-              className="mirror-card rounded-3xl p-5 sm:p-6 space-y-4"
+              className="mirror-card composer-shell rounded-3xl p-5 sm:p-6 space-y-4"
             >
               <textarea
                 rows={2}
@@ -584,7 +584,7 @@ export function EpiphaniesView() {
                 onChange={(e) => setInsight(e.target.value)}
                 placeholder="What clicked for you recently?"
                 maxLength={420}
-                className="w-full bg-transparent font-serif-soft text-lg sm:text-xl text-zinc-50 placeholder:text-zinc-500 focus:outline-none resize-none leading-snug"
+                className="composer-field w-full bg-transparent font-serif-soft text-lg sm:text-xl text-zinc-50 placeholder:text-zinc-500 focus:outline-none resize-none leading-snug"
               />
 
               {/* Quiet Theme & Optional Context Toggle */}
