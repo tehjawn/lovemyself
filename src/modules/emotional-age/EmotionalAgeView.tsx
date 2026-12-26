@@ -11,13 +11,12 @@ import {
   Copy,
   Dumbbell,
   Sparkles,
-  Volume2,
 } from "lucide-react";
 import { PatternStatusGlyph } from "@/components/PatternStatusGlyph";
 import { DimensionIcon, FrameworkIcon } from "@/components/SemanticIcons";
+import { SpeakButton } from "@/components/SpeakButton";
 import { audioSanctuary } from "@/lib/audioController";
 import { sfx } from "@/lib/sfx";
-import { isWebMode } from "@/lib/webStore";
 import { FRAMEWORK_DEFS } from "@/modules/assessment/frameworks";
 import { ASSESSMENT_DIMENSIONS } from "@/modules/assessment/questions";
 import { computeEmotionalMaturityAge } from "@/modules/assessment/scoring";
@@ -479,20 +478,11 @@ export function EmotionalAgeView() {
                     </>
                   )}
                 </button>
-                {!isWebMode() && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      audioSanctuary.speak(
-                        toResponse.outerResponse.replace(/^'|'$/g, ""),
-                        { force: true }
-                      )
-                    }
-                    className="inline-flex items-center gap-1.5 text-zinc-400 hover:text-zinc-100 transition cursor-pointer"
-                  >
-                    <Volume2 className="h-3.5 w-3.5" /> Listen
-                  </button>
-                )}
+                <SpeakButton
+                  text={toResponse.outerResponse.replace(/^'|'$/g, "")}
+                  variant="ghost"
+                  title="Listen softly"
+                />
               </div>
 
               <Link

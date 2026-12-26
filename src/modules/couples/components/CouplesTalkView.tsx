@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { OurselvesVennMark } from "@/components/BrandSpaceSwitcher";
 import { DraftRestoredPill } from "@/components/DraftRestoredPill";
+import { SpeakButton } from "@/components/SpeakButton";
 import { UndoToast } from "@/components/UndoToast";
 import {
   formatPartnerLabels,
@@ -721,13 +722,12 @@ export function CouplesTalkView() {
                         </div>
                         {!streaming && (
                           <div className="flex items-center gap-1 opacity-70 group-hover:opacity-100 transition">
-                            <button
-                              type="button"
-                              onClick={() => void audioSanctuary.speak(m.content, { force: true })}
-                              className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] text-zinc-400 hover:text-zinc-100 cursor-pointer"
-                            >
-                              <Volume2 className="h-3 w-3" /> Listen
-                            </button>
+                            <SpeakButton
+                              text={m.content}
+                              speechKey={`us-talk-msg-${m.id}`}
+                              variant="subtle"
+                              title="Listen softly"
+                            />
                             <button
                               type="button"
                               onClick={async () => {

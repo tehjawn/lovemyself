@@ -11,7 +11,6 @@ import {
   Copy,
   RotateCcw,
   Sparkles,
-  Volume2,
 } from "lucide-react";
 
 const CalmRadarChart = dynamic(
@@ -35,6 +34,7 @@ import { isWebMode, webListMarkers, webUpdateMarker } from "@/lib/webStore";
 import { DraftRestoredPill } from "@/components/DraftRestoredPill";
 import { LensesGrid } from "@/components/LensesGrid";
 import { DimensionIcon } from "@/components/SemanticIcons";
+import { SpeakButton } from "@/components/SpeakButton";
 import { StatusPill } from "@/components/StatusPill";
 import { SteadinessCheckModal } from "@/components/SteadinessCheckModal";
 import { TermTooltip } from "@/components/TermTooltip";
@@ -651,16 +651,13 @@ export function AssessmentFlow() {
               <h2 className="font-serif-soft text-2xl sm:text-[32px] leading-snug text-zinc-50 min-h-[5.5rem] flex items-center justify-center">
                 {question.text}
               </h2>
-              {!isWebMode() && (
-                <button
-                  type="button"
-                  onClick={() => audioSanctuary.speak(question.text, { force: true })}
-                  className="inline-flex items-center gap-1.5 text-[11px] text-zinc-500 hover:text-zinc-200 transition cursor-pointer"
-                  title="Read question aloud"
-                >
-                  <Volume2 className="h-3.5 w-3.5" /> Read aloud
-                </button>
-              )}
+              <SpeakButton
+                text={question.text}
+                label="Read aloud"
+                variant="ghost"
+                className="text-[11px]"
+                title="Read question aloud"
+              />
             </div>
 
             {/* Never  ◯ ○ • ○ ◯  Always */}

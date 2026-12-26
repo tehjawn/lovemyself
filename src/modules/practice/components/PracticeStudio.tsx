@@ -17,10 +17,10 @@ import {
   Sparkles,
   Sun,
   Trash2,
-  Volume2,
   Wind,
   X,
 } from "lucide-react";
+import { SpeakButton } from "@/components/SpeakButton";
 import { audioSanctuary } from "@/lib/audioController";
 import { sfx } from "@/lib/sfx";
 import {
@@ -423,21 +423,12 @@ export function PracticeStudio() {
                 <span className="font-serif-soft text-lg sm:text-xl text-zinc-100 leading-snug">
                   {node.speakerLine}
                 </span>
-                {!isWebMode() && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      audioSanctuary.speak(
-                        node.speakerLine.replace(/^["(]|[")]$/g, ""),
-                        { force: true }
-                      )
-                    }
-                    className="rounded-lg p-1.5 text-zinc-500 hover:text-zinc-100 hover:bg-white/[0.06] transition shrink-0 cursor-pointer"
-                    title="Listen"
-                  >
-                    <Volume2 className="h-4 w-4" />
-                  </button>
-                )}
+                <SpeakButton
+                  text={node.speakerLine.replace(/^["(]|[")]$/g, "")}
+                  variant="subtle"
+                  className="shrink-0"
+                  title="Listen"
+                />
               </div>
             </div>
 

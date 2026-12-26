@@ -2,7 +2,8 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowUpRight, Music2, Play, Sparkles, Volume2, VolumeX, Waves } from "lucide-react";
+import { ArrowUpRight, Music2, Sparkles, Volume2, VolumeX, Waves } from "lucide-react";
+import { SpeakButton } from "@/components/SpeakButton";
 import {
   audioSanctuary,
   DEFAULT_AUDIO_PREFS,
@@ -284,19 +285,14 @@ export function AudioSanctuaryControl({
                   </div>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() =>
-                    audioSanctuary.speak(
-                      "Take a quiet breath. Answer for how you actually feel today.",
-                      { force: true }
-                    )
-                  }
-                  className="inline-flex items-center gap-1.5 text-[11px] text-zinc-400 hover:text-zinc-100 transition cursor-pointer"
-                >
-                  <Play className="h-3 w-3" />
-                  {speaking ? "Speaking..." : "Preview voice"}
-                </button>
+                <SpeakButton
+                  text="Take a quiet breath. Answer for how you actually feel today."
+                  speechKey="audio-sanctuary-preview"
+                  label="Preview voice"
+                  playingLabel="Stop preview"
+                  variant="ghost"
+                  className="text-[11px]"
+                />
               </>
             )}
           </div>

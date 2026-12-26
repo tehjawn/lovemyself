@@ -16,7 +16,6 @@ import {
   Plus,
   PlusCircle,
   Sparkles,
-  Volume2,
 } from "lucide-react";
 
 const CalmRadarChart = dynamic(
@@ -33,7 +32,7 @@ const CalmSparklineChart = dynamic(
     loading: () => <div className="h-full w-full rounded-2xl mirror-shimmer" />,
   }
 );
-import { audioSanctuary } from "@/lib/audioController";
+import { SpeakButton } from "@/components/SpeakButton";
 import { getPersonalNames, subscribePersonalNames } from "@/lib/appSpace";
 import { isTodayEntry } from "@/lib/dateUtils";
 import { openWelcomeTour } from "@/lib/onboarding";
@@ -738,21 +737,11 @@ export function ScorecardView() {
                   </>
                 )}
               </button>
-              {!isWebMode() && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    audioSanctuary.speak(
-                      evaluation.playbook[0].script.replace(/^"|"$/g, ""),
-                      { force: true }
-                    )
-                  }
-                  className="inline-flex items-center gap-1 text-zinc-500 hover:text-zinc-200 transition cursor-pointer"
-                  title="Listen to script"
-                >
-                  <Volume2 className="h-3.5 w-3.5" /> Listen
-                </button>
-              )}
+              <SpeakButton
+                text={evaluation.playbook[0].script.replace(/^"|"$/g, "")}
+                variant="ghost"
+                title="Listen to script"
+              />
             </div>
 
             <Link

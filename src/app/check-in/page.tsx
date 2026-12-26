@@ -22,7 +22,6 @@ import {
   Shuffle,
   Sparkles,
   Trash2,
-  Volume2,
   Wind,
 } from "lucide-react";
 import {
@@ -38,6 +37,7 @@ import { DraftRestoredPill } from "@/components/DraftRestoredPill";
 import { LinguisticScoreCard } from "@/components/LinguisticScoreCard";
 import { PatternPicker } from "@/components/PatternPicker";
 import { PatternStatusGlyph } from "@/components/PatternStatusGlyph";
+import { SpeakButton } from "@/components/SpeakButton";
 import { SteadinessCheckModal } from "@/components/SteadinessCheckModal";
 import { getPersonalNames, subscribePersonalNames } from "@/lib/appSpace";
 import { audioSanctuary } from "@/lib/audioController";
@@ -1848,19 +1848,11 @@ function DailyContent() {
                     </div>
 
                     <div className="flex items-center gap-1.5">
-                      {!isWebMode() && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            audioSanctuary.speak(activePrompt, { force: true })
-                          }
-                          className="rounded-full p-1.5 text-zinc-500 hover:text-zinc-100 hover:bg-white/[0.06] transition cursor-pointer"
-                          title="Read prompt softly"
-                          aria-label="Read prompt aloud"
-                        >
-                          <Volume2 className="h-3.5 w-3.5" />
-                        </button>
-                      )}
+                      <SpeakButton
+                        text={activePrompt}
+                        variant="subtle"
+                        title="Read prompt softly"
+                      />
                       <button
                         type="button"
                         onClick={shufflePrompt}

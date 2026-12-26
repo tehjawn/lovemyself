@@ -14,13 +14,12 @@ import {
   Feather,
   FlaskConical,
   MessageCircleHeart,
-  Volume2,
 } from "lucide-react";
 import { PatternStatusGlyph } from "@/components/PatternStatusGlyph";
 import { DimensionIcon, FrameworkIcon } from "@/components/SemanticIcons";
+import { SpeakButton } from "@/components/SpeakButton";
 import { audioSanctuary } from "@/lib/audioController";
 import { sfx } from "@/lib/sfx";
-import { isWebMode } from "@/lib/webStore";
 import {
   FRAMEWORK_DEFS,
   LENS_CATEGORIES,
@@ -433,17 +432,11 @@ export function LensDetailView({ lensId }: { lensId: FrameworkIconKey }) {
                       )}
                     </button>
 
-                    {!isWebMode() && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          audioSanctuary.speak(guide.practice.phrase, { force: true })
-                        }
-                        className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.025] hover:bg-white/[0.06] px-3.5 py-1.5 text-zinc-300 hover:text-zinc-100 transition cursor-pointer"
-                      >
-                        <Volume2 className="h-3.5 w-3.5" /> Listen
-                      </button>
-                    )}
+                    <SpeakButton
+                      text={guide.practice.phrase}
+                      variant="pill"
+                      className="py-1.5"
+                    />
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2 text-xs">

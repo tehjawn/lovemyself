@@ -28,6 +28,7 @@ import {
   X,
 } from "lucide-react";
 import { DraftRestoredPill } from "@/components/DraftRestoredPill";
+import { SpeakButton } from "@/components/SpeakButton";
 import { UndoToast } from "@/components/UndoToast";
 import {
   audioSanctuary,
@@ -925,18 +926,6 @@ export function TalkView() {
     }
   };
 
-  const handleSpeakToggleMessage = (msg: TalkMessage) => {
-    if (speakingMessageId === msg.id && audioSpeaking) {
-      audioSanctuary.stopSpeaking();
-      setSpeakingMessageId(null);
-      sfx.tick(420);
-      return;
-    }
-    setSpeakingMessageId(msg.id);
-    sfx.tick(560);
-    void audioSanctuary.speak(msg.content, { force: true });
-  };
-
   const handleQuickSave = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleaned = quickSaveText.trim();
@@ -1409,26 +1398,12 @@ export function TalkView() {
                         {/* Subtle Gemini/Claude-style action row */}
                         {!isActivelyStreamingThis && msg.content && (
                           <div className="flex items-center gap-1 pt-0.5 opacity-70 group-hover:opacity-100 transition">
-                            <button
-                              type="button"
-                              onClick={() => handleSpeakToggleMessage(msg)}
-                              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] transition cursor-pointer ${
-                                isSpeakingThis
-                                  ? "bg-emerald-500/15 text-emerald-200"
-                                  : "text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.05]"
-                              }`}
-                              title={isSpeakingThis ? "Stop reading" : "Listen softly"}
-                            >
-                              {isSpeakingThis ? (
-                                <>
-                                  <Square className="h-2.5 w-2.5 fill-current" /> Stop
-                                </>
-                              ) : (
-                                <>
-                                  <Volume2 className="h-3 w-3" /> Listen
-                                </>
-                              )}
-                            </button>
+                            <SpeakButton
+                              text={msg.content}
+                              speechKey={`talk-msg-${msg.id}`}
+                              variant="subtle"
+                              title="Listen softly"
+                            />
 
                             <button
                               type="button"

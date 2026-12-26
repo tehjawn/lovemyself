@@ -13,7 +13,6 @@ import {
   Plus,
   PlusCircle,
   Sparkles,
-  Volume2,
 } from "lucide-react";
 
 const CalmRadarChart = dynamic(
@@ -40,11 +39,10 @@ import {
   subscribePersonalNames,
   type PersonalNames,
 } from "@/lib/appSpace";
-import { audioSanctuary } from "@/lib/audioController";
+import { SpeakButton } from "@/components/SpeakButton";
 import { loadCouplesData, syncPersonalNamesEverywhere } from "@/lib/couplesStore";
 import { isTodayEntry } from "@/lib/dateUtils";
 import { sfx } from "@/lib/sfx";
-import { isWebMode } from "@/lib/webStore";
 import {
   COUPLES_PILLARS,
   evaluateCouplesCheckIn,
@@ -610,19 +608,11 @@ export function CouplesSummaryView() {
                   </>
                 )}
               </button>
-              {!isWebMode() && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    audioSanctuary.speak(evaluation.focusScript.replace(/^"|"$/g, ""), {
-                      force: true,
-                    })
-                  }
-                  className="inline-flex items-center gap-1 text-zinc-400 hover:text-zinc-100 transition cursor-pointer"
-                >
-                  <Volume2 className="h-3.5 w-3.5" /> Listen
-                </button>
-              )}
+              <SpeakButton
+                text={evaluation.focusScript.replace(/^"|"$/g, "")}
+                variant="ghost"
+                title="Listen to script"
+              />
             </div>
             <Link
               href="/us/practice"

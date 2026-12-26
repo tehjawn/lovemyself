@@ -58,6 +58,20 @@ const LULLY_NOTES_HZ = [
 
 type Listener = (prefs: AudioSanctuaryPrefs, speaking: boolean) => void;
 
+export type SpeechPhase = "idle" | "loading" | "playing" | "error";
+
+export interface SpeechStatus {
+  phase: SpeechPhase;
+  activeKey: string | null;
+  error: string | null;
+}
+
+type SpeechListener = (status: SpeechStatus) => void;
+
+export function makeSpeechKey(text: string): string {
+  return text.replace(/\s+/g, " ").trim().slice(0, 140);
+}
+
 /**
  * Unified 100% Offline Audio Sanctuary Controller:
  * 1. Generative Meditative Felt-Piano / Music-Box Ambient Soundscape (pure Web Audio API)
@@ -68,6 +82,9 @@ type Listener = (prefs: AudioSanctuaryPrefs, speaking: boolean) => void;
 class MirrorAudioController {
   private prefs: AudioSanctuaryPrefs = { ...DEFAULT_AUDIO_PREFS };
   private listeners = new Set<Listener>();
+  private speechListeners = new Set<SpeechListener>();
+  private speechStatus: SpeechStatus = { phase: "idle", activeKey: null, error: null };
+  private errorResetTimer: ReturnType<typeof setTimeout> | null = null;
 
   // Ambient Web Audio nodes
   private ctx: AudioContext | null = null;
@@ -214,10 +231,10 @@ class MirrorAudioController {
     return merged;
   }
 
-  private playBlob(blob: Blob, runId: number, baseSpeed: number): Promise<void> {
+  private playBlob(blob: Blob, runId: number, baseSpeed: number): Promise<boolean> {
     return new Promise((resolve) => {
       if (this.speakRunId !== runId || this.micMuted) {
-        resolve();
+        resolve(false);
         return;
       }
       if (this.currentObjectUrl) {
@@ -234,13 +251,36 @@ class MirrorAudioController {
       if (baseSpeed > 0 && Math.abs(desired - baseSpeed) > 0.01) {
         audio.playbackRate = Math.min(2, Math.max(0.5, desired / baseSpeed));
       }
-      const finish = () => {
+      let settled = false;
+      const finish = (ok: boolean) => {
+        if (settled) return;
+        settled = true;
         if (this.currentAudio === audio) this.currentAudio = null;
-        resolve();
+        resolve(ok);
       };
-      audio.onended = finish;
-      audio.onerror = finish;
-      audio.play().catch(finish);
+      audio.onplaying = () => {
+        if (this.speakRunId === runId) {
+          this.setSpeechStatus({
+            phase: "playing",
+            activeKey: this.speechStatus.activeKey,
+            error: null,
+          });
+        }
+      };
+      audio.onended = () => finish(true);
+      audio.onerror = () => finish(false);
+      audio
+        .play()
+        .then(() => {
+          if (this.speakRunId === runId && this.speechStatus.phase === "loading") {
+            this.setSpeechStatus({
+              phase: "playing",
+              activeKey: this.speechStatus.activeKey,
+              error: null,
+            });
+          }
+        })
+        .catch(() => finish(false));
     });
   }
 
@@ -268,10 +308,39 @@ class MirrorAudioController {
     return this.speaking;
   }
 
+  getSpeechStatus(): SpeechStatus {
+    return { ...this.speechStatus };
+  }
+
   subscribe(fn: Listener): () => void {
     this.listeners.add(fn);
     fn(this.getPrefs(), this.speaking);
     return () => this.listeners.delete(fn);
+  }
+
+  subscribeSpeechStatus(fn: SpeechListener): () => void {
+    this.speechListeners.add(fn);
+    fn(this.getSpeechStatus());
+    return () => this.speechListeners.delete(fn);
+  }
+
+  private setSpeechStatus(next: SpeechStatus) {
+    if (this.errorResetTimer) {
+      clearTimeout(this.errorResetTimer);
+      this.errorResetTimer = null;
+    }
+    this.speechStatus = next;
+    const snap = { ...next };
+    for (const fn of this.speechListeners) fn(snap);
+    if (next.phase === "error") {
+      this.errorResetTimer = setTimeout(() => {
+        if (this.speechStatus.phase === "error" && this.speechStatus.activeKey === next.activeKey) {
+          this.speechStatus = { phase: "idle", activeKey: null, error: null };
+          const idleSnap = { ...this.speechStatus };
+          for (const fn of this.speechListeners) fn(idleSnap);
+        }
+      }, 3200);
+    }
   }
 
   private emit() {
@@ -564,6 +633,9 @@ class MirrorAudioController {
       this.setDuck(false);
       this.emit();
     }
+    if (this.speechStatus.phase !== "idle") {
+      this.setSpeechStatus({ phase: "idle", activeKey: null, error: null });
+    }
   }
 
   /**
@@ -635,7 +707,10 @@ class MirrorAudioController {
    * Splits multi-sentence text into pipelined chunks: plays Sentence 1 right away
    * while Sentence 2 synthesizes in the background for minimal perceived latency.
    */
-  async speak(text: string, options?: { force?: boolean; voice?: VoiceId; speed?: number }) {
+  async speak(
+    text: string,
+    options?: { force?: boolean; voice?: VoiceId; speed?: number; key?: string }
+  ) {
     if (typeof window === "undefined") return;
     if (isWebMode()) return;
     if (!options?.force && !this.prefs.voiceGuideOn) return;
@@ -644,16 +719,20 @@ class MirrorAudioController {
     const chunks = this.splitIntoSentences(text);
     if (chunks.length === 0) return;
 
+    const speechKey = options?.key || makeSpeechKey(text);
+
     this.stopSpeaking();
     const runId = this.speakRunId;
     const voice = options?.voice || this.prefs.voiceId;
 
     this.speaking = true;
     this.setDuck(true);
+    this.setSpeechStatus({ phase: "loading", activeKey: speechKey, error: null });
     this.emit();
 
     const controller = new AbortController();
     this.abortController = controller;
+    let failed = false;
 
     try {
       for (let i = 0; i < chunks.length; i++) {
@@ -668,13 +747,32 @@ class MirrorAudioController {
         }
 
         const blob = await this.fetchClip(chunks[i], voice, currentSpeed, controller.signal);
-        if (!blob || this.speakRunId !== runId || controller.signal.aborted) return;
+        if (this.speakRunId !== runId || controller.signal.aborted) return;
+        if (!blob) {
+          failed = true;
+          break;
+        }
 
-        await this.playBlob(blob, runId, currentSpeed);
+        const played = await this.playBlob(blob, runId, currentSpeed);
+        if (!played && this.speakRunId === runId && !controller.signal.aborted) {
+          failed = true;
+          break;
+        }
       }
     } finally {
       if (this.speakRunId === runId) {
-        this.stopSpeaking();
+        if (failed) {
+          this.speaking = false;
+          this.setDuck(false);
+          this.emit();
+          this.setSpeechStatus({
+            phase: "error",
+            activeKey: speechKey,
+            error: "Voice unavailable right now",
+          });
+        } else {
+          this.stopSpeaking();
+        }
       }
     }
   }
