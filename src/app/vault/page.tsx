@@ -44,6 +44,13 @@ const PrivacyLockCard = dynamic(
     loading: () => <div className="h-28 rounded-3xl mirror-shimmer" />,
   }
 );
+const StorageHealthCard = dynamic(
+  () => import("@/components/StorageHealthCard").then((m) => m.StorageHealthCard),
+  {
+    ssr: false,
+    loading: () => <div className="h-44 rounded-3xl mirror-shimmer" />,
+  }
+);
 import {
   getPersonalNames,
   subscribePersonalNames,
@@ -999,6 +1006,13 @@ export default function VaultPage() {
 
       {/* Section 2.6: Optional On-Device Privacy Lock (4/6-digit code, Touch ID, 24h recovery) */}
       <PrivacyLockCard />
+
+      {/* Section 2.7: Storage & Data Health (5 MB browser meter, Deep Archive, Crunch, SQLite VACUUM) */}
+      <StorageHealthCard
+        dbBytes={health?.storage?.dbBytes}
+        mediaBytes={health?.storage?.mediaBytes}
+        onSqliteOptimized={loadAll}
+      />
 
       {/* Section 3: Data & Backups */}
       <section className="mirror-card rounded-3xl p-6 space-y-5">

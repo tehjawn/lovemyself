@@ -7,6 +7,7 @@ import {
   type PersonalNames,
 } from "@/lib/appSpace";
 import { isWebMode } from "@/lib/webStore";
+import { safeSetLocalStorage } from "@/lib/storageHealth";
 import type { CouplesPillarId } from "@/modules/couples/pillars";
 import type {
   CouplesAppreciationRecord,
@@ -59,11 +60,7 @@ function readLocalBundle(): CouplesDataBundle {
 
 function writeLocalBundle(bundle: CouplesDataBundle) {
   if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(COUPLES_STORAGE_KEY, JSON.stringify(bundle));
-  } catch {
-    // ignore
-  }
+  safeSetLocalStorage(COUPLES_STORAGE_KEY, JSON.stringify(bundle));
 }
 
 export async function loadCouplesData(): Promise<CouplesDataBundle> {

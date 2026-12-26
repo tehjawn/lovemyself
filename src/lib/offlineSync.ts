@@ -73,6 +73,25 @@ let memCacheMap: Record<string, unknown> | null = null;
 let cacheFlushTimer: ReturnType<typeof setTimeout> | null = null;
 let pageHideFlushBound = false;
 
+const MAX_OFFLINE_CACHE_CHARS = 450_000; // ~900 KB UTF-16 budget for disposable API cache
+
+function trimCacheMapToBudget(map: Record<string, unknown>): string {
+  let serialized = JSON.stringify(map);
+  if (serialized.length <= MAX_OFFLINE_CACHE_CHARS) return serialized;
+
+  // Evict largest cached API snapshots first until within budget
+  const sized = Object.entries(map)
+    .map(([k, v]) => ({ k, len: JSON.stringify(v).length }))
+    .sort((a, b) => b.len - a.len);
+
+  for (const item of sized) {
+    delete map[item.k];
+    serialized = JSON.stringify(map);
+    if (serialized.length <= MAX_OFFLINE_CACHE_CHARS) break;
+  }
+  return serialized;
+}
+
 function flushCacheMapNow() {
   if (typeof window === "undefined" || !memCacheMap) return;
   if (cacheFlushTimer) {
@@ -80,9 +99,15 @@ function flushCacheMapNow() {
     cacheFlushTimer = null;
   }
   try {
-    window.localStorage.setItem(CACHE_KEY, JSON.stringify(memCacheMap));
+    const serialized = trimCacheMapToBudget(memCacheMap);
+    window.localStorage.setItem(CACHE_KEY, serialized);
   } catch {
-    // ignore storage quota errors
+    // If quota is tight, drop disposable API cache cleanly rather than blocking user saves
+    try {
+      window.localStorage.removeItem(CACHE_KEY);
+    } catch {
+      // ignore
+    }
   }
 }
 

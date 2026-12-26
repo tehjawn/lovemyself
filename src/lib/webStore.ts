@@ -1,6 +1,8 @@
 "use client";
 
 import { DEFAULT_MATURITY_MARKERS } from "@/db/seed-markers";
+import { clearDeepArchive } from "@/lib/storageArchive";
+import { safeSetLocalStorage } from "@/lib/storageHealth";
 import {
   parseOuraCsv,
   parseOuraJson,
@@ -69,11 +71,7 @@ function readJson<T>(key: string, fallback: T): T {
 
 function writeJson(key: string, value: unknown) {
   if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    // ignore quota errors
-  }
+  safeSetLocalStorage(key, JSON.stringify(value));
 }
 
 function uid(prefix: string): string {
@@ -1146,6 +1144,7 @@ export function webWipeAllData() {
     "mirror_offline_queue_v1",
     "lovemyself_offline_cache_v1",
     "lovemyself_offline_queue_v1",
+    "lovemyself_monthly_rollups_v1",
   ];
   for (const key of [...Object.values(KEYS), ...extraKeys]) {
     try {
@@ -1154,4 +1153,5 @@ export function webWipeAllData() {
       // ignore
     }
   }
+  void clearDeepArchive();
 }

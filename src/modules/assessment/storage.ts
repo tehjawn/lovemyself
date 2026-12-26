@@ -1,6 +1,7 @@
 "use client";
 
 import { isWebMode, webListAssessments, webSaveAssessment } from "@/lib/webStore";
+import { safeSetLocalStorage } from "@/lib/storageHealth";
 import type { AssessmentAttempt, DimensionId, LikertValue } from "./types";
 
 const LOCAL_STORAGE_KEY = "mirror_maturity_assessments_v1";
@@ -19,11 +20,7 @@ function readLocalCache(): AssessmentAttempt[] {
 
 function writeLocalCache(attempts: AssessmentAttempt[]) {
   if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(attempts.slice(0, 50)));
-  } catch {
-    // ignore quota errors
-  }
+  safeSetLocalStorage(LOCAL_STORAGE_KEY, JSON.stringify(attempts.slice(0, 50)));
 }
 
 /**

@@ -65,6 +65,13 @@ const PrivacyLockScreen = dynamic(
   () => import("@/components/PrivacyLockScreen").then((m) => m.PrivacyLockScreen),
   { ssr: false }
 );
+const StorageWarningToast = dynamic(
+  () =>
+    import("@/components/StorageWarningToast").then(
+      (m) => m.StorageWarningToast
+    ),
+  { ssr: false }
+);
 import { audioSanctuary } from "@/lib/audioController";
 import {
   getPrivacyLockConfig,
@@ -1394,6 +1401,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           onOpenPause={() => setPauseOpen(true)}
         />
       )}
+
+      {mounted && <StorageWarningToast />}
 
       {mounted &&
         pauseOpen &&

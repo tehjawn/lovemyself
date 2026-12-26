@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { safeSetLocalStorage } from "@/lib/storageHealth";
 
 const DRAFT_PREFIX = "lovemyself_draft_v1:";
 const MAX_DRAFT_AGE_MS = 14 * 24 * 60 * 60 * 1000; // 14 days
@@ -36,15 +37,11 @@ export function readDraft<T>(key: string): StoredDraft<T> | null {
 
 export function writeDraft<T>(key: string, data: T): void {
   if (typeof window === "undefined") return;
-  try {
-    const payload: StoredDraft<T> = {
-      data,
-      updatedAt: new Date().toISOString(),
-    };
-    window.localStorage.setItem(storageKey(key), JSON.stringify(payload));
-  } catch {
-    // ignore storage quota errors
-  }
+  const payload: StoredDraft<T> = {
+    data,
+    updatedAt: new Date().toISOString(),
+  };
+  safeSetLocalStorage(storageKey(key), JSON.stringify(payload));
 }
 
 export function clearDraft(key: string): void {

@@ -14,6 +14,7 @@ import {
   Dumbbell,
   Feather,
   Flower2,
+  HardDrive,
   HeartHandshake,
   LayoutGrid,
   Lock,
@@ -354,6 +355,15 @@ export function CommandPaletteModal({
             navigate("/vault#privacy-lock");
           }
         },
+      },
+      {
+        id: "control-storage-health",
+        group: "Controls",
+        title: "Storage & Data Health",
+        subtitle: "Monitor capacity, tidy caches, archive older history, or crunch data",
+        keywords: "storage memory quota crunch archive tidy cleanup localstorage indexeddb vacuum space",
+        icon: HardDrive,
+        run: () => navigate("/vault#storage"),
       },
       {
         id: "control-tour",

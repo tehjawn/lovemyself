@@ -38,12 +38,59 @@ function secureDeleteFile(filePath: string) {
 export async function POST(request: Request) {
   try {
     const body = (await request.json()) as {
-      action: "clear_demo" | "seed_demo" | "secure_wipe";
+      action: "clear_demo" | "seed_demo" | "secure_wipe" | "vacuum";
       confirmPhrase?: string;
     };
 
     const sqlite = getSqlite();
     const paths = getMirrorPaths();
+
+    if (body.action === "vacuum") {
+      const measureDbBytes = () => {
+        let total = 0;
+        for (const suffix of ["", "-wal", "-shm"]) {
+          const p = `${paths.dbPath}${suffix}`;
+          try {
+            if (fs.existsSync(p)) total += fs.statSync(p).size;
+          } catch {
+            // ignore
+          }
+        }
+        return total;
+      };
+
+      const beforeBytes = measureDbBytes();
+      // Remove any stale temporary files
+      let tmpRemoved = 0;
+      if (fs.existsSync(paths.tmpDir)) {
+        for (const file of fs.readdirSync(paths.tmpDir)) {
+          try {
+            fs.unlinkSync(path.join(paths.tmpDir, file));
+            tmpRemoved++;
+          } catch {
+            // ignore
+          }
+        }
+      }
+
+      sqlite.exec("PRAGMA wal_checkpoint(TRUNCATE);");
+      sqlite.exec("VACUUM;");
+      sqlite.exec("PRAGMA optimize;");
+
+      const afterBytes = measureDbBytes();
+      const savedBytes = Math.max(0, beforeBytes - afterBytes);
+      return NextResponse.json({
+        ok: true,
+        beforeBytes,
+        afterBytes,
+        savedBytes,
+        tmpRemoved,
+        message:
+          savedBytes > 0
+            ? `Database compacted and optimized (${(savedBytes / 1024).toFixed(1)} KB reclaimed).`
+            : "Database vacuumed and indexes optimized - already compact.",
+      });
+    }
 
     if (body.action === "clear_demo") {
       const tx = sqlite.transaction(() => {
