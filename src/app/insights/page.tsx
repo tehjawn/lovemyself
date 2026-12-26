@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { AnimatePresence, motion } from "framer-motion";
 import { sfx } from "@/lib/sfx";
@@ -15,6 +15,14 @@ const AnalyticsPage = dynamic(() => import("@/app/analytics/page"), {
   ),
 });
 
+const MindCanvasView = dynamic(
+  () => import("@/modules/canvas/MindCanvasView").then((m) => m.MindCanvasView),
+  {
+    ssr: false,
+    loading: () => <div className="h-[68vh] min-h-[520px] rounded-3xl mirror-shimmer" />,
+  }
+);
+
 const MarkersPage = dynamic(() => import("@/app/markers/page"), {
   loading: () => (
     <div className="space-y-4">
@@ -23,6 +31,7 @@ const MarkersPage = dynamic(() => import("@/app/markers/page"), {
     </div>
   ),
 });
+
 const PatternReviewPage = dynamic(() => import("@/app/reviews/page"), {
   loading: () => (
     <div className="space-y-4">
@@ -32,20 +41,37 @@ const PatternReviewPage = dynamic(() => import("@/app/reviews/page"), {
   ),
 });
 
-const JOURNEY_TABS: { id: "trends" | "markers" | "reviews"; label: string; freq: number }[] = [
+type JourneyTab = "trends" | "canvas" | "markers" | "reviews";
+
+const JOURNEY_TABS: { id: JourneyTab; label: string; freq: number }[] = [
   { id: "trends", label: "Charts", freq: 500 },
-  { id: "markers", label: "20 Markers", freq: 540 },
+  { id: "canvas", label: "Canvas", freq: 525 },
+  { id: "markers", label: "20 Markers", freq: 550 },
   { id: "reviews", label: "Reflections", freq: 580 },
 ];
 
 export default function InsightsPage() {
-  const [tab, setTab] = useState<"trends" | "markers" | "reviews">("trends");
+  const [tab, setTab] = useState<JourneyTab>("trends");
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const sp = new URLSearchParams(window.location.search);
+    const initial = sp.get("tab");
+    if (
+      initial === "trends" ||
+      initial === "canvas" ||
+      initial === "markers" ||
+      initial === "reviews"
+    ) {
+      setTab(initial);
+    }
+  }, []);
 
   return (
     <div className="space-y-8">
-      {/* Clean 3-Tab Switcher with silky sliding active pill */}
+      {/* Clean 4-Tab Switcher with silky sliding active pill */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-4">
-        <div className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] p-1 text-xs">
+        <div className="inline-flex flex-wrap items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] p-1 text-xs">
           {JOURNEY_TABS.map((t) => {
             const active = tab === t.id;
             return (
@@ -87,6 +113,7 @@ export default function InsightsPage() {
           transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
         >
           {tab === "trends" && <AnalyticsPage />}
+          {tab === "canvas" && <MindCanvasView />}
           {tab === "markers" && <MarkersPage />}
           {tab === "reviews" && <PatternReviewPage />}
         </motion.div>

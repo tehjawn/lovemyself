@@ -1180,6 +1180,7 @@ export function webWipeAllData() {
     "lovemyself_offline_cache_v1",
     "lovemyself_offline_queue_v1",
     "lovemyself_monthly_rollups_v1",
+    "lovemyself_mind_canvas_v1",
   ];
   for (const key of [...Object.values(KEYS), ...extraKeys]) {
     try {

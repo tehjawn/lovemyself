@@ -245,6 +245,15 @@ export function CommandPaletteModal({
         run: () => navigate("/insights"),
       },
       {
+        id: "nav-canvas",
+        group: "Go to",
+        title: "Mind Canvas (Visual Journey Map)",
+        subtitle: "Infinite canvas to map & connect patterns, epiphanies, skills, and wins",
+        keywords: "canvas map figma visual graph connect dots board mindmap playground",
+        icon: Compass,
+        run: () => navigate("/insights?tab=canvas"),
+      },
+      {
         id: "nav-emotional-age",
         group: "Go to",
         title: "Emotional Maturity Age Guide",
