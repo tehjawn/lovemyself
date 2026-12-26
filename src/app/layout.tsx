@@ -38,6 +38,33 @@ const THEME_INIT_SCRIPT = `
     var scale = (fs === 'sm' || fs === 'md' || fs === 'lg' || fs === 'xl') ? fs : 'lg';
     document.documentElement.setAttribute('data-font-scale', scale);
   } catch (e) {}
+
+  // Pre-hydration build-skew guard: heals stale chunk errors silently once per 20s
+  var recover = function(msg) {
+    if (!msg) return;
+    var s = String(msg);
+    if (
+      s.indexOf('ChunkLoadError') !== -1 ||
+      s.indexOf('Loading chunk') !== -1 ||
+      s.indexOf('Failed to fetch dynamically imported module') !== -1 ||
+      s.indexOf("reading 'call'") !== -1
+    ) {
+      try {
+        var last = Number(sessionStorage.getItem('lovemyself_chunk_recover_ts_v1') || '0');
+        if (Date.now() - last < 20000) return;
+        sessionStorage.setItem('lovemyself_chunk_recover_ts_v1', String(Date.now()));
+      } catch (e) {}
+      if ('caches' in window) {
+        caches.keys().then(function(keys) {
+          return Promise.all(keys.filter(function(k){ return k.indexOf('lovemyself-shell-') === 0; }).map(function(k){ return caches.delete(k); }));
+        }).finally(function(){ location.reload(); });
+      } else {
+        location.reload();
+      }
+    }
+  };
+  window.addEventListener('error', function(ev) { recover(ev && (ev.message || (ev.error && ev.error.message))); });
+  window.addEventListener('unhandledrejection', function(ev) { recover(ev && ev.reason && (ev.reason.message || ev.reason)); });
 })();
 `;
 

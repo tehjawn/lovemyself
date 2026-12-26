@@ -2,7 +2,7 @@
 // Caches the local app shell, static chunks, and pages so the UI stays
 // responsive and usable even while the local Mac server is stopped or restarting.
 
-const CACHE_NAME = "lovemyself-shell-v5";
+const CACHE_NAME = "lovemyself-shell-v6";
 const CORE_ROUTES = [
   "/",
   "/check-in",
@@ -120,14 +120,20 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // RSC flight payloads & Next.js JS chunks: network-first so fresh deploys
-  // never mix old & new build chunks (falls back to cache cleanly when offline)
-  const isRscOrChunk =
-    url.searchParams.has("_rsc") ||
-    request.headers.get("RSC") === "1" ||
-    url.pathname.startsWith("/_next/static/");
+  // RSC flight payloads: always fetch fresh from network (never mix old RSC payloads
+  // across rebuilds; falls back cleanly only when truly offline)
+  const isRscPayload =
+    url.searchParams.has("_rsc") || request.headers.get("RSC") === "1";
 
-  if (isRscOrChunk) {
+  if (isRscPayload) {
+    event.respondWith(
+      fetch(request, { cache: "no-store" }).catch(() => caches.match(request))
+    );
+    return;
+  }
+
+  // Next.js build chunks & assets: network-first so fresh builds never collide with stale chunks
+  if (url.pathname.startsWith("/_next/static/")) {
     event.respondWith(
       fetch(request)
         .then((response) => {

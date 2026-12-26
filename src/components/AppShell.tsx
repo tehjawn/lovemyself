@@ -37,6 +37,7 @@ import { AudioSanctuaryControl } from "@/components/AudioSanctuaryPopover";
 import { BrandSpaceSwitcher } from "@/components/BrandSpaceSwitcher";
 import { InitialLaunchSplash } from "@/components/InitialLaunchSplash";
 import { OfflineBanner } from "@/components/OfflineBanner";
+import { PageErrorBoundary } from "@/components/PageErrorBoundary";
 import { RemindersControl } from "@/components/RemindersPopover";
 import {
   SpaceTransitionOverlay,
@@ -979,27 +980,29 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             onOpenTroubleshoot={() => setTroubleshootOpen(true)}
           />
 
-          {isTalkRoute ? (
-            <motion.div
-              key={pathname}
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.36, ease: [0.22, 1, 0.36, 1] }}
-              className="flex-1 min-h-0 flex flex-col mx-auto w-full max-w-4xl px-4 sm:px-6 md:px-10"
-            >
-              {children}
-            </motion.div>
-          ) : (
-            <motion.div
-              key={pathname}
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.38, ease: [0.22, 1, 0.36, 1] }}
-              className="mx-auto max-w-6xl px-5 py-7 sm:px-6 sm:py-8 md:px-12 md:py-11"
-            >
-              {children}
-            </motion.div>
-          )}
+          <PageErrorBoundary resetKey={pathname}>
+            {isTalkRoute ? (
+              <motion.div
+                key={pathname}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.36, ease: [0.22, 1, 0.36, 1] }}
+                className="flex-1 min-h-0 flex flex-col mx-auto w-full max-w-4xl px-4 sm:px-6 md:px-10"
+              >
+                {children}
+              </motion.div>
+            ) : (
+              <motion.div
+                key={pathname}
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.38, ease: [0.22, 1, 0.36, 1] }}
+                className="mx-auto max-w-6xl px-5 py-7 sm:px-6 sm:py-8 md:px-12 md:py-11"
+              >
+                {children}
+              </motion.div>
+            )}
+          </PageErrorBoundary>
         </main>
       </div>
 
