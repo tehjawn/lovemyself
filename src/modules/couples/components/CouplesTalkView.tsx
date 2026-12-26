@@ -24,6 +24,7 @@ import {
   X,
 } from "lucide-react";
 import { OurselvesVennMark } from "@/components/BrandSpaceSwitcher";
+import { DraftRestoredPill } from "@/components/DraftRestoredPill";
 import { UndoToast } from "@/components/UndoToast";
 import {
   formatPartnerLabels,
@@ -38,6 +39,7 @@ import {
   DEFAULT_VOICE_SPEED,
   formatVoiceSpeed,
 } from "@/lib/audioController";
+import { readDraft, useAutoDraft } from "@/lib/draftStore";
 import { sfx } from "@/lib/sfx";
 import { popReadySentences } from "@/lib/textStream";
 import { isWebMode } from "@/lib/webStore";
@@ -113,6 +115,31 @@ export function CouplesTalkView() {
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const ttsRef = useRef(true);
+
+  const talkDraft = useAutoDraft(
+    "couples_talk_composer",
+    { input, speaker, mode },
+    { isEmpty: (d) => !d.input.trim() }
+  );
+
+  useEffect(() => {
+    const saved = readDraft<{
+      input?: string;
+      speaker?: PartnerSpeaker;
+      mode?: "reflect" | "rehearse";
+    }>("couples_talk_composer");
+    if (saved?.data?.input?.trim()) {
+      setInput(saved.data.input);
+      if (saved.data.speaker) setSpeaker(saved.data.speaker);
+      if (saved.data.mode === "reflect" || saved.data.mode === "rehearse") {
+        setMode(saved.data.mode);
+      }
+      talkDraft.markHydrated(saved.updatedAt);
+    } else {
+      talkDraft.markHydrated(null);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     setNames(getPersonalNames());
@@ -314,6 +341,7 @@ export function CouplesTalkView() {
     audioSanctuary.stopSpeaking();
     setError(null);
     setInput("");
+    talkDraft.clearNow();
     sfx.tick(560);
 
     const tmpUser = `cu-${Date.now()}`;
@@ -449,7 +477,12 @@ export function CouplesTalkView() {
       }
     } catch (err) {
       if (!(err instanceof DOMException && err.name === "AbortError")) {
-        setError(err instanceof Error ? err.message : "Could not send message");
+        if (!started) {
+          setMessages((prev) => prev.filter((m) => m.id !== tmpUser));
+          setInput(text);
+        }
+        const msg = err instanceof Error ? err.message : "Could not send message";
+        setError(!started ? `${msg} Your draft is safely kept below.` : msg);
       }
     } finally {
       abortRef.current = null;
@@ -771,7 +804,7 @@ export function CouplesTalkView() {
           </div>
         )}
 
-        <div className="flex items-center justify-between gap-2 px-1">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-1">
           <PartnerSpeakerPill
             value={speaker}
             onChange={setSpeaker}
@@ -779,6 +812,17 @@ export function CouplesTalkView() {
             layoutPrefix="couples-talk-speaker"
             prefixLabel="Speaking"
           />
+          {talkDraft.restoredAt && input.trim() && (
+            <DraftRestoredPill
+              restoredAt={talkDraft.restoredAt}
+              label="Draft restored"
+              onDiscard={() => {
+                setInput("");
+                talkDraft.clearNow();
+                sfx.tick(440);
+              }}
+            />
+          )}
         </div>
 
         <form

@@ -122,7 +122,7 @@ export function OfflineBanner({
                   <span className="font-medium">Offline mode</span> - local server is paused.
                   <span className="hidden sm:inline text-amber-200/85">
                     {" "}
-                    Your pulses, wins, patterns &amp; check-ins still save here and sync when back.
+                    Drafts auto-save as you type, and completed entries sync when back.
                   </span>
                 </span>
                 {syncState.pendingCount > 0 && (
@@ -271,8 +271,9 @@ export function OfflineBanner({
                       <Check className="h-3.5 w-3.5 text-emerald-400 shrink-0 mt-0.5" />
                       <span>
                         <strong className="font-medium text-zinc-100">Works offline now:</strong>{" "}
-                        Summary, Pulse, Small Wins, Patterns, Self-Check, Practice &amp;
-                        20 Markers (saved locally &amp; auto-synced).
+                        Auto-saved writing drafts across every page, plus Summary, Pulse, Small
+                        Wins, Patterns, Epiphanies, Self-Check, Practice, 20 Markers &amp;
+                        LoveOurselves (saved locally &amp; auto-synced).
                       </span>
                     </div>
                     <div className="flex items-start gap-2 text-zinc-400">

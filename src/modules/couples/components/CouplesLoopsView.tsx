@@ -15,9 +15,11 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import { DraftRestoredPill } from "@/components/DraftRestoredPill";
 import { PatternStatusGlyph } from "@/components/PatternStatusGlyph";
 import { SOFT_SPOT_EMBLEMS, SoftSpotEmblem } from "@/components/SoftSpotEmblems";
 import { UndoToast } from "@/components/UndoToast";
+import { readDraft, useAutoDraft } from "@/lib/draftStore";
 import {
   formatPartnerLabels,
   getPersonalNames,
@@ -110,6 +112,51 @@ export function CouplesLoopsView() {
   const [repairRitual, setRepairRitual] = useState("");
   const [saving, setSaving] = useState(false);
 
+  const loopDraft = useAutoDraft(
+    "couples_loop_composer",
+    { title, emblem, stage, pauseSignal, partnerAFeels, partnerBFeels, repairRitual },
+    {
+      enabled: !editingId,
+      isEmpty: (d) =>
+        !d.title.trim() &&
+        !d.pauseSignal.trim() &&
+        !d.partnerAFeels.trim() &&
+        !d.partnerBFeels.trim() &&
+        !d.repairRitual.trim(),
+    }
+  );
+
+  useEffect(() => {
+    const saved = readDraft<{
+      title?: string;
+      emblem?: SoftSpotEmblemId;
+      stage?: CouplesLoopStage;
+      pauseSignal?: string;
+      partnerAFeels?: string;
+      partnerBFeels?: string;
+      repairRitual?: string;
+    }>("couples_loop_composer");
+    if (
+      saved?.data &&
+      (saved.data.title?.trim() ||
+        saved.data.pauseSignal?.trim() ||
+        saved.data.repairRitual?.trim())
+    ) {
+      if (saved.data.title) setTitle(saved.data.title);
+      if (saved.data.emblem) setEmblem(saved.data.emblem);
+      if (saved.data.stage) setStage(saved.data.stage);
+      if (saved.data.pauseSignal) setPauseSignal(saved.data.pauseSignal);
+      if (saved.data.partnerAFeels) setPartnerAFeels(saved.data.partnerAFeels);
+      if (saved.data.partnerBFeels) setPartnerBFeels(saved.data.partnerBFeels);
+      if (saved.data.repairRitual) setRepairRitual(saved.data.repairRitual);
+      setComposerOpen(true);
+      loopDraft.markHydrated(saved.updatedAt);
+    } else {
+      loopDraft.markHydrated(null);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const [pendingDelete, setPendingDelete] = useState<{
     loop: CouplesLoopRecord;
     index: number;
@@ -124,7 +171,7 @@ export function CouplesLoopsView() {
     loadCouplesData()
       .then((b) => {
         setLoops(b.loops);
-        setComposerOpen(b.loops.length === 0);
+        setComposerOpen((prev) => prev || b.loops.length === 0);
       })
       .finally(() => setLoading(false));
 
@@ -139,6 +186,7 @@ export function CouplesLoopsView() {
   const selectedLoop = selectedId ? loops.find((l) => l.id === selectedId) ?? null : null;
 
   const resetForm = (close = false) => {
+    loopDraft.clearNow();
     setEditingId(null);
     setTitle("");
     setStage("active");
@@ -351,6 +399,14 @@ export function CouplesLoopsView() {
 
       {composerOpen && (
         <form onSubmit={handleSubmit} className="mirror-card rounded-3xl p-5 sm:p-6 space-y-4">
+          {loopDraft.restoredAt && !editingId && (
+            <DraftRestoredPill
+              restoredAt={loopDraft.restoredAt}
+              label="Loop draft restored"
+              onDiscard={() => resetForm(false)}
+            />
+          )}
+
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2 py-1.5 px-1">
               {SOFT_SPOT_EMBLEMS.map((em) => (

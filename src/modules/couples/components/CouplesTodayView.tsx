@@ -15,7 +15,9 @@ import {
 import { createCouplesPulse, loadCouplesData } from "@/lib/couplesStore";
 import { formatLocalTime, getLocalDateKey, isTodayEntry } from "@/lib/dateUtils";
 import { sfx } from "@/lib/sfx";
+import { DraftRestoredPill } from "@/components/DraftRestoredPill";
 import { PatternStatusGlyph } from "@/components/PatternStatusGlyph";
+import { readDraft, useAutoDraft } from "@/lib/draftStore";
 import { PartnerSpeakerPill } from "@/modules/couples/components/PartnerSpeakerPill";
 import { PassRevealCard } from "@/modules/couples/components/PassRevealCard";
 import type { CouplesDataBundle } from "@/modules/couples/types";
@@ -77,6 +79,52 @@ export function CouplesTodayView() {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
 
+  const pulseDraft = useAutoDraft(
+    "couples_today_pulse",
+    { speaker, connectionScore, tags, gratitudeNote, needNote, loopIds },
+    {
+      enabled: !saved,
+      isEmpty: (d) =>
+        !d.gratitudeNote.trim() &&
+        !d.needNote.trim() &&
+        d.tags.length === 0 &&
+        d.loopIds.length === 0,
+    }
+  );
+
+  useEffect(() => {
+    const restored = readDraft<{
+      speaker?: PartnerSpeaker;
+      connectionScore?: number;
+      tags?: string[];
+      gratitudeNote?: string;
+      needNote?: string;
+      loopIds?: string[];
+    }>("couples_today_pulse");
+    if (
+      restored?.data &&
+      (restored.data.gratitudeNote?.trim() ||
+        restored.data.needNote?.trim() ||
+        (restored.data.tags && restored.data.tags.length > 0) ||
+        (restored.data.loopIds && restored.data.loopIds.length > 0))
+    ) {
+      if (restored.data.speaker) setSpeaker(restored.data.speaker);
+      if (typeof restored.data.connectionScore === "number") {
+        setConnectionScore(restored.data.connectionScore);
+      }
+      if (Array.isArray(restored.data.tags)) setTags(restored.data.tags);
+      if (typeof restored.data.gratitudeNote === "string") {
+        setGratitudeNote(restored.data.gratitudeNote);
+      }
+      if (typeof restored.data.needNote === "string") setNeedNote(restored.data.needNote);
+      if (Array.isArray(restored.data.loopIds)) setLoopIds(restored.data.loopIds);
+      pulseDraft.markHydrated(restored.updatedAt);
+    } else {
+      pulseDraft.markHydrated(null);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   useEffect(() => {
     setNames(getPersonalNames());
     const unsub = subscribePersonalNames(setNames);
@@ -122,6 +170,7 @@ export function CouplesTodayView() {
         pulses: [optimisticPulse, ...bundle.pulses],
       });
     }
+    pulseDraft.clearNow();
     setSaved(true);
     setTags([]);
     setGratitudeNote("");
@@ -256,6 +305,22 @@ export function CouplesTodayView() {
           >
       <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div className="space-y-1.5">
+          {pulseDraft.restoredAt && (
+            <DraftRestoredPill
+              restoredAt={pulseDraft.restoredAt}
+              label="Together pulse draft restored"
+              onDiscard={() => {
+                pulseDraft.clearNow();
+                setTags([]);
+                setGratitudeNote("");
+                setNeedNote("");
+                setLoopIds([]);
+                setConnectionScore(4);
+                sfx.tick(440);
+              }}
+              className="mb-1"
+            />
+          )}
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs text-zinc-500">Together Pulse · {labels.pairTitle}</span>
           </div>

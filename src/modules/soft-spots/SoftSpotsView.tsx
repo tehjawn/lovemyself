@@ -24,12 +24,14 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import { DraftRestoredPill } from "@/components/DraftRestoredPill";
 import { PatternStatusGlyph } from "@/components/PatternStatusGlyph";
 import { DimensionIcon } from "@/components/SemanticIcons";
 import {
   SOFT_SPOT_EMBLEMS,
   SoftSpotEmblem,
 } from "@/components/SoftSpotEmblems";
+import { readDraft, useAutoDraft } from "@/lib/draftStore";
 import { sfx } from "@/lib/sfx";
 import {
   isWebMode,
@@ -216,6 +218,71 @@ export function SoftSpotsView() {
   const [showStarters, setShowStarters] = useState(false);
   const [saving, setSaving] = useState(false);
 
+  const patternDraft = useAutoDraft(
+    "pattern_composer",
+    {
+      title,
+      emblem,
+      stage,
+      gentleAnchor,
+      protecting,
+      bodyCues,
+      oldReflexes,
+      dimension,
+    },
+    {
+      enabled: !editingId,
+      isEmpty: (d) =>
+        !d.title.trim() &&
+        !d.gentleAnchor.trim() &&
+        !d.protecting.trim() &&
+        d.bodyCues.length === 0 &&
+        d.oldReflexes.length === 0,
+    }
+  );
+
+  useEffect(() => {
+    const saved = readDraft<{
+      title?: string;
+      emblem?: SoftSpotEmblemId;
+      stage?: SoftSpotStage;
+      gentleAnchor?: string;
+      protecting?: string;
+      bodyCues?: string[];
+      oldReflexes?: string[];
+      dimension?: DimensionId | null;
+    }>("pattern_composer");
+    if (
+      saved?.data &&
+      (saved.data.title?.trim() ||
+        saved.data.gentleAnchor?.trim() ||
+        saved.data.protecting?.trim())
+    ) {
+      if (saved.data.title) setTitle(saved.data.title);
+      if (saved.data.emblem) setEmblem(saved.data.emblem);
+      if (saved.data.stage) setStage(saved.data.stage);
+      if (saved.data.gentleAnchor) setGentleAnchor(saved.data.gentleAnchor);
+      if (saved.data.protecting) {
+        setProtecting(saved.data.protecting);
+        setShowDeeper(true);
+      }
+      if (Array.isArray(saved.data.bodyCues) && saved.data.bodyCues.length > 0) {
+        setBodyCues(saved.data.bodyCues);
+        setShowDeeper(true);
+      }
+      if (Array.isArray(saved.data.oldReflexes) && saved.data.oldReflexes.length > 0) {
+        setOldReflexes(saved.data.oldReflexes);
+        setShowDeeper(true);
+      }
+      if (saved.data.dimension) setDimension(saved.data.dimension);
+      setComposerOpen(true);
+      patternDraft.markHydrated(saved.updatedAt);
+    } else {
+      patternDraft.markHydrated(null);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // Filter & Small Wins celebration bridge state
   const [stageFilter, setStageFilter] = useState<SoftSpotStage | "all">("all");
   const [celebrateSpotId, setCelebrateSpotId] = useState<string | null>(null);
@@ -261,7 +328,7 @@ export function SoftSpotsView() {
     if (isWebMode()) {
       const list = webListSoftSpots();
       setSpots(list);
-      setComposerOpen(list.length === 0);
+      setComposerOpen((prev) => prev || list.length === 0);
       setLoading(false);
       return;
     }
@@ -271,7 +338,7 @@ export function SoftSpotsView() {
       .then((d) => {
         const list: SoftSpotRecord[] = d?.softSpots || [];
         setSpots(list);
-        setComposerOpen(list.length === 0);
+        setComposerOpen((prev) => prev || list.length === 0);
       })
       .finally(() => setLoading(false));
   }, []);
@@ -405,6 +472,7 @@ export function SoftSpotsView() {
   };
 
   const resetComposer = (closeAfter = false) => {
+    patternDraft.clearNow();
     setEditingId(null);
     setTitle("");
     setGentleAnchor("");
@@ -818,6 +886,14 @@ export function SoftSpotsView() {
             onSubmit={handleSubmit}
             className="mirror-card rounded-3xl p-5 sm:p-6 space-y-4"
           >
+            {patternDraft.restoredAt && !editingId && (
+              <DraftRestoredPill
+                restoredAt={patternDraft.restoredAt}
+                label="Pattern draft restored"
+                onDiscard={() => resetComposer(false)}
+              />
+            )}
+
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2 py-1.5 px-1">
                 {SOFT_SPOT_EMBLEMS.map((item) => {

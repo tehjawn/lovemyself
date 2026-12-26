@@ -188,6 +188,8 @@ function isCacheableGetPath(pathname: string): boolean {
     pathname === "/api/biometrics" ||
     pathname === "/api/settings" ||
     pathname === "/api/talk" ||
+    pathname === "/api/couples/data" ||
+    pathname === "/api/couples/talk" ||
     pathname === "/api/health"
   );
 }
@@ -223,11 +225,22 @@ function fallbackPayloadForGet(pathname: string): unknown {
     case "/api/biometrics":
       return { biometrics: [], sampleCsv: "" };
     case "/api/talk":
+    case "/api/couples/talk":
       return {
         sessions: [],
         activeSessionId: null,
         messages: [],
         ollama: { reachable: false, modelInstalled: false, model: "local" },
+      };
+    case "/api/couples/data":
+      return {
+        profile: { myName: "", partnerName: "" },
+        pulses: [],
+        assessments: [],
+        appreciations: [],
+        loops: [],
+        practiceSessions: [],
+        passReveals: [],
       };
     case "/api/analytics":
       return {
@@ -568,6 +581,149 @@ function handleOfflineMutation(
     return jsonResponse({ ok: true, markers }, 200);
   }
 
+  // 7. Patterns reorder (PATCH /api/soft-spots)
+  if (pathname === "/api/soft-spots" && method === "PATCH" && Array.isArray(body.orderedIds)) {
+    const cached =
+      (getCachedGet("/api/soft-spots") as { softSpots?: Record<string, unknown>[] }) || {};
+    const list = Array.isArray(cached.softSpots) ? [...cached.softSpots] : [];
+    const order = new Map((body.orderedIds as string[]).map((id, idx) => [id, idx]));
+    list.sort((a, b) => (order.get(String(a.id)) ?? 999) - (order.get(String(b.id)) ?? 999));
+    saveCachedGet("/api/soft-spots", { softSpots: list });
+    enqueueMutation({
+      url: "/api/soft-spots",
+      method: "PATCH",
+      body: rawBody,
+      label: "Pattern order",
+    });
+    return jsonResponse({ ok: true, softSpots: list }, 200);
+  }
+
+  // 8. Epiphanies & Timeless Library
+  if (pathname === "/api/epiphanies" && method === "POST") {
+    const cached =
+      (getCachedGet("/api/epiphanies") as {
+        epiphanies?: Record<string, unknown>[];
+        libraryState?: {
+          unlockedIds?: string[];
+          lastDailyTurnDate?: string | null;
+          browseAll?: boolean;
+        };
+        activityCounts?: Record<string, number>;
+      }) || {};
+    const action = typeof body.action === "string" ? body.action : "create";
+    const lib = {
+      unlockedIds: Array.isArray(cached.libraryState?.unlockedIds)
+        ? [...cached.libraryState!.unlockedIds!]
+        : [],
+      lastDailyTurnDate: cached.libraryState?.lastDailyTurnDate ?? null,
+      browseAll: Boolean(cached.libraryState?.browseAll),
+    };
+
+    if (action === "unlock_card" && typeof body.cardId === "string") {
+      if (!lib.unlockedIds.includes(body.cardId)) lib.unlockedIds.push(body.cardId);
+      if (body.markDailyTurn) lib.lastDailyTurnDate = today;
+      const next = { ...cached, libraryState: lib };
+      saveCachedGet("/api/epiphanies", next);
+      enqueueMutation({
+        url: "/api/epiphanies",
+        method: "POST",
+        body: rawBody,
+        label: "Unlock epiphany card",
+      });
+      return jsonResponse({ ok: true, libraryState: lib }, 200);
+    }
+
+    if (action === "toggle_browse_all") {
+      lib.browseAll = typeof body.browseAll === "boolean" ? body.browseAll : !lib.browseAll;
+      const next = { ...cached, libraryState: lib };
+      saveCachedGet("/api/epiphanies", next);
+      enqueueMutation({
+        url: "/api/epiphanies",
+        method: "POST",
+        body: rawBody,
+        label: "Library view mode",
+      });
+      return jsonResponse({ ok: true, libraryState: lib }, 200);
+    }
+
+    const tempId = `offline-epiphany-${Date.now()}`;
+    const epiphany = {
+      id: tempId,
+      insight: String(body.insight || "").trim(),
+      context: String(body.context || "").trim(),
+      source: String(body.source || "").trim(),
+      theme: String(body.theme || "self_trust"),
+      entryDate: String(body.entryDate || today),
+      pinned: false,
+      createdAt: now,
+      updatedAt: now,
+    };
+    const epiphanies = [epiphany, ...(Array.isArray(cached.epiphanies) ? cached.epiphanies : [])];
+    const next = { ...cached, epiphanies, libraryState: lib };
+    saveCachedGet("/api/epiphanies", next);
+    enqueueMutation({
+      url: "/api/epiphanies",
+      method: "POST",
+      body: rawBody,
+      tempId,
+      label: "Epiphany",
+    });
+    return jsonResponse({ epiphany, epiphanies }, 201);
+  }
+
+  if (pathname.startsWith("/api/epiphanies/") && (method === "PATCH" || method === "DELETE")) {
+    const id = decodeURIComponent(pathname.slice("/api/epiphanies/".length));
+    const cached =
+      (getCachedGet("/api/epiphanies") as { epiphanies?: Record<string, unknown>[] }) || {};
+    let epiphanies = Array.isArray(cached.epiphanies) ? [...cached.epiphanies] : [];
+    if (method === "DELETE") {
+      epiphanies = epiphanies.filter((e) => String(e.id) !== id);
+    } else {
+      epiphanies = epiphanies.map((e) => {
+        if (String(e.id) !== id) return e;
+        if (body.action === "toggle_pin") return { ...e, pinned: !e.pinned, updatedAt: now };
+        return {
+          ...e,
+          ...(body.insight !== undefined ? { insight: body.insight } : {}),
+          ...(body.context !== undefined ? { context: body.context } : {}),
+          ...(body.source !== undefined ? { source: body.source } : {}),
+          ...(body.theme !== undefined ? { theme: body.theme } : {}),
+          updatedAt: now,
+        };
+      });
+    }
+    saveCachedGet("/api/epiphanies", { ...cached, epiphanies });
+    enqueueMutation({
+      url: pathname,
+      method,
+      body: rawBody,
+      label: method === "DELETE" ? "Delete epiphany" : "Update epiphany",
+    });
+    return jsonResponse({ ok: true, id, epiphanies }, 200);
+  }
+
+  // 9. LoveOurselves profile & data mutations (queued so couples progress syncs when back)
+  if (pathname === "/api/couples/profile" && method === "PATCH") {
+    enqueueMutation({
+      url: "/api/couples/profile",
+      method: "PATCH",
+      body: rawBody,
+      label: "Partner names",
+    });
+    return jsonResponse({ ok: true, offlineQueued: true }, 200);
+  }
+
+  if (pathname === "/api/couples/data" && (method === "POST" || method === "PATCH" || method === "DELETE")) {
+    enqueueMutation({
+      url: "/api/couples/data",
+      method,
+      body: rawBody,
+      label: "LoveOurselves update",
+    });
+    // Return 503-free offline marker so couplesStore applies its local fallback snapshot cleanly
+    return jsonResponse({ offlineQueued: true }, 202);
+  }
+
   // Anything else requires the live local server (Ollama Talk, Whisper STT, Kokoro TTS, etc.)
   return jsonResponse(
     {
@@ -581,7 +737,7 @@ function handleOfflineMutation(
 
 function isAiOnlyRequest(pathname: string, method: string, rawBody: string | null): boolean {
   if (pathname.startsWith("/api/tts") || pathname.startsWith("/api/stt")) return true;
-  if (pathname === "/api/talk" && method === "POST") return true;
+  if ((pathname === "/api/talk" || pathname === "/api/couples/talk") && method === "POST") return true;
   if (pathname === "/api/reviews" && method === "POST") return true;
   if (pathname === "/api/practice" && method === "POST" && rawBody?.includes('"generate"')) {
     return true;
@@ -699,6 +855,8 @@ export async function flushOfflineQueue(): Promise<number> {
               (data.softSpot as { id: string }).id) ||
             (typeof (data.attempt as { id?: string } | undefined)?.id === "string" &&
               (data.attempt as { id: string }).id) ||
+            (typeof (data.epiphany as { id?: string } | undefined)?.id === "string" &&
+              (data.epiphany as { id: string }).id) ||
             "";
           if (realId) idMap.set(item.tempId, realId);
         } catch {

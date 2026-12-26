@@ -74,7 +74,7 @@ export async function loadCouplesData(): Promise<CouplesDataBundle> {
   }
   try {
     const res = await fetch("/api/couples/data", { cache: "no-store" });
-    if (res.ok) {
+    if (res.ok && res.headers.get("x-lovemyself-offline") !== "1") {
       const bundle = (await res.json()) as CouplesDataBundle;
       writeLocalBundle(bundle);
       if (bundle.profile && (bundle.profile.myName || bundle.profile.partnerName)) {
@@ -124,9 +124,11 @@ export async function createCouplesPulse(input: {
         body: JSON.stringify({ entity: "pulse", ...input }),
       });
       if (res.ok) {
-        const data = (await res.json()) as { bundle: CouplesDataBundle };
-        writeLocalBundle(data.bundle);
-        return data.bundle;
+        const data = (await res.json()) as { bundle?: CouplesDataBundle };
+        if (data?.bundle) {
+          writeLocalBundle(data.bundle);
+          return data.bundle;
+        }
       }
     } catch {
       // fallback locally
@@ -166,9 +168,11 @@ export async function createCouplesAssessment(input: {
         body: JSON.stringify({ entity: "assessment", ...input }),
       });
       if (res.ok) {
-        const data = (await res.json()) as { bundle: CouplesDataBundle };
-        writeLocalBundle(data.bundle);
-        return data.bundle;
+        const data = (await res.json()) as { bundle?: CouplesDataBundle };
+        if (data?.bundle) {
+          writeLocalBundle(data.bundle);
+          return data.bundle;
+        }
       }
     } catch {
       // fallback locally
@@ -202,9 +206,11 @@ export async function createCouplesAppreciation(input: {
         body: JSON.stringify({ entity: "appreciation", ...input }),
       });
       if (res.ok) {
-        const data = (await res.json()) as { bundle: CouplesDataBundle };
-        writeLocalBundle(data.bundle);
-        return data.bundle;
+        const data = (await res.json()) as { bundle?: CouplesDataBundle };
+        if (data?.bundle) {
+          writeLocalBundle(data.bundle);
+          return data.bundle;
+        }
       }
     } catch {
       // fallback locally
@@ -237,9 +243,11 @@ export async function togglePinCouplesAppreciation(id: string): Promise<CouplesD
         body: JSON.stringify({ entity: "appreciation", id, action: "toggle_pin" }),
       });
       if (res.ok) {
-        const data = (await res.json()) as { bundle: CouplesDataBundle };
-        writeLocalBundle(data.bundle);
-        return data.bundle;
+        const data = (await res.json()) as { bundle?: CouplesDataBundle };
+        if (data?.bundle) {
+          writeLocalBundle(data.bundle);
+          return data.bundle;
+        }
       }
     } catch {
       // fallback
@@ -262,9 +270,11 @@ export async function deleteCouplesAppreciation(id: string): Promise<CouplesData
         { method: "DELETE" }
       );
       if (res.ok) {
-        const data = (await res.json()) as { bundle: CouplesDataBundle };
-        writeLocalBundle(data.bundle);
-        return data.bundle;
+        const data = (await res.json()) as { bundle?: CouplesDataBundle };
+        if (data?.bundle) {
+          writeLocalBundle(data.bundle);
+          return data.bundle;
+        }
       }
     } catch {
       // fallback
@@ -295,9 +305,11 @@ export async function createCouplesLoop(input: {
         body: JSON.stringify({ entity: "loop", ...input }),
       });
       if (res.ok) {
-        const data = (await res.json()) as { bundle: CouplesDataBundle };
-        writeLocalBundle(data.bundle);
-        return data.bundle;
+        const data = (await res.json()) as { bundle?: CouplesDataBundle };
+        if (data?.bundle) {
+          writeLocalBundle(data.bundle);
+          return data.bundle;
+        }
       }
     } catch {
       // fallback
@@ -342,9 +354,11 @@ export async function updateCouplesLoop(
         body: JSON.stringify({ entity: "loop", id, ...patch }),
       });
       if (res.ok) {
-        const data = (await res.json()) as { bundle: CouplesDataBundle };
-        writeLocalBundle(data.bundle);
-        return data.bundle;
+        const data = (await res.json()) as { bundle?: CouplesDataBundle };
+        if (data?.bundle) {
+          writeLocalBundle(data.bundle);
+          return data.bundle;
+        }
       }
     } catch {
       // fallback
@@ -380,9 +394,11 @@ export async function deleteCouplesLoop(id: string): Promise<CouplesDataBundle> 
         { method: "DELETE" }
       );
       if (res.ok) {
-        const data = (await res.json()) as { bundle: CouplesDataBundle };
-        writeLocalBundle(data.bundle);
-        return data.bundle;
+        const data = (await res.json()) as { bundle?: CouplesDataBundle };
+        if (data?.bundle) {
+          writeLocalBundle(data.bundle);
+          return data.bundle;
+        }
       }
     } catch {
       // fallback
@@ -442,9 +458,11 @@ export async function updateCouplesPracticeFeeling(
         body: JSON.stringify({ entity: "practice", id, feeling }),
       });
       if (res.ok) {
-        const data = (await res.json()) as { bundle: CouplesDataBundle };
-        writeLocalBundle(data.bundle);
-        return data.bundle;
+        const data = (await res.json()) as { bundle?: CouplesDataBundle };
+        if (data?.bundle) {
+          writeLocalBundle(data.bundle);
+          return data.bundle;
+        }
       }
     } catch {
       // fallback
@@ -474,9 +492,11 @@ export async function createCouplesPassReveal(input: {
         body: JSON.stringify({ entity: "pass_reveal", ...input }),
       });
       if (res.ok) {
-        const data = (await res.json()) as { bundle: CouplesDataBundle };
-        writeLocalBundle(data.bundle);
-        return data.bundle;
+        const data = (await res.json()) as { bundle?: CouplesDataBundle };
+        if (data?.bundle) {
+          writeLocalBundle(data.bundle);
+          return data.bundle;
+        }
       }
     } catch {
       // fallback locally
@@ -507,9 +527,11 @@ export async function deleteCouplesPassReveal(id: string): Promise<CouplesDataBu
         { method: "DELETE" }
       );
       if (res.ok) {
-        const data = (await res.json()) as { bundle: CouplesDataBundle };
-        writeLocalBundle(data.bundle);
-        return data.bundle;
+        const data = (await res.json()) as { bundle?: CouplesDataBundle };
+        if (data?.bundle) {
+          writeLocalBundle(data.bundle);
+          return data.bundle;
+        }
       }
     } catch {
       // fallback locally

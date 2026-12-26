@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowRight,
@@ -14,6 +14,7 @@ import {
   Sparkles,
   Trash2,
 } from "lucide-react";
+import { DraftRestoredPill } from "@/components/DraftRestoredPill";
 import { formatPartnerLabels, type PersonalNames } from "@/lib/appSpace";
 import {
   createCouplesAppreciation,
@@ -21,6 +22,7 @@ import {
   deleteCouplesPassReveal,
 } from "@/lib/couplesStore";
 import { getLocalDateKey } from "@/lib/dateUtils";
+import { readDraft, useAutoDraft } from "@/lib/draftStore";
 import { sfx } from "@/lib/sfx";
 import type { CouplesDataBundle, CouplesPassRevealRecord } from "@/modules/couples/types";
 
@@ -140,11 +142,52 @@ export function PassRevealCard({
   const [savedAppreciation, setSavedAppreciation] = useState(false);
   const [showPast, setShowPast] = useState(false);
 
+  const revealDraft = useAutoDraft(
+    "couples_pass_reveal",
+    { promptIndex, stage, answerA, answerB },
+    {
+      enabled: stage !== "revealed",
+      isEmpty: (d) => !d.answerA.trim() && !d.answerB.trim(),
+    }
+  );
+
+  useEffect(() => {
+    const saved = readDraft<{
+      promptIndex?: number;
+      stage?: Stage;
+      answerA?: string;
+      answerB?: string;
+    }>("couples_pass_reveal");
+    if (saved?.data && (saved.data.answerA?.trim() || saved.data.answerB?.trim())) {
+      if (
+        typeof saved.data.promptIndex === "number" &&
+        saved.data.promptIndex >= 0 &&
+        saved.data.promptIndex < PASS_REVEAL_PROMPTS.length
+      ) {
+        setPromptIndex(saved.data.promptIndex);
+      }
+      if (saved.data.answerA) setAnswerA(saved.data.answerA);
+      if (saved.data.answerB) setAnswerB(saved.data.answerB);
+      if (
+        saved.data.stage === "partner_a" ||
+        saved.data.stage === "handoff" ||
+        saved.data.stage === "partner_b"
+      ) {
+        setStage(saved.data.stage);
+      }
+      revealDraft.markHydrated(saved.updatedAt);
+    } else {
+      revealDraft.markHydrated(null);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const prompt = PASS_REVEAL_PROMPTS[promptIndex];
   const pastReveals = useMemo(() => bundle?.passReveals || [], [bundle]);
 
   const shufflePrompt = () => {
     sfx.tick(540);
+    revealDraft.clearNow();
     setPromptIndex((prev) => (prev + 1) % PASS_REVEAL_PROMPTS.length);
     setStage("partner_a");
     setAnswerA("");
@@ -174,6 +217,7 @@ export function PassRevealCard({
         entryDate: localDate,
       });
       onBundleChange(next);
+      revealDraft.clearNow();
       setRevealedRecord(next.passReveals[0] ?? null);
       setStage("revealed");
       sfx.chime();
@@ -205,6 +249,24 @@ export function PassRevealCard({
   return (
     <div className="space-y-6">
       <div className="mirror-card rounded-3xl p-6 sm:p-8 space-y-6">
+        {revealDraft.restoredAt && stage !== "revealed" && (
+          <DraftRestoredPill
+            restoredAt={revealDraft.restoredAt}
+            label={
+              stage === "handoff" || stage === "partner_b"
+                ? `${labels.me}'s sealed answer restored`
+                : "Pass & Reveal draft restored"
+            }
+            onDiscard={() => {
+              revealDraft.clearNow();
+              setStage("partner_a");
+              setAnswerA("");
+              setAnswerB("");
+              sfx.tick(440);
+            }}
+          />
+        )}
+
         {/* Prompt Header */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">

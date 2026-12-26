@@ -3,12 +3,14 @@
 import React, { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Bookmark, ChevronDown, ChevronUp, Plus, Trash2 } from "lucide-react";
+import { DraftRestoredPill } from "@/components/DraftRestoredPill";
 import { UndoToast } from "@/components/UndoToast";
 import {
   WIN_STICKERS,
   WinSticker,
   type WinStickerId,
 } from "@/components/WinStickers";
+import { readDraft, useAutoDraft } from "@/lib/draftStore";
 import { sfx } from "@/lib/sfx";
 import {
   isWebMode,
@@ -48,6 +50,34 @@ export function SmallWinsView() {
   const [showDetails, setShowDetails] = useState(false);
   const [filterSticker, setFilterSticker] = useState<WinStickerId | "all">("all");
   const [saving, setSaving] = useState(false);
+
+  const winDraft = useAutoDraft(
+    "small_win_composer",
+    { title, note, sticker, winDate },
+    { isEmpty: (d) => !d.title.trim() && !d.note.trim() }
+  );
+
+  useEffect(() => {
+    const saved = readDraft<{
+      title?: string;
+      note?: string;
+      sticker?: WinStickerId;
+      winDate?: string;
+    }>("small_win_composer");
+    if (saved?.data && (saved.data.title?.trim() || saved.data.note?.trim())) {
+      if (saved.data.title) setTitle(saved.data.title);
+      if (saved.data.note) {
+        setNote(saved.data.note);
+        setShowDetails(true);
+      }
+      if (saved.data.sticker) setSticker(saved.data.sticker);
+      if (saved.data.winDate) setWinDate(saved.data.winDate);
+      winDraft.markHydrated(saved.updatedAt);
+    } else {
+      winDraft.markHydrated(null);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Soft 5-second Undo state for safe deletion
   const [pendingDelete, setPendingDelete] = useState<{
@@ -114,6 +144,7 @@ export function SmallWinsView() {
       const { wins: next } = webAddWin(payload);
       setWins(next);
       sfx.chime();
+      winDraft.clearNow();
       setTitle("");
       setNote("");
       setShowDetails(false);
@@ -134,6 +165,7 @@ export function SmallWinsView() {
 
     setWins((prev) => [optimisticWin, ...prev]);
     sfx.chime();
+    winDraft.clearNow();
     setTitle("");
     setNote("");
     setShowDetails(false);
@@ -277,6 +309,19 @@ export function SmallWinsView() {
         onSubmit={handleAdd}
         className="mirror-card rounded-3xl p-5 sm:p-6 space-y-5"
       >
+        {winDraft.restoredAt && (title.trim() || note.trim()) && (
+          <DraftRestoredPill
+            restoredAt={winDraft.restoredAt}
+            onDiscard={() => {
+              setTitle("");
+              setNote("");
+              setShowDetails(false);
+              winDraft.clearNow();
+              sfx.tick(440);
+            }}
+          />
+        )}
+
         {/* Hand-drawn Sticker Picker Row - flex-wrap with breathing padding so scale never clips */}
         <div className="flex flex-wrap items-center gap-2.5 py-1.5 px-1">
           {WIN_STICKERS.map((st) => {

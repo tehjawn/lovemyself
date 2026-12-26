@@ -34,6 +34,7 @@ import {
   type SoftSpotRecord,
   type SoftSpotStage,
 } from "@/types/mirror";
+import { DraftRestoredPill } from "@/components/DraftRestoredPill";
 import { LinguisticScoreCard } from "@/components/LinguisticScoreCard";
 import { PatternPicker } from "@/components/PatternPicker";
 import { PatternStatusGlyph } from "@/components/PatternStatusGlyph";
@@ -41,6 +42,7 @@ import { SteadinessCheckModal } from "@/components/SteadinessCheckModal";
 import { getPersonalNames, subscribePersonalNames } from "@/lib/appSpace";
 import { audioSanctuary } from "@/lib/audioController";
 import { formatLocalTime, getLocalDateKey, isTodayEntry } from "@/lib/dateUtils";
+import { readDraft, useAutoDraft } from "@/lib/draftStore";
 import { sfx } from "@/lib/sfx";
 import {
   isWebMode,
@@ -230,6 +232,105 @@ function DailyContent() {
   const [error, setError] = useState<string | null>(null);
   const [recentLogs, setRecentLogs] = useState<CheckInRecord[]>([]);
   const [showRecent, setShowRecent] = useState(false);
+
+  const checkInDraft = useAutoDraft(
+    "today_checkin_draft",
+    {
+      mode,
+      pulseStep,
+      feelingId,
+      feelingWords,
+      pulseAnswers,
+      quickNote,
+      contextTags,
+      visitedSoftSpotIds,
+      diveCaptureMode,
+      promptMood,
+      promptIdx,
+      anxietyScore,
+      tensionMap,
+      journalText,
+    },
+    {
+      enabled: !savedRecord,
+      isEmpty: (d) =>
+        d.pulseStep === 0 &&
+        !d.quickNote.trim() &&
+        !d.journalText.trim() &&
+        d.feelingWords.length === 0 &&
+        d.contextTags.length === 0 &&
+        d.visitedSoftSpotIds.length === 0 &&
+        d.tensionMap.length === 0,
+    }
+  );
+
+  // Restore any in-progress Pulse or Reflection draft cleanly on mount
+  useEffect(() => {
+    const saved = readDraft<{
+      mode?: "pulse" | "biometric";
+      pulseStep?: number;
+      feelingId?: typeof feelingId;
+      feelingWords?: string[];
+      pulseAnswers?: typeof pulseAnswers;
+      quickNote?: string;
+      contextTags?: string[];
+      visitedSoftSpotIds?: string[];
+      diveCaptureMode?: "camera" | "voice" | "write";
+      promptMood?: ReflectionPromptMood;
+      promptIdx?: number;
+      anxietyScore?: number;
+      tensionMap?: BodyTensionPoint[];
+      journalText?: string;
+    }>("today_checkin_draft");
+
+    if (saved?.data) {
+      const d = saved.data;
+      const hasWork = Boolean(
+        (d.pulseStep && d.pulseStep > 0) ||
+          d.quickNote?.trim() ||
+          d.journalText?.trim() ||
+          (d.feelingWords && d.feelingWords.length > 0) ||
+          (d.contextTags && d.contextTags.length > 0) ||
+          (d.visitedSoftSpotIds && d.visitedSoftSpotIds.length > 0) ||
+          (d.tensionMap && d.tensionMap.length > 0)
+      );
+      if (hasWork) {
+        if (d.mode === "pulse" || d.mode === "biometric") setMode(d.mode);
+        if (typeof d.pulseStep === "number") setPulseStep(d.pulseStep);
+        if (d.feelingId) setFeelingId(d.feelingId);
+        if (Array.isArray(d.feelingWords)) setFeelingWords(d.feelingWords);
+        if (d.pulseAnswers) setPulseAnswers(d.pulseAnswers);
+        if (typeof d.quickNote === "string") setQuickNote(d.quickNote);
+        if (Array.isArray(d.contextTags)) setContextTags(d.contextTags);
+        if (Array.isArray(d.visitedSoftSpotIds)) setVisitedSoftSpotIds(d.visitedSoftSpotIds);
+        if (d.diveCaptureMode) setDiveCaptureMode(d.diveCaptureMode);
+        if (d.promptMood) setPromptMood(d.promptMood);
+        if (typeof d.promptIdx === "number") setPromptIdx(d.promptIdx);
+        if (typeof d.anxietyScore === "number") setAnxietyScore(d.anxietyScore);
+        if (Array.isArray(d.tensionMap)) setTensionMap(d.tensionMap);
+        if (typeof d.journalText === "string") setJournalText(d.journalText);
+        checkInDraft.markHydrated(saved.updatedAt);
+      } else {
+        checkInDraft.markHydrated(null);
+      }
+    } else {
+      checkInDraft.markHydrated(null);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const clearCheckInDraft = () => {
+    checkInDraft.clearNow();
+    setPulseStep(0);
+    setFeelingWords([]);
+    setQuickNote("");
+    setContextTags([]);
+    setVisitedSoftSpotIds([]);
+    setJournalText("");
+    setTensionMap([]);
+    setAnxietyScore(5);
+    sfx.tick(440);
+  };
 
   const todayPulses = recentLogs.filter((log) => isTodayEntry(log.entryDate));
   const todayWave = [...todayPulses].reverse();
@@ -442,6 +543,7 @@ function DailyContent() {
         for (const spotId of visitedSoftSpotIds) {
           webTouchSoftSpot(spotId, "visited");
         }
+        checkInDraft.clearNow();
         sfx.chime();
         setSavedSourceMode("pulse");
         setSavedPulseSummary(pulseMeta);
@@ -502,6 +604,7 @@ function DailyContent() {
         throw new Error(data.error || "Could not save pulse");
       }
 
+      checkInDraft.clearNow();
       setSavedRecord((curr) => (curr?.id === tempId ? data.checkIn : curr));
       setRecentLogs((prev) =>
         prev.map((item) => (item.id === tempId ? data.checkIn : item))
@@ -547,6 +650,7 @@ function DailyContent() {
 
       if (isWebMode()) {
         const saved = webSaveCheckIn(payload);
+        checkInDraft.clearNow();
         sfx.chime();
         setSavedSourceMode("biometric");
         setSavedPulseSummary(null);
@@ -578,6 +682,7 @@ function DailyContent() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Could not save reflection");
 
+      checkInDraft.clearNow();
       sfx.chime();
       setSavedSourceMode("biometric");
       setSavedPulseSummary(null);
@@ -1072,6 +1177,20 @@ function DailyContent() {
           className="rounded-full border border-white/[0.07] bg-transparent px-3 py-1 text-[11px] font-mono text-zinc-400 focus:outline-none focus:border-white/20"
         />
       </div>
+
+      {checkInDraft.restoredAt && (
+        <div className="flex justify-center">
+          <DraftRestoredPill
+            restoredAt={checkInDraft.restoredAt}
+            label={
+              mode === "biometric"
+                ? "Reflection draft restored"
+                : "Pulse progress restored"
+            }
+            onDiscard={clearCheckInDraft}
+          />
+        </div>
+      )}
 
       <AnimatePresence mode="wait">
         {/* ==================== MODE A: STEP-BY-STEP 20s DAILY PULSE ==================== */}

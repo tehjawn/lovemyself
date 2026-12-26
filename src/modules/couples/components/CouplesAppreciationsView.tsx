@@ -3,8 +3,10 @@
 import React, { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Bookmark, Plus, Trash2 } from "lucide-react";
+import { DraftRestoredPill } from "@/components/DraftRestoredPill";
 import { UndoToast } from "@/components/UndoToast";
 import { WIN_STICKERS, WinSticker, type WinStickerId } from "@/components/WinStickers";
+import { readDraft, useAutoDraft } from "@/lib/draftStore";
 import {
   formatPartnerLabels,
   getPersonalNames,
@@ -42,6 +44,31 @@ export function CouplesAppreciationsView() {
   const [note, setNote] = useState("");
   const [sticker, setSticker] = useState<WinStickerId>("daisy");
   const [saving, setSaving] = useState(false);
+
+  const apprDraft = useAutoDraft(
+    "couples_appreciation_composer",
+    { author, title, note, sticker },
+    { isEmpty: (d) => !d.title.trim() && !d.note.trim() }
+  );
+
+  useEffect(() => {
+    const saved = readDraft<{
+      author?: PartnerSpeaker;
+      title?: string;
+      note?: string;
+      sticker?: WinStickerId;
+    }>("couples_appreciation_composer");
+    if (saved?.data && (saved.data.title?.trim() || saved.data.note?.trim())) {
+      if (saved.data.author) setAuthor(saved.data.author);
+      if (saved.data.title) setTitle(saved.data.title);
+      if (saved.data.note) setNote(saved.data.note);
+      if (saved.data.sticker) setSticker(saved.data.sticker);
+      apprDraft.markHydrated(saved.updatedAt);
+    } else {
+      apprDraft.markHydrated(null);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const [pendingDelete, setPendingDelete] = useState<{
     item: CouplesAppreciationRecord;
@@ -90,6 +117,7 @@ export function CouplesAppreciationsView() {
     };
 
     const idx = WIN_STICKERS.findIndex((s) => s.id === sticker);
+    apprDraft.clearNow();
     setItems((prev) => [optimistic, ...prev]);
     setTitle("");
     setNote("");
@@ -199,6 +227,18 @@ export function CouplesAppreciationsView() {
       </header>
 
       <form onSubmit={handleAdd} className="mirror-card rounded-3xl p-5 sm:p-6 space-y-4">
+        {apprDraft.restoredAt && (title.trim() || note.trim()) && (
+          <DraftRestoredPill
+            restoredAt={apprDraft.restoredAt}
+            onDiscard={() => {
+              setTitle("");
+              setNote("");
+              apprDraft.clearNow();
+              sfx.tick(440);
+            }}
+          />
+        )}
+
         <div className="flex flex-wrap items-center gap-2.5 py-1 px-1">
           {WIN_STICKERS.map((st) => {
             const active = sticker === st.id;

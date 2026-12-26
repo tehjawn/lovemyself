@@ -18,8 +18,10 @@ import {
   Sparkles,
   Trash2,
 } from "lucide-react";
+import { DraftRestoredPill } from "@/components/DraftRestoredPill";
 import { UndoToast } from "@/components/UndoToast";
 import { getLocalDateKey } from "@/lib/dateUtils";
+import { readDraft, useAutoDraft } from "@/lib/draftStore";
 import { sfx } from "@/lib/sfx";
 import {
   isWebMode,
@@ -98,6 +100,34 @@ export function EpiphaniesView() {
   const [pinned, setPinned] = useState(false);
   const [showOptions, setShowOptions] = useState(false);
   const [saving, setSaving] = useState(false);
+
+  const epiphanyDraft = useAutoDraft(
+    "epiphany_composer",
+    { insight, context, theme, pinned },
+    { isEmpty: (d) => !d.insight.trim() && !d.context.trim() }
+  );
+
+  useEffect(() => {
+    const saved = readDraft<{
+      insight?: string;
+      context?: string;
+      theme?: EpiphanyThemeId;
+      pinned?: boolean;
+    }>("epiphany_composer");
+    if (saved?.data && (saved.data.insight?.trim() || saved.data.context?.trim())) {
+      if (saved.data.insight) setInsight(saved.data.insight);
+      if (saved.data.context) {
+        setContext(saved.data.context);
+        setShowOptions(true);
+      }
+      if (saved.data.theme) setTheme(saved.data.theme);
+      if (typeof saved.data.pinned === "boolean") setPinned(saved.data.pinned);
+      epiphanyDraft.markHydrated(saved.updatedAt);
+    } else {
+      epiphanyDraft.markHydrated(null);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Filter & resurfacing state
   const [themeFilter, setThemeFilter] = useState<"all" | EpiphanyThemeId>("all");
@@ -237,6 +267,7 @@ export function EpiphaniesView() {
       ...prev,
       personalEpiphanies: prev.personalEpiphanies + 1,
     }));
+    epiphanyDraft.clearNow();
     setInsight("");
     setContext("");
     setPinned(false);
@@ -578,6 +609,20 @@ export function EpiphaniesView() {
               onSubmit={handleAdd}
               className="mirror-card composer-shell rounded-3xl p-5 sm:p-6 space-y-4"
             >
+              {epiphanyDraft.restoredAt && (insight.trim() || context.trim()) && (
+                <DraftRestoredPill
+                  restoredAt={epiphanyDraft.restoredAt}
+                  onDiscard={() => {
+                    setInsight("");
+                    setContext("");
+                    setPinned(false);
+                    setShowOptions(false);
+                    epiphanyDraft.clearNow();
+                    sfx.tick(440);
+                  }}
+                />
+              )}
+
               <textarea
                 rows={2}
                 value={insight}

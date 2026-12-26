@@ -27,12 +27,14 @@ import {
   VolumeX,
   X,
 } from "lucide-react";
+import { DraftRestoredPill } from "@/components/DraftRestoredPill";
 import { UndoToast } from "@/components/UndoToast";
 import {
   audioSanctuary,
   DEFAULT_VOICE_SPEED,
   formatVoiceSpeed,
 } from "@/lib/audioController";
+import { readDraft, useAutoDraft } from "@/lib/draftStore";
 import { sfx } from "@/lib/sfx";
 import { popReadySentences } from "@/lib/textStream";
 import { isWebMode } from "@/lib/webStore";
@@ -192,6 +194,41 @@ export function TalkView() {
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const streamAbortRef = useRef<AbortController | null>(null);
   const ttsEnabledRef = useRef(true);
+
+  const talkDraft = useAutoDraft(
+    "talk_composer",
+    { input, mode, quickSaveType, quickSaveText },
+    {
+      isEmpty: (d) => !d.input.trim() && !d.quickSaveText.trim(),
+    }
+  );
+
+  // Restore any unsaved Talk draft cleanly on mount
+  useEffect(() => {
+    const saved = readDraft<{
+      input?: string;
+      mode?: TalkMode;
+      quickSaveType?: "win" | "softspot" | null;
+      quickSaveText?: string;
+    }>("talk_composer");
+    if (saved?.data) {
+      const hasContent = Boolean(saved.data.input?.trim() || saved.data.quickSaveText?.trim());
+      if (saved.data.input) setInput(saved.data.input);
+      if (saved.data.mode === "reflect" || saved.data.mode === "roleplay") {
+        setMode(saved.data.mode);
+      }
+      if (saved.data.quickSaveText) {
+        setQuickSaveText(saved.data.quickSaveText);
+        if (saved.data.quickSaveType === "win" || saved.data.quickSaveType === "softspot") {
+          setQuickSaveType(saved.data.quickSaveType);
+        }
+      }
+      talkDraft.markHydrated(hasContent ? saved.updatedAt : null);
+    } else {
+      talkDraft.markHydrated(null);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Keep TTS ref synced & hydrate preference from localStorage
   useEffect(() => {
@@ -586,6 +623,7 @@ export function TalkView() {
     setSpeakingMessageId(null);
     setError(null);
     setInput("");
+    talkDraft.clearNow();
     setQuickSaveType(null);
     setQuickSaveDone(null);
     sfx.tick(560);
@@ -765,7 +803,17 @@ export function TalkView() {
       if (err instanceof DOMException && err.name === "AbortError") {
         // User intentionally pressed Stop
       } else {
-        setError(err instanceof Error ? err.message : "Could not send message");
+        if (!startedAssistant) {
+          // Server was unreachable before replying - restore user's text safely in composer
+          setMessages((prev) => prev.filter((m) => m.id !== tempUserId));
+          setInput(text);
+        }
+        const msg = err instanceof Error ? err.message : "Could not send message";
+        setError(
+          !startedAssistant
+            ? `${msg} Your draft is safely kept below.`
+            : msg
+        );
       }
     } finally {
       streamAbortRef.current = null;
@@ -1599,6 +1647,23 @@ export function TalkView() {
                 </Link>
               </span>
             )}
+          </div>
+        )}
+
+        {/* Subtle Restored Draft Indicator */}
+        {talkDraft.restoredAt && (input.trim() || quickSaveText.trim()) && (
+          <div className="flex justify-start px-1">
+            <DraftRestoredPill
+              restoredAt={talkDraft.restoredAt}
+              label="Unsent draft restored"
+              onDiscard={() => {
+                setInput("");
+                setQuickSaveText("");
+                setQuickSaveType(null);
+                talkDraft.clearNow();
+                sfx.tick(440);
+              }}
+            />
           </div>
         )}
 

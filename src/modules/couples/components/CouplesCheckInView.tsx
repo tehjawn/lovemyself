@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowLeft, ArrowRight, RotateCcw, Sparkles } from "lucide-react";
+import { DraftRestoredPill } from "@/components/DraftRestoredPill";
 import { SteadinessCheckModal } from "@/components/SteadinessCheckModal";
 import {
   formatPartnerLabels,
@@ -15,6 +16,7 @@ import {
 } from "@/lib/appSpace";
 import { audioSanctuary } from "@/lib/audioController";
 import { createCouplesAssessment, loadCouplesData } from "@/lib/couplesStore";
+import { readDraft, useAutoDraft } from "@/lib/draftStore";
 import { sfx } from "@/lib/sfx";
 import { PartnerSpeakerPill } from "@/modules/couples/components/PartnerSpeakerPill";
 import {
@@ -68,6 +70,37 @@ export function CouplesCheckInView() {
   const [answers, setAnswers] = useState<Record<number, number>>({});
   const [advancing, setAdvancing] = useState(false);
 
+  const quizDraft = useAutoDraft(
+    "couples_self_check_quiz",
+    { speaker, index, answers },
+    {
+      enabled: stage === "quiz",
+      isEmpty: (d) => Object.keys(d.answers).length === 0,
+    }
+  );
+
+  useEffect(() => {
+    const saved = readDraft<{
+      speaker?: PartnerSpeaker;
+      index?: number;
+      answers?: Record<number, number>;
+    }>("couples_self_check_quiz");
+    if (saved?.data?.answers && Object.keys(saved.data.answers).length > 0) {
+      setAnswers(saved.data.answers);
+      if (saved.data.speaker) setSpeaker(saved.data.speaker);
+      const safeIdx = Math.min(
+        COUPLES_QUESTIONS.length - 1,
+        Math.max(0, Number(saved.data.index ?? 0))
+      );
+      setIndex(safeIdx);
+      setStage("quiz");
+      quizDraft.markHydrated(saved.updatedAt);
+    } else {
+      quizDraft.markHydrated(null);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   useEffect(() => {
     setNames(getPersonalNames());
     const unsub = subscribePersonalNames(setNames);
@@ -104,11 +137,12 @@ export function CouplesCheckInView() {
         answers: finalAnswers,
         archetypeName: ev.archetype.name,
       });
+      quizDraft.clearNow();
       setAttempts(bundle.assessments);
       setStage("results");
       sfx.chime();
     },
-    [speaker]
+    [quizDraft, speaker]
   );
 
   const selectVal = useCallback(
@@ -211,6 +245,21 @@ export function CouplesCheckInView() {
 
     return (
       <div className="max-w-2xl mx-auto py-4 space-y-10">
+        {quizDraft.restoredAt && (
+          <div className="flex justify-center">
+            <DraftRestoredPill
+              restoredAt={quizDraft.restoredAt}
+              label={`Resumed · ${Object.keys(answers).length} of ${COUPLES_QUESTIONS.length} answered`}
+              onDiscard={() => {
+                quizDraft.clearNow();
+                setAnswers({});
+                setIndex(0);
+                sfx.tick(440);
+              }}
+            />
+          </div>
+        )}
+
         <div className="space-y-2.5">
           <div className="flex items-center justify-between text-xs text-zinc-500">
             <span>

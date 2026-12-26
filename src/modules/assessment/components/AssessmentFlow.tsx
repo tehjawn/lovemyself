@@ -29,8 +29,10 @@ const CalmSparklineChart = dynamic(
   }
 );
 import { audioSanctuary } from "@/lib/audioController";
+import { readDraft, useAutoDraft } from "@/lib/draftStore";
 import { sfx } from "@/lib/sfx";
 import { isWebMode, webListMarkers, webUpdateMarker } from "@/lib/webStore";
+import { DraftRestoredPill } from "@/components/DraftRestoredPill";
 import { LensesGrid } from "@/components/LensesGrid";
 import { DimensionIcon } from "@/components/SemanticIcons";
 import { StatusPill } from "@/components/StatusPill";
@@ -146,6 +148,35 @@ export function AssessmentFlow() {
   const [syncingMarkerId, setSyncingMarkerId] = useState<number | null>(null);
   const [syncedMarkerIds, setSyncedMarkerIds] = useState<number[]>([]);
 
+  const quizDraft = useAutoDraft(
+    "self_check_quiz",
+    { currentIndex, answers },
+    {
+      enabled: stage === "quiz",
+      isEmpty: (d) => Object.keys(d.answers).length === 0,
+    }
+  );
+
+  useEffect(() => {
+    const saved = readDraft<{
+      currentIndex?: number;
+      answers?: Record<number, LikertValue>;
+    }>("self_check_quiz");
+    if (saved?.data?.answers && Object.keys(saved.data.answers).length > 0) {
+      setAnswers(saved.data.answers);
+      const safeIdx = Math.min(
+        ASSESSMENT_QUESTIONS.length - 1,
+        Math.max(0, Number(saved.data.currentIndex ?? 0))
+      );
+      setCurrentIndex(safeIdx);
+      setStage("quiz");
+      quizDraft.markHydrated(saved.updatedAt);
+    } else {
+      quizDraft.markHydrated(null);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   useEffect(() => {
     loadAssessmentAttempts()
       .then((list) => setAttempts(list))
@@ -191,6 +222,7 @@ export function AssessmentFlow() {
 
   const startNewQuiz = () => {
     if (advanceTimerRef.current) clearTimeout(advanceTimerRef.current);
+    quizDraft.clearNow();
     setAnswers({});
     setCurrentIndex(0);
     setAdvancing(false);
@@ -222,11 +254,12 @@ export function AssessmentFlow() {
       archetypeName: evaluated.archetype.name,
     });
 
+    quizDraft.clearNow();
     setAttempts(nextAttempts);
     setActiveAttemptId(attempt.id);
     setStage("results");
     sfx.chime();
-  }, []);
+  }, [quizDraft]);
 
   const handleSelectOption = useCallback(
     (value: LikertValue) => {
@@ -493,6 +526,16 @@ export function AssessmentFlow() {
 
     return (
       <div className="max-w-2xl mx-auto space-y-12 py-8">
+        {quizDraft.restoredAt && (
+          <div className="flex justify-center">
+            <DraftRestoredPill
+              restoredAt={quizDraft.restoredAt}
+              label={`Resumed · ${Object.keys(answers).length} of ${ASSESSMENT_QUESTIONS.length} answered`}
+              onDiscard={startNewQuiz}
+            />
+          </div>
+        )}
+
         {/* Whisper-thin Progress */}
         <div className="space-y-2.5">
           <div className="flex items-center justify-between text-xs text-zinc-500">
