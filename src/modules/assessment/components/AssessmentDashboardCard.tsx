@@ -53,7 +53,7 @@ export function AssessmentDashboardCard() {
               {latest.createdAt.slice(0, 10)}
             </>
           ) : (
-            "30 questions · 6 dimensions · ~4 min reflection"
+            "Quick (18 Qs · ~2 min) or Thorough (36 Qs) across 6 dimensions"
           )}
         </div>
       </div>

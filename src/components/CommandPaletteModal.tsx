@@ -161,10 +161,10 @@ export function CommandPaletteModal({
         title: isUs ? "Take Couples Self-Check" : "Take Self-Check",
         subtitle: isUs
           ? "18 questions across your 6 shared pillars"
-          : "30 questions across your 6 emotional strengths",
-        keywords: "self check quiz assessment weekly scorecard snapshot",
+          : "Quick (18 Qs · ~2 min) or Thorough (36 Qs) across 6 strengths",
+        keywords: "self check quiz assessment weekly scorecard snapshot quick thorough",
         icon: ClipboardCheck,
-        badge: isUs ? "3 min" : "4 min",
+        badge: isUs ? "3 min" : "2 min",
         defaultVisible: true,
         run: () => navigate(isUs ? "/us/check-in" : "/assessment"),
       },

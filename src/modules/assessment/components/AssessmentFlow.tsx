@@ -42,6 +42,9 @@ import type { MarkerStatus, MaturityMarker } from "@/types/mirror";
 import {
   ASSESSMENT_DIMENSIONS,
   ASSESSMENT_QUESTIONS,
+  getQuestionsForMode,
+  inferAttemptModeLabel,
+  QUICK_ASSESSMENT_QUESTIONS,
 } from "../questions";
 import { DIMENSION_TOOLTIPS } from "../frameworks";
 import {
@@ -53,6 +56,7 @@ import { computeMarkerAlignments } from "../markerAlignment";
 import { loadAssessmentAttempts, saveAssessmentAttempt } from "../storage";
 import type {
   AssessmentAttempt,
+  AssessmentMode,
   DimensionId,
   LikertValue,
 } from "../types";
@@ -133,12 +137,15 @@ export function AssessmentFlow() {
   const [attempts, setAttempts] = useState<AssessmentAttempt[]>([]);
   const [loadingHistory, setLoadingHistory] = useState(true);
 
-  // Quiz state
+  // Quiz state (defaults to Quick 18-question mode for low friction)
+  const [quizMode, setQuizMode] = useState<AssessmentMode>("quick");
   const [currentIndex, setCurrentIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<number, LikertValue>>({});
   const [hoveredVal, setHoveredVal] = useState<LikertValue | null>(null);
   const [advancing, setAdvancing] = useState(false);
   const advanceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const activeQuestions = useMemo(() => getQuestionsForMode(quizMode), [quizMode]);
 
   // Results state
   const [activeAttemptId, setActiveAttemptId] = useState<string | null>(null);
@@ -150,7 +157,7 @@ export function AssessmentFlow() {
 
   const quizDraft = useAutoDraft(
     "self_check_quiz",
-    { currentIndex, answers },
+    { mode: quizMode, currentIndex, answers },
     {
       enabled: stage === "quiz",
       isEmpty: (d) => Object.keys(d.answers).length === 0,
@@ -159,13 +166,18 @@ export function AssessmentFlow() {
 
   useEffect(() => {
     const saved = readDraft<{
+      mode?: AssessmentMode;
       currentIndex?: number;
       answers?: Record<number, LikertValue>;
     }>("self_check_quiz");
     if (saved?.data?.answers && Object.keys(saved.data.answers).length > 0) {
+      const restoredMode: AssessmentMode =
+        saved.data.mode === "thorough" ? "thorough" : "quick";
+      const pool = getQuestionsForMode(restoredMode);
+      setQuizMode(restoredMode);
       setAnswers(saved.data.answers);
       const safeIdx = Math.min(
-        ASSESSMENT_QUESTIONS.length - 1,
+        pool.length - 1,
         Math.max(0, Number(saved.data.currentIndex ?? 0))
       );
       setCurrentIndex(safeIdx);
@@ -264,7 +276,7 @@ export function AssessmentFlow() {
   const handleSelectOption = useCallback(
     (value: LikertValue) => {
       if (advancing) return;
-      const question = ASSESSMENT_QUESTIONS[currentIndex];
+      const question = activeQuestions[currentIndex];
       if (!question) return;
 
       const updatedAnswers: Record<number, LikertValue> = {
@@ -277,7 +289,7 @@ export function AssessmentFlow() {
 
       advanceTimerRef.current = setTimeout(() => {
         setHoveredVal(null);
-        if (currentIndex + 1 < ASSESSMENT_QUESTIONS.length) {
+        if (currentIndex + 1 < activeQuestions.length) {
           setCurrentIndex((i) => i + 1);
           setAdvancing(false);
         } else {
@@ -286,7 +298,7 @@ export function AssessmentFlow() {
         }
       }, 260);
     },
-    [advancing, answers, completeQuiz, currentIndex]
+    [activeQuestions, advancing, answers, completeQuiz, currentIndex]
   );
 
   const handleBack = useCallback(() => {
@@ -301,22 +313,22 @@ export function AssessmentFlow() {
     }
   }, [currentIndex]);
 
-  // Auto-speak current Weekly Quiz question gently when Voice Guide is enabled,
+  // Auto-speak current Self-Check question gently when Voice Guide is enabled,
   // and pre-synthesize the next question in the background for 0ms latency.
   useEffect(() => {
     if (stage !== "quiz") {
       audioSanctuary.stopSpeaking();
       return;
     }
-    const q = ASSESSMENT_QUESTIONS[currentIndex];
+    const q = activeQuestions[currentIndex];
     if (q) {
       audioSanctuary.speak(q.text);
     }
-    const nextQ = ASSESSMENT_QUESTIONS[currentIndex + 1];
+    const nextQ = activeQuestions[currentIndex + 1];
     if (nextQ) {
       audioSanctuary.prefetch(nextQ.text);
     }
-  }, [stage, currentIndex]);
+  }, [stage, currentIndex, activeQuestions]);
 
   // Subtle keyboard navigation in Quiz stage (1-5 to select, Backspace to step back)
   useEffect(() => {
@@ -431,12 +443,83 @@ export function AssessmentFlow() {
       >
         <div className="space-y-3">
           <div className="text-xs text-zinc-500">
-            {ASSESSMENT_QUESTIONS.length} questions · ~4 min · anytime you want a fuller snapshot
+            {quizMode === "quick"
+              ? `${QUICK_ASSESSMENT_QUESTIONS.length} questions · ~2 min · light snapshot across all 6 strengths`
+              : `${ASSESSMENT_QUESTIONS.length} questions · ~5 min · deeper mirror for finer nuance`}
           </div>
           <h1 className="text-3xl text-zinc-50">Self-Check</h1>
           <p className="text-sm text-zinc-400">
             Answer honestly for how you usually feel and respond - no schedule, no right or wrong answers.
           </p>
+        </div>
+
+        {/* Calm Depth Picker: Quick (18 Qs · default) vs Thorough (36 Qs) */}
+        <div
+          role="radiogroup"
+          aria-label="Self-Check depth"
+          className="grid grid-cols-1 sm:grid-cols-2 gap-3"
+        >
+          {(
+            [
+              {
+                id: "quick" as const,
+                title: "Quick",
+                badge: "Default",
+                meta: `${QUICK_ASSESSMENT_QUESTIONS.length} questions · ~2 min`,
+                desc: "3 core questions per strength. Fast, accurate, easy to revisit anytime.",
+              },
+              {
+                id: "thorough" as const,
+                title: "Thorough",
+                badge: null,
+                meta: `${ASSESSMENT_QUESTIONS.length} questions · ~5 min`,
+                desc: "6 balanced questions per strength for a finer reading across all 14 lenses.",
+              },
+            ]
+          ).map((opt) => {
+            const active = quizMode === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                onClick={() => {
+                  setQuizMode(opt.id);
+                  sfx.tick(opt.id === "quick" ? 540 : 600);
+                }}
+                className={`rounded-2xl border p-4 text-left transition cursor-pointer space-y-1.5 ${
+                  active
+                    ? "border-emerald-400/40 bg-emerald-500/[0.08]"
+                    : "border-[var(--border-subtle)] bg-white/[0.02] hover:bg-white/[0.04] hover:border-[var(--border-strong)]"
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`h-2 w-2 rounded-full transition ${
+                        active ? "bg-emerald-300" : "bg-zinc-600"
+                      }`}
+                    />
+                    <span className="font-serif-soft text-base text-zinc-100">
+                      {opt.title}
+                    </span>
+                    {opt.badge && (
+                      <span className="rounded-full bg-white/[0.06] px-2 py-0.5 text-[10px] text-zinc-300">
+                        {opt.badge}
+                      </span>
+                    )}
+                  </div>
+                  <span className="font-mono text-[11px] text-zinc-400">
+                    {opt.meta}
+                  </span>
+                </div>
+                <p className="text-xs text-zinc-400 leading-relaxed pl-4">
+                  {opt.desc}
+                </p>
+              </button>
+            );
+          })}
         </div>
 
         {/* Last Attempt Preview (if available) */}
@@ -497,7 +580,7 @@ export function AssessmentFlow() {
             }}
             className="inline-flex items-center gap-2 rounded-full bg-zinc-100 text-zinc-950 px-6 py-2.5 text-xs font-medium hover:bg-white transition cursor-pointer"
           >
-            Begin <ArrowRight className="h-3.5 w-3.5" />
+            Begin {quizMode === "quick" ? "Quick" : "Thorough"} <ArrowRight className="h-3.5 w-3.5" />
           </button>
         </div>
 
@@ -513,10 +596,10 @@ export function AssessmentFlow() {
 
   // ==================== QUIZ STAGE ====================
   if (stage === "quiz") {
-    const question = ASSESSMENT_QUESTIONS[currentIndex];
+    const question = activeQuestions[currentIndex] ?? activeQuestions[0];
     const dimMeta = ASSESSMENT_DIMENSIONS.find((d) => d.id === question.dimension)!;
     const selectedValue = answers[question.id];
-    const progressPct = ((currentIndex + 1) / ASSESSMENT_QUESTIONS.length) * 100;
+    const progressPct = ((currentIndex + 1) / activeQuestions.length) * 100;
     const activeHoverLabel =
       hoveredVal
         ? CIRCLE_SCALE.find((c) => c.value === hoveredVal)?.label
@@ -530,7 +613,7 @@ export function AssessmentFlow() {
           <div className="flex justify-center">
             <DraftRestoredPill
               restoredAt={quizDraft.restoredAt}
-              label={`Resumed · ${Object.keys(answers).length} of ${ASSESSMENT_QUESTIONS.length} answered`}
+              label={`Resumed · ${Object.keys(answers).length} of ${activeQuestions.length} answered`}
               onDiscard={startNewQuiz}
             />
           </div>
@@ -539,9 +622,11 @@ export function AssessmentFlow() {
         {/* Whisper-thin Progress */}
         <div className="space-y-2.5">
           <div className="flex items-center justify-between text-xs text-zinc-500">
-            <span>{dimMeta.shortLabel}</span>
+            <span>
+              {dimMeta.shortLabel} · {quizMode === "quick" ? "Quick" : "Thorough"}
+            </span>
             <span className="tabular-nums">
-              {currentIndex + 1} / {ASSESSMENT_QUESTIONS.length}
+              {currentIndex + 1} / {activeQuestions.length}
             </span>
           </div>
           <div className="h-[2px] w-full overflow-hidden rounded-full bg-white/[0.08]">
@@ -728,7 +813,7 @@ export function AssessmentFlow() {
             return (
               <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-mono text-zinc-500">
                 <span>
-                  SELF-CHECK · {formatShortDate(activeAttempt.createdAt).toUpperCase()}
+                  SELF-CHECK · {inferAttemptModeLabel(Object.keys(activeAttempt.answers).length).toUpperCase()} · {formatShortDate(activeAttempt.createdAt).toUpperCase()}
                 </span>
                 <span aria-hidden>·</span>
                 <TermTooltip

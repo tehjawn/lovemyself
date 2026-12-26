@@ -251,7 +251,7 @@ export function LensDetailView({ lensId }: { lensId: FrameworkIconKey }) {
                   See how this lens reflects you
                 </div>
                 <p className="text-xs text-zinc-400">
-                  Take a calm 4-minute Self-Check anytime to unlock your personal reading here.
+                  Take a calm 2-minute Quick Self-Check anytime to unlock your personal reading here.
                 </p>
               </div>
               <Link

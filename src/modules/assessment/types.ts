@@ -16,11 +16,14 @@ export interface AssessmentDimensionMeta {
   questionIds: number[];
 }
 
+export type AssessmentMode = "quick" | "thorough";
+
 export interface AssessmentQuestion {
   id: number;
   dimension: DimensionId;
   text: string;
   reverse: boolean;
+  quick?: boolean;
 }
 
 export interface DimensionScore {
