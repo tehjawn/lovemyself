@@ -19,6 +19,7 @@ import {
   Flower2,
   HeartHandshake,
   LayoutGrid,
+  Lock,
   Menu,
   MessageCircleHeart,
   Moon,
@@ -54,6 +55,18 @@ const CommandPaletteModal = dynamic(
   () => import("@/components/CommandPaletteModal").then((m) => m.CommandPaletteModal),
   { ssr: false }
 );
+const PrivacyLockScreen = dynamic(
+  () => import("@/components/PrivacyLockScreen").then((m) => m.PrivacyLockScreen),
+  { ssr: false }
+);
+import { audioSanctuary } from "@/lib/audioController";
+import {
+  getPrivacyLockConfig,
+  isSessionUnlocked,
+  lockSessionNow,
+  subscribePrivacyLock,
+  type PrivacyLockConfig,
+} from "@/lib/privacyLock";
 import {
   getActiveSpace,
   getPersonalNames,
@@ -161,6 +174,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [troubleshootOpen, setTroubleshootOpen] = useState(false);
   const [pauseOpen, setPauseOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [lockConfig, setLockConfig] = useState<PrivacyLockConfig | null>(null);
+  const [isLocked, setIsLocked] = useState(false);
+  const hiddenAtRef = useRef<number | null>(null);
   const [updateCount, setUpdateCount] = useState(0);
   const [isMac, setIsMac] = useState(true);
   const [welcomeOpen, setWelcomeOpen] = useState(false);
@@ -181,6 +197,32 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     const unsubSpace = subscribeActiveSpace(setSpace);
     const unsubNames = subscribePersonalNames(setNames);
     const unsubOnboarding = subscribeOnboarding(setOnboarding);
+    const syncLock = () => {
+      const cfg = getPrivacyLockConfig();
+      setLockConfig(cfg);
+      const shouldLock = Boolean(cfg?.enabled && !isSessionUnlocked());
+      setIsLocked(shouldLock);
+      if (shouldLock) {
+        audioSanctuary.stopSpeaking();
+      }
+    };
+    syncLock();
+    const unsubLock = subscribePrivacyLock(syncLock);
+
+    const onVisChange = () => {
+      const cfg = getPrivacyLockConfig();
+      if (!cfg?.enabled || cfg.autoLockMinutes === 0) return;
+      if (document.visibilityState === "hidden") {
+        hiddenAtRef.current = Date.now();
+      } else if (document.visibilityState === "visible" && hiddenAtRef.current) {
+        const awayMs = Date.now() - hiddenAtRef.current;
+        hiddenAtRef.current = null;
+        if (awayMs >= cfg.autoLockMinutes * 60_000) {
+          lockSessionNow();
+        }
+      }
+    };
+    document.addEventListener("visibilitychange", onVisChange);
 
     setMounted(true);
     setIsMac(
@@ -240,6 +282,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         unsubSpace();
         unsubNames();
         unsubOnboarding();
+        unsubLock();
+        document.removeEventListener("visibilitychange", onVisChange);
         window.removeEventListener("lovemyself:open-welcome", onOpenWelcome);
       };
     }
@@ -332,6 +376,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       unsubSpace();
       unsubNames();
       unsubOnboarding();
+      unsubLock();
+      document.removeEventListener("visibilitychange", onVisChange);
       window.removeEventListener("lovemyself:open-welcome", onOpenWelcome);
       window.removeEventListener("lovemyself:synced", onSynced);
       window.removeEventListener("lovemyself:update-info", onUpdateInfo);
@@ -398,6 +444,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         e.preventDefault();
         setPauseOpen((prev) => !prev);
         sfx.tick(480);
+        return;
+      }
+      if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === "l") {
+        if (getPrivacyLockConfig()?.enabled) {
+          e.preventDefault();
+          setPaletteOpen(false);
+          lockSessionNow();
+          sfx.tick(420);
+        }
       }
     };
     const onOpenPause = () => {
@@ -829,6 +884,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               )}
 
               <div className="flex items-center gap-0.5 shrink-0">
+                {lockConfig?.enabled && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      sfx.tick(440);
+                      lockSessionNow();
+                    }}
+                    title="Lock space now (Cmd+Shift+L)"
+                    aria-label="Lock space now"
+                    className="flex h-8 w-8 items-center justify-center rounded-xl text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] transition cursor-pointer"
+                  >
+                    <Lock className="h-3.5 w-3.5" />
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={toggleTheme}
@@ -1284,6 +1353,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <WelcomeIntroModal
           open={welcomeOpen}
           onClose={() => setWelcomeOpen(false)}
+        />
+      )}
+
+      {mounted && isLocked && lockConfig && (
+        <PrivacyLockScreen
+          open={isLocked}
+          config={lockConfig}
+          onUnlocked={() => setIsLocked(false)}
+          onOpenPause={() => setPauseOpen(true)}
         />
       )}
 

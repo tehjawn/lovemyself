@@ -37,6 +37,13 @@ const AppUpdateCard = dynamic(
     loading: () => <div className="h-32 rounded-3xl mirror-shimmer" />,
   }
 );
+const PrivacyLockCard = dynamic(
+  () => import("@/components/PrivacyLockCard").then((m) => m.PrivacyLockCard),
+  {
+    ssr: false,
+    loading: () => <div className="h-28 rounded-3xl mirror-shimmer" />,
+  }
+);
 import {
   getPersonalNames,
   subscribePersonalNames,
@@ -989,6 +996,9 @@ export default function VaultPage() {
 
       {/* Section 2.5: Phone & Mac Encrypted Sync (.lovemyself) */}
       <EncryptedSyncCard onMerged={loadAll} />
+
+      {/* Section 2.6: Optional On-Device Privacy Lock (4/6-digit code, Touch ID, 24h recovery) */}
+      <PrivacyLockCard />
 
       {/* Section 3: Data & Backups */}
       <section className="mirror-card rounded-3xl p-6 space-y-5">

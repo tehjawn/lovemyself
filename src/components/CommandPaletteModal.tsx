@@ -16,6 +16,7 @@ import {
   Flower2,
   HeartHandshake,
   LayoutGrid,
+  Lock,
   MessageCircleHeart,
   Moon,
   PlusCircle,
@@ -30,6 +31,7 @@ import {
 import { FrameworkIcon } from "@/components/SemanticIcons";
 import type { AppSpace } from "@/lib/appSpace";
 import { openWelcomeTour } from "@/lib/onboarding";
+import { getPrivacyLockConfig, lockSessionNow } from "@/lib/privacyLock";
 import { sfx } from "@/lib/sfx";
 import { isWebMode, webListSoftSpots } from "@/lib/webStore";
 import { APPENDIX_CONCEPTS } from "@/modules/appendix/appendixData";
@@ -335,6 +337,25 @@ export function CommandPaletteModal({
           ]
         : []),
       {
+        id: "control-privacy-lock",
+        group: "Controls",
+        title: getPrivacyLockConfig()?.enabled ? "Lock space now" : "Set up Privacy Lock",
+        subtitle: getPrivacyLockConfig()?.enabled
+          ? "Close the frosted privacy veil right away (Cmd+Shift+L)"
+          : "Add an optional 4-digit code or Touch ID / Face ID passkey",
+        keywords: "lock pin passcode privacy code touch id face id passkey biometric 24 hour",
+        icon: Lock,
+        run: () => {
+          onClose();
+          if (getPrivacyLockConfig()?.enabled) {
+            sfx.tick(440);
+            lockSessionNow();
+          } else {
+            navigate("/vault#privacy-lock");
+          }
+        },
+      },
+      {
         id: "control-tour",
         group: "Controls",
         title: "Replay welcome tour",
@@ -388,7 +409,7 @@ export function CommandPaletteModal({
 
     return [...quickAndNav, ...patternItems, ...lensItems, ...conceptItems];
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [space, theme, patterns]);
+  }, [space, theme, patterns, open]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();

@@ -9,6 +9,7 @@ import {
   ArrowRight,
   ChevronDown,
   ClipboardCheck,
+  Lock,
   PlusCircle,
   Sparkles,
   Wind,
@@ -526,6 +527,14 @@ export function WelcomeIntroModal({
                         className="pt-1 text-xs text-zinc-500 hover:text-zinc-200 transition cursor-pointer"
                       >
                         Just look around
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => finishIntro("/vault#privacy-lock")}
+                        className="inline-flex items-center justify-center gap-1.5 pt-1 text-[11px] text-zinc-500 hover:text-zinc-300 transition cursor-pointer"
+                      >
+                        <Lock className="h-3 w-3" />
+                        Optional · Set up a 4-digit privacy lock
                       </button>
                     </SpokenLine>
                   </motion.div>
