@@ -833,10 +833,10 @@ export function MindCanvasView() {
                     width: zone.width,
                     height: zone.height,
                   }}
-                  className={`absolute rounded-[40px] border border-dashed transition-all duration-300 ${zone.toneClass}`}
+                  className={`absolute rounded-[40px] border border-dashed overflow-hidden transition-all duration-300 ${zone.toneClass}`}
                 >
                   <div
-                    className={`px-6 pt-4 text-[11px] uppercase tracking-[0.16em] whitespace-nowrap ${zone.labelClass}`}
+                    className={`px-6 pt-4 text-[11px] uppercase tracking-[0.14em] truncate max-w-full ${zone.labelClass}`}
                   >
                     {zone.label}
                   </div>

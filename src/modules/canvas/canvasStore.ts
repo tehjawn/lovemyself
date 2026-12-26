@@ -131,13 +131,13 @@ export interface ZoneFrame {
   labelClass: string;
 }
 
-const ZONE_CARD_GAP_Y = 30;
-const ZONE_SUBGROUP_GAP_Y = 44;
-const ZONE_SUBCOL_GAP_X = 34;
-const ZONE_CHANNEL_GAP_X = 112;
-const ZONE_PAD_X = 32;
-const ZONE_HEADER_H = 52;
-const ZONE_PAD_BOTTOM = 32;
+const ZONE_CARD_GAP_Y = 28;
+const ZONE_SUBGROUP_GAP_Y = 42;
+const ZONE_SUBCOL_GAP_X = 30;
+const ZONE_CHANNEL_GAP_X = 118;
+const ZONE_PAD_X = 34;
+const ZONE_HEADER_H = 56;
+const ZONE_PAD_BOTTOM = 34;
 
 const STAGE_PRIORITY: Record<string, number> = {
   tender: 0,
@@ -158,11 +158,12 @@ function getZoneId(node: CanvasNode): "inner" | "bridge" | "outer" {
 }
 
 /**
- * Arranges canvas nodes into 3 clearly organized, overlap-free zones:
+ * Arranges canvas nodes into 3 visually balanced, overlap-free zones:
  * - Left (Inner World): Patterns grouped cleanly above Moments
  * - Center (The Bridge): Epiphanies grouped cleanly above Notes
  * - Right (Outer World): Core Skills grouped cleanly above Small Wins
- * Automatically wraps into 2 neat side-by-side columns inside any zone with 5+ cards.
+ * Zones with 4+ cards wrap into 2 neat side-by-side columns, all 3 zones share
+ * a consistent top baseline and balanced horizontal width for a calm triptych look.
  */
 export function layoutConstellation(
   nodes: CanvasNode[],
@@ -191,10 +192,12 @@ export function layoutConstellation(
     { id: "outer", primary: skills, secondary: wins },
   ];
 
-  // Lay out each zone locally starting at local (0, 0), then align zones horizontally
+  // If any zone uses 2 columns, give all zones with 3+ items 2 columns so the triptych feels balanced
+  const anyTwoCol = zoneGroups.some((z) => z.primary.length + z.secondary.length >= 4);
+
   interface PlacedZone {
     id: "inner" | "bridge" | "outer";
-    width: number;
+    contentWidth: number;
     height: number;
     items: { id: string; lx: number; ly: number }[];
   }
@@ -202,10 +205,10 @@ export function layoutConstellation(
   const placedZones: PlacedZone[] = zoneGroups.map(({ id, primary, secondary }) => {
     const all = [...primary, ...secondary];
     if (all.length === 0) {
-      return { id, width: CANVAS_CARD_WIDTH, height: 260, items: [] };
+      return { id, contentWidth: CANVAS_CARD_WIDTH, height: 240, items: [] };
     }
 
-    const useTwoCols = all.length >= 5;
+    const useTwoCols = all.length >= 4 || (anyTwoCol && all.length >= 3);
     if (!useTwoCols) {
       const items: { id: string; lx: number; ly: number }[] = [];
       let cursorY = 0;
@@ -226,10 +229,10 @@ export function layoutConstellation(
         cursorY += getNodeHeight(node, measuredHeights);
       });
 
-      return { id, width: CANVAS_CARD_WIDTH, height: cursorY, items };
+      return { id, contentWidth: CANVAS_CARD_WIDTH, height: cursorY, items };
     }
 
-    // 2 balanced columns inside the zone (masonry by shortest column, preserving group order)
+    // 2 balanced columns inside the zone (shortest-column placement per subgroup)
     const colY = [0, 0];
     const items: { id: string; lx: number; ly: number }[] = [];
 
@@ -256,28 +259,37 @@ export function layoutConstellation(
 
     return {
       id,
-      width: CANVAS_CARD_WIDTH * 2 + ZONE_SUBCOL_GAP_X,
+      contentWidth: CANVAS_CARD_WIDTH * 2 + ZONE_SUBCOL_GAP_X,
       height: Math.max(colY[0], colY[1]),
       items,
     };
   });
 
+  // Give all 3 zones equal slot width so the three groups feel symmetrical & calm
+  const slotWidth = Math.max(
+    CANVAS_CARD_WIDTH,
+    ...placedZones.map((z) => z.contentWidth)
+  );
+  const maxZoneHeight = Math.max(240, ...placedZones.map((z) => z.height));
+  const sharedTopY = -Math.round(maxZoneHeight / 2);
+
   const totalWidth =
-    placedZones.reduce((s, z) => s + z.width, 0) +
+    slotWidth * placedZones.length +
     ZONE_CHANNEL_GAP_X * (placedZones.length - 1);
 
   const coords = new Map<string, { x: number; y: number }>();
   let cursorX = -Math.round(totalWidth / 2);
 
   for (const z of placedZones) {
-    const startY = -Math.round(z.height / 2);
+    // Center single-column zones horizontally inside their uniform slot width
+    const innerOffsetX = Math.round((slotWidth - z.contentWidth) / 2);
     for (const item of z.items) {
       coords.set(item.id, {
-        x: Math.round(cursorX + item.lx),
-        y: Math.round(startY + item.ly),
+        x: Math.round(cursorX + innerOffsetX + item.lx),
+        y: Math.round(sharedTopY + item.ly),
       });
     }
-    cursorX += z.width + ZONE_CHANNEL_GAP_X;
+    cursorX += slotWidth + ZONE_CHANNEL_GAP_X;
   }
 
   return nodes.map((n) => {
@@ -335,8 +347,9 @@ export function resolveCardOverlaps(
 }
 
 /**
- * Computes soft background bounding frames for the Inner World, Bridge, and Outer World
- * zones so cards always sit comfortably inside their zone with generous padding.
+ * Computes symmetrical, equal-height soft background frames for Inner World,
+ * The Bridge, and Outer World so group containers feel visually balanced and
+ * header labels never overflow outside their frames.
  */
 export function computeZoneFrames(
   nodes: CanvasNode[],
@@ -345,28 +358,24 @@ export function computeZoneFrames(
   const specs: {
     id: "inner" | "bridge" | "outer";
     label: string;
-    defaultX: number;
     toneClass: string;
     labelClass: string;
   }[] = [
     {
       id: "inner",
       label: "Inner World · Patterns & Moments",
-      defaultX: -510,
       toneClass: "border-rose-300/14 bg-rose-500/[0.015]",
       labelClass: "text-rose-200/45",
     },
     {
       id: "bridge",
       label: "The Bridge · Epiphanies & Notes",
-      defaultX: -132,
       toneClass: "border-emerald-300/14 bg-emerald-500/[0.015]",
       labelClass: "text-emerald-200/45",
     },
     {
       id: "outer",
       label: "Outer World · Skills & Wins",
-      defaultX: 246,
       toneClass: "border-amber-200/14 bg-amber-500/[0.015]",
       labelClass: "text-amber-200/45",
     },
@@ -385,39 +394,78 @@ export function computeZoneFrames(
     ? Math.max(420, Math.round(globalMaxY - globalMinY + ZONE_HEADER_H + ZONE_PAD_BOTTOM))
     : 520;
 
-  return specs.map((spec) => {
+  // Measure natural horizontal span of each zone first
+  const rawBounds = specs.map((spec) => {
     const members = nodes.filter((n) => getZoneId(n) === spec.id);
-    if (members.length === 0) {
-      return {
-        id: spec.id,
-        label: spec.label,
-        x: spec.defaultX - ZONE_PAD_X,
-        y: sharedTop,
-        width: CANVAS_CARD_WIDTH + ZONE_PAD_X * 2,
-        height: sharedHeight,
-        toneClass: spec.toneClass,
-        labelClass: spec.labelClass,
-      };
-    }
-
+    if (members.length === 0) return { spec, members, minX: 0, maxX: 0, hasMembers: false };
     let minX = Infinity;
     let maxX = -Infinity;
     for (const m of members) {
       if (m.x < minX) minX = m.x;
       if (m.x + CANVAS_CARD_WIDTH > maxX) maxX = m.x + CANVAS_CARD_WIDTH;
     }
-
-    return {
-      id: spec.id,
-      label: spec.label,
-      x: Math.round(minX - ZONE_PAD_X),
-      y: sharedTop,
-      width: Math.round(maxX - minX + ZONE_PAD_X * 2),
-      height: sharedHeight,
-      toneClass: spec.toneClass,
-      labelClass: spec.labelClass,
-    };
+    return { spec, members, minX, maxX, hasMembers: true };
   });
+
+  // Minimum safe width so even a 1-column zone fits its uppercase header label comfortably
+  const MIN_FRAME_WIDTH = Math.max(410, CANVAS_CARD_WIDTH + ZONE_PAD_X * 2);
+  const widestActive = rawBounds.reduce((max, b) => {
+    if (!b.hasMembers) return max;
+    return Math.max(max, Math.round(b.maxX - b.minX + ZONE_PAD_X * 2));
+  }, MIN_FRAME_WIDTH);
+
+  // Build frames while ensuring adjacent zone boxes never touch or overlap each other
+  const frames: ZoneFrame[] = [];
+  for (let i = 0; i < rawBounds.length; i++) {
+    const b = rawBounds[i];
+    if (b.hasMembers) {
+      const contentW = Math.round(b.maxX - b.minX + ZONE_PAD_X * 2);
+      const center = (b.minX + b.maxX) / 2;
+      // Target symmetrical width, capped only if needed to avoid touching a neighboring zone
+      let width = Math.max(contentW, widestActive);
+      const prev = i > 0 ? rawBounds[i - 1] : null;
+      const next = i < rawBounds.length - 1 ? rawBounds[i + 1] : null;
+      const minGap = 28;
+      if (prev?.hasMembers) {
+        const maxLeftReach = center - (prev.maxX + ZONE_PAD_X + minGap);
+        if (maxLeftReach > contentW / 2) {
+          width = Math.min(width, Math.floor(maxLeftReach * 2));
+        }
+      }
+      if (next?.hasMembers) {
+        const maxRightReach = next.minX - ZONE_PAD_X - minGap - center;
+        if (maxRightReach > contentW / 2) {
+          width = Math.min(width, Math.floor(maxRightReach * 2));
+        }
+      }
+      width = Math.max(contentW, MIN_FRAME_WIDTH, width);
+      frames.push({
+        id: b.spec.id,
+        label: b.spec.label,
+        x: Math.round(center - width / 2),
+        y: sharedTop,
+        width,
+        height: sharedHeight,
+        toneClass: b.spec.toneClass,
+        labelClass: b.spec.labelClass,
+      });
+    } else {
+      const fallbackCenters = [-widestActive - 56, 0, widestActive + 56];
+      const width = widestActive;
+      frames.push({
+        id: b.spec.id,
+        label: b.spec.label,
+        x: Math.round(fallbackCenters[i] - width / 2),
+        y: sharedTop,
+        width,
+        height: sharedHeight,
+        toneClass: b.spec.toneClass,
+        labelClass: b.spec.labelClass,
+      });
+    }
+  }
+
+  return frames;
 }
 
 /**

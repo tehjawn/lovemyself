@@ -297,12 +297,12 @@ export const CanvasNodeCard = React.memo(function CanvasNodeCard({
           />
         </div>
       ) : (
-        <div className="space-y-1.5">
-          <div className="font-serif-soft text-sm text-zinc-100 leading-snug line-clamp-3">
+        <div className="space-y-1.5 min-w-0">
+          <div className="font-serif-soft text-sm text-zinc-100 leading-snug line-clamp-3 break-words">
             {node.title}
           </div>
           {node.body && (
-            <p className="text-[11px] text-zinc-400 leading-relaxed line-clamp-2">
+            <p className="text-[11px] text-zinc-400 leading-relaxed line-clamp-2 break-words">
               {node.body}
             </p>
           )}
