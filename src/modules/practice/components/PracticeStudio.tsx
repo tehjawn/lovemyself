@@ -22,6 +22,10 @@ import {
 } from "lucide-react";
 import { SpeakButton } from "@/components/SpeakButton";
 import { audioSanctuary } from "@/lib/audioController";
+import {
+  handleActionModEnter,
+  useSubmitShortcutLabel,
+} from "@/lib/keyboardShortcuts";
 import { sfx } from "@/lib/sfx";
 import {
   isWebMode,
@@ -94,6 +98,7 @@ const POST_PRACTICE_FEELINGS: {
 ];
 
 export function PracticeStudio() {
+  const submitShortcut = useSubmitShortcutLabel();
   const [sessions, setSessions] = useState<PracticeSessionRecord[]>([]);
   const [recommendedDims, setRecommendedDims] = useState<DimensionId[]>([
     "non_reactive",
@@ -1159,6 +1164,13 @@ export function PracticeStudio() {
                         rows={3}
                         value={customSituation}
                         onChange={(e) => setCustomSituation(e.target.value)}
+                        onKeyDown={(e) =>
+                          handleActionModEnter(
+                            e,
+                            () => void generateCustomScenario(),
+                            Boolean(customSituation.trim()) && !generating
+                          )
+                        }
                         placeholder="e.g., Telling my mom I need a quiet weekend without feeling guilty, or bringing up a hurt feeling with my partner..."
                         maxLength={420}
                         className="w-full rounded-2xl border border-[var(--border-subtle)] bg-white/[0.02] p-4 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-[var(--border-strong)] leading-relaxed"
@@ -1263,6 +1275,9 @@ export function PracticeStudio() {
                         >
                           <Sparkles className="h-3.5 w-3.5" />
                           Create Scenario
+                          <kbd className="hidden sm:inline font-mono text-[10px] opacity-55">
+                            {submitShortcut}
+                          </kbd>
                         </button>
                       </div>
                     </>

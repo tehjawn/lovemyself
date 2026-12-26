@@ -20,6 +20,7 @@ import { PatternStatusGlyph } from "@/components/PatternStatusGlyph";
 import { SOFT_SPOT_EMBLEMS, SoftSpotEmblem } from "@/components/SoftSpotEmblems";
 import { UndoToast } from "@/components/UndoToast";
 import { readDraft, useAutoDraft } from "@/lib/draftStore";
+import { handleFormModEnter } from "@/lib/keyboardShortcuts";
 import {
   formatPartnerLabels,
   getPersonalNames,
@@ -398,7 +399,7 @@ export function CouplesLoopsView() {
       </header>
 
       {composerOpen && (
-        <form onSubmit={handleSubmit} className="mirror-card rounded-3xl p-5 sm:p-6 space-y-4">
+        <form onSubmit={handleSubmit} onKeyDown={handleFormModEnter} className="mirror-card rounded-3xl p-5 sm:p-6 space-y-4">
           {loopDraft.restoredAt && !editingId && (
             <DraftRestoredPill
               restoredAt={loopDraft.restoredAt}

@@ -10,11 +10,16 @@ import type {
 } from "@/types/mirror";
 import { STATUS_META, StatusPill } from "@/components/StatusPill";
 import { sfx } from "@/lib/sfx";
+import {
+  handleActionModEnter,
+  useSubmitShortcutLabel,
+} from "@/lib/keyboardShortcuts";
 import { isWebMode, webListMarkers, webUpdateMarker } from "@/lib/webStore";
 
 const STATUS_ORDER: MarkerStatus[] = ["strong", "building", "focus", "therapy"];
 
 export default function MarkersPage() {
+  const submitShortcut = useSubmitShortcutLabel();
   const [markers, setMarkers] = useState<MaturityMarker[]>([]);
   const [history, setHistory] = useState<MarkerHistoryEntry[]>([]);
   const [filter, setFilter] = useState<MarkerStatus | "all">("all");
@@ -380,6 +385,7 @@ export default function MarkersPage() {
                   rows={3}
                   value={draftNotes}
                   onChange={(e) => setDraftNotes(e.target.value)}
+                  onKeyDown={(e) => handleActionModEnter(e, () => void saveEdit(), !saving)}
                   placeholder="Patterns, therapy prompts, or concrete reminders..."
                   className="w-full rounded-xl border border-white/10 bg-black/40 p-3 text-xs text-zinc-200 placeholder:text-zinc-600 focus:outline-none focus:border-white/30"
                 />
@@ -432,9 +438,14 @@ export default function MarkersPage() {
                   type="button"
                   disabled={saving}
                   onClick={saveEdit}
-                  className="rounded-xl bg-zinc-100 text-zinc-950 px-5 py-2 text-xs font-semibold hover:bg-white transition cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-zinc-100 text-zinc-950 px-5 py-2 text-xs font-semibold hover:bg-white transition cursor-pointer"
                 >
                   {saving ? "Saving..." : "Save Marker"}
+                  {!saving && (
+                    <kbd className="hidden sm:inline font-mono text-[10px] opacity-55">
+                      {submitShortcut}
+                    </kbd>
+                  )}
                 </button>
               </div>
             </motion.div>

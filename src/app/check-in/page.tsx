@@ -43,6 +43,10 @@ import { getPersonalNames, subscribePersonalNames } from "@/lib/appSpace";
 import { audioSanctuary } from "@/lib/audioController";
 import { formatLocalTime, getLocalDateKey, isTodayEntry } from "@/lib/dateUtils";
 import { readDraft, useAutoDraft } from "@/lib/draftStore";
+import {
+  handleActionModEnter,
+  useSubmitShortcutLabel,
+} from "@/lib/keyboardShortcuts";
 import { sfx } from "@/lib/sfx";
 import {
   isWebMode,
@@ -177,6 +181,7 @@ const stepVariants = {
 
 function DailyContent() {
   const searchParams = useSearchParams();
+  const submitShortcut = useSubmitShortcutLabel();
   const initialMode = searchParams.get("mode") === "biometric" ? "biometric" : "pulse";
 
   const [mode, setMode] = useState<"pulse" | "biometric">(initialMode);
@@ -1669,6 +1674,9 @@ function DailyContent() {
                         type="text"
                         value={quickNote}
                         onChange={(e) => setQuickNote(e.target.value)}
+                        onKeyDown={(e) =>
+                          handleActionModEnter(e, () => void handleSavePulse(), !saving)
+                        }
                         placeholder="Optional one-line note..."
                         className="w-full rounded-2xl border border-[var(--border-subtle)] bg-white/[0.02] px-4 py-3 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-[var(--border-strong)]"
                       />
@@ -1734,7 +1742,12 @@ function DailyContent() {
                             <Loader2 className="h-3.5 w-3.5 animate-spin" /> Saving...
                           </>
                         ) : (
-                          "Save Pulse"
+                          <>
+                            Save Pulse
+                            <kbd className="hidden sm:inline font-mono text-[10px] opacity-55">
+                              {submitShortcut}
+                            </kbd>
+                          </>
                         )}
                       </button>
                     </div>
@@ -1936,6 +1949,9 @@ function DailyContent() {
                   rows={diveCaptureMode === "write" ? 6 : 4}
                   value={journalText}
                   onChange={(e) => setJournalText(e.target.value)}
+                  onKeyDown={(e) =>
+                    handleActionModEnter(e, () => void handleSaveDeepDive(), !saving)
+                  }
                   placeholder={
                     diveCaptureMode === "write"
                       ? "Write freely at your own pace - nothing needs to be polished..."
@@ -2009,6 +2025,9 @@ function DailyContent() {
                       <>
                         <Sparkles className="h-4 w-4" />
                         Save Reflection
+                        <kbd className="hidden sm:inline font-mono text-[10px] opacity-55">
+                          {submitShortcut}
+                        </kbd>
                       </>
                     )}
                   </button>

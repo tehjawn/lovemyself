@@ -32,6 +32,7 @@ import {
   SoftSpotEmblem,
 } from "@/components/SoftSpotEmblems";
 import { readDraft, useAutoDraft } from "@/lib/draftStore";
+import { handleFormModEnter } from "@/lib/keyboardShortcuts";
 import { sfx } from "@/lib/sfx";
 import {
   isWebMode,
@@ -884,6 +885,7 @@ export function SoftSpotsView() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}
             onSubmit={handleSubmit}
+            onKeyDown={handleFormModEnter}
             className="mirror-card rounded-3xl p-5 sm:p-6 space-y-4"
           >
             {patternDraft.restoredAt && !editingId && (

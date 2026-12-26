@@ -36,6 +36,7 @@ import {
   formatVoiceSpeed,
 } from "@/lib/audioController";
 import { readDraft, useAutoDraft } from "@/lib/draftStore";
+import { handleFormModEnter, isChatSubmitKey } from "@/lib/keyboardShortcuts";
 import { sfx } from "@/lib/sfx";
 import { popReadySentences } from "@/lib/textStream";
 import { isWebMode } from "@/lib/webStore";
@@ -1562,6 +1563,7 @@ export function TalkView() {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: 4 }}
               onSubmit={handleQuickSave}
+              onKeyDown={handleFormModEnter}
               className="mirror-card composer-shell rounded-2xl p-2.5 pl-4 flex items-center gap-2"
             >
               <input
@@ -1716,7 +1718,7 @@ export function TalkView() {
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter" && !e.shiftKey) {
+                  if (isChatSubmitKey(e)) {
                     e.preventDefault();
                     void sendMessage();
                   }
@@ -1726,7 +1728,7 @@ export function TalkView() {
                     ? "Transcribing your voice softly..."
                     : mode === "roleplay"
                       ? "Say what you'd reply, or describe the situation..."
-                      : "Write or speak freely... (Enter to send)"
+                      : "Write or speak freely..."
                 }
                 disabled={thinking || streaming || transcribing}
                 className="composer-field flex-1 resize-none bg-transparent py-2 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none max-h-[168px] leading-relaxed"

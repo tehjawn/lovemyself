@@ -41,6 +41,7 @@ import {
   formatVoiceSpeed,
 } from "@/lib/audioController";
 import { readDraft, useAutoDraft } from "@/lib/draftStore";
+import { isChatSubmitKey } from "@/lib/keyboardShortcuts";
 import { sfx } from "@/lib/sfx";
 import { popReadySentences } from "@/lib/textStream";
 import { isWebMode } from "@/lib/webStore";
@@ -889,7 +890,7 @@ export function CouplesTalkView() {
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter" && !e.shiftKey) {
+                  if (isChatSubmitKey(e)) {
                     e.preventDefault();
                     void sendMessage();
                   }

@@ -22,6 +22,11 @@ import { DraftRestoredPill } from "@/components/DraftRestoredPill";
 import { UndoToast } from "@/components/UndoToast";
 import { getLocalDateKey } from "@/lib/dateUtils";
 import { readDraft, useAutoDraft } from "@/lib/draftStore";
+import {
+  handleActionModEnter,
+  handleFormModEnter,
+  useSubmitShortcutLabel,
+} from "@/lib/keyboardShortcuts";
 import { sfx } from "@/lib/sfx";
 import {
   isWebMode,
@@ -83,6 +88,7 @@ const GENTLE_SPARKS = [
 
 export function EpiphaniesView() {
   const webMode = isWebMode();
+  const submitShortcut = useSubmitShortcutLabel();
 
   const [tab, setTab] = useState<"mine" | "library">("mine");
   const [epiphanies, setEpiphanies] = useState<EpiphanyRecord[]>([]);
@@ -627,6 +633,7 @@ export function EpiphaniesView() {
                 rows={2}
                 value={insight}
                 onChange={(e) => setInsight(e.target.value)}
+                onKeyDown={handleFormModEnter}
                 placeholder="What clicked for you recently?"
                 maxLength={420}
                 className="composer-field w-full bg-transparent font-serif-soft text-lg sm:text-xl text-zinc-50 placeholder:text-zinc-500 focus:outline-none resize-none leading-snug"
@@ -675,6 +682,11 @@ export function EpiphaniesView() {
                 >
                   <Plus className="h-3.5 w-3.5" />
                   {saving ? "Saving..." : "Keep epiphany"}
+                  {!saving && (
+                    <kbd className="hidden sm:inline font-mono text-[10px] opacity-55">
+                      {submitShortcut}
+                    </kbd>
+                  )}
                 </button>
               </div>
 
@@ -895,12 +907,26 @@ export function EpiphaniesView() {
                               rows={2}
                               value={editInsight}
                               onChange={(e) => setEditInsight(e.target.value)}
+                              onKeyDown={(e) =>
+                                handleActionModEnter(
+                                  e,
+                                  () => void saveEdit(item.id),
+                                  Boolean(editInsight.trim())
+                                )
+                              }
                               className="mirror-input w-full rounded-2xl px-3.5 py-2.5 font-serif-soft text-base text-zinc-100 resize-none"
                             />
                             <input
                               type="text"
                               value={editContext}
                               onChange={(e) => setEditContext(e.target.value)}
+                              onKeyDown={(e) =>
+                                handleActionModEnter(
+                                  e,
+                                  () => void saveEdit(item.id),
+                                  Boolean(editInsight.trim())
+                                )
+                              }
                               placeholder="Context or note (optional)..."
                               className="mirror-input w-full rounded-xl px-3.5 py-2 text-xs text-zinc-200 placeholder:text-zinc-500"
                             />
@@ -929,9 +955,12 @@ export function EpiphaniesView() {
                                 <button
                                   type="button"
                                   onClick={() => void saveEdit(item.id)}
-                                  className="rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-4 py-1.5 text-xs font-medium cursor-pointer"
+                                  className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-4 py-1.5 text-xs font-medium cursor-pointer"
                                 >
                                   Save
+                                  <kbd className="hidden sm:inline font-mono text-[10px] opacity-55">
+                                    {submitShortcut}
+                                  </kbd>
                                 </button>
                               </div>
                             </div>

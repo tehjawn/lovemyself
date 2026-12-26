@@ -23,6 +23,10 @@ import {
 } from "@/lib/couplesStore";
 import { getLocalDateKey } from "@/lib/dateUtils";
 import { readDraft, useAutoDraft } from "@/lib/draftStore";
+import {
+  handleFormModEnter,
+  useSubmitShortcutLabel,
+} from "@/lib/keyboardShortcuts";
 import { sfx } from "@/lib/sfx";
 import type { CouplesDataBundle, CouplesPassRevealRecord } from "@/modules/couples/types";
 
@@ -133,6 +137,7 @@ export function PassRevealCard({
   onBundleChange: (next: CouplesDataBundle) => void;
 }) {
   const labels = formatPartnerLabels(names);
+  const submitShortcut = useSubmitShortcutLabel();
   const [promptIndex, setPromptIndex] = useState<number>(() => getTodayPromptIndex());
   const [stage, setStage] = useState<Stage>("partner_a");
   const [answerA, setAnswerA] = useState("");
@@ -310,6 +315,7 @@ export function PassRevealCard({
                 rows={3}
                 value={answerA}
                 onChange={(e) => setAnswerA(e.target.value)}
+                onKeyDown={handleFormModEnter}
                 placeholder={`Write honestly, ${labels.me} - ${labels.partner} won't see this until they answer too...`}
                 className="mirror-input w-full rounded-2xl px-4 py-3 text-sm text-zinc-100 placeholder:text-zinc-500 resize-none"
               />
@@ -321,6 +327,9 @@ export function PassRevealCard({
                 >
                   <Lock className="h-3.5 w-3.5" />
                   Seal &amp; pass to {labels.partner}
+                  <kbd className="hidden sm:inline font-mono text-[10px] opacity-55">
+                    {submitShortcut}
+                  </kbd>
                 </button>
               </div>
             </motion.form>
@@ -385,6 +394,7 @@ export function PassRevealCard({
                 rows={3}
                 value={answerB}
                 onChange={(e) => setAnswerB(e.target.value)}
+                onKeyDown={handleFormModEnter}
                 placeholder={`Your turn, ${labels.partner}...`}
                 className="mirror-input w-full rounded-2xl px-4 py-3 text-sm text-zinc-100 placeholder:text-zinc-500 resize-none"
               />
@@ -396,6 +406,11 @@ export function PassRevealCard({
                 >
                   <Eye className="h-3.5 w-3.5" />
                   {saving ? "Revealing..." : "Reveal both answers"}
+                  {!saving && (
+                    <kbd className="hidden sm:inline font-mono text-[10px] opacity-55">
+                      {submitShortcut}
+                    </kbd>
+                  )}
                 </button>
               </div>
             </motion.form>

@@ -7,6 +7,7 @@ import { DraftRestoredPill } from "@/components/DraftRestoredPill";
 import { UndoToast } from "@/components/UndoToast";
 import { WIN_STICKERS, WinSticker, type WinStickerId } from "@/components/WinStickers";
 import { readDraft, useAutoDraft } from "@/lib/draftStore";
+import { handleFormModEnter } from "@/lib/keyboardShortcuts";
 import {
   formatPartnerLabels,
   getPersonalNames,
@@ -226,7 +227,7 @@ export function CouplesAppreciationsView() {
         />
       </header>
 
-      <form onSubmit={handleAdd} className="mirror-card rounded-3xl p-5 sm:p-6 space-y-4">
+      <form onSubmit={handleAdd} onKeyDown={handleFormModEnter} className="mirror-card rounded-3xl p-5 sm:p-6 space-y-4">
         {apprDraft.restoredAt && (title.trim() || note.trim()) && (
           <DraftRestoredPill
             restoredAt={apprDraft.restoredAt}

@@ -18,6 +18,7 @@ import { sfx } from "@/lib/sfx";
 import { DraftRestoredPill } from "@/components/DraftRestoredPill";
 import { PatternStatusGlyph } from "@/components/PatternStatusGlyph";
 import { readDraft, useAutoDraft } from "@/lib/draftStore";
+import { handleFormModEnter } from "@/lib/keyboardShortcuts";
 import { PartnerSpeakerPill } from "@/modules/couples/components/PartnerSpeakerPill";
 import { PassRevealCard } from "@/modules/couples/components/PassRevealCard";
 import type { CouplesDataBundle } from "@/modules/couples/types";
@@ -373,7 +374,7 @@ export function CouplesTodayView() {
         </div>
       )}
 
-      <form onSubmit={handleSave} className="mirror-card rounded-3xl p-6 sm:p-8 space-y-7">
+      <form onSubmit={handleSave} onKeyDown={handleFormModEnter} className="mirror-card rounded-3xl p-6 sm:p-8 space-y-7">
         {/* 5-Circle Connection Scale */}
         <div className="space-y-4 text-center">
           <div className="text-xs text-zinc-400">Sense of connection right now</div>

@@ -57,6 +57,7 @@ import {
 } from "@/lib/appSpace";
 import { syncPersonalNamesEverywhere } from "@/lib/couplesStore";
 import { getLocalDateKey } from "@/lib/dateUtils";
+import { handleActionModEnter } from "@/lib/keyboardShortcuts";
 import { sfx } from "@/lib/sfx";
 import {
   DEFAULT_FONT_SCALE,
@@ -673,6 +674,13 @@ export default function VaultPage() {
                   rows={5}
                   value={ouraText}
                   onChange={(e) => setOuraText(e.target.value)}
+                  onKeyDown={(e) =>
+                    handleActionModEnter(
+                      e,
+                      () => void importOura(),
+                      Boolean(ouraText.trim()) && !busy
+                    )
+                  }
                   placeholder="Paste Oura CSV or JSON export here, or select a file above..."
                   className="mirror-input w-full rounded-2xl p-3 font-mono text-xs text-zinc-200 placeholder:text-zinc-500 focus:outline-none"
                 />

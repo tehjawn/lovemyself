@@ -11,6 +11,7 @@ import {
   type WinStickerId,
 } from "@/components/WinStickers";
 import { readDraft, useAutoDraft } from "@/lib/draftStore";
+import { handleFormModEnter } from "@/lib/keyboardShortcuts";
 import { sfx } from "@/lib/sfx";
 import {
   isWebMode,
@@ -307,6 +308,7 @@ export function SmallWinsView() {
       {/* 2. Cozy 1-Field Sticker Capture */}
       <form
         onSubmit={handleAdd}
+        onKeyDown={handleFormModEnter}
         className="mirror-card rounded-3xl p-5 sm:p-6 space-y-5"
       >
         {winDraft.restoredAt && (title.trim() || note.trim()) && (
