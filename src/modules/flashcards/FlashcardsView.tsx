@@ -147,6 +147,7 @@ export function FlashcardsView() {
   const [navEvent, setNavEvent] = useState<DeckNavEvent | null>(null);
   const [shufflePhase, setShufflePhase] = useState<"idle" | "fan" | "gather">("idle");
   const [shuffleSeq, setShuffleSeq] = useState(0);
+  const [libraryModalOpen, setLibraryModalOpen] = useState(false);
   const [externalEditCardId, setExternalEditCardId] = useState<string | null>(null);
 
   const deckStageRef = useRef<HTMLDivElement | null>(null);
@@ -662,6 +663,7 @@ export function FlashcardsView() {
 
   // Gentle desktop keyboard navigation (Space flip, Left/Right arrows)
   useEffect(() => {
+    if (libraryModalOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       if (
@@ -686,7 +688,7 @@ export function FlashcardsView() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [goPrev, goNext, toggleFlip]);
+  }, [libraryModalOpen, goPrev, goNext, toggleFlip]);
 
   const progressPct =
     visibleCards.length > 0 ? ((safeIndex + 1) / visibleCards.length) * 100 : 0;
@@ -1394,14 +1396,16 @@ export function FlashcardsView() {
         )}
       </div>
 
-      {/* ==================== COLLAPSIBLE INDEX CARD LIBRARY ==================== */}
+      {/* ==================== INDEX CARD LIBRARY FLOATING MODAL ==================== */}
       <IndexCardLibrary
         cards={libraryCards}
         activeCardId={activeCard?.id ?? null}
         statuses={statuses}
         externalEditCardId={externalEditCardId}
         onClearExternalEdit={() => setExternalEditCardId(null)}
+        onOpenChange={setLibraryModalOpen}
         onJumpToCard={handleJumpToCard}
+        onCycleCardStatus={handleCycleCardStatus}
         onCreateCard={handleCreateCard}
         onUpdateCard={handleUpdateCard}
         onDeleteCustomCard={handleDeleteCustomCard}
