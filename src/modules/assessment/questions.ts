@@ -320,7 +320,7 @@ export function getQuestionsForMode(mode: AssessmentMode): AssessmentQuestion[] 
 }
 
 export function inferAttemptModeLabel(answerCount: number): string {
-  if (answerCount <= 18) return "Quick · 18q";
-  if (answerCount >= 34) return "Thorough · 36q";
+  if (answerCount <= 18) return "Short · 18q";
+  if (answerCount >= 34) return "Extended · 36q";
   return `${answerCount}q`;
 }

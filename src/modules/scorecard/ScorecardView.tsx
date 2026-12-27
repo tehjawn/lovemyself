@@ -76,21 +76,15 @@ interface AnalyticsSnapshot {
 }
 
 /** Soft, organic circular maturity ring */
-function MaturityRing({
-  score,
-  delta,
-}: {
-  score: number;
-  delta: number | null;
-}) {
-  const size = 126;
+function MaturityRing({ score }: { score: number }) {
+  const size = 128;
   const stroke = 6.5;
   const radius = (size - stroke) / 2;
   const circumference = 2 * Math.PI * radius;
   const offset = circumference - (Math.min(100, Math.max(0, score)) / 100) * circumference;
 
   return (
-    <div className="relative flex h-[126px] w-[126px] items-center justify-center shrink-0">
+    <div className="relative flex h-[128px] w-[128px] items-center justify-center shrink-0">
       <svg width={size} height={size} className="-rotate-90 overflow-visible">
         <circle
           cx={size / 2}
@@ -115,16 +109,11 @@ function MaturityRing({
           transition={{ duration: 0.95, ease: EASE_PEACE }}
         />
       </svg>
-      <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <span className="font-serif-soft text-4xl text-zinc-50 leading-none">
+      <div className="absolute inset-0 flex items-center justify-center">
+        <span className="font-serif-soft text-4xl text-zinc-50 leading-none tabular-nums">
           {score}
           <span className="text-lg text-zinc-500">%</span>
         </span>
-        {delta !== null && delta > 0 && (
-          <span className="text-[10px] mt-1 font-medium text-emerald-400">
-            +{delta}%
-          </span>
-        )}
       </div>
     </div>
   );
@@ -209,11 +198,6 @@ export function ScorecardView() {
     return null;
   }, [latestAttempt]);
 
-  const overallDelta =
-    latestAttempt && previousAttempt
-      ? latestAttempt.overallScore - previousAttempt.overallScore
-      : null;
-
   const copyScript = async (id: string, text: string) => {
     try {
       await navigator.clipboard.writeText(text.replace(/^"|"$/g, ""));
@@ -280,9 +264,9 @@ export function ScorecardView() {
               <Sparkles className="absolute h-5 w-5 text-emerald-300/90" />
             </div>
 
-            <div className="space-y-1.5">
-              <div className="text-xs text-zinc-500">Summary</div>
-              <h1 className="text-2xl sm:text-3xl text-zinc-50 leading-tight">
+            <div className="space-y-2">
+              <div className="text-sm text-zinc-500">Summary</div>
+              <h1 className="text-3xl sm:text-4xl text-zinc-50 leading-tight">
                 {greeting
                   ? myName
                     ? `${greeting}, ${myName}`
@@ -291,92 +275,92 @@ export function ScorecardView() {
                     ? `Welcome back, ${myName}`
                     : "Welcome to your quiet space"}
               </h1>
-              <p className="text-sm text-zinc-400 max-w-lg leading-relaxed">
+              <p className="text-base text-zinc-400 max-w-lg leading-relaxed">
                 Start wherever feels easiest today. Everything stays 100% private on your device.
               </p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <div className="flex flex-wrap items-center gap-3 shrink-0">
             <Link
               href="/assessment"
               onClick={() => sfx.tick(580)}
-              className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 px-5 py-2.5 text-xs font-medium hover:bg-white transition"
+              className="inline-flex items-center gap-2 rounded-full bg-zinc-100 text-zinc-950 px-5 py-2.5 text-sm font-medium hover:bg-white transition"
             >
-              Start Deep Reflection <ArrowRight className="h-3.5 w-3.5" />
+              Start Deep Reflection <ArrowRight className="h-4 w-4" />
             </Link>
             <button
               type="button"
               onClick={() => openWelcomeTour()}
-              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] px-4 py-2.5 text-xs text-zinc-300 hover:text-zinc-50 hover:bg-white/[0.04] transition cursor-pointer"
+              className="inline-flex items-center gap-2 rounded-full border border-[var(--border-strong)] px-4 py-2.5 text-sm text-zinc-300 hover:text-zinc-50 hover:bg-white/[0.04] transition cursor-pointer"
             >
-              <Sparkles className="h-3.5 w-3.5 text-emerald-300/90" />
+              <Sparkles className="h-4 w-4 text-emerald-300/90" />
               30s tour
             </button>
           </div>
         </section>
 
         {/* Warm 3-Step Starting Rhythm */}
-        <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <section className="grid grid-cols-1 md:grid-cols-3 gap-5">
           <Link
             href="/assessment"
             onClick={() => sfx.tick(560)}
-            className="group mirror-card rounded-3xl p-6 hover:border-[var(--border-strong)] transition flex flex-col justify-between gap-5"
+            className="group mirror-card rounded-3xl p-6 hover:border-[var(--border-strong)] transition flex flex-col justify-between gap-6"
           >
-            <div className="space-y-3.5">
+            <div className="space-y-4">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-500/12 text-emerald-300">
                   <ClipboardCheck className="h-5.5 w-5.5" />
                 </div>
-                <span className="rounded-full bg-emerald-500/12 text-emerald-300 px-2.5 py-0.5 text-[11px] font-medium">
-                  4 min
+                <span className="rounded-full bg-emerald-500/12 text-emerald-300 px-3 py-0.5 text-xs font-medium">
+                  ~2 min
                 </span>
               </div>
-              <div className="space-y-1">
-                <h2 className="font-serif-soft text-xl text-zinc-100 group-hover:text-zinc-50">
+              <div className="space-y-1.5">
+                <h2 className="font-serif-soft text-2xl text-zinc-100 group-hover:text-zinc-50">
                   Deep Reflection
                 </h2>
-                <p className="text-xs text-zinc-400 leading-relaxed">
+                <p className="text-sm text-zinc-400 leading-relaxed">
                   Map your 6 emotional strengths.
                 </p>
               </div>
             </div>
-            <span className="inline-flex items-center gap-1 text-xs text-zinc-300 group-hover:text-zinc-50 font-medium">
-              Begin <ArrowRight className="h-3.5 w-3.5 group-hover:translate-x-0.5 transition-transform" />
+            <span className="inline-flex items-center gap-1.5 text-sm text-zinc-300 group-hover:text-zinc-50 font-medium">
+              Begin <ArrowRight className="h-4 w-4 group-hover:translate-x-0.5 transition-transform" />
             </span>
           </Link>
 
           <Link
             href="/check-in"
             onClick={() => sfx.tick(540)}
-            className="group mirror-card rounded-3xl p-6 hover:border-[var(--border-strong)] transition flex flex-col justify-between gap-5"
+            className="group mirror-card rounded-3xl p-6 hover:border-[var(--border-strong)] transition flex flex-col justify-between gap-6"
           >
-            <div className="space-y-3.5">
+            <div className="space-y-4">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-amber-500/12 text-amber-200">
                   <PlusCircle className="h-5.5 w-5.5" />
                 </div>
                 {pulseLoggedToday ? (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/12 text-emerald-300 px-2.5 py-0.5 text-[11px] font-medium">
-                    <Check className="h-3 w-3" /> {todayPulses.length} today
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/12 text-emerald-300 px-3 py-0.5 text-xs font-medium">
+                    <Check className="h-3.5 w-3.5" /> {todayPulses.length} today
                   </span>
                 ) : (
-                  <span className="rounded-full bg-amber-500/12 text-amber-200 px-2.5 py-0.5 text-[11px] font-medium">
+                  <span className="rounded-full bg-amber-500/12 text-amber-200 px-3 py-0.5 text-xs font-medium">
                     20s
                   </span>
                 )}
               </div>
-              <div className="space-y-1">
-                <h2 className="font-serif-soft text-xl text-zinc-100 group-hover:text-zinc-50">
+              <div className="space-y-1.5">
+                <h2 className="font-serif-soft text-2xl text-zinc-100 group-hover:text-zinc-50">
                   Quick Check-in
                 </h2>
-                <p className="text-xs text-zinc-400 leading-relaxed">
+                <p className="text-sm text-zinc-400 leading-relaxed">
                   Check in as feelings shift.
                 </p>
               </div>
             </div>
             <span
-              className={`inline-flex items-center gap-1 text-xs font-medium ${
+              className={`inline-flex items-center gap-1.5 text-sm font-medium ${
                 pulseLoggedToday
                   ? "text-emerald-300/90 group-hover:text-emerald-200"
                   : "text-zinc-300 group-hover:text-zinc-50"
@@ -384,21 +368,21 @@ export function ScorecardView() {
             >
               {pulseLoggedToday ? (
                 <>
-                  <Check className="h-3.5 w-3.5" /> Check in again
+                  <Check className="h-4 w-4" /> Check in again
                 </>
               ) : (
                 "Check in"
               )}{" "}
-              <ArrowRight className="h-3.5 w-3.5 group-hover:translate-x-0.5 transition-transform" />
+              <ArrowRight className="h-4 w-4 group-hover:translate-x-0.5 transition-transform" />
             </span>
           </Link>
 
           <Link
             href={latestWin ? "/patterns" : "/wins"}
             onClick={() => sfx.tick(520)}
-            className="group mirror-card rounded-3xl p-6 hover:border-[var(--border-strong)] transition flex flex-col justify-between gap-5"
+            className="group mirror-card rounded-3xl p-6 hover:border-[var(--border-strong)] transition flex flex-col justify-between gap-6"
           >
-            <div className="space-y-3.5">
+            <div className="space-y-4">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white/[0.06] text-zinc-200">
                   {latestWin ? (
@@ -407,39 +391,39 @@ export function ScorecardView() {
                     <Flower2 className="h-5.5 w-5.5" />
                   )}
                 </div>
-                <span className="rounded-full bg-white/[0.06] text-zinc-300 px-2.5 py-0.5 text-[11px] font-medium">
+                <span className="rounded-full bg-white/[0.06] text-zinc-300 px-3 py-0.5 text-xs font-medium">
                   Anytime
                 </span>
               </div>
-              <div className="space-y-1">
-                <h2 className="font-serif-soft text-xl text-zinc-100 group-hover:text-zinc-50">
+              <div className="space-y-1.5">
+                <h2 className="font-serif-soft text-2xl text-zinc-100 group-hover:text-zinc-50">
                   {latestWin ? "Patterns" : "Small Wins"}
                 </h2>
-                <p className="text-xs text-zinc-400 leading-relaxed">
+                <p className="text-sm text-zinc-400 leading-relaxed">
                   {latestWin
                     ? "Name loops to meet calmly."
                     : "Keep one tiny win today."}
                 </p>
               </div>
             </div>
-            <span className="inline-flex items-center gap-1 text-xs text-zinc-300 group-hover:text-zinc-50 font-medium">
-              Open <ArrowRight className="h-3.5 w-3.5 group-hover:translate-x-0.5 transition-transform" />
+            <span className="inline-flex items-center gap-1.5 text-sm text-zinc-300 group-hover:text-zinc-50 font-medium">
+              Open <ArrowRight className="h-4 w-4 group-hover:translate-x-0.5 transition-transform" />
             </span>
           </Link>
         </section>
 
         {/* Quiet preview of the 6 dimensions you'll unlock */}
         <section className="space-y-3 pt-2">
-          <div className="text-xs text-zinc-500">
+          <div className="text-sm text-zinc-500">
             6 areas you&apos;ll track over time (hover any to preview)
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2.5">
             {ASSESSMENT_DIMENSIONS.map((dim) => (
               <div
                 key={dim.id}
-                className="inline-flex items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] px-3.5 py-1.5 text-xs text-zinc-300"
+                className="inline-flex items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] px-4 py-1.5 text-sm text-zinc-300"
               >
-                <DimensionIcon dimension={dim.id} className="h-3.5 w-3.5 text-zinc-400" />
+                <DimensionIcon dimension={dim.id} className="h-4 w-4 text-zinc-400" />
                 <TermTooltip title={dim.label} definition={DIMENSION_TOOLTIPS[dim.id]}>
                   <span>{dim.shortLabel}</span>
                 </TermTooltip>
@@ -483,128 +467,116 @@ export function ScorecardView() {
   ).length;
 
   const emotionalAge = computeEmotionalMaturityAge(evaluation.overallScore);
-  const previousEmotionalAge = previousAttempt
-    ? computeEmotionalMaturityAge(previousAttempt.overallScore)
-    : null;
-  const emotionalAgeDelta =
-    previousEmotionalAge !== null
-      ? emotionalAge.years - previousEmotionalAge.years
-      : null;
 
   return (
     <motion.div
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={TRANSITION_PAGE}
-      className="max-w-5xl mx-auto space-y-11"
+      className="max-w-5xl mx-auto space-y-12"
     >
       {/* 1. WARM ARRIVAL + SERENE HERO */}
-      <div className="space-y-5 pb-8 border-b border-[var(--border-subtle)]">
+      <div className="space-y-6 pb-9 border-b border-[var(--border-subtle)]">
         {greeting && (
-          <p className="font-serif-soft text-xl sm:text-2xl text-zinc-100/95 tracking-tight">
+          <p className="font-serif-soft text-2xl sm:text-[26px] text-zinc-100/95 tracking-tight">
             {myName ? `${greeting}, ${myName}.` : `${greeting}.`}
           </p>
         )}
 
         <section className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-6">
           <div className="flex items-center gap-6 min-w-0">
-            <MaturityRing score={evaluation.overallScore} delta={overallDelta} />
+            <MaturityRing score={evaluation.overallScore} />
 
-            <div className="space-y-1.5 min-w-0">
-              <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-zinc-500">
+            <div className="space-y-2 min-w-0">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm text-zinc-500">
                 <span>
                   {!greeting && myName ? `${myName} · ` : ""}
                   {latestAttempt
                     ? `Updated ${latestAttempt.createdAt.slice(0, 10)}`
                     : "Starting point"}
                 </span>
-              <span aria-hidden>·</span>
-              <TermTooltip
-                title={`Emotional Maturity Age (${emotionalAge.display})`}
-                definition={`${emotionalAge.tooltip} Tap to see how each emotional age shows up in everyday moments.`}
-              >
-                <Link
-                  href="/emotional-age"
-                  onClick={() => sfx.tick(540)}
-                  className="text-zinc-400 hover:text-zinc-100 transition"
+                <span aria-hidden>·</span>
+                <TermTooltip
+                  title={`Emotional Maturity Age (${emotionalAge.display})`}
+                  definition={`${emotionalAge.tooltip} Tap to see how each emotional age shows up in everyday moments.`}
                 >
-                  Emotional age {emotionalAge.display}
-                </Link>
-              </TermTooltip>
-              {emotionalAgeDelta !== null && emotionalAgeDelta > 0 && (
-                <span className="text-emerald-400/90 text-[11px]">
-                  +{emotionalAgeDelta}y
-                </span>
-              )}
-            </div>
-            <h1 className="text-2xl sm:text-3xl text-zinc-50 leading-tight">
-              {evaluation.archetype.name}
-            </h1>
-            <div className="text-sm text-zinc-400">
-              Focus · <span className="text-zinc-200">{evaluation.focusHeadline}</span>
+                  <Link
+                    href="/emotional-age"
+                    onClick={() => sfx.tick(540)}
+                    className="text-zinc-400 hover:text-zinc-100 transition"
+                  >
+                    Emotional age {emotionalAge.display}
+                  </Link>
+                </TermTooltip>
+              </div>
+              <h1 className="text-3xl sm:text-[34px] text-zinc-50 leading-tight">
+                {evaluation.archetype.name}
+              </h1>
+              <div className="text-sm sm:text-[0.95rem] text-zinc-400">
+                Focus · <span className="text-zinc-200">{evaluation.focusHeadline}</span>
+              </div>
             </div>
           </div>
-        </div>
 
-        {/* Just 2 uncluttered actions */}
-        <div className="flex items-center gap-2.5 shrink-0">
-          <Link
-            href="/check-in"
-            onClick={() => sfx.tick(560)}
-            title={
-              pulseLoggedToday
-                ? "Log another quick Pulse anytime today"
-                : "Log a quick 20-second Pulse"
-            }
-            className={
-              pulseLoggedToday
-                ? "inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-white/[0.04] text-zinc-100 px-4 py-2.5 text-xs font-medium hover:bg-white/[0.08] transition"
-                : "inline-flex items-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 px-5 py-2.5 text-xs font-medium hover:bg-white transition"
-            }
-          >
-            <Plus className="h-3.5 w-3.5" /> Pulse
-          </Link>
-          <Link
-            href="/assessment"
-            onClick={() => sfx.tick(540)}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] px-4 py-2.5 text-xs text-zinc-300 hover:text-zinc-50 hover:bg-white/[0.04] transition"
-          >
-            Deep Reflection
-          </Link>
-        </div>
+          {/* Just 2 uncluttered actions */}
+          <div className="flex items-center gap-3 shrink-0">
+            <Link
+              href="/check-in"
+              onClick={() => sfx.tick(560)}
+              title={
+                pulseLoggedToday
+                  ? "Log another quick Pulse anytime today"
+                  : "Log a quick 20-second Pulse"
+              }
+              className={
+                pulseLoggedToday
+                  ? "inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-white/[0.04] text-zinc-100 px-5 py-2.5 text-sm font-medium hover:bg-white/[0.08] transition"
+                  : "inline-flex items-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 px-5 py-2.5 text-sm font-medium hover:bg-white transition"
+              }
+            >
+              <Plus className="h-4 w-4" /> Pulse
+            </Link>
+            <Link
+              href="/assessment"
+              onClick={() => sfx.tick(540)}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] px-5 py-2.5 text-sm text-zinc-300 hover:text-zinc-50 hover:bg-white/[0.04] transition"
+            >
+              Deep Reflection
+            </Link>
+          </div>
         </section>
       </div>
 
       {/* 1.5 LIVING DAILY ANCHOR - Today's Pulse + Latest Small Win */}
-      <section className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 -mt-4">
+      <section className="grid grid-cols-1 sm:grid-cols-2 gap-4 -mt-4">
         <Link
           href="/check-in"
           onClick={() => sfx.tick(520)}
-          className="group mirror-card rounded-2xl px-4 py-3.5 hover:border-[var(--border-strong)] transition flex items-center justify-between gap-3"
+          className="group mirror-card rounded-2xl px-5 py-4 hover:border-[var(--border-strong)] transition flex items-center justify-between gap-4"
         >
-          <div className="flex items-center gap-3 min-w-0">
+          <div className="flex items-center gap-3.5 min-w-0">
             <div
-              className={`flex h-9 w-9 items-center justify-center rounded-xl shrink-0 ${
+              className={`flex h-10 w-10 items-center justify-center rounded-xl shrink-0 ${
                 pulseLoggedToday
                   ? "bg-emerald-500/15 text-emerald-300"
                   : "bg-amber-500/12 text-amber-200"
               }`}
             >
               {pulseLoggedToday ? (
-                <Check className="h-4 w-4" />
+                <Check className="h-4.5 w-4.5" />
               ) : (
-                <Sparkles className="h-4 w-4" />
+                <Sparkles className="h-4.5 w-4.5" />
               )}
             </div>
-            <div className="min-w-0">
-              <div className="text-xs font-medium text-zinc-100">
+            <div className="min-w-0 space-y-0.5">
+              <div className="text-sm font-medium text-zinc-100">
                 {todayPulses.length >= 2
                   ? `${todayPulses.length} pulses today`
                   : pulseLoggedToday
                     ? "1 pulse today"
                     : "Ready for a 20s pulse"}
               </div>
-              <div className="text-xs text-zinc-400 truncate">
+              <div className="text-sm text-zinc-400 truncate">
                 {todayPulses.length >= 2 && firstTodayPulse && latestTodayPulse
                   ? `Steadiness ${firstTodayPulse.moodScore ?? "-"} → ${latestTodayPulse.moodScore ?? "-"}/10 · See today's wave`
                   : pulseLoggedToday
@@ -619,21 +591,21 @@ export function ScorecardView() {
         <Link
           href="/wins"
           onClick={() => sfx.tick(520)}
-          className="group mirror-card rounded-2xl px-4 py-3.5 hover:border-[var(--border-strong)] transition flex items-center justify-between gap-3"
+          className="group mirror-card rounded-2xl px-5 py-4 hover:border-[var(--border-strong)] transition flex items-center justify-between gap-4"
         >
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-400/12 shrink-0">
+          <div className="flex items-center gap-3.5 min-w-0">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-400/12 shrink-0">
               {latestWin ? (
                 <WinSticker id={latestWin.sticker} className="h-7 w-7" />
               ) : (
-                <Feather className="h-4 w-4 text-amber-300" />
+                <Feather className="h-4.5 w-4.5 text-amber-300" />
               )}
             </div>
-            <div className="min-w-0">
-              <div className="text-xs font-medium text-zinc-100">
+            <div className="min-w-0 space-y-0.5">
+              <div className="text-sm font-medium text-zinc-100">
                 {latestWin ? "Latest small win" : "My small wins"}
               </div>
-              <div className="text-xs text-zinc-400 truncate">
+              <div className="text-sm text-zinc-400 truncate">
                 {latestWin
                   ? latestWin.title
                   : "Save one tiny moment you're proud of today"}
@@ -656,11 +628,9 @@ export function ScorecardView() {
         </div>
 
         {/* 6 Crisp Scannable Bars - Tap any bar to peek its 1-line cue */}
-        <div className="lg:col-span-7 space-y-4">
+        <div className="lg:col-span-7 space-y-5">
           {evaluation.dimensions.map((dim, dimIdx) => {
             const band = getDimensionBand(dim.percent);
-            const prev = previousAttempt?.dimensionScores[dim.dimension];
-            const delta = prev !== undefined ? dim.percent - prev : null;
             const expanded = selectedDim === dim.dimension;
 
             return (
@@ -671,12 +641,12 @@ export function ScorecardView() {
                   setSelectedDim(expanded ? null : dim.dimension);
                   sfx.tick(520);
                 }}
-                className="w-full text-left group space-y-2 cursor-pointer"
+                className="w-full text-left group space-y-2.5 cursor-pointer"
               >
-                <div className="flex items-center justify-between text-sm">
-                  <span className="flex items-center gap-2.5 text-zinc-200 group-hover:text-zinc-50 transition">
+                <div className="flex items-center justify-between text-[0.95rem]">
+                  <span className="flex items-center gap-3 text-zinc-200 group-hover:text-zinc-50 transition">
                     <span
-                      className={`inline-flex h-6 w-6 items-center justify-center rounded-full ${
+                      className={`inline-flex h-7 w-7 items-center justify-center rounded-full ${
                         dim.percent >= 75
                           ? "bg-emerald-500/12 text-emerald-400"
                           : dim.percent >= 60
@@ -686,7 +656,7 @@ export function ScorecardView() {
                               : "bg-cyan-500/12 text-cyan-300"
                       }`}
                     >
-                      <DimensionIcon dimension={dim.dimension} className="h-3.5 w-3.5" />
+                      <DimensionIcon dimension={dim.dimension} className="h-4 w-4" />
                     </span>
                     <TermTooltip
                       title={dim.label}
@@ -695,16 +665,9 @@ export function ScorecardView() {
                       <span>{dim.shortLabel}</span>
                     </TermTooltip>
                   </span>
-                  <div className="flex items-center gap-2">
-                    {delta !== null && delta > 0 && (
-                      <span className="text-xs text-emerald-400">
-                        +{delta}%
-                      </span>
-                    )}
-                    <span className="text-zinc-400 tabular-nums">{dim.percent}%</span>
-                  </div>
+                  <span className="text-zinc-300 tabular-nums">{dim.percent}%</span>
                 </div>
-                <div className="h-[6px] w-full overflow-hidden rounded-full bg-white/[0.06]">
+                <div className="h-[7px] w-full overflow-hidden rounded-full bg-white/[0.06]">
                   <motion.div
                     initial={{ scaleX: 0 }}
                     animate={{ scaleX: Math.min(1, Math.max(0, dim.percent / 100)) }}
@@ -724,7 +687,7 @@ export function ScorecardView() {
                       animate={{ opacity: 1, height: "auto" }}
                       exit={{ opacity: 0, height: 0 }}
                       transition={{ duration: 0.34, ease: EASE_SILK }}
-                      className="overflow-hidden text-xs text-zinc-500 pt-0.5"
+                      className="overflow-hidden text-sm text-zinc-400 pt-0.5 leading-relaxed"
                     >
                       {getDimensionCue(dim.dimension, dim.percent)}
                     </motion.p>
@@ -735,8 +698,8 @@ export function ScorecardView() {
           })}
 
           {!activeDimDetail && (
-            <div className="text-[11px] text-zinc-600 pt-1">
-              Tap any dimension for a quick cue
+            <div className="text-xs text-zinc-500 pt-1">
+              Tap any strength for a gentle cue
             </div>
           )}
         </div>
@@ -745,38 +708,38 @@ export function ScorecardView() {
       {/* 3. ONE CALM FOCUS + GROWTH CURVE (Balanced 2-Column Visual Pair) */}
       <section className="grid grid-cols-1 md:grid-cols-12 gap-8 border-t border-[var(--border-subtle)] pt-10">
         {/* Single Focus Script (replaces 8 noisy cards) */}
-        <div className="md:col-span-6 rounded-3xl mirror-card p-6 flex flex-col justify-between space-y-5">
-          <div className="space-y-3">
-            <div className="flex items-center justify-between text-xs text-zinc-500">
+        <div className="md:col-span-6 rounded-3xl mirror-card p-6 sm:p-7 flex flex-col justify-between space-y-5">
+          <div className="space-y-3.5">
+            <div className="flex items-center justify-between text-sm text-zinc-500">
               <span>This Week&apos;s Focus</span>
               <span className="text-amber-300">
                 {evaluation.lowestDimensions[0].shortLabel}
               </span>
             </div>
 
-            <div className="font-serif-soft text-lg text-zinc-100 leading-snug">
+            <div className="font-serif-soft text-xl text-zinc-100 leading-snug">
               {evaluation.patterns[0].title}
             </div>
 
-            <p className="text-sm text-zinc-300 leading-relaxed border-l-2 border-emerald-400/50 pl-3.5 py-0.5">
+            <p className="text-[0.95rem] text-zinc-300 leading-relaxed border-l-2 border-emerald-400/50 pl-4 py-0.5">
               {evaluation.playbook[0].script}
             </p>
           </div>
 
-          <div className="flex items-center justify-between pt-2 text-xs">
-            <div className="flex items-center gap-3.5">
+          <div className="flex items-center justify-between pt-2 text-sm">
+            <div className="flex items-center gap-4">
               <button
                 type="button"
                 onClick={() => copyScript("focus", evaluation.playbook[0].script)}
-                className="inline-flex items-center gap-1.5 text-zinc-500 hover:text-zinc-200 transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 text-zinc-400 hover:text-zinc-100 transition cursor-pointer"
               >
                 {copiedId === "focus" ? (
                   <>
-                    <Check className="h-3.5 w-3.5 text-emerald-400" /> Copied
+                    <Check className="h-4 w-4 text-emerald-400" /> Copied
                   </>
                 ) : (
                   <>
-                    <Copy className="h-3.5 w-3.5" /> Copy
+                    <Copy className="h-4 w-4" /> Copy
                   </>
                 )}
               </button>
@@ -790,26 +753,26 @@ export function ScorecardView() {
             <Link
               href="/practice"
               onClick={() => sfx.tick(560)}
-              className="inline-flex items-center gap-1 text-zinc-200 hover:text-zinc-50 transition"
+              className="inline-flex items-center gap-1.5 text-zinc-200 hover:text-zinc-50 transition"
             >
-              Practice <ArrowRight className="h-3.5 w-3.5" />
+              Practice <ArrowRight className="h-4 w-4" />
             </Link>
           </div>
         </div>
 
         {/* Soft Growth Sparkline */}
-        <div className="md:col-span-6 rounded-3xl mirror-card p-6 flex flex-col justify-between space-y-4">
-          <div className="flex items-center justify-between text-xs">
+        <div className="md:col-span-6 rounded-3xl mirror-card p-6 sm:p-7 flex flex-col justify-between space-y-4">
+          <div className="flex items-center justify-between text-sm">
             <span className="text-zinc-500">Over Time</span>
             <Link
               href="/insights"
               className="text-zinc-400 hover:text-zinc-100 inline-flex items-center gap-1 transition"
             >
-              Journey <ArrowRight className="h-3 w-3" />
+              Journey <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </div>
 
-          <div className="h-32 w-full">
+          <div className="h-36 w-full">
             {timelineData.length > 0 ? (
               <CalmSparklineChart
                 data={timelineData}
@@ -817,13 +780,13 @@ export function ScorecardView() {
                 seriesName="Maturity %"
               />
             ) : (
-              <div className="flex h-full items-center justify-center text-xs text-zinc-600">
+              <div className="flex h-full items-center justify-center text-sm text-zinc-500">
                 Your growth curve will appear after your first check-in.
               </div>
             )}
           </div>
 
-          <div className="flex items-center gap-4 text-[11px] text-zinc-500">
+          <div className="flex items-center gap-4 text-xs text-zinc-500">
             <span>{analytics?.summary.totalCheckIns ?? 0} notes</span>
             <span>·</span>
             <span>{practiceSessions.length} practiced</span>
@@ -839,33 +802,33 @@ export function ScorecardView() {
             setShowDeepLenses((v) => !v);
             sfx.tick(520);
           }}
-          className="flex w-full items-center justify-between py-2 text-left group cursor-pointer"
+          className="flex w-full items-center justify-between py-2.5 text-left group cursor-pointer"
         >
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="text-sm text-zinc-300 group-hover:text-zinc-100 transition">
+          <div className="flex flex-wrap items-center gap-3.5">
+            <span className="text-base text-zinc-200 group-hover:text-zinc-50 transition">
               14 Lenses &amp; Scripts
             </span>
             {/* Visual dot summary - zero clutter */}
-            <span className="inline-flex items-center gap-2.5 text-[11px] text-zinc-500">
-              <span className="inline-flex items-center gap-1" title="Steady strengths">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+            <span className="inline-flex items-center gap-3 text-xs text-zinc-400">
+              <span className="inline-flex items-center gap-1.5" title="Steady strengths">
+                <span className="h-2 w-2 rounded-full bg-emerald-400" />
                 {strongFrameworksCount}
               </span>
-              <span className="inline-flex items-center gap-1" title="Finding rhythm">
-                <span className="h-1.5 w-1.5 rounded-full bg-amber-300" />
+              <span className="inline-flex items-center gap-1.5" title="Finding rhythm">
+                <span className="h-2 w-2 rounded-full bg-amber-300" />
                 {moderateFrameworksCount}
               </span>
-              <span className="inline-flex items-center gap-1" title="Growing edges">
-                <span className="h-1.5 w-1.5 rounded-full bg-rose-300" />
+              <span className="inline-flex items-center gap-1.5" title="Growing edges">
+                <span className="h-2 w-2 rounded-full bg-rose-300" />
                 {growthFrameworksCount}
               </span>
             </span>
           </div>
 
-          <span className="inline-flex items-center gap-1 text-xs text-zinc-500 group-hover:text-zinc-200 transition">
+          <span className="inline-flex items-center gap-1.5 text-sm text-zinc-400 group-hover:text-zinc-100 transition">
             <span>{showDeepLenses ? "Hide" : "Expand"}</span>
             <ChevronDown
-              className={`h-3.5 w-3.5 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+              className={`h-4 w-4 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                 showDeepLenses ? "rotate-180" : "rotate-0"
               }`}
             />
