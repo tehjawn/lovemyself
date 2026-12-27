@@ -19,6 +19,12 @@ import {
   webListWins,
 } from "@/lib/webStore";
 import type { AssessmentAttempt } from "@/modules/assessment/types";
+import {
+  loadAppendixReviews,
+  mergeAppendixReviews,
+  saveAppendixReviews,
+  type AppendixReviewsState,
+} from "@/modules/appendix/reviewStorage";
 import type { CanvasDocument } from "@/modules/canvas/types";
 import type { CouplesDataBundle, CouplesSpaceSyncBundle } from "@/modules/couples/types";
 import {
@@ -55,6 +61,7 @@ export interface SyncPayload {
     bookmarks?: ResourceBookmarkRecord[];
     mindCanvas?: CanvasDocument | null;
     flashcards?: FlashcardsState | null;
+    appendixReviews?: AppendixReviewsState | null;
   };
   ourselves: CouplesDataBundle;
   ourselvesSpaces?: CouplesSpaceSyncBundle[];
@@ -73,6 +80,7 @@ export interface SyncMergeCounts {
   bookmarks?: number;
   mindCanvasUpdated?: boolean;
   flashcardsUpdated?: boolean;
+  appendixReviewsUpdated?: boolean;
   couplesPulses: number;
   couplesAssessments: number;
   couplesAppreciations: number;
@@ -248,6 +256,7 @@ function readLocalCanvasForSync(): CanvasDocument | null {
 export async function collectSyncPayloadForCurrentRuntime(): Promise<SyncPayload> {
   const tombstones = readSyncTombstones();
   const localFlashcards = loadFlashcardsState();
+  const localAppendixReviews = loadAppendixReviews();
 
   if (!isWebMode()) {
     const res = await fetch("/api/sovereignty/sync", {
@@ -263,6 +272,7 @@ export async function collectSyncPayloadForCurrentRuntime(): Promise<SyncPayload
       myself: {
         ...payload.myself,
         flashcards: localFlashcards,
+        appendixReviews: localAppendixReviews,
       },
       tombstones: { ...(payload.tombstones || {}), ...tombstones },
     };
@@ -287,6 +297,7 @@ export async function collectSyncPayloadForCurrentRuntime(): Promise<SyncPayload
       bookmarks: webListBookmarks(),
       mindCanvas: readLocalCanvasForSync(),
       flashcards: localFlashcards,
+      appendixReviews: localAppendixReviews,
     },
     ourselves,
     ourselvesSpaces,
@@ -403,9 +414,21 @@ export async function mergeSyncPayloadIntoCurrentRuntime(
         flashcardsUpdated = true;
       }
     }
+    let appendixReviewsUpdated = false;
+    if (payload.myself.appendixReviews && typeof window !== "undefined") {
+      const { merged, changed } = mergeAppendixReviews(
+        loadAppendixReviews(),
+        payload.myself.appendixReviews
+      );
+      if (changed) {
+        saveAppendixReviews(merged, { silentSync: true });
+        appendixReviewsUpdated = true;
+      }
+    }
     return {
       ...(data.added as SyncMergeCounts),
       flashcardsUpdated,
+      appendixReviewsUpdated,
     };
   }
 
@@ -533,6 +556,18 @@ export async function mergeSyncPayloadIntoCurrentRuntime(
     }
   }
 
+  let appendixReviewsUpdated = false;
+  if (payload.myself.appendixReviews) {
+    const { merged, changed } = mergeAppendixReviews(
+      loadAppendixReviews(),
+      payload.myself.appendixReviews
+    );
+    if (changed) {
+      saveAppendixReviews(merged, { silentSync: true });
+      appendixReviewsUpdated = true;
+    }
+  }
+
   let cCounts = {
     couplesPulses: 0,
     couplesAssessments: 0,
@@ -579,6 +614,7 @@ export async function mergeSyncPayloadIntoCurrentRuntime(
     bookmarks: bm.added,
     mindCanvasUpdated,
     flashcardsUpdated,
+    appendixReviewsUpdated,
     ...cCounts,
   };
 }
