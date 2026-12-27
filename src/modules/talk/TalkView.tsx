@@ -97,11 +97,13 @@ interface QueuedTalkMessage {
 
 interface TalkTurnSignals {
   engine: "laya" | "heuristic";
-  intent: "listen" | "roleplay" | "coaching" | "grounding";
+  intent: "listen" | "roleplay" | "coaching" | "grounding" | "hold_space";
   floodingScore: number;
   isFlooded: boolean;
   crisis: boolean;
+  spaceBoundaryActive?: boolean;
   boundaryPressure?: boolean;
+  criticRewritten?: boolean;
   suggestAction: "win" | "pattern" | "epiphany" | null;
   latencyMs: number;
   contextSelectedCount?: number;

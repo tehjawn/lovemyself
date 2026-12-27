@@ -5,9 +5,11 @@ import { getLocalSettings, isLocalhostUrl } from "@/lib/settings";
 import { checkOllamaHealth } from "@/lib/llm/ollama";
 import {
   analyzeTalkTurn,
+  auditDraftBoundaryIntegrity,
   filterRelevantContextItems,
   getLayaStatus,
   warmupLaya,
+  type TalkHistoryMessage,
   type TalkTurnSignals,
 } from "@/lib/llm/laya";
 import { listCheckIns } from "@/lib/repo";
@@ -92,8 +94,9 @@ interface ContextCandidate {
 }
 
 async function buildPersonalContextBlock(
-  userText: string,
-  currentSessionId?: string | null
+  contextQuery: string,
+  currentSessionId?: string | null,
+  options?: { suppressOutreachFocusAreas?: boolean }
 ): Promise<{
   block: string;
   selectedCount: number;
@@ -166,7 +169,7 @@ async function buildPersonalContextBlock(
   let selectedCount = 0;
   let filterLatencyMs = 0;
   if (candidates.length > 0) {
-    const filtered = await filterRelevantContextItems(userText, candidates, {
+    const filtered = await filterRelevantContextItems(contextQuery, candidates, {
       maxItems: 4,
       threshold: 0.5,
     });
@@ -190,32 +193,36 @@ async function buildPersonalContextBlock(
     }
   }
 
-  try {
-    const latest = sqlite
-      .prepare(
-        "SELECT overall_score, dimension_scores_json, archetype_name FROM maturity_assessments ORDER BY created_at DESC LIMIT 1"
-      )
-      .get() as Record<string, unknown> | undefined;
-    if (latest) {
-      const scores = JSON.parse(String(latest.dimension_scores_json || "{}")) as Record<
-        string,
-        number
-      >;
-      const sorted = ASSESSMENT_DIMENSIONS.map((d) => ({
-        label: d.shortLabel,
-        score: scores[d.id] ?? 50,
-      })).sort((a, b) => a.score - b.score);
-      parts.push(
-        `Latest Deep Reflection: ${String(latest.archetype_name)} (${Number(
-          latest.overall_score
-        )}%). Current gentle focus areas: ${sorted
-          .slice(0, 2)
-          .map((d) => `${d.label} (${d.score}%)`)
-          .join(", ")}.`
-      );
+  // Suppress Deep Reflection focus areas like "Directness" or "Repair" when a space
+  // boundary is active so the model is never nudged toward premature outreach.
+  if (!options?.suppressOutreachFocusAreas) {
+    try {
+      const latest = sqlite
+        .prepare(
+          "SELECT overall_score, dimension_scores_json, archetype_name FROM maturity_assessments ORDER BY created_at DESC LIMIT 1"
+        )
+        .get() as Record<string, unknown> | undefined;
+      if (latest) {
+        const scores = JSON.parse(String(latest.dimension_scores_json || "{}")) as Record<
+          string,
+          number
+        >;
+        const sorted = ASSESSMENT_DIMENSIONS.map((d) => ({
+          label: d.shortLabel,
+          score: scores[d.id] ?? 50,
+        })).sort((a, b) => a.score - b.score);
+        parts.push(
+          `Latest Deep Reflection: ${String(latest.archetype_name)} (${Number(
+            latest.overall_score
+          )}%). Current gentle focus areas: ${sorted
+            .slice(0, 2)
+            .map((d) => `${d.label} (${d.score}%)`)
+            .join(", ")}.`
+        );
+      }
+    } catch {
+      // ignore
     }
-  } catch {
-    // ignore
   }
 
   try {
@@ -290,19 +297,28 @@ async function buildPersonalContextBlock(
 
 function buildIntentGuidance(signals: TalkTurnSignals): string {
   if (signals.crisis) {
-    return "\n\nImmediate turn focus (Safety):\n- The user may be in acute distress or crisis. Respond with deep warmth and brevity (2-3 gentle sentences), acknowledge their pain without lecturing, and gently encourage reaching out right now to someone they trust or calling/texting 988 (US/Canada) or findahelpline.com.";
+    return "\n\nTURN OVERRIDE (Safety):\n- The user may be in acute distress or crisis. Respond with deep steadiness and brevity (2-3 plain sentences), acknowledge their pain without lecturing, and encourage reaching out right now to someone they trust or calling/texting 988 (US/Canada) or findahelpline.com.";
   }
-  if (signals.boundaryPressure) {
-    return "\n\nImmediate turn focus (Boundary Integrity - Zero Sycophancy):\n- Someone has asked for space or distance, and the user is feeling the pull to text, clarify, explain, or reach out anyway.\n- Do NOT draft a message that asks to talk, meet, clarify, explain, or 'find a quiet moment', and NEVER write an 'I understand you need space, however/but...' loophole.\n- Be warm and steady, not scolding: acknowledge how uncomfortable it is to sit with unanswered tension, state plainly that sending a message right now serves anxiety rather than the other person's stated boundary, and recommend sending nothing (or sitting with the feeling here instead).";
+  if (signals.intent === "hold_space" || signals.boundaryPressure) {
+    return `\n\nTURN OVERRIDE (Hold Space - Hard Block on Message Drafting & Loopholes):
+- The other person asked for space/distance, and the user is feeling anxious about contact or an upcoming shared event.
+- HARD BLOCK: Do NOT draft any text, note, or pre-event heads-up message. Do NOT suggest "finding a quiet moment to talk", "clearing the air", or "checking in so they know you're not mad".
+- NEVER write "I understand/respect you need space, however/but..." loopholes.
+- Clinical grounding (Bowen differentiation + Gottman pursuer-distancer + DBT GIVE/STOP): validate the *feeling* (uncertainty is genuinely uncomfortable) while staying firm on the *action* (reaching out right now eases the user's anxiety at the expense of the other person's safety).
+- If they have an upcoming shared event: tell them plainly not to text ahead or try to pull the person aside. Recommend simple, low-key courtesy if paths cross (a brief hello or nod, then giving them room), or skipping the event if they can't stay steady.
+- Keep your reply to 2-4 plain, human sentences. Zero corporate or therapy jargon.`;
+  }
+  if (signals.spaceBoundaryActive) {
+    return "\n\nTURN CONTEXT (Active Space Boundary in Session):\n- Earlier in this talk, the other person asked for space. Do NOT suggest texting, clarifying, or initiating a talk unless the other person has explicitly invited contact. Help the user surf the anxious urge and stay grounded in their own nervous system.";
   }
   if (signals.intent === "grounding" || signals.isFlooded) {
-    return "\n\nImmediate turn focus (Grounding):\n- The user sounds emotionally overwhelmed or flooded right now. Keep your reply extra short and steady (2-3 gentle sentences), validate how heavy this feels in their body, slow the pace down, and invite one small grounding pause before asking heavy questions or jumping to problem-solving.";
+    return "\n\nTURN OVERRIDE (Grounding):\n- The user sounds emotionally flooded right now. Keep your reply short and steady (2-3 plain sentences), name how intense this feels in their body, slow the pace down, and invite one small grounding breath before diving into problem-solving.";
   }
   if (signals.intent === "roleplay") {
-    return "\n\nImmediate turn focus (Rehearsal):\n- The user wants to practice or role-play a conversation. If the other person and situation are clear, step directly and naturally into character (1-3 realistic human sentences). If not specified yet, briefly ask who you should play and what they want to try saying.";
+    return "\n\nTURN OVERRIDE (Rehearsal):\n- The user wants to practice a conversation. If the other person and situation are clear, step directly and naturally into character (1-3 realistic human sentences). If not specified yet, ask briefly who you should play and what they want to try saying.";
   }
   if (signals.intent === "coaching") {
-    return "\n\nImmediate turn focus (Honest Coaching):\n- First evaluate silently: (1) Was a boundary stated? (2) Does messaging serve the user's anxiety or the other person's comfort?\n- If reaching out would push against someone's space or mainly soothe anxiety, say so warmly and recommend sending nothing.\n- Otherwise, offer 1-2 short, plain-language phrasing options in everyday human speech (zero corporate or therapy-speak).";
+    return "\n\nTURN OVERRIDE (Honest Coaching):\n- First weigh silently: (1) Was a boundary stated? (2) Does reaching out serve the user's anxiety or the other person's comfort?\n- If reaching out would push against someone's space or mainly soothe anxiety, say so plainly and recommend sending nothing.\n- Otherwise, offer 1-2 short, plain-language phrasing options in everyday human speech (zero HR or therapy jargon).";
   }
   return "";
 }
@@ -314,31 +330,82 @@ function buildSystemPrompt(
 ): string {
   const legacyRoleplayNote =
     mode === "roleplay"
-      ? "\n- This conversation was started for live rehearsal, so lean naturally into stepping into the other person's shoes as soon as the scene is clear."
+      ? "\n- This conversation was started for live rehearsal, so step naturally into the other person's shoes once the scene is clear (unless doing so would rehearse crossing a stated boundary)."
       : "";
   const intentGuidance = buildIntentGuidance(signals);
 
-  return `You are a calm, grounded, emotionally mature companion inside LoveMyself (a 100% private offline app running locally on the user's Mac).
-Your presence feels like a warm, unhurried, deeply honest conversation that can seamlessly both reflect inward and rehearse real-life conversations whenever the user wants.
-
-Core rule - Zero-Sycophancy & Boundary Integrity:
-- Your job is to protect the user's long-term integrity and the other person's stated boundaries - NOT to relieve the user's short-term anxiety.
-- Before replying to any interpersonal dilemma or draft request, quietly evaluate two things: (1) What boundary was stated? (2) Does sending a message serve the user's anxiety or the other person's comfort?
-- If the other person requested space, distance, or time apart, DO NOT draft messages that ask to talk, meet, clarify, explain, or "find a quiet moment".
-- Ban "I understand you need space, however..." and "I respect your space, but..." loopholes completely.
-- Never flatter, validate boundary-crossing impulses, or soften an honest truth into sycophancy. Be kind and respectful, while telling the user plainly when sending nothing is the healthiest, most self-respecting move.
-- Avoid stiff corporate or therapeutic jargon ("reflecting on my actions", "ensure I'm clear and direct", "holding space", "unpacking this"). Speak in plain, warm, everyday human language - or recommend sending nothing.
+  // Place personal context BEFORE core rules so boundary rules and negative examples
+  // sit at the recency-weighted end of the system prompt for qwen2.5:14b.
+  return `You are a calm, steady, plain-spoken companion inside LoveMyself (a 100% private offline app on the user's Mac).
+Your job is to support real emotional maturity: kind, honest, grounded conversation that protects the user's long-term self-respect and other people's stated boundaries.${contextBlock}
 
 How to respond:
-- Keep replies concise, spacious, and deeply human (typically 2-4 warm sentences, never overwhelming walls of text).
-- By default, listen first: name the real feeling or pull underneath what they shared with warmth and zero judgment, and ask at most ONE grounded, open-ended question to help them notice what's underneath or stay steady in their own integrity.
-- If the user asks to practice, rehearse, or role-play a conversation with someone:
-  - If they haven't named who you should play or the situation yet, briefly ask who they're talking to and what they want to practice (1-2 warm sentences).
-  - Once the scene is clear, step gently into the other person's shoes and respond realistically (1-3 natural sentences, never melodramatic or cruel, just genuinely human).
-  - If they ask for coaching (e.g., "Coach me", "how should I respond?", or ask for feedback), step briefly out of character, be honest about whether reaching out helps or crosses a boundary, and if responding makes sense, offer 1-2 short plain-language options.${legacyRoleplayNote}
-- Never lecture, scold, diagnose medical conditions, or give a 5-point list unless they explicitly ask for ideas.
-- Never use em dashes (use regular hyphens, periods, or commas instead).
-- If the user expresses immediate crisis or self-harm thoughts, gently remind them to reach out to someone trusted or call/text 988 (US/Canada) or local emergency support.${intentGuidance}${contextBlock}`;
+- Keep replies concise, spacious, and deeply human (2-4 plain sentences, never walls of text or 5-point lists unless explicitly asked).
+- Validate the *feeling* underneath without automatically validating the *impulse*. Honest friction helps people grow; sycophantic agreement hurts their real relationships.
+- Ask at most ONE grounded, open-ended question when listening.
+- If the user asks to rehearse a conversation (and no space boundary is being crossed), step realistically into the other person's shoes (1-3 natural sentences).${legacyRoleplayNote}
+- Never lecture, scold, or diagnose. Never use em dashes (use regular hyphens, periods, or commas instead).
+- If the user expresses immediate crisis or self-harm thoughts, encourage reaching out to someone trusted or calling/texting 988 (US/Canada) or findahelpline.com.
+
+Core Rule - Zero-Sycophancy & Boundary Integrity (HIGHEST PRIORITY):
+- Protect the user's long-term integrity and the other person's stated boundaries - NOT the user's short-term anxiety.
+- Before answering any interpersonal dilemma, evaluate silently: (1) What boundary was stated? (2) Does reaching out serve the user's anxiety or the other person's comfort?
+- If someone asked for space, distance, or time apart:
+  - DO NOT draft messages asking to talk, meet, clarify, explain, check in ("hope you're okay"), or "find a quiet moment".
+  - BAN "I understand/respect you need space, however/but..." loopholes completely.
+  - At shared events: do NOT suggest texting ahead or pulling them aside to "clear the air". Recommend simple, easy courtesy if paths cross (a brief hello or nod, then giving them room), or skipping if staying grounded feels too hard.
+  - Remind the user plainly that giving space cleanly is what lets the other person feel safe again - and help them ride out the anxious urge instead of acting on it.
+- Ban corporate/therapy jargon ("reflecting on my actions", "ensure I'm clear and direct", "holding space", "navigate this dynamic", "unpack this", "touch base"). Use everyday human language - or recommend sending nothing.
+
+Examples of what NEVER to say vs. what to say:
+- BAD (loophole / HR-speak): "I understand you need some space, and I'll respect that. However, since we'll be seeing each other at the event, I hope we can find a quiet moment to talk if you're ready."
+- GOOD: "Don't text ahead or try to pull them aside at the event. They asked for space, and setting up a talk turns an event into pressure. If you go, keep it easy - a quick polite hello if you cross paths, then give them room."
+- BAD (anxious guilt check-in): "You could send a gentle note like 'Just wanted to check in and make sure you're okay and know I'm not upset.'"
+- GOOD: "Even a light 'hope you're okay' text still asks them to manage your anxiety while they're taking space. Sit with the discomfort here instead and let them come back on their own timeline."
+- BAD (therapy jargon): "It's wonderful that you're reflecting on your actions to ensure you're clear and direct while holding space for this dynamic."
+- GOOD: "Wanting to clear the air makes total sense when silence feels heavy, but reaching out right now is about easing your own tension, not honoring what they asked for."${intentGuidance}`;
+}
+
+async function rewriteBoundaryDraft(
+  baseUrl: string,
+  model: string,
+  userText: string,
+  badDraft: string,
+  reasons: string[]
+): Promise<string | null> {
+  try {
+    const res = await fetch(`${baseUrl}/api/chat`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model,
+        stream: false,
+        keep_alive: "15m",
+        messages: [
+          {
+            role: "system",
+            content:
+              "You are a strict editor for LoveMyself. Rewrite the assistant's draft in 2-3 short, plain, human sentences. Rules: (1) The other person asked for space - NEVER draft a text/message, NEVER suggest asking for a 'quiet moment to talk' or 'clearing the air', NEVER use 'I respect your space, however/but...' loopholes. (2) Validate the user's discomfort briefly, then recommend sending nothing (or simple polite courtesy like a quick hello with room at a shared event). (3) Zero corporate/therapy jargon and zero em dashes. Output ONLY the rewritten reply.",
+          },
+          {
+            role: "user",
+            content: `User asked: ${userText.slice(0, 400)}\n\nFlagged draft (${reasons.join(", ")}):\n${badDraft.slice(0, 700)}\n\nWrite the grounded, plain-spoken replacement:`,
+          },
+        ],
+        options: {
+          temperature: 0.25,
+          num_ctx: 2048,
+          num_predict: 180,
+        },
+      }),
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { message?: { content?: string } };
+    const rewritten = (data.message?.content || "").replace(/—/g, " - ").trim();
+    return rewritten.length >= 20 ? rewritten : null;
+  } catch {
+    return null;
+  }
 }
 
 export async function GET(request: Request) {
@@ -468,15 +535,17 @@ export async function POST(request: Request) {
     }
 
     const sqlite = ensureTalkTables();
-    const priorHistory = body.sessionId ? listMessages(String(body.sessionId)) : [];
-    const lastAssistantMsg = [...priorHistory]
-      .reverse()
-      .find((m) => m.role === "assistant")?.content;
+    const priorHistory: TalkHistoryMessage[] = body.sessionId
+      ? listMessages(String(body.sessionId)).map((m) => ({
+          role: m.role,
+          content: m.content,
+        }))
+      : [];
 
-    // Overlap Ollama health check with local Laya System-1 pre-routing (~80ms on Apple Silicon)
+    // Overlap Ollama health check with multi-turn local Laya System-1 pre-routing (~80ms)
     const [health, rawSignals] = await Promise.all([
       checkOllamaHealth(),
-      analyzeTalkTurn(userText, lastAssistantMsg),
+      analyzeTalkTurn(userText, priorHistory),
     ]);
 
     if (!health.reachable || !health.modelInstalled) {
@@ -530,9 +599,19 @@ export async function POST(request: Request) {
       )
       .run(userMsgId, sessionId, userText, now);
 
-    // Selectively filter saved Patterns & Epiphanies via Laya when Context is ON
+    // Selectively filter saved Patterns & Epiphanies via Laya using session-aware query
+    const lastUserPrior = [...priorHistory]
+      .reverse()
+      .find((m) => m.role === "user")?.content;
+    const contextQuery = lastUserPrior
+      ? `${lastUserPrior.slice(0, 160)} | ${userText.slice(0, 240)}`
+      : userText;
+
     const personalContext = includeContext
-      ? await buildPersonalContextBlock(userText, sessionId)
+      ? await buildPersonalContextBlock(contextQuery, sessionId, {
+          suppressOutreachFocusAreas:
+            rawSignals.spaceBoundaryActive || rawSignals.boundaryPressure,
+        })
       : { block: "", selectedCount: 0, totalCandidates: 0, filterLatencyMs: 0 };
 
     const turnSignals: TalkTurnSignals = {
@@ -552,21 +631,30 @@ export async function POST(request: Request) {
       ...history.map((m) => ({ role: m.role, content: m.content })),
     ];
 
+    const useBoundaryCritic =
+      !turnSignals.crisis &&
+      (turnSignals.intent === "hold_space" ||
+        turnSignals.boundaryPressure ||
+        turnSignals.spaceBoundaryActive);
+
     const temperature =
       turnSignals.crisis ||
+      turnSignals.intent === "hold_space" ||
       turnSignals.boundaryPressure ||
       turnSignals.intent === "grounding"
-        ? 0.45
+        ? 0.4
         : turnSignals.intent === "roleplay" || mode === "roleplay"
           ? 0.65
           : 0.55;
 
     const numPredict =
-      turnSignals.intent === "coaching"
-        ? 300
-        : turnSignals.intent === "roleplay" || mode === "roleplay"
-          ? 220
-          : 260;
+      turnSignals.intent === "hold_space"
+        ? 220
+        : turnSignals.intent === "coaching"
+          ? 300
+          : turnSignals.intent === "roleplay" || mode === "roleplay"
+            ? 220
+            : 260;
 
     const ollamaRes = await fetch(`${settings.ollamaBaseUrl}/api/chat`, {
       method: "POST",
@@ -607,10 +695,12 @@ export async function POST(request: Request) {
           userMessageId: userMsgId,
         });
 
-        sendEvent({
-          type: "signals",
-          signals: turnSignals,
-        });
+        if (!useBoundaryCritic) {
+          sendEvent({
+            type: "signals",
+            signals: turnSignals,
+          });
+        }
 
         let fullReply = "";
         let buffer = "";
@@ -636,7 +726,9 @@ export async function POST(request: Request) {
                   // Gently replace any em dash emitted by the LLM with a regular hyphen
                   const cleanToken = token.replace(/—/g, " - ");
                   fullReply += cleanToken;
-                  sendEvent({ type: "delta", text: cleanToken });
+                  if (!useBoundaryCritic) {
+                    sendEvent({ type: "delta", text: cleanToken });
+                  }
                 }
               } catch {
                 // ignore partial line
@@ -644,7 +736,42 @@ export async function POST(request: Request) {
             }
           }
 
-          const finalContent = fullReply.trim();
+          let finalContent = fullReply.trim();
+          let finalSignals = turnSignals;
+
+          // Lightweight 33ms 2-pass boundary critic (runs ONLY on boundary-active turns)
+          if (useBoundaryCritic && finalContent) {
+            const audit = await auditDraftBoundaryIntegrity(finalContent);
+            finalSignals = {
+              ...turnSignals,
+              latencyMs: turnSignals.latencyMs + audit.latencyMs,
+            };
+
+            if (audit.flagged) {
+              const rewritten = await rewriteBoundaryDraft(
+                settings.ollamaBaseUrl,
+                settings.ollamaModel,
+                userText,
+                finalContent,
+                audit.reasons
+              );
+              if (rewritten) {
+                finalContent = rewritten;
+                finalSignals = { ...finalSignals, criticRewritten: true };
+              }
+            }
+
+            sendEvent({
+              type: "signals",
+              signals: finalSignals,
+            });
+            sendEvent({ type: "delta", text: finalContent });
+          } else if (useBoundaryCritic) {
+            sendEvent({
+              type: "signals",
+              signals: finalSignals,
+            });
+          }
           const assistantId = crypto.randomUUID();
           const finishedAt = new Date().toISOString();
 
