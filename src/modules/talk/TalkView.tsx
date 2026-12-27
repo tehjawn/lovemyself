@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { EASE_PEACE, EASE_SILK, TRANSITION_BACKDROP, TRANSITION_CARD } from "@/lib/motion";
@@ -268,15 +269,46 @@ export function TalkView() {
   const [desktopHistoryOpen, setDesktopHistoryOpen] = useState(true);
   // Mobile/narrow slide-over drawer
   const [mobileHistoryOpen, setMobileHistoryOpen] = useState(false);
-  const [showMobileOptions, setShowMobileOptions] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
-  // Talk rename, Small Wins icon picker, and archive states
+  // Talk rename, Small Wins icon picker, archive, and floating 3-dot menu states
   const [editingSessionId, setEditingSessionId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState("");
   const [editIcon, setEditIcon] = useState<WinStickerId | "">("");
   const [savingSessionMeta, setSavingSessionMeta] = useState(false);
   const [showArchivedTalks, setShowArchivedTalks] = useState(false);
+  const [sessionMenu, setSessionMenu] = useState<{
+    sessionId: string;
+    top: number;
+    left: number;
+    confirmDelete: boolean;
+  } | null>(null);
+  const sessionMenuRef = useRef<HTMLDivElement | null>(null);
+
+  // Close floating 3-dot session menu on outside click, Escape, or resize
+  useEffect(() => {
+    if (!sessionMenu) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (
+        sessionMenuRef.current &&
+        !sessionMenuRef.current.contains(e.target as Node)
+      ) {
+        setSessionMenu(null);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setSessionMenu(null);
+    };
+    const onResize = () => setSessionMenu(null);
+    window.addEventListener("pointerdown", onPointerDown, true);
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("resize", onResize);
+    return () => {
+      window.removeEventListener("pointerdown", onPointerDown, true);
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("resize", onResize);
+    };
+  }, [sessionMenu]);
 
   // Soft 5-second Undo state when deleting a past talk
   const [pendingDeleteSession, setPendingDeleteSession] = useState<{
@@ -1247,9 +1279,35 @@ export function TalkView() {
     });
   };
 
+  const openSessionMenu = (
+    sessionId: string,
+    e: React.MouseEvent<HTMLButtonElement>
+  ) => {
+    e.stopPropagation();
+    sfx.tick(500);
+    if (sessionMenu?.sessionId === sessionId) {
+      setSessionMenu(null);
+      return;
+    }
+    const rect = e.currentTarget.getBoundingClientRect();
+    const menuWidth = 192;
+    const menuHeight = 168;
+    const margin = 10;
+    const left = Math.max(
+      margin,
+      Math.min(window.innerWidth - menuWidth - margin, rect.right - menuWidth)
+    );
+    const openUpward = rect.bottom + menuHeight + margin > window.innerHeight;
+    const top = openUpward
+      ? Math.max(margin, rect.top - menuHeight - 6)
+      : rect.bottom + 6;
+    setSessionMenu({ sessionId, top, left, confirmDelete: false });
+  };
+
   const renderSessionRow = (s: TalkSession) => {
     const active = s.id === activeSessionId;
     const isEditing = editingSessionId === s.id;
+    const isMenuOpen = sessionMenu?.sessionId === s.id;
     const stickerId = asStickerId(s.icon);
     const stickerMeta = stickerId
       ? WIN_STICKERS.find((w) => w.id === stickerId)
@@ -1357,22 +1415,25 @@ export function TalkView() {
             void openSession(s);
           }
         }}
-        className={`group flex items-start justify-between gap-2 rounded-2xl px-3 py-2.5 text-left transition cursor-pointer ${
+        className={`group relative rounded-xl px-3 py-2.5 text-left transition cursor-pointer ${
           active
             ? "bg-white/[0.08] text-zinc-50"
-            : "text-zinc-300 hover:bg-white/[0.04] hover:text-zinc-100"
+            : isMenuOpen
+              ? "bg-white/[0.06] text-zinc-100"
+              : "text-zinc-300 hover:bg-white/[0.045] hover:text-zinc-100"
         }`}
       >
-        <div className="flex items-start gap-2.5 min-w-0 flex-1">
+        {/* Full-width conversation text (zero reserved space when idle) */}
+        <div className="flex items-start gap-2.5 w-full min-w-0">
           {stickerId && stickerMeta && (
             <span
-              className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-xl ${stickerMeta.bgClass}`}
+              className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg ${stickerMeta.bgClass}`}
             >
-              <WinSticker id={stickerId} className="h-5 w-5" />
+              <WinSticker id={stickerId} className="h-4 w-4" />
             </span>
           )}
-          <div className="min-w-0 space-y-0.5">
-            <div className="text-[0.85rem] leading-snug line-clamp-2 break-words">
+          <div className="min-w-0 flex-1 space-y-0.5">
+            <div className="text-[0.84rem] leading-snug line-clamp-2 break-words">
               {s.title}
             </div>
             <div className="text-[11px] text-zinc-500">
@@ -1381,37 +1442,26 @@ export function TalkView() {
           </div>
         </div>
 
-        <div className="flex items-center gap-0.5 opacity-70 sm:opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition shrink-0 -mt-0.5">
+        {/* Floating 3-dot menu button (appears cleanly on hover / focus / open) */}
+        <div
+          className={`absolute right-1.5 top-2 flex items-center pl-4 rounded-r-xl transition-opacity duration-150 ${
+            isMenuOpen
+              ? "opacity-100"
+              : "opacity-70 sm:opacity-0 group-hover:opacity-100 focus-within:opacity-100"
+          }`}
+        >
           <button
             type="button"
-            onClick={(e) => openEditSession(s, e)}
-            className="rounded-lg p-1.5 text-zinc-500 hover:text-zinc-100 hover:bg-white/[0.08] transition cursor-pointer"
-            title="Rename or set icon"
-            aria-label="Rename or set icon"
+            onClick={(e) => openSessionMenu(s.id, e)}
+            aria-label={`Options for ${s.title}`}
+            aria-expanded={isMenuOpen}
+            className={`flex h-7 w-7 items-center justify-center rounded-lg backdrop-blur-sm transition cursor-pointer ${
+              isMenuOpen
+                ? "bg-[var(--bg-elevated)] text-zinc-100 shadow-sm"
+                : "bg-[var(--bg-sidebar)]/90 text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.1]"
+            }`}
           >
-            <Pencil className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={(e) => void handleToggleArchiveSession(s, e)}
-            className="rounded-lg p-1.5 text-zinc-500 hover:text-amber-200 hover:bg-amber-500/10 transition cursor-pointer"
-            title={s.archived ? "Unarchive talk" : "Archive talk"}
-            aria-label={s.archived ? "Unarchive talk" : "Archive talk"}
-          >
-            {s.archived ? (
-              <ArchiveRestore className="h-3.5 w-3.5" />
-            ) : (
-              <Archive className="h-3.5 w-3.5" />
-            )}
-          </button>
-          <button
-            type="button"
-            onClick={(e) => deleteSession(s.id, e)}
-            className="rounded-lg p-1.5 text-zinc-500 hover:text-rose-300 hover:bg-rose-500/10 transition cursor-pointer"
-            title="Delete talk"
-            aria-label="Delete talk"
-          >
-            <Trash2 className="h-3.5 w-3.5" />
+            <MoreHorizontal className="h-4 w-4" />
           </button>
         </div>
       </div>
@@ -1456,7 +1506,12 @@ export function TalkView() {
         </div>
       </div>
 
-      <div className="flex-1 min-h-0 overflow-y-auto px-3 py-3 space-y-1">
+      <div
+        onScroll={() => {
+          if (sessionMenu) setSessionMenu(null);
+        }}
+        className="flex-1 min-h-0 overflow-y-auto px-2.5 py-2.5 space-y-0.5"
+      >
         {activeTalks.length === 0 ? (
           <div className="px-2 py-8 text-center space-y-1.5">
             <p className="text-sm text-zinc-400">
@@ -1518,11 +1573,11 @@ export function TalkView() {
       {/* ==================== MAIN CONVERSATION COLUMN ==================== */}
       <div className="flex flex-1 min-h-0 min-w-0 flex-col">
         <div className="flex flex-1 min-h-0 flex-col w-full max-w-3xl mx-auto px-4 sm:px-8">
-          {/* ==================== 1. CLEAN UNIFIED HEADER ==================== */}
-          <div className="shrink-0 pt-3 sm:pt-5 pb-3.5 border-b border-[var(--border-subtle)] space-y-2.5">
+          {/* ==================== 1. CLEAN SPACIOUS HEADER ==================== */}
+          <div className="shrink-0 pt-3 sm:pt-5 pb-3 border-b border-[var(--border-subtle)] space-y-2.5">
             <div className="flex items-center justify-between gap-3">
-              {/* Calm Title + Active Talk Icon/Title + New Talk */}
-              <div className="flex items-center gap-2.5 min-w-0">
+              {/* Generous Full-Width Active Talk Title + Icon */}
+              <div className="flex items-center gap-2.5 flex-1 min-w-0">
                 {(() => {
                   const activeSticker = asStickerId(activeSession?.icon);
                   const stickerMeta = activeSticker
@@ -1540,208 +1595,66 @@ export function TalkView() {
                     </span>
                   );
                 })()}
-                <span className="font-serif-soft text-lg text-zinc-100 truncate max-w-[180px] sm:max-w-[240px]">
+                <h1 className="font-serif-soft text-lg sm:text-[1.2rem] text-zinc-100 truncate min-w-0 flex-1">
                   {activeSession ? activeSession.title : "Talk"}
-                </span>
+                </h1>
+              </div>
+
+              {/* Quiet, Minimal Icon Controls */}
+              <div className="flex items-center gap-1 shrink-0">
                 {messages.length > 0 && (
                   <button
                     type="button"
                     onClick={startNewTalk}
-                    className="hidden sm:inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-white/[0.025] hover:bg-white/[0.07] px-3 py-1 text-xs text-zinc-300 hover:text-zinc-50 transition cursor-pointer shrink-0"
+                    title="Start a new talk"
+                    aria-label="Start a new talk"
+                    className="flex h-8 w-8 items-center justify-center rounded-full text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] transition cursor-pointer"
                   >
-                    <Plus className="h-3.5 w-3.5" /> New
+                    <Plus className="h-4 w-4" />
                   </button>
                 )}
-              </div>
 
-              <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-                {/* Voice Reply (TTS) On/Off Toggle + Compact Split Pace Chip */}
-                <div
-                  className={`inline-flex items-center rounded-full border transition ${
-                    ttsEnabled
-                      ? "border-emerald-400/35 bg-emerald-500/12 text-emerald-200"
-                      : "border-[var(--border-subtle)] bg-white/[0.02] text-zinc-400 hover:text-zinc-200"
+                {/* Desktop Right-Pane Toggle (lg+) - subdued icon only */}
+                <button
+                  type="button"
+                  onClick={toggleDesktopHistory}
+                  aria-expanded={desktopHistoryOpen}
+                  aria-label={
+                    desktopHistoryOpen
+                      ? `Hide past talks (${activeTalks.length})`
+                      : `Show past talks (${activeTalks.length})`
+                  }
+                  title={
+                    desktopHistoryOpen
+                      ? `Hide past talks (${activeTalks.length})`
+                      : `Past talks (${activeTalks.length})`
+                  }
+                  className={`hidden lg:flex h-8 w-8 items-center justify-center rounded-full transition cursor-pointer ${
+                    desktopHistoryOpen
+                      ? "text-zinc-200 bg-white/[0.06] hover:bg-white/[0.1]"
+                      : "text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.06]"
                   }`}
                 >
-                  <button
-                    type="button"
-                    onClick={toggleTts}
-                    title={
-                      ttsEnabled
-                        ? "Replies will be read aloud softly as they arrive (click to mute)"
-                        : "Voice replies are muted (click to speak replies aloud)"
-                    }
-                    aria-label={ttsEnabled ? "Mute voice replies" : "Enable voice replies"}
-                    className="inline-flex items-center gap-1.5 rounded-l-full px-2.5 sm:px-3 py-1.5 text-xs transition cursor-pointer"
-                  >
-                    {ttsEnabled ? (
-                      <Volume2 className="h-3.5 w-3.5" />
-                    ) : (
-                      <VolumeX className="h-3.5 w-3.5" />
-                    )}
-                    <span className="hidden sm:inline">Voice {ttsEnabled ? "on" : "off"}</span>
-                  </button>
-
-                  {ttsEnabled && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const next = audioSanctuary.cycleVoiceSpeed();
-                        sfx.tick(480 + Math.round((next - 0.5) * 140));
-                      }}
-                      title="Tap to adjust voice speaking pace (0.5x - 2x)"
-                      aria-label={`Voice speaking pace ${formatVoiceSpeed(voiceSpeed)} (click to change)`}
-                      className="border-l border-emerald-400/25 rounded-r-full pl-1.5 pr-2 sm:pl-2 sm:pr-2.5 py-1.5 font-mono text-[11px] text-emerald-200/90 hover:text-emerald-50 hover:bg-emerald-400/10 transition cursor-pointer"
-                    >
-                      {formatVoiceSpeed(voiceSpeed)}
-                    </button>
+                  {desktopHistoryOpen ? (
+                    <PanelRightClose className="h-4 w-4" />
+                  ) : (
+                    <PanelRightOpen className="h-4 w-4" />
                   )}
-                </div>
+                </button>
 
-                {/* Desktop Secondary Controls (inline on >= sm) */}
-                <div className="hidden sm:flex items-center gap-2">
-                  <TermTooltip
-                    title="My Context (100% Local)"
-                    definition="Shares a quiet summary of your saved Patterns, Small Wins, recent Pulses, and Deep Reflection focus with your local Ollama model so replies fit your actual life."
-                    cue="Stays strictly offline on your Mac. Turn off anytime for a blank-slate talk."
-                    className="no-underline"
-                  >
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setIncludeContext((v) => !v);
-                        sfx.tick(500);
-                      }}
-                      className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs transition cursor-pointer border ${
-                        includeContext
-                          ? "border-amber-400/30 bg-amber-500/10 text-amber-200"
-                          : "border-[var(--border-subtle)] bg-white/[0.02] text-zinc-400 hover:text-zinc-200"
-                      }`}
-                    >
-                      <Sparkles className="h-3.5 w-3.5" />
-                      <span>My context {includeContext ? "on" : "off"}</span>
-                    </button>
-                  </TermTooltip>
-
-                  {/* Desktop Right-Pane Toggle (lg+) */}
-                  <button
-                    type="button"
-                    onClick={toggleDesktopHistory}
-                    aria-expanded={desktopHistoryOpen}
-                    title={desktopHistoryOpen ? "Hide Past Talks pane" : "Show Past Talks pane"}
-                    className={`hidden lg:inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs transition cursor-pointer ${
-                      desktopHistoryOpen
-                        ? "border-[var(--border-strong)] bg-white/[0.08] text-zinc-100"
-                        : "border-[var(--border-subtle)] bg-white/[0.02] text-zinc-400 hover:text-zinc-100"
-                    }`}
-                  >
-                    {desktopHistoryOpen ? (
-                      <PanelRightClose className="h-3.5 w-3.5" />
-                    ) : (
-                      <PanelRightOpen className="h-3.5 w-3.5" />
-                    )}
-                    <span>Past{activeTalks.length > 0 ? ` (${activeTalks.length})` : ""}</span>
-                  </button>
-
-                  {/* Tablet / Narrow Desktop Slide-Over Trigger (sm..lg) */}
-                  {sessions.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setMobileHistoryOpen(true);
-                        sfx.tick(520);
-                      }}
-                      className="inline-flex lg:hidden items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] px-3 py-1.5 text-xs text-zinc-300 hover:text-zinc-100 transition cursor-pointer"
-                    >
-                      <History className="h-3.5 w-3.5" />
-                      <span>Past ({activeTalks.length})</span>
-                    </button>
-                  )}
-                </div>
-
-                {/* Compact Mobile Overflow Button (phones < sm) */}
-                <div className="relative sm:hidden">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowMobileOptions((v) => !v);
-                      sfx.tick(500);
-                    }}
-                    aria-label="Conversation options"
-                    aria-expanded={showMobileOptions}
-                    className={`flex h-8 w-8 items-center justify-center rounded-full border transition cursor-pointer ${
-                      showMobileOptions
-                        ? "border-[var(--border-strong)] bg-white/[0.08] text-zinc-100"
-                        : "border-[var(--border-subtle)] bg-white/[0.02] text-zinc-300"
-                    }`}
-                  >
-                    <MoreHorizontal className="h-4 w-4" />
-                  </button>
-
-                  <AnimatePresence>
-                    {showMobileOptions && (
-                      <motion.div
-                        initial={{ opacity: 0, y: 6, scale: 0.96 }}
-                        animate={{ opacity: 1, y: 0, scale: 1 }}
-                        exit={{ opacity: 0, y: 4, scale: 0.96 }}
-                        className="absolute right-0 top-11 z-40 w-52 rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated)] p-2 shadow-2xl space-y-1"
-                      >
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setIncludeContext((v) => !v);
-                            sfx.tick(500);
-                          }}
-                          className="w-full rounded-xl px-3 py-2 text-left text-xs text-zinc-200 hover:bg-white/[0.05] transition cursor-pointer space-y-0.5"
-                        >
-                          <div className="flex items-center justify-between">
-                            <span className="inline-flex items-center gap-2">
-                              <Sparkles className="h-3.5 w-3.5 text-amber-300" />
-                              My context
-                            </span>
-                            <span className={includeContext ? "text-emerald-300" : "text-zinc-500"}>
-                              {includeContext ? "On" : "Off"}
-                            </span>
-                          </div>
-                          <div className="text-[10.5px] text-zinc-500 leading-snug pl-5">
-                            Shares your local Patterns &amp; check-ins with Ollama.
-                          </div>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setMobileHistoryOpen(true);
-                            setShowMobileOptions(false);
-                            sfx.tick(500);
-                          }}
-                          className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs text-zinc-200 hover:bg-white/[0.05] transition cursor-pointer"
-                        >
-                          <span className="inline-flex items-center gap-2">
-                            <History className="h-3.5 w-3.5 text-zinc-400" />
-                            Past talks
-                          </span>
-                          <span className="text-zinc-500">{sessions.length}</span>
-                        </button>
-
-                        {messages.length > 0 && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setShowMobileOptions(false);
-                              startNewTalk();
-                            }}
-                            className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs text-zinc-200 hover:bg-white/[0.05] transition cursor-pointer"
-                          >
-                            <Plus className="h-3.5 w-3.5 text-zinc-400" />
-                            Start fresh
-                          </button>
-                        )}
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
-                </div>
+                {/* Mobile / Tablet Slide-Over Trigger (< lg) - subdued icon only */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileHistoryOpen(true);
+                    sfx.tick(520);
+                  }}
+                  aria-label={`Past talks (${activeTalks.length})`}
+                  title={`Past talks (${activeTalks.length})`}
+                  className="flex lg:hidden h-8 w-8 items-center justify-center rounded-full text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.06] transition cursor-pointer"
+                >
+                  <History className="h-4 w-4" />
+                </button>
               </div>
             </div>
 
@@ -1994,40 +1907,115 @@ export function TalkView() {
           )}
         </AnimatePresence>
 
-        {/* Subtle Helper Actions once talking */}
-        {messages.length >= 2 && !thinking && !streaming && !isRecording && (
-          <div className="flex flex-wrap items-center gap-2 px-1">
-            <button
-              type="button"
-              onClick={() =>
-                void sendMessage(
-                  "Coach me gently here - what are two calm, honest ways I could respond?"
-                )
-              }
-              className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/25 bg-emerald-500/[0.08] hover:bg-emerald-500/[0.15] px-3 py-1 text-xs text-emerald-200 transition cursor-pointer"
-            >
-              <Sparkles className="h-3 w-3" /> Coach me
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setQuickSaveType("win");
-                sfx.tick(520);
-              }}
-              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] hover:bg-white/[0.05] px-3 py-1 text-xs text-zinc-400 hover:text-zinc-100 transition cursor-pointer"
-            >
-              <Flower2 className="h-3 w-3 text-amber-300" /> Save a Small Win
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setQuickSaveType("softspot");
-                sfx.tick(520);
-              }}
-              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] hover:bg-white/[0.05] px-3 py-1 text-xs text-zinc-400 hover:text-zinc-100 transition cursor-pointer"
-            >
-              <Feather className="h-3 w-3 text-rose-300" /> Save a Pattern
-            </button>
+        {/* Bottom Utility Row: Helper Actions (left) + Context & Voice Toggles (right) */}
+        {!isRecording && (
+          <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {messages.length >= 2 && !thinking && !streaming && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void sendMessage(
+                        "Coach me gently here - what are two calm, honest ways I could respond?"
+                      )
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/25 bg-emerald-500/[0.08] hover:bg-emerald-500/[0.15] px-3 py-1 text-xs text-emerald-200 transition cursor-pointer"
+                  >
+                    <Sparkles className="h-3 w-3" /> Coach me
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQuickSaveType("win");
+                      sfx.tick(520);
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] hover:bg-white/[0.05] px-3 py-1 text-xs text-zinc-400 hover:text-zinc-100 transition cursor-pointer"
+                  >
+                    <Flower2 className="h-3 w-3 text-amber-300" /> Save a Small Win
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQuickSaveType("softspot");
+                      sfx.tick(520);
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] hover:bg-white/[0.05] px-3 py-1 text-xs text-zinc-400 hover:text-zinc-100 transition cursor-pointer"
+                  >
+                    <Feather className="h-3 w-3 text-rose-300" /> Save a Pattern
+                  </button>
+                </>
+              )}
+            </div>
+
+            {/* Quiet Voice & My Context Toggles */}
+            <div className="flex items-center gap-1.5 ml-auto">
+              <TermTooltip
+                title="My Context (100% Local)"
+                definition="Shares a quiet summary of your saved Patterns, Small Wins, recent Pulses, and Deep Reflection focus with your local Ollama model so replies fit your actual life."
+                cue="Stays strictly offline on your Mac. Turn off anytime for a blank-slate talk."
+                className="no-underline"
+              >
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setIncludeContext((v) => !v);
+                    sfx.tick(500);
+                  }}
+                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] transition cursor-pointer border ${
+                    includeContext
+                      ? "border-amber-400/30 bg-amber-500/10 text-amber-200"
+                      : "border-[var(--border-subtle)] bg-white/[0.02] text-zinc-400 hover:text-zinc-200"
+                  }`}
+                >
+                  <Sparkles className="h-3 w-3" />
+                  <span>Context {includeContext ? "on" : "off"}</span>
+                </button>
+              </TermTooltip>
+
+              <div
+                className={`inline-flex items-center rounded-full border transition ${
+                  ttsEnabled
+                    ? "border-emerald-400/30 bg-emerald-500/10 text-emerald-200"
+                    : "border-[var(--border-subtle)] bg-white/[0.02] text-zinc-400 hover:text-zinc-200"
+                }`}
+              >
+                <button
+                  type="button"
+                  onClick={toggleTts}
+                  title={
+                    ttsEnabled
+                      ? "Replies will be read aloud softly as they arrive (click to mute)"
+                      : "Voice replies are muted (click to speak replies aloud)"
+                  }
+                  aria-label={ttsEnabled ? "Mute voice replies" : "Enable voice replies"}
+                  className="inline-flex items-center gap-1.5 rounded-l-full px-2.5 py-1 text-[11px] transition cursor-pointer"
+                >
+                  {ttsEnabled ? (
+                    <Volume2 className="h-3 w-3" />
+                  ) : (
+                    <VolumeX className="h-3 w-3" />
+                  )}
+                  <span>Voice {ttsEnabled ? "on" : "off"}</span>
+                </button>
+
+                {ttsEnabled && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = audioSanctuary.cycleVoiceSpeed();
+                      sfx.tick(480 + Math.round((next - 0.5) * 140));
+                    }}
+                    title="Tap to adjust voice speaking pace (0.5x - 2x)"
+                    aria-label={`Voice speaking pace ${formatVoiceSpeed(voiceSpeed)} (click to change)`}
+                    className="border-l border-emerald-400/25 rounded-r-full pl-1.5 pr-2 py-1 font-mono text-[10.5px] text-emerald-200/90 hover:text-emerald-50 hover:bg-emerald-400/10 transition cursor-pointer"
+                  >
+                    {formatVoiceSpeed(voiceSpeed)}
+                  </button>
+                )}
+              </div>
+            </div>
           </div>
         )}
 
@@ -2217,6 +2205,111 @@ export function TalkView() {
           </div>
         )}
       </AnimatePresence>
+
+      {/* ==================== PORTALED 3-DOT CONVERSATION MENU ==================== */}
+      {sessionMenu &&
+        typeof document !== "undefined" &&
+        (() => {
+          const targetSession = sessions.find((x) => x.id === sessionMenu.sessionId);
+          if (!targetSession) return null;
+          return createPortal(
+            <div
+              ref={sessionMenuRef}
+              role="menu"
+              style={{
+                position: "fixed",
+                top: sessionMenu.top,
+                left: sessionMenu.left,
+              }}
+              onClick={(e) => e.stopPropagation()}
+              className="z-[110] w-48 rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated)] p-1.5 shadow-2xl space-y-0.5"
+            >
+              <button
+                type="button"
+                role="menuitem"
+                onClick={(e) => {
+                  setSessionMenu(null);
+                  openEditSession(targetSession, e);
+                }}
+                className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs text-zinc-200 hover:bg-white/[0.07] hover:text-zinc-50 transition cursor-pointer"
+              >
+                <Pencil className="h-3.5 w-3.5 text-zinc-400" />
+                <span>Rename &amp; icon</span>
+              </button>
+
+              <button
+                type="button"
+                role="menuitem"
+                onClick={(e) => {
+                  setSessionMenu(null);
+                  void handleToggleArchiveSession(targetSession, e);
+                }}
+                className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs text-zinc-200 hover:bg-white/[0.07] hover:text-zinc-50 transition cursor-pointer"
+              >
+                {targetSession.archived ? (
+                  <>
+                    <ArchiveRestore className="h-3.5 w-3.5 text-amber-300/85" />
+                    <span>Unarchive</span>
+                  </>
+                ) : (
+                  <>
+                    <Archive className="h-3.5 w-3.5 text-zinc-400" />
+                    <span>Archive</span>
+                  </>
+                )}
+              </button>
+
+              <div className="my-1 border-t border-[var(--border-subtle)]" />
+
+              {sessionMenu.confirmDelete ? (
+                <div className="rounded-xl bg-rose-500/10 border border-rose-400/25 p-2 space-y-2">
+                  <div className="text-[11px] text-rose-200 px-1">
+                    Delete this talk?
+                  </div>
+                  <div className="flex items-center justify-end gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setSessionMenu((curr) =>
+                          curr ? { ...curr, confirmDelete: false } : null
+                        )
+                      }
+                      className="rounded-lg px-2 py-1 text-[11px] text-zinc-300 hover:bg-white/[0.06] transition cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        setSessionMenu(null);
+                        deleteSession(targetSession.id, e);
+                      }}
+                      className="rounded-lg bg-rose-500/80 hover:bg-rose-500 px-2.5 py-1 text-[11px] font-medium text-white transition cursor-pointer"
+                    >
+                      Delete
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    sfx.tick(430);
+                    setSessionMenu((curr) =>
+                      curr ? { ...curr, confirmDelete: true } : null
+                    );
+                  }}
+                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs text-rose-300/90 hover:bg-rose-500/12 hover:text-rose-200 transition cursor-pointer"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  <span>Delete</span>
+                </button>
+              )}
+            </div>,
+            document.body
+          );
+        })()}
 
       <UndoToast
         open={Boolean(pendingDeleteSession)}
