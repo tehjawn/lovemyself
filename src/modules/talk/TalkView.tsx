@@ -1073,13 +1073,13 @@ export function TalkView() {
                 setMode("reflect");
                 sfx.tick(520);
               }}
-              className={`inline-flex items-center gap-1.5 rounded-full px-3 sm:px-3.5 py-1.5 font-medium transition cursor-pointer ${
+              className={`inline-flex items-center gap-1 sm:gap-1.5 rounded-full px-2.5 sm:px-3.5 py-1.5 font-medium transition cursor-pointer ${
                 mode === "reflect"
                   ? "bg-zinc-100 text-zinc-950"
                   : "text-zinc-400 hover:text-zinc-100"
               }`}
             >
-              <MessageCircleHeart className="h-3.5 w-3.5" />
+              <MessageCircleHeart className="h-3.5 w-3.5 shrink-0" />
               Reflect
             </button>
             <button
@@ -1088,18 +1088,18 @@ export function TalkView() {
                 setMode("roleplay");
                 sfx.tick(560);
               }}
-              className={`inline-flex items-center gap-1.5 rounded-full px-3 sm:px-3.5 py-1.5 font-medium transition cursor-pointer ${
+              className={`inline-flex items-center gap-1 sm:gap-1.5 rounded-full px-2.5 sm:px-3.5 py-1.5 font-medium transition cursor-pointer ${
                 mode === "roleplay"
                   ? "bg-zinc-100 text-zinc-950"
                   : "text-zinc-400 hover:text-zinc-100"
               }`}
             >
-              <Users className="h-3.5 w-3.5" />
+              <Users className="h-3.5 w-3.5 shrink-0" />
               Role-play
             </button>
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2">
+          <div className="flex items-center gap-1 sm:gap-2 shrink-0">
             {/* Voice Reply (TTS) On/Off Toggle + Compact Split Pace Chip */}
             <div
               className={`inline-flex items-center rounded-full border transition ${
@@ -1117,7 +1117,7 @@ export function TalkView() {
                     : "Voice replies are muted (click to speak replies aloud)"
                 }
                 aria-label={ttsEnabled ? "Mute voice replies" : "Enable voice replies"}
-                className="inline-flex items-center gap-1.5 rounded-l-full px-3 py-1.5 text-xs transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-l-full px-2 sm:px-3 py-1.5 text-xs transition cursor-pointer"
               >
                 {ttsEnabled ? (
                   <Volume2 className="h-3.5 w-3.5" />
@@ -1136,7 +1136,7 @@ export function TalkView() {
                   }}
                   title="Tap to adjust voice speaking pace (0.5x - 2x)"
                   aria-label={`Voice speaking pace ${formatVoiceSpeed(voiceSpeed)} (click to change)`}
-                  className="border-l border-emerald-400/25 rounded-r-full pl-2 pr-2.5 py-1.5 font-mono text-[11px] text-emerald-200/90 hover:text-emerald-50 hover:bg-emerald-400/10 transition cursor-pointer"
+                  className="border-l border-emerald-400/25 rounded-r-full pl-1.5 pr-2 sm:pl-2 sm:pr-2.5 py-1.5 font-mono text-[11px] text-emerald-200/90 hover:text-emerald-50 hover:bg-emerald-400/10 transition cursor-pointer"
                 >
                   {formatVoiceSpeed(voiceSpeed)}
                 </button>
@@ -1201,7 +1201,7 @@ export function TalkView() {
                 }}
                 aria-label="Conversation options"
                 aria-expanded={showMobileOptions}
-                className={`flex h-9 w-9 items-center justify-center rounded-full border transition cursor-pointer ${
+                className={`flex h-8 w-8 items-center justify-center rounded-full border transition cursor-pointer ${
                   showMobileOptions
                     ? "border-[var(--border-strong)] bg-white/[0.08] text-zinc-100"
                     : "border-[var(--border-subtle)] bg-white/[0.02] text-zinc-300"

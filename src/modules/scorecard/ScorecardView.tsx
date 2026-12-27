@@ -129,6 +129,13 @@ function MaturityRing({
   );
 }
 
+function getTimeOfDayGreeting(): string {
+  const hour = new Date().getHours();
+  if (hour < 12) return "Good morning";
+  if (hour < 18) return "Good afternoon";
+  return "Good evening";
+}
+
 export function ScorecardView() {
   const [attempts, setAttempts] = useState<AssessmentAttempt[]>([]);
   const [analytics, setAnalytics] = useState<AnalyticsSnapshot | null>(null);
@@ -137,12 +144,14 @@ export function ScorecardView() {
   const [latestWin, setLatestWin] = useState<SmallWinRecord | null>(null);
   const [selectedDim, setSelectedDim] = useState<DimensionId | null>(null);
   const [myName, setMyName] = useState("");
+  const [greeting, setGreeting] = useState("");
   const [showDeepLenses, setShowDeepLenses] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     setMyName(getPersonalNames().myName);
+    setGreeting(getTimeOfDayGreeting());
     const unsubNames = subscribePersonalNames((n) => setMyName(n.myName));
 
     if (isWebMode()) {
@@ -260,7 +269,13 @@ export function ScorecardView() {
             <div className="space-y-1.5">
               <div className="text-xs text-zinc-500">Summary</div>
               <h1 className="text-2xl sm:text-3xl text-zinc-50 leading-tight">
-                {myName ? `Welcome back, ${myName}` : "Welcome to your quiet space"}
+                {greeting
+                  ? myName
+                    ? `${greeting}, ${myName}`
+                    : `${greeting}`
+                  : myName
+                    ? `Welcome back, ${myName}`
+                    : "Welcome to your quiet space"}
               </h1>
               <p className="text-sm text-zinc-400 max-w-lg leading-relaxed">
                 Start wherever feels easiest today. Everything stays 100% private on your device.
@@ -467,21 +482,28 @@ export function ScorecardView() {
       initial={{ opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.25 }}
-      className="max-w-5xl mx-auto space-y-12"
+      className="max-w-5xl mx-auto space-y-11"
     >
-      {/* 1. SERENE HERO - Visual Ring + Soft Serif Archetype + 2 Calm CTAs */}
-      <section className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-6 pb-8 border-b border-[var(--border-subtle)]">
-        <div className="flex items-center gap-6 min-w-0">
-          <MaturityRing score={evaluation.overallScore} delta={overallDelta} />
+      {/* 1. WARM ARRIVAL + SERENE HERO */}
+      <div className="space-y-5 pb-8 border-b border-[var(--border-subtle)]">
+        {greeting && (
+          <p className="font-serif-soft text-xl sm:text-2xl text-zinc-100/95 tracking-tight">
+            {myName ? `${greeting}, ${myName}.` : `${greeting}.`}
+          </p>
+        )}
 
-          <div className="space-y-1.5 min-w-0">
-            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-zinc-500">
-              <span>
-                {myName ? `${myName} · ` : ""}
-                {latestAttempt
-                  ? `Updated ${latestAttempt.createdAt.slice(0, 10)}`
-                  : "Starting point"}
-              </span>
+        <section className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-6">
+          <div className="flex items-center gap-6 min-w-0">
+            <MaturityRing score={evaluation.overallScore} delta={overallDelta} />
+
+            <div className="space-y-1.5 min-w-0">
+              <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-zinc-500">
+                <span>
+                  {!greeting && myName ? `${myName} · ` : ""}
+                  {latestAttempt
+                    ? `Updated ${latestAttempt.createdAt.slice(0, 10)}`
+                    : "Starting point"}
+                </span>
               <span aria-hidden>·</span>
               <TermTooltip
                 title={`Emotional Maturity Age (${emotionalAge.display})`}
@@ -545,7 +567,8 @@ export function ScorecardView() {
             Self-Check
           </Link>
         </div>
-      </section>
+        </section>
+      </div>
 
       {/* 1.5 LIVING DAILY ANCHOR - Today's Pulse + Latest Small Win */}
       <section className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 -mt-4">

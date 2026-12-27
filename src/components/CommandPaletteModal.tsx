@@ -20,8 +20,6 @@ import {
   Lock,
   MessageCircleHeart,
   Moon,
-  PanelLeftClose,
-  PanelLeftOpen,
   PlusCircle,
   Repeat,
   Search,
@@ -63,9 +61,6 @@ export function CommandPaletteModal({
   theme,
   onToggleTheme,
   onOpenPause,
-  sidebarCollapsed = false,
-  onToggleSidebar,
-  isMac = true,
 }: {
   open: boolean;
   onClose: () => void;
@@ -73,9 +68,6 @@ export function CommandPaletteModal({
   theme: "dark" | "light";
   onToggleTheme: () => void;
   onOpenPause: () => void;
-  sidebarCollapsed?: boolean;
-  onToggleSidebar?: () => void;
-  isMac?: boolean;
 }) {
   const router = useRouter();
   const [mounted, setMounted] = useState(false);
@@ -330,27 +322,6 @@ export function CommandPaletteModal({
             },
           ]
         : []),
-      ...(onToggleSidebar
-        ? [
-            {
-              id: "control-sidebar",
-              group: "Controls" as const,
-              title: sidebarCollapsed ? "Show sidebar" : "Hide sidebar",
-              subtitle: sidebarCollapsed
-                ? "Bring back the navigation sidebar"
-                : "Expand into a quieter full-width view",
-              keywords:
-                "sidebar collapse hide show expand toggle focus zen distraction free panel",
-              icon: sidebarCollapsed ? PanelLeftOpen : PanelLeftClose,
-              badge: isMac ? "⌘B" : "Ctrl B",
-              defaultVisible: true,
-              run: () => {
-                onToggleSidebar();
-                onClose();
-              },
-            },
-          ]
-        : []),
       {
         id: "control-theme",
         group: "Controls",
@@ -368,7 +339,7 @@ export function CommandPaletteModal({
         id: "control-settings",
         group: "Controls",
         title: "Settings & Privacy",
-        subtitle: "Text size, Quiet Start sidebar, names, and encrypted sync",
+        subtitle: "Name, text size, spaces, privacy lock, storage, and local AI",
         keywords: "settings vault privacy export sync font size text oura names",
         icon: SlidersHorizontal,
         run: () => navigate("/vault"),
@@ -468,7 +439,7 @@ export function CommandPaletteModal({
 
     return [...quickAndNav, ...patternItems, ...lensItems, ...conceptItems];
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [space, theme, patterns, open, ourselvesHidden, sidebarCollapsed, isMac]);
+  }, [space, theme, patterns, open, ourselvesHidden]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();

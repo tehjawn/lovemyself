@@ -2,9 +2,11 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowUpRight,
+  BookMarked,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
@@ -16,8 +18,6 @@ import {
   HardDrive,
   HeartHandshake,
   Lock,
-  PanelLeftClose,
-  PanelLeftOpen,
   RefreshCw,
   ShieldAlert,
   Sparkles,
@@ -80,13 +80,7 @@ import {
   type FontScaleId,
 } from "@/lib/fontScale";
 import { getOuraEnabled, setOuraEnabled } from "@/lib/ouraPreference";
-import {
-  getOnboardingState,
-  openWelcomeTour,
-  subscribeOnboarding,
-  updateOnboardingState,
-  type SidebarMode,
-} from "@/lib/onboarding";
+import { openWelcomeTour } from "@/lib/onboarding";
 import {
   isWebMode,
   webBuildExport,
@@ -113,7 +107,7 @@ const SETTINGS_NAV: SettingsNavItem[] = [
   {
     id: "general",
     label: "General",
-    hint: "Name, text & nav",
+    hint: "Name, text & guides",
     icon: UserRound,
   },
   {
@@ -227,8 +221,6 @@ export default function VaultPage() {
   const [myName, setMyName] = useState("");
   const [partnerName, setPartnerName] = useState("");
   const [fontScale, setFontScaleState] = useState<FontScaleId>(DEFAULT_FONT_SCALE);
-  const [sidebarMode, setSidebarModeState] = useState<SidebarMode>("full");
-  const [sidebarCollapsed, setSidebarCollapsedState] = useState(false);
   const [isMac, setIsMac] = useState(true);
   const [updateCount, setUpdateCount] = useState(0);
   const [ouraEnabled, setOuraEnabledState] = useState(false);
@@ -349,13 +341,6 @@ export default function VaultPage() {
       setPartnerName(n.partnerName);
     });
     setFontScaleState(getFontScale());
-    const initialOnboarding = getOnboardingState();
-    setSidebarModeState(initialOnboarding.sidebarMode);
-    setSidebarCollapsedState(initialOnboarding.sidebarCollapsed);
-    const unsubOnboarding = subscribeOnboarding((st) => {
-      setSidebarModeState(st.sidebarMode);
-      setSidebarCollapsedState(st.sidebarCollapsed);
-    });
     setOuraEnabledState(getOuraEnabled());
     syncFromLocation();
     void loadHealth();
@@ -382,7 +367,6 @@ export default function VaultPage() {
     window.addEventListener("hashchange", syncFromLocation);
     return () => {
       unsubNames();
-      unsubOnboarding();
       window.removeEventListener("lovemyself:update-info", onUpdateInfo);
       window.removeEventListener("hashchange", syncFromLocation);
       if (statusTimerRef.current) clearTimeout(statusTimerRef.current);
@@ -440,19 +424,6 @@ export default function VaultPage() {
     setFontScaleState(next);
     setFontScale(next);
     sfx.tick(560);
-  };
-
-  const handleSidebarModeChange = (next: SidebarMode) => {
-    setSidebarModeState(next);
-    updateOnboardingState({ sidebarMode: next, sidebarModeManual: true });
-    sfx.tick(next === "quiet" ? 500 : 580);
-  };
-
-  const handleToggleSidebarCollapsed = () => {
-    const next = !sidebarCollapsed;
-    setSidebarCollapsedState(next);
-    updateOnboardingState({ sidebarCollapsed: next });
-    sfx.tick(next ? 440 : 560);
   };
 
   const toggleOura = () => {
@@ -640,7 +611,7 @@ export default function VaultPage() {
     [activeSection]
   );
 
-  const sidebarShortcut = isMac ? "⌘B" : "Ctrl+B";
+  const modKey = isMac ? "⌘" : "Ctrl+";
 
   const handleNavKeyDown = (e: React.KeyboardEvent, idx: number) => {
     const isNext = e.key === "ArrowDown" || e.key === "ArrowRight";
@@ -920,7 +891,7 @@ export default function VaultPage() {
                     </div>
                   </section>
 
-                  {/* Navigation, Sidebar Visibility & Welcome Tour */}
+                  {/* Guides, Glossary & Calm Shortcuts */}
                   <section
                     id="navigation"
                     className="mirror-card rounded-3xl p-6 space-y-5 scroll-mt-8"
@@ -932,89 +903,53 @@ export default function VaultPage() {
                         </div>
                         <div>
                           <h2 className="font-serif-soft text-lg text-zinc-100">
-                            Navigation &amp; Welcome Tour
+                            Guides &amp; Shortcuts
                           </h2>
                           <p className="text-xs text-zinc-400">
-                            Choose how much shows in the sidebar, or tuck it away anytime for focus.
+                            Revisit the welcome tour, browse the glossary, or jump quickly with your keyboard.
                           </p>
                         </div>
                       </div>
 
-                      <button
-                        type="button"
-                        onClick={() => openWelcomeTour()}
-                        className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-white/[0.03] hover:bg-white/[0.07] px-4 py-2 text-xs font-medium text-zinc-200 transition cursor-pointer shrink-0"
-                      >
-                        <Sparkles className="h-3.5 w-3.5 text-emerald-300" />
-                        Replay welcome tour
-                      </button>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                      {[
-                        {
-                          id: "quiet" as SidebarMode,
-                          label: "Quiet Start",
-                          desc: "Show Summary, Today & Self-Check up front; tuck extra tools under More tools.",
-                        },
-                        {
-                          id: "full" as SidebarMode,
-                          label: "Full Sidebar",
-                          desc: "Show every section and reflection tool openly in the sidebar.",
-                        },
-                      ].map((opt) => {
-                        const active = sidebarMode === opt.id;
-                        return (
-                          <button
-                            key={opt.id}
-                            type="button"
-                            aria-pressed={active}
-                            onClick={() => handleSidebarModeChange(opt.id)}
-                            className={`rounded-2xl border px-4 py-3 text-left transition cursor-pointer space-y-1 ${
-                              active
-                                ? "border-emerald-400/50 bg-emerald-500/12 text-zinc-50"
-                                : "border-[var(--border-subtle)] bg-white/[0.02] text-zinc-300 hover:bg-white/[0.05] hover:border-[var(--border-strong)]"
-                            }`}
-                          >
-                            <div className="text-xs font-medium text-zinc-100">
-                              {opt.label}
-                            </div>
-                            <div className="text-[11px] text-zinc-400 leading-relaxed">
-                              {opt.desc}
-                            </div>
-                          </button>
-                        );
-                      })}
-                    </div>
-
-                    {/* Desktop Sidebar Collapse Toggle & Shortcut Hint */}
-                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-white/[0.02] px-4 py-3">
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        {sidebarCollapsed ? (
-                          <PanelLeftOpen className="h-4 w-4 text-zinc-400 shrink-0" />
-                        ) : (
-                          <PanelLeftClose className="h-4 w-4 text-zinc-400 shrink-0" />
-                        )}
-                        <div className="text-xs">
-                          <div className="font-medium text-zinc-200">
-                            Hide sidebar for focus
-                          </div>
-                          <div className="text-[11px] text-zinc-400">
-                            Press{" "}
-                            <kbd className="rounded border border-[var(--border-subtle)] bg-white/[0.04] px-1.5 py-0.5 font-mono text-[10px] text-zinc-300">
-                              {sidebarShortcut}
-                            </kbd>{" "}
-                            anywhere to toggle the sidebar.
-                          </div>
-                        </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Link
+                          href="/appendix"
+                          onClick={() => sfx.tick(500)}
+                          className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] hover:bg-white/[0.06] px-4 py-2 text-xs font-medium text-zinc-200 transition shrink-0"
+                        >
+                          <BookMarked className="h-3.5 w-3.5 text-zinc-400" />
+                          Appendix &amp; Glossary
+                        </Link>
+                        <button
+                          type="button"
+                          onClick={() => openWelcomeTour()}
+                          className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-white/[0.03] hover:bg-white/[0.07] px-4 py-2 text-xs font-medium text-zinc-200 transition cursor-pointer shrink-0"
+                        >
+                          <Sparkles className="h-3.5 w-3.5 text-emerald-300" />
+                          Replay welcome tour
+                        </button>
                       </div>
-                      <button
-                        type="button"
-                        onClick={handleToggleSidebarCollapsed}
-                        className="rounded-full border border-[var(--border-strong)] bg-white/[0.03] hover:bg-white/[0.07] px-3.5 py-1.5 text-xs font-medium text-zinc-200 transition cursor-pointer shrink-0"
-                      >
-                        {sidebarCollapsed ? "Show sidebar" : "Hide sidebar"}
-                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+                      {[
+                        { keys: `${modKey}K`, label: "Quick Search", desc: "Jump to any room, lens, or pattern" },
+                        { keys: `${modKey}⇧G`, label: "Pause & Ground", desc: "Open 60-second breathing reset" },
+                        { keys: `${modKey}⇧L`, label: "Privacy Lock", desc: "Lock your space immediately" },
+                      ].map((s) => (
+                        <div
+                          key={s.label}
+                          className="rounded-2xl border border-[var(--border-subtle)] bg-white/[0.02] px-3.5 py-3 space-y-1"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-medium text-zinc-200">{s.label}</span>
+                            <kbd className="rounded border border-[var(--border-subtle)] bg-white/[0.04] px-1.5 py-0.5 font-mono text-[10px] text-zinc-300">
+                              {s.keys}
+                            </kbd>
+                          </div>
+                          <div className="text-[11px] text-zinc-400">{s.desc}</div>
+                        </div>
+                      ))}
                     </div>
                   </section>
                 </>
