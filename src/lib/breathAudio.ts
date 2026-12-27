@@ -561,10 +561,10 @@ class BreathMeditationAudioEngine {
     const volScale = variant === "cycle" ? 0.55 : 1.0;
 
     const partials = [
-      { freq: base, amp: 0.045 * volScale, decay: dur },
-      { freq: base + 0.65, amp: 0.032 * volScale, decay: dur * 0.94 },
-      { freq: base * 2.0, amp: 0.015 * volScale, decay: dur * 0.65 },
-      { freq: base * 2.756, amp: 0.012 * volScale, decay: dur * 0.52 },
+      { freq: base, amp: 0.036 * volScale, decay: dur },
+      { freq: base + 0.65, amp: 0.025 * volScale, decay: dur * 0.94 },
+      { freq: base * 2.0, amp: 0.011 * volScale, decay: dur * 0.65 },
+      { freq: base * 2.756, amp: 0.008 * volScale, decay: dur * 0.52 },
     ];
 
     for (const p of partials) {
@@ -702,6 +702,66 @@ class BreathMeditationAudioEngine {
       osc.start(now);
       osc.stop(now + 1.4);
     }
+  }
+
+  /**
+   * Subdued, whisper-soft felt/wood per-second tick that gives eyes-closed users a calm,
+   * steady sense of time without ever sounding like a harsh clock or metronome.
+   */
+  playSecondTick(kind: BreathPhaseKind | "countdown", beatIndex = 0) {
+    if (this.muted || !this.active) return;
+    const ctx = this.ensureContext();
+    if (!ctx || !this.voiceDuckGain) return;
+    const now = ctx.currentTime;
+
+    // Gentle D-major pentatonic contour matched to breath phase
+    const inhaleNotes = [293.66, 329.63, 369.99, 440.0]; // D4 -> E4 -> F#4 -> A4
+    const exhaleNotes = [392.0, 369.99, 329.63, 293.66, 261.63, 246.94, 220.0, 196.0];
+    let freq = 293.66;
+    let peakAmp = 0.0095;
+
+    if (kind === "inhale") {
+      freq = inhaleNotes[Math.min(inhaleNotes.length - 1, Math.max(0, beatIndex))];
+      peakAmp = 0.0105;
+    } else if (kind === "hold") {
+      freq = 369.99; // warm quiet F#4 suspension
+      peakAmp = 0.0075;
+    } else if (kind === "exhale") {
+      freq = exhaleNotes[Math.min(exhaleNotes.length - 1, Math.max(0, beatIndex))];
+      peakAmp = 0.0095;
+    } else if (kind === "rest") {
+      freq = 220.0;
+      peakAmp = 0.0068;
+    } else {
+      // Soft grounded countdown pulse (3..2..1)
+      const countdownNotes = [293.66, 329.63, 369.99];
+      freq = countdownNotes[Math.min(countdownNotes.length - 1, Math.max(0, beatIndex))];
+      peakAmp = 0.0115;
+    }
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.frequency.setValueAtTime(640, now);
+    filter.Q.setValueAtTime(0.6, now);
+
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(freq, now);
+    // Tiny warm felt drop so it feels organic rather than synthetic
+    osc.frequency.exponentialRampToValueAtTime(freq * 0.992, now + 0.14);
+
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(peakAmp, now + 0.014);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.19);
+
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.voiceDuckGain);
+    if (this.reverbSend) gain.connect(this.reverbSend);
+
+    osc.start(now);
+    osc.stop(now + 0.22);
   }
 
   stopSession() {

@@ -258,9 +258,10 @@ class MirrorAudioController {
       const url = URL.createObjectURL(blob);
       this.currentObjectUrl = url;
       const audio = new Audio(url);
-      if (typeof opts?.volume === "number") {
-        audio.volume = Math.min(1, Math.max(0.05, opts.volume));
-      }
+      audio.volume =
+        typeof opts?.volume === "number"
+          ? Math.min(1, Math.max(0.05, opts.volume))
+          : 0.72;
       this.currentAudio = audio;
       this.currentAudioBaseSpeed = baseSpeed;
       // If user adjusted speed while this clip was downloading, match immediately
@@ -730,13 +731,6 @@ class MirrorAudioController {
       URL.revokeObjectURL(this.currentObjectUrl);
       this.currentObjectUrl = null;
     }
-    if (typeof window !== "undefined" && "speechSynthesis" in window) {
-      try {
-        window.speechSynthesis.cancel();
-      } catch {
-        // ignore
-      }
-    }
     if (this.speaking) {
       this.speaking = false;
       this.setDuck(false);
@@ -952,16 +946,16 @@ class MirrorAudioController {
     }
   }
   /** Pre-synthesizes a soft meditation cue into RAM cache so eyes-closed guidance has 0ms lag */
-  prefetchGentleCue(text: string, voice: VoiceId = "af_nicole", speed = 0.86) {
+  prefetchGentleCue(text: string, voice: VoiceId = "af_nicole", speed = 0.74) {
     if (typeof window === "undefined" || isWebMode()) return;
     void this.fetchClip(text, voice, speed);
   }
 
   /**
    * Speaks a whisper-soft, unhurried meditation cue (used in Take a Breath).
-   * Uses local Kokoro-82M (`af_nicole` at slow 0.86x pace, soft volume) with
-   * graceful Web Speech API fallback in hosted web mode so eyes-closed guidance
-   * works everywhere 100% offline.
+   * Uses ONLY local Kokoro-82M neural TTS (`af_nicole` at slow 0.74x pace, low whisper volume).
+   * Never falls back to generic/default OS speechSynthesis voices - silence is calmer than a
+   * robotic fallback voice. Resolves `true` if audio played to completion, `false` otherwise.
    */
   async speakGentleCue(
     text: string,
@@ -972,59 +966,37 @@ class MirrorAudioController {
       onStart?: () => void;
       onEnd?: () => void;
     }
-  ) {
-    if (typeof window === "undefined" || this.micMuted) return;
+  ): Promise<boolean> {
+    if (typeof window === "undefined" || this.micMuted || isWebMode()) {
+      options?.onEnd?.();
+      return false;
+    }
     const cleaned = text.replace(/\s+/g, " ").trim();
-    if (!cleaned) return;
+    if (!cleaned) {
+      options?.onEnd?.();
+      return false;
+    }
 
     this.stopSpeaking();
     const runId = this.speakRunId;
     const voice = options?.voice || "af_nicole";
-    const speed = normalizeVoiceSpeed(options?.speed ?? 0.86);
-    const volume = options?.volume ?? 0.72;
-
-    const finishWebSpeech = () => {
-      if (typeof window === "undefined" || !("speechSynthesis" in window)) {
-        options?.onEnd?.();
-        return;
-      }
-      try {
-        window.speechSynthesis.cancel();
-        const utter = new SpeechSynthesisUtterance(cleaned);
-        utter.rate = 0.8;
-        utter.pitch = 0.95;
-        utter.volume = Math.min(1, volume * 0.85);
-        // Prefer a calm natural English voice when available
-        const voices = window.speechSynthesis.getVoices();
-        const preferred =
-          voices.find((v) => /samantha|karen|serena|moira|aria|jenny/i.test(v.name)) ||
-          voices.find((v) => /^en/i.test(v.lang));
-        if (preferred) utter.voice = preferred;
-        utter.onstart = () => options?.onStart?.();
-        utter.onend = () => options?.onEnd?.();
-        utter.onerror = () => options?.onEnd?.();
-        window.speechSynthesis.speak(utter);
-      } catch {
-        options?.onEnd?.();
-      }
-    };
-
-    if (isWebMode()) {
-      finishWebSpeech();
-      return;
-    }
+    const speed = normalizeVoiceSpeed(options?.speed ?? 0.74);
+    const volume = options?.volume ?? 0.28;
 
     const controller = new AbortController();
     this.abortController = controller;
+    let played = false;
     try {
       const blob = await this.fetchClip(cleaned, voice, speed, controller.signal);
-      if (this.speakRunId !== runId || controller.signal.aborted) return;
-      if (!blob) {
-        finishWebSpeech();
-        return;
+      if (this.speakRunId !== runId || controller.signal.aborted || !blob) {
+        return false;
       }
       options?.onStart?.();
-      await this.playBlob(blob, runId, speed, { volume, lockPlaybackRate: true });
+      played = await this.playBlob(blob, runId, speed, {
+        volume,
+        lockPlaybackRate: true,
+      });
+      return played;
     } finally {
       if (this.speakRunId === runId) {
         options?.onEnd?.();

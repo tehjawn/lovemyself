@@ -205,18 +205,81 @@ const SOUND_BEDS: {
   { id: "quiet", label: "Bells Only", icon: Wind },
 ];
 
+const MEDITATION_VOICE_SPEED = 0.74;
+const MEDITATION_VOICE_VOLUME = 0.28;
+/** Unhurried breath beat duration (~15% slower than a rigid stopwatch so it feels calming, not rushed) */
+const BEAT_MS = 1150;
+const BEAT_SEC = BEAT_MS / 1000;
+
+const PREPARE_VOICE_LINE_DIM =
+  "Find a comfortable spot. Let your shoulders drop, and gently close your eyes.";
+const PREPARE_VOICE_LINE_OPEN =
+  "Find a comfortable spot. Let your shoulders drop, and settle in.";
+
+const INHALE_VARIATIONS: { label: string; spokenCue: string | null }[] = [
+  { label: "In", spokenCue: "In." },
+  { label: "In", spokenCue: "And... in." },
+  { label: "Breathe", spokenCue: "Breathe." },
+  { label: "In", spokenCue: null },
+  { label: "In", spokenCue: "And... in." },
+];
+
+const HOLD_VARIATIONS: { label: string; spokenCue: string | null }[] = [
+  { label: "Hold", spokenCue: "Hold." },
+  { label: "Hold", spokenCue: null },
+  { label: "Hold", spokenCue: "Softly." },
+  { label: "Hold", spokenCue: null },
+];
+
+const EXHALE_VARIATIONS: { label: string; spokenCue: string | null }[] = [
+  { label: "Out", spokenCue: "Out." },
+  { label: "Out", spokenCue: "And... out." },
+  { label: "Exhale", spokenCue: "Exhale." },
+  { label: "Out", spokenCue: "And... let go." },
+  { label: "Out", spokenCue: null },
+];
+
+const REST_VARIATIONS: { label: string; spokenCue: string | null }[] = [
+  { label: "Rest", spokenCue: "Rest." },
+  { label: "Rest", spokenCue: null },
+];
+
+function getCyclePhaseCopy(
+  phase: BreathPhase,
+  cycle: number
+): { label: string; spokenCue: string | null } {
+  if (cycle === 0) {
+    return { label: phase.label, spokenCue: phase.spokenCue };
+  }
+  const idx = cycle - 1;
+  if (phase.kind === "inhale") {
+    return INHALE_VARIATIONS[idx % INHALE_VARIATIONS.length];
+  }
+  if (phase.kind === "hold") {
+    return HOLD_VARIATIONS[idx % HOLD_VARIATIONS.length];
+  }
+  if (phase.kind === "exhale") {
+    return EXHALE_VARIATIONS[idx % EXHALE_VARIATIONS.length];
+  }
+  return REST_VARIATIONS[idx % REST_VARIATIONS.length];
+}
+
 const PREFETCH_VOICE_CUES = [
+  PREPARE_VOICE_LINE_DIM,
   "Breathe in.",
   "Hold gently.",
   "Breathe out.",
   "Rest softly.",
-];
-
-const SPACIOUS_WHISPERS = [
-  "Soften your shoulders.",
-  "Unclench your jaw.",
-  "No rush. Just this breath.",
-  "You are safe right here.",
+  "In.",
+  "And... in.",
+  "Breathe.",
+  "Hold.",
+  "Softly.",
+  "Out.",
+  "And... out.",
+  "Exhale.",
+  "And... let go.",
+  "Rest.",
 ];
 
 const FLOATING_MOTES = [
@@ -351,6 +414,7 @@ export function PauseGroundModal({
   const [settingsOpen, setSettingsOpen] = useState(false);
 
   const [paused, setPaused] = useState(false);
+  const [prepareCountdown, setPrepareCountdown] = useState<number | null>(null);
   const [phaseIdx, setPhaseIdx] = useState(0);
   const [secondsLeft, setSecondsLeft] = useState(RHYTHMS[0].phases[0].seconds);
   const [elapsedSec, setElapsedSec] = useState(0);
@@ -364,19 +428,25 @@ export function PauseGroundModal({
   const [savingWin, setSavingWin] = useState(false);
 
   const phaseRef = useRef(0);
+  const secondsLeftRef = useRef(RHYTHMS[0].phases[0].seconds);
+  const elapsedSecRef = useRef(0);
   const cyclesRef = useRef(0);
   const voiceOnRef = useRef(true);
   const soundMutedRef = useRef(false);
+  const prepareRunIdRef = useRef(0);
   const prepareTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const prepareVoiceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const prepareCountdownIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   voiceOnRef.current = voiceOn;
   soundMutedRef.current = soundMuted;
 
   const rhythm = RHYTHMS.find((r) => r.id === rhythmId) ?? RHYTHMS[0];
   const currentPhase = rhythm.phases[phaseIdx] ?? rhythm.phases[0];
+  const currentPhaseCopy = getCyclePhaseCopy(currentPhase, cyclesDone);
 
   const clearPrepareTimers = useCallback(() => {
+    prepareRunIdRef.current += 1;
     if (prepareTimerRef.current) {
       clearTimeout(prepareTimerRef.current);
       prepareTimerRef.current = null;
@@ -385,14 +455,21 @@ export function PauseGroundModal({
       clearTimeout(prepareVoiceTimerRef.current);
       prepareVoiceTimerRef.current = null;
     }
+    if (prepareCountdownIntervalRef.current) {
+      clearInterval(prepareCountdownIntervalRef.current);
+      prepareCountdownIntervalRef.current = null;
+    }
+    setPrepareCountdown(null);
   }, []);
 
-  const speakSoftWhisper = useCallback((line: string) => {
-    if (!voiceOnRef.current || soundMutedRef.current) return;
-    void audioSanctuary.speakGentleCue(line, {
+  const speakSoftWhisper = useCallback((line: string): Promise<boolean> => {
+    if (!voiceOnRef.current || soundMutedRef.current) {
+      return Promise.resolve(false);
+    }
+    return audioSanctuary.speakGentleCue(line, {
       voice: "af_nicole",
-      speed: 0.86,
-      volume: 0.7,
+      speed: MEDITATION_VOICE_SPEED,
+      volume: MEDITATION_VOICE_VOLUME,
       onStart: () => breathAudio.setVoiceDuck(true),
       onEnd: () => breathAudio.setVoiceDuck(false),
     });
@@ -400,27 +477,31 @@ export function PauseGroundModal({
 
   const prefetchVoiceCues = useCallback(() => {
     for (const cue of PREFETCH_VOICE_CUES) {
-      audioSanctuary.prefetchGentleCue(cue, "af_nicole", 0.86);
+      audioSanctuary.prefetchGentleCue(cue, "af_nicole", MEDITATION_VOICE_SPEED);
     }
   }, []);
 
   const beginActiveBreathing = useCallback(
     (targetRhythm: BreathRhythm) => {
       clearPrepareTimers();
+      const firstPhase = targetRhythm.phases[0];
       phaseRef.current = 0;
+      secondsLeftRef.current = firstPhase.seconds;
+      elapsedSecRef.current = 0;
       cyclesRef.current = 0;
       setPhaseIdx(0);
-      setSecondsLeft(targetRhythm.phases[0].seconds);
+      setSecondsLeft(firstPhase.seconds);
       setElapsedSec(0);
       setCyclesDone(0);
       setPaused(false);
       setArcKey((k) => k + 1);
       setStage("breathe");
 
-      const firstPhase = targetRhythm.phases[0];
-      breathAudio.playBreathPhase(firstPhase.kind, firstPhase.seconds);
-      if (voiceOnRef.current && !soundMutedRef.current) {
-        speakSoftWhisper(firstPhase.spokenCue);
+      breathAudio.playBreathPhase(firstPhase.kind, firstPhase.seconds * BEAT_SEC);
+      breathAudio.playSecondTick(firstPhase.kind, 0);
+      const copy = getCyclePhaseCopy(firstPhase, 0);
+      if (copy.spokenCue && voiceOnRef.current && !soundMutedRef.current) {
+        void speakSoftWhisper(copy.spokenCue);
       }
     },
     [clearPrepareTimers, speakSoftWhisper]
@@ -450,7 +531,10 @@ export function PauseGroundModal({
     setCopiedIdx(null);
     setWinSaved(false);
     phaseRef.current = 0;
+    secondsLeftRef.current = RHYTHMS[0].phases[0].seconds;
+    elapsedSecRef.current = 0;
     cyclesRef.current = 0;
+    setPrepareCountdown(null);
     setPhaseIdx(0);
     setSecondsLeft(RHYTHMS[0].phases[0].seconds);
     setElapsedSec(0);
@@ -508,68 +592,76 @@ export function PauseGroundModal({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [open, onClose, stage, settingsOpen]);
 
-  // Main breath cadence & session timer
+  // Main unhurried breath cadence & session timer (with soft per-second tick SFX)
   useEffect(() => {
     if (!open || stage !== "breathe" || paused) return;
 
     const timer = window.setInterval(() => {
-      setElapsedSec((prevElapsed) => {
-        const nextElapsed = prevElapsed + 1;
-        if (durationSec > 0 && nextElapsed >= durationSec) {
-          setStage("complete");
-          breathAudio.playBowl("complete");
-          if (voiceOnRef.current && !soundMutedRef.current) {
-            window.setTimeout(() => {
-              speakSoftWhisper(
-                "Take one last quiet moment. Whenever you're ready, gently open your eyes."
-              );
-            }, 650);
-          }
-        }
-        return nextElapsed;
-      });
+      const nextElapsed = elapsedSecRef.current + 1;
+      elapsedSecRef.current = nextElapsed;
+      setElapsedSec(nextElapsed);
 
-      setSecondsLeft((prev) => {
-        if (prev > 1) return prev - 1;
-        const nextIdx = (phaseRef.current + 1) % rhythm.phases.length;
-        phaseRef.current = nextIdx;
-        setPhaseIdx(nextIdx);
-        setArcKey((k) => k + 1);
-
-        let currentCycle = cyclesRef.current;
-        if (nextIdx === 0) {
-          currentCycle += 1;
-          cyclesRef.current = currentCycle;
-          setCyclesDone(currentCycle);
-          breathAudio.playBowl("cycle");
-        }
-
-        const nextPhase = rhythm.phases[nextIdx];
-        breathAudio.playBreathPhase(nextPhase.kind, nextPhase.seconds);
-
-        // Thoughtful, non-repetitive voice pacing:
-        // Cycles 0-1 guide every phase; Cycles 2+ leave generous silence with occasional soft whispers.
+      if (durationSec > 0 && nextElapsed >= durationSec) {
+        setStage("complete");
+        breathAudio.playBowl("complete");
         if (voiceOnRef.current && !soundMutedRef.current) {
-          if (currentCycle < 2) {
-            speakSoftWhisper(nextPhase.spokenCue);
-          } else if (nextIdx === 0 && currentCycle % 2 === 0) {
-            const whisper =
-              SPACIOUS_WHISPERS[
-                (Math.floor(currentCycle / 2) - 1) % SPACIOUS_WHISPERS.length
-              ];
-            speakSoftWhisper(whisper);
-          }
+          window.setTimeout(() => {
+            void speakSoftWhisper(
+              "Take one last quiet moment. Whenever you're ready, gently open your eyes."
+            );
+          }, 750);
         }
+        return;
+      }
 
-        return nextPhase.seconds;
-      });
-    }, 1000);
+      const prevLeft = secondsLeftRef.current;
+      if (prevLeft > 1) {
+        const nextLeft = prevLeft - 1;
+        secondsLeftRef.current = nextLeft;
+        setSecondsLeft(nextLeft);
+
+        const activePhase = rhythm.phases[phaseRef.current] ?? rhythm.phases[0];
+        const beatIndex = Math.max(0, activePhase.seconds - nextLeft);
+        breathAudio.playSecondTick(activePhase.kind, beatIndex);
+        return;
+      }
+
+      const nextIdx = (phaseRef.current + 1) % rhythm.phases.length;
+      phaseRef.current = nextIdx;
+      setPhaseIdx(nextIdx);
+      setArcKey((k) => k + 1);
+
+      let currentCycle = cyclesRef.current;
+      if (nextIdx === 0) {
+        currentCycle += 1;
+        cyclesRef.current = currentCycle;
+        setCyclesDone(currentCycle);
+        breathAudio.playBowl("cycle");
+      }
+
+      const nextPhase = rhythm.phases[nextIdx];
+      secondsLeftRef.current = nextPhase.seconds;
+      setSecondsLeft(nextPhase.seconds);
+
+      breathAudio.playBreathPhase(nextPhase.kind, nextPhase.seconds * BEAT_SEC);
+      breathAudio.playSecondTick(nextPhase.kind, 0);
+
+      const copy = getCyclePhaseCopy(nextPhase, currentCycle);
+      if (copy.spokenCue && voiceOnRef.current && !soundMutedRef.current) {
+        void speakSoftWhisper(copy.spokenCue);
+      }
+    }, BEAT_MS);
 
     return () => window.clearInterval(timer);
   }, [open, stage, paused, durationSec, rhythm, speakSoftWhisper]);
 
-  /** Step 1 -> Step 2: Accept invitation, start Warm Drone + singing bowl, pause calmly to settle */
+  /**
+   * Step 1 -> Step 2: Accept invitation, start Warm Drone + singing bowl, let TTS finish
+   * speaking "Find a comfortable spot...", and then count down gently (3..2..1) before Breath 1.
+   */
   const handleAcceptInvitation = () => {
+    clearPrepareTimers();
+    const runId = prepareRunIdRef.current;
     setSettingsOpen(false);
     setStage("prepare");
     audioSanctuary.setAmbientSuspended(true);
@@ -577,19 +669,49 @@ export function PauseGroundModal({
     breathAudio.playBowl("open");
     prefetchVoiceCues();
 
+    const startThreeSecondCountdown = () => {
+      if (prepareRunIdRef.current !== runId) return;
+      let remaining = 3;
+      setPrepareCountdown(3);
+      breathAudio.playSecondTick("countdown", 0);
+
+      prepareCountdownIntervalRef.current = setInterval(() => {
+        if (prepareRunIdRef.current !== runId) {
+          if (prepareCountdownIntervalRef.current) {
+            clearInterval(prepareCountdownIntervalRef.current);
+            prepareCountdownIntervalRef.current = null;
+          }
+          return;
+        }
+        remaining -= 1;
+        if (remaining >= 1) {
+          setPrepareCountdown(remaining);
+          breathAudio.playSecondTick("countdown", 3 - remaining);
+        } else {
+          if (prepareCountdownIntervalRef.current) {
+            clearInterval(prepareCountdownIntervalRef.current);
+            prepareCountdownIntervalRef.current = null;
+          }
+          beginActiveBreathing(rhythm);
+        }
+      }, BEAT_MS);
+    };
+
+    const settleLine = dimRoom ? PREPARE_VOICE_LINE_DIM : PREPARE_VOICE_LINE_OPEN;
+
     // Give user time to read the settle words before soft voice begins
     prepareVoiceTimerRef.current = setTimeout(() => {
-      speakSoftWhisper(
-        dimRoom
-          ? "Find a comfortable spot. Let your shoulders drop, and gently close your eyes."
-          : "Find a comfortable spot. Let your shoulders drop, and settle in."
-      );
-    }, 780);
-
-    // Pause gently (~4.8s) so user can settle before breath 1 begins
-    prepareTimerRef.current = setTimeout(() => {
-      beginActiveBreathing(rhythm);
-    }, 4800);
+      if (prepareRunIdRef.current !== runId) return;
+      void speakSoftWhisper(settleLine).then((spoken) => {
+        if (prepareRunIdRef.current !== runId) return;
+        // Once Kokoro finishes speaking (or after a gentle reading pause if voice is off/unavailable),
+        // pause briefly and start the calm 3-second countdown.
+        const postDelayMs = spoken ? 650 : 2800;
+        prepareTimerRef.current = setTimeout(() => {
+          startThreeSecondCountdown();
+        }, postDelayMs);
+      });
+    }, 880);
   };
 
   const handleSelectRhythm = (nextId: RhythmId) => {
@@ -729,7 +851,10 @@ export function PauseGroundModal({
                       : 0.22,
               }}
               transition={{
-                duration: stage === "breathe" && !paused ? currentPhase.seconds : 1.1,
+                duration:
+                  stage === "breathe" && !paused
+                    ? currentPhase.seconds * BEAT_SEC
+                    : 1.1,
                 ease: "easeInOut",
               }}
               style={{
@@ -827,6 +952,7 @@ export function PauseGroundModal({
                             type="button"
                             onClick={() => {
                               setDurationSec(d.sec);
+                              elapsedSecRef.current = 0;
                               setElapsedSec(0);
                               sfx.tick(500);
                             }}
@@ -1030,20 +1156,35 @@ export function PauseGroundModal({
                     transition={PURE_FADE}
                     className="flex flex-1 flex-col items-center justify-center text-center space-y-6 py-8"
                   >
-                    {/* Fixed-size warm luminous circle settling in */}
+                    {/* Fixed-size warm luminous circle settling in (shows soft 3..2..1 countdown once ready) */}
                     <div className="relative flex h-28 w-28 items-center justify-center">
                       <motion.span
                         aria-hidden
                         initial={{ opacity: 0.15 }}
-                        animate={{ opacity: 0.65 }}
-                        transition={{ duration: 3.8, ease: EASE_PEACE }}
+                        animate={{ opacity: prepareCountdown !== null ? 0.72 : 0.55 }}
+                        transition={{ duration: 1.6, ease: EASE_PEACE }}
                         style={{
                           background:
                             "radial-gradient(circle, rgba(223,201,174,0.32) 0%, rgba(153,167,141,0.12) 52%, transparent 74%)",
                         }}
                         className="pointer-events-none absolute -inset-8 rounded-full"
                       />
-                      <span className="relative h-20 w-20 rounded-full border border-emerald-300/25 bg-emerald-500/[0.07]" />
+                      <span className="relative flex h-20 w-20 items-center justify-center rounded-full border border-emerald-300/25 bg-emerald-500/[0.07]">
+                        <AnimatePresence mode="wait">
+                          {prepareCountdown !== null && (
+                            <motion.span
+                              key={`prep-count-${prepareCountdown}`}
+                              initial={{ opacity: 0 }}
+                              animate={{ opacity: 1 }}
+                              exit={{ opacity: 0 }}
+                              transition={{ duration: 0.35, ease: EASE_PEACE }}
+                              className="font-serif-soft text-2xl text-zinc-100 tabular-nums leading-none"
+                            >
+                              {prepareCountdown}
+                            </motion.span>
+                          )}
+                        </AnimatePresence>
+                      </span>
                     </div>
 
                     <div className="space-y-3 max-w-sm">
@@ -1053,7 +1194,9 @@ export function PauseGroundModal({
                         transition={{ duration: 0.9, delay: 0.2, ease: EASE_PEACE }}
                         className="font-serif-soft text-xl text-zinc-100 leading-relaxed"
                       >
-                        Find a comfortable spot.
+                        {prepareCountdown !== null
+                          ? "Beginning gently..."
+                          : "Find a comfortable spot."}
                       </motion.p>
                       <motion.p
                         initial={{ opacity: 0 }}
@@ -1121,7 +1264,7 @@ export function PauseGroundModal({
                           opacity: paused ? 0.16 : currentPhase.glowOpacity,
                         }}
                         transition={{
-                          duration: paused ? 0.6 : currentPhase.seconds,
+                          duration: paused ? 0.6 : currentPhase.seconds * BEAT_SEC,
                           ease: "easeInOut",
                         }}
                         style={{
@@ -1137,7 +1280,7 @@ export function PauseGroundModal({
                           opacity: paused ? 0.14 : currentPhase.ringOpacity,
                         }}
                         transition={{
-                          duration: paused ? 0.6 : currentPhase.seconds,
+                          duration: paused ? 0.6 : currentPhase.seconds * BEAT_SEC,
                           ease: "easeInOut",
                         }}
                         className="pointer-events-none absolute flex h-44 w-44 items-center justify-center"
@@ -1180,7 +1323,7 @@ export function PauseGroundModal({
                               initial={{ strokeDashoffset: ringCircumference }}
                               animate={{ strokeDashoffset: 0 }}
                               transition={{
-                                duration: currentPhase.seconds,
+                                duration: currentPhase.seconds * BEAT_SEC,
                                 ease: "linear",
                               }}
                             />
@@ -1202,7 +1345,7 @@ export function PauseGroundModal({
                               )}
                               <AnimatePresence mode="wait">
                                 <motion.span
-                                  key={`${rhythmId}-${phaseIdx}`}
+                                  key={`${rhythmId}-${cyclesDone}-${phaseIdx}`}
                                   initial={{ opacity: 0 }}
                                   animate={{ opacity: 1 }}
                                   exit={{ opacity: 0 }}
@@ -1211,7 +1354,7 @@ export function PauseGroundModal({
                                     hideNumbers ? "" : "mt-1.5"
                                   }`}
                                 >
-                                  {currentPhase.label}
+                                  {currentPhaseCopy.label}
                                 </motion.span>
                               </AnimatePresence>
                             </>
