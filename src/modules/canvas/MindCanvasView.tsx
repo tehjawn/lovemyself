@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   BookOpen,
@@ -290,21 +291,57 @@ export function MindCanvasView({ active = true }: { active?: boolean }) {
     [applyViewportDirect, measureRenderedHeights, schedulePersist]
   );
 
+  // Lock page scroll while fullscreen portal is open, and exit fullscreen if tab deactivates
+  useEffect(() => {
+    if (!active && fullscreen) {
+      setFullscreen(false);
+    }
+  }, [active, fullscreen]);
+
+  useEffect(() => {
+    if (!fullscreen || typeof document === "undefined") return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [fullscreen]);
+
   // Track stage container size via ResizeObserver for accurate viewport frustum culling
+  // and keep the user's current focal center smoothly anchored when toggling fullscreen
+  const prevStageSizeRef = useRef<{ width: number; height: number } | null>(null);
   useEffect(() => {
     const el = stageRef.current;
     if (!el || typeof ResizeObserver === "undefined") return;
     const sync = () => {
       const r = el.getBoundingClientRect();
       if (r.width > 0 && r.height > 0) {
-        setStageSize({ width: Math.round(r.width), height: Math.round(r.height) });
+        const nextW = Math.round(r.width);
+        const nextH = Math.round(r.height);
+        const prev = prevStageSizeRef.current;
+        if (prev && (prev.width !== nextW || prev.height !== nextH)) {
+          const dx = Math.round((nextW - prev.width) / 2);
+          const dy = Math.round((nextH - prev.height) / 2);
+          if (dx !== 0 || dy !== 0) {
+            const cur = viewportRef.current;
+            const shifted: CanvasViewport = {
+              x: cur.x + dx,
+              y: cur.y + dy,
+              zoom: cur.zoom,
+            };
+            applyViewportDirect(shifted, false);
+            setViewport(shifted);
+          }
+        }
+        prevStageSizeRef.current = { width: nextW, height: nextH };
+        setStageSize({ width: nextW, height: nextH });
       }
     };
     sync();
     const ro = new ResizeObserver(sync);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [loading, fullscreen, active]);
+  }, [loading, fullscreen, active, applyViewportDirect]);
 
   // Initial load: hydrate real Journey items + saved canvas in parallel
   useEffect(() => {
@@ -437,7 +474,7 @@ export function MindCanvasView({ active = true }: { active?: boolean }) {
 
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
-  }, [active, loading, applyViewportDirect, schedulePersist]);
+  }, [active, loading, fullscreen, applyViewportDirect, schedulePersist]);
 
   const handleUndo = useCallback(() => {
     setPast((prev) => {
@@ -962,11 +999,11 @@ export function MindCanvasView({ active = true }: { active?: boolean }) {
 
   const dotStep = Math.max(14, Math.round(28 * viewport.zoom));
 
-  return (
+  const canvasViewport = (
     <div
       className={
         fullscreen
-          ? "fixed inset-3 sm:inset-5 z-[85] flex flex-col rounded-3xl border border-[var(--border-strong)] bg-[var(--bg-obsidian)] shadow-2xl overflow-hidden"
+          ? "fixed inset-0 z-[130] flex flex-col bg-black/75 backdrop-blur-md p-3 sm:p-5"
           : "space-y-4"
       }
     >
@@ -996,7 +1033,7 @@ export function MindCanvasView({ active = true }: { active?: boolean }) {
         }}
         className={`relative w-full overflow-hidden touch-none select-none bg-[var(--bg-obsidian)] ${
           fullscreen
-            ? "flex-1"
+            ? "flex-1 min-h-0 rounded-3xl border border-[var(--border-strong)] shadow-[0_32px_90px_-20px_rgba(0,0,0,0.75)]"
             : "h-[70vh] min-h-[540px] max-h-[820px] rounded-3xl border border-[var(--border-subtle)]"
         } ${connectMode ? "cursor-crosshair" : "cursor-grab active:cursor-grabbing"}`}
       >
@@ -1539,4 +1576,18 @@ export function MindCanvasView({ active = true }: { active?: boolean }) {
       </div>
     </div>
   );
+
+  if (fullscreen && typeof document !== "undefined") {
+    return (
+      <>
+        <div className="space-y-4" aria-hidden>
+          <div className="h-14" />
+          <div className="h-[70vh] min-h-[540px] max-h-[820px] rounded-3xl border border-[var(--border-subtle)] bg-white/[0.015]" />
+        </div>
+        {createPortal(canvasViewport, document.body)}
+      </>
+    );
+  }
+
+  return canvasViewport;
 }

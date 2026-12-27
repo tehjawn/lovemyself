@@ -686,7 +686,7 @@ html[data-theme="light"] .recharts-legend-item-text {
 }
 
 .tab-panel-enter {
-  animation: tab-panel-reveal 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: tab-panel-reveal 0.42s cubic-bezier(0.16, 1, 0.3, 1) backwards;
 }
 
 /* Slow, meditative breathing opacity (replaces brisk default animate-pulse for calm carets/dots) */
