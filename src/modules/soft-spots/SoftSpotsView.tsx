@@ -52,11 +52,13 @@ import {
 import { readDraft, useAutoDraft } from "@/lib/draftStore";
 import { handleFormModEnter } from "@/lib/keyboardShortcuts";
 import { sfx } from "@/lib/sfx";
+import { showCalmToast } from "@/lib/toastStore";
 import {
   isWebMode,
   webAddSoftSpot,
   webAddWin,
   webDeleteSoftSpot,
+  webDeleteWin,
   webListSoftSpots,
   webReorderSoftSpots,
   webTouchSoftSpot,
@@ -747,31 +749,57 @@ export function SoftSpotsView() {
     sfx.chime();
     setSavedWinSpotIds((prev) => ({ ...prev, [spot.id]: true }));
 
+    let createdId: string | null = null;
+
     if (isWebMode()) {
-      webAddWin({
+      const res = webAddWin({
         title: winTitle,
         note: winNote,
         sticker: "sprout",
       });
-      return;
+      createdId = res.win.id;
+    } else {
+      try {
+        const res = await fetch("/api/wins", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            title: winTitle,
+            note: winNote,
+            sticker: "sprout",
+          }),
+        });
+        if (!res.ok) {
+          setSavedWinSpotIds((prev) => ({ ...prev, [spot.id]: false }));
+          return;
+        }
+        const data = (await res.json()) as { win?: { id?: string } };
+        createdId = data.win?.id ?? null;
+      } catch {
+        setSavedWinSpotIds((prev) => ({ ...prev, [spot.id]: false }));
+        return;
+      }
     }
 
-    try {
-      const res = await fetch("/api/wins", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          title: winTitle,
-          note: winNote,
-          sticker: "sprout",
-        }),
-      });
-      if (!res.ok) {
-        setSavedWinSpotIds((prev) => ({ ...prev, [spot.id]: false }));
-      }
-    } catch {
-      setSavedWinSpotIds((prev) => ({ ...prev, [spot.id]: false }));
-    }
+    showCalmToast({
+      message: "Saved to Small Wins",
+      tone: "sage",
+      link: { label: "Small Wins", href: "/wins" },
+      undo: createdId
+        ? {
+            onUndo: async () => {
+              if (isWebMode()) {
+                webDeleteWin(createdId!);
+              } else {
+                await fetch(`/api/wins/${encodeURIComponent(createdId!)}`, {
+                  method: "DELETE",
+                });
+              }
+              setSavedWinSpotIds((prev) => ({ ...prev, [spot.id]: false }));
+            },
+          }
+        : undefined,
+    });
   };
 
   const handleDelete = (id: string) => {

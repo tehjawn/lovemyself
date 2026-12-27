@@ -37,6 +37,7 @@ import { getPersonalNames, subscribePersonalNames } from "@/lib/appSpace";
 import { audioSanctuary } from "@/lib/audioController";
 import { readDraft, useAutoDraft } from "@/lib/draftStore";
 import { sfx } from "@/lib/sfx";
+import { showCalmToast } from "@/lib/toastStore";
 import { isWebMode, webListMarkers, webUpdateMarker } from "@/lib/webStore";
 import { DraftRestoredPill } from "@/components/DraftRestoredPill";
 import { LensesGrid } from "@/components/LensesGrid";
@@ -409,6 +410,44 @@ export function AssessmentFlow() {
     dimensionLabel: string,
     score: number
   ) => {
+    const targetMarker = markers.find((m) => m.id === markerId);
+    const previousStatus = targetMarker?.status ?? null;
+    const statusLabel =
+      nextStatus.charAt(0).toUpperCase() + nextStatus.slice(1);
+
+    const revertMarker = async () => {
+      if (!previousStatus) return;
+      if (isWebMode()) {
+        const reverted = webUpdateMarker({
+          id: markerId,
+          status: previousStatus,
+          historyNote: "Reverted from Deep Reflection sync",
+        });
+        setMarkers(reverted.markers);
+        setSyncedMarkerIds((prev) => prev.filter((id) => id !== markerId));
+        return;
+      }
+      setMarkers((prev) =>
+        prev.map((m) =>
+          m.id === markerId ? { ...m, status: previousStatus } : m
+        )
+      );
+      setSyncedMarkerIds((prev) => prev.filter((id) => id !== markerId));
+      const res = await fetch("/api/markers", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: markerId,
+          status: previousStatus,
+          historyNote: "Reverted from Deep Reflection sync",
+        }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setMarkers(data.markers || []);
+      }
+    };
+
     if (isWebMode()) {
       const data = webUpdateMarker({
         id: markerId,
@@ -420,6 +459,14 @@ export function AssessmentFlow() {
         prev.includes(markerId) ? prev : [...prev, markerId]
       );
       sfx.statusShift(nextStatus === "strong" || nextStatus === "building");
+      showCalmToast({
+        message: targetMarker
+          ? `Marker #${targetMarker.number} -> ${statusLabel}`
+          : `Updated marker -> ${statusLabel}`,
+        tone: "sage",
+        link: { label: "20 Markers", href: "/insights?tab=markers" },
+        undo: previousStatus ? { onUndo: revertMarker } : undefined,
+      });
       return;
     }
 
@@ -452,6 +499,14 @@ export function AssessmentFlow() {
       if (res.ok) {
         const data = await res.json();
         setMarkers(data.markers || []);
+        showCalmToast({
+          message: targetMarker
+            ? `Marker #${targetMarker.number} -> ${statusLabel}`
+            : `Updated marker -> ${statusLabel}`,
+          tone: "sage",
+          link: { label: "20 Markers", href: "/insights?tab=markers" },
+          undo: previousStatus ? { onUndo: revertMarker } : undefined,
+        });
       } else {
         setMarkers(prevMarkers);
         setSyncedMarkerIds(prevSynced);

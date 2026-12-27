@@ -34,6 +34,7 @@ import {
   useSubmitShortcutLabel,
 } from "@/lib/keyboardShortcuts";
 import { sfx } from "@/lib/sfx";
+import { showCalmToast } from "@/lib/toastStore";
 import {
   isWebMode,
   webAddEpiphany,
@@ -649,10 +650,42 @@ export function EpiphaniesView() {
       entryDate: getLocalDateKey(),
       pinned: false,
     };
+
+    const showSavedToast = (createdId: string | null) => {
+      showCalmToast({
+        message: "Saved to My Epiphanies",
+        tone: "sage",
+        link: {
+          label: "My Epiphanies",
+          onNavigate: () => setTab("mine"),
+        },
+        undo: createdId
+          ? {
+              onUndo: async () => {
+                if (webMode) {
+                  setEpiphanies(webDeleteEpiphany(createdId));
+                  setActivityCounts(webGetEpiphanyActivityCounts());
+                  return;
+                }
+                setEpiphanies((prev) => prev.filter((e) => e.id !== createdId));
+                setActivityCounts((prev) => ({
+                  ...prev,
+                  personalEpiphanies: Math.max(0, prev.personalEpiphanies - 1),
+                }));
+                await fetch(`/api/epiphanies/${encodeURIComponent(createdId)}`, {
+                  method: "DELETE",
+                }).catch(() => {});
+              },
+            }
+          : undefined,
+      });
+    };
+
     if (webMode) {
       const res = webAddEpiphany(payload);
       setEpiphanies(res.epiphanies);
       setActivityCounts(webGetEpiphanyActivityCounts());
+      showSavedToast(res.epiphany.id);
       return;
     }
 
@@ -675,9 +708,19 @@ export function EpiphaniesView() {
         body: JSON.stringify(payload),
       });
       if (res.ok) {
-        const data = await res.json();
-        setEpiphanies(data.epiphanies || []);
+        const data = (await res.json()) as {
+          epiphany?: { id?: string };
+          epiphanies?: EpiphanyRecord[];
+          activityCounts?: EpiphanyActivityCounts;
+        };
+        const list = data.epiphanies || [];
+        setEpiphanies(list);
         if (data.activityCounts) setActivityCounts(data.activityCounts);
+        const createdId =
+          data.epiphany?.id ||
+          list.find((e) => e.sourceLibraryId === item.id)?.id ||
+          null;
+        showSavedToast(createdId);
       } else {
         setEpiphanies(snapshot);
       }

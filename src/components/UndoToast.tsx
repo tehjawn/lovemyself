@@ -39,11 +39,11 @@ export function UndoToast({
         <motion.div
           role="status"
           aria-live="polite"
-          initial={{ opacity: 0, y: 16, scale: 0.97 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          exit={{ opacity: 0, y: 12, scale: 0.97 }}
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: 8 }}
           transition={TRANSITION_CARD}
-          className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[96] w-[calc(100vw-2rem)] max-w-md overflow-hidden rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated)] shadow-2xl"
+          className="fixed inset-x-4 bottom-4 sm:inset-x-auto sm:right-6 sm:bottom-6 z-[160] sm:min-w-[300px] max-w-[440px] overflow-hidden rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated)]/96 backdrop-blur-xl shadow-[0_20px_56px_-14px_rgba(0,0,0,0.62)]"
         >
           <div className="flex items-center justify-between gap-3 px-4 py-3">
             <span className="text-xs text-zinc-200 truncate">{message}</span>

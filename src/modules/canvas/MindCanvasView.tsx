@@ -25,6 +25,7 @@ import {
   X,
 } from "lucide-react";
 import { sfx } from "@/lib/sfx";
+import { showCalmToast } from "@/lib/toastStore";
 import { ASSESSMENT_DIMENSIONS } from "@/modules/assessment/questions";
 import { CanvasEdgesLayer, type WorldBounds } from "./CanvasEdgesLayer";
 import { CanvasInspectorDrawer } from "./CanvasInspectorDrawer";
@@ -523,8 +524,15 @@ export function MindCanvasView({ active = true }: { active?: boolean }) {
       if (inspectedNodeId === nodeId) setInspectedNodeId(null);
       schedulePersist(nextNodes, nextEdges, viewportRef.current);
       sfx.tick(420);
+      showCalmToast({
+        message: "Removed from canvas",
+        tone: "calm",
+        undo: {
+          onUndo: () => handleUndo(),
+        },
+      });
     },
-    [inspectedNodeId, pushHistory, schedulePersist, selectedNodeId]
+    [handleUndo, inspectedNodeId, pushHistory, schedulePersist, selectedNodeId]
   );
 
   const removeEdge = useCallback(

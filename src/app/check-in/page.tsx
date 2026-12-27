@@ -48,10 +48,12 @@ import {
   useSubmitShortcutLabel,
 } from "@/lib/keyboardShortcuts";
 import { sfx } from "@/lib/sfx";
+import { showCalmToast } from "@/lib/toastStore";
 import {
   isWebMode,
   webAddWin,
   webDeleteCheckIn,
+  webDeleteWin,
   webListCheckIns,
   webListSoftSpots,
   webSaveCheckIn,
@@ -741,25 +743,53 @@ function DailyContent() {
     sfx.chime();
     setSavedAsWin(true);
 
+    let createdId: string | null = null;
+
     if (isWebMode()) {
-      webAddWin({ title: winTitle, note: winNote, sticker: "sprout" });
-      return;
+      const res = webAddWin({ title: winTitle, note: winNote, sticker: "sprout" });
+      createdId = res.win.id;
+    } else {
+      try {
+        const res = await fetch("/api/wins", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            title: winTitle,
+            note: winNote,
+            sticker: "sprout",
+          }),
+        });
+        if (!res.ok) {
+          setSavedAsWin(false);
+          return;
+        }
+        const data = (await res.json()) as { win?: { id?: string } };
+        createdId = data.win?.id ?? null;
+      } catch {
+        setSavedAsWin(false);
+        return;
+      }
     }
 
-    try {
-      const res = await fetch("/api/wins", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          title: winTitle,
-          note: winNote,
-          sticker: "sprout",
-        }),
-      });
-      if (!res.ok) setSavedAsWin(false);
-    } catch {
-      setSavedAsWin(false);
-    }
+    showCalmToast({
+      message: "Saved to Small Wins",
+      tone: "sage",
+      link: { label: "Small Wins", href: "/wins" },
+      undo: createdId
+        ? {
+            onUndo: async () => {
+              if (isWebMode()) {
+                webDeleteWin(createdId!);
+              } else {
+                await fetch(`/api/wins/${encodeURIComponent(createdId!)}`, {
+                  method: "DELETE",
+                });
+              }
+              setSavedAsWin(false);
+            },
+          }
+        : undefined,
+    });
   };
 
   const reset = () => {

@@ -83,6 +83,10 @@ const StorageWarningToast = dynamic(
     ),
   { ssr: false }
 );
+const CalmToastHost = dynamic(
+  () => import("@/components/CalmToastHost").then((m) => m.CalmToastHost),
+  { ssr: false }
+);
 
 import { audioSanctuary } from "@/lib/audioController";
 import {
@@ -1798,6 +1802,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         )}
 
         {mounted && <StorageWarningToast />}
+        {mounted && <CalmToastHost />}
 
         {mounted &&
           pauseOpen &&

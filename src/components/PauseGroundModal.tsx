@@ -32,11 +32,15 @@ import {
   type BreathPhaseKind,
   type MeditationBedId,
 } from "@/lib/breathAudio";
-import { createCouplesAppreciation } from "@/lib/couplesStore";
+import {
+  createCouplesAppreciation,
+  deleteCouplesAppreciation,
+} from "@/lib/couplesStore";
 import { getLocalDateKey } from "@/lib/dateUtils";
 import { EASE_PEACE, TRANSITION_BACKDROP } from "@/lib/motion";
 import { sfx } from "@/lib/sfx";
-import { isWebMode, webAddWin } from "@/lib/webStore";
+import { showCalmToast } from "@/lib/toastStore";
+import { isWebMode, webAddWin, webDeleteWin } from "@/lib/webStore";
 
 type ModalStage = "invite" | "prepare" | "breathe" | "complete" | "body" | "words";
 type GroundStateId = "heated" | "shutdown" | "misunderstood" | "anxious";
@@ -751,23 +755,27 @@ export function PauseGroundModal({
       const minutesLabel =
         durationSec > 0 ? `${Math.round(durationSec / 60)}-minute` : "quiet";
 
+      let createdId: string | null = null;
+
       if (space === "ourselves") {
-        await createCouplesAppreciation({
+        const bundle = await createCouplesAppreciation({
           author: "together",
           title: "Paused and grounded before reacting",
           note: `Took a ${minutesLabel} breath meditation and chose steadier words in a tender moment.`,
           sticker: "cloud",
           entryDate: localDate,
         });
+        createdId = bundle.appreciations[0]?.id ?? null;
       } else if (isWebMode()) {
-        webAddWin({
+        const res = webAddWin({
           title: "Paused for a quiet breathing reset",
           note: `Gave myself a ${minutesLabel} meditation to steady my nervous system.`,
           sticker: "cloud",
           winDate: localDate,
         });
+        createdId = res.win.id;
       } else {
-        await fetch("/api/wins", {
+        const res = await fetch("/api/wins", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -777,9 +785,40 @@ export function PauseGroundModal({
             winDate: localDate,
           }),
         });
+        if (!res.ok) return;
+        const data = (await res.json()) as { win?: { id?: string } };
+        createdId = data.win?.id ?? null;
       }
+
       setWinSaved(true);
       sfx.chime();
+
+      const isCouples = space === "ourselves";
+      showCalmToast({
+        message: isCouples ? "Saved to Appreciations" : "Saved to Small Wins",
+        tone: "sage",
+        link: {
+          label: isCouples ? "Appreciations" : "Small Wins",
+          href: isCouples ? "/us/appreciations" : "/wins",
+          onNavigate: onClose,
+        },
+        undo: createdId
+          ? {
+              onUndo: async () => {
+                if (isCouples) {
+                  await deleteCouplesAppreciation(createdId!);
+                } else if (isWebMode()) {
+                  webDeleteWin(createdId!);
+                } else {
+                  await fetch(`/api/wins/${encodeURIComponent(createdId!)}`, {
+                    method: "DELETE",
+                  });
+                }
+                setWinSaved(false);
+              },
+            }
+          : undefined,
+      });
     } catch {
       // non-fatal
     } finally {
