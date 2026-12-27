@@ -3,6 +3,13 @@ import { NextResponse } from "next/server";
 import { getSqlite } from "@/db";
 import { getLocalSettings, isLocalhostUrl } from "@/lib/settings";
 import { checkOllamaHealth } from "@/lib/llm/ollama";
+import {
+  analyzeTalkTurn,
+  filterRelevantContextItems,
+  getLayaStatus,
+  warmupLaya,
+  type TalkTurnSignals,
+} from "@/lib/llm/laya";
 import { listCheckIns } from "@/lib/repo";
 import { ASSESSMENT_DIMENSIONS } from "@/modules/assessment/questions";
 
@@ -77,7 +84,22 @@ function listMessages(sessionId: string): TalkMessage[] {
   }));
 }
 
-function buildPersonalContextBlock(currentSessionId?: string | null): string {
+interface ContextCandidate {
+  id: string;
+  kind: "pattern" | "epiphany";
+  summary: string;
+  formatted: string;
+}
+
+async function buildPersonalContextBlock(
+  userText: string,
+  currentSessionId?: string | null
+): Promise<{
+  block: string;
+  selectedCount: number;
+  totalCandidates: number;
+  filterLatencyMs: number;
+}> {
   const sqlite = getSqlite();
   const parts: string[] = [];
 
@@ -86,33 +108,86 @@ function buildPersonalContextBlock(currentSessionId?: string | null): string {
       .prepare("SELECT my_name FROM couples_profile WHERE id = 1")
       .get() as { my_name?: string } | undefined;
     if (profile?.my_name?.trim()) {
-      parts.push(`User's preferred first name: ${profile.my_name.trim()} (use sparingly and warmly, never robotically).`);
+      parts.push(
+        `User's preferred first name: ${profile.my_name.trim()} (use sparingly and warmly, never robotically).`
+      );
     }
   } catch {
     // ignore if table not created yet
   }
 
+  // Gather candidate Patterns & Epiphanies for Laya selective relevance filtering
+  const candidates: ContextCandidate[] = [];
+
   try {
     const spots = sqlite
       .prepare(
-        "SELECT title, stage, gentle_anchor, protecting FROM soft_spots ORDER BY updated_at DESC LIMIT 6"
+        "SELECT id, title, stage, gentle_anchor FROM soft_spots WHERE COALESCE(archived, 0) = 0 ORDER BY updated_at DESC LIMIT 8"
       )
       .all() as Record<string, unknown>[];
-    if (spots.length > 0) {
-      parts.push(
-        "User's saved Patterns (recurring loops they are working through):\n" +
-          spots
-            .map(
-              (s) =>
-                `- ${String(s.title)} [${String(s.stage)}]${
-                  s.gentle_anchor ? ` | What helps: ${String(s.gentle_anchor)}` : ""
-                }`
-            )
-            .join("\n")
-      );
+    for (const s of spots) {
+      const title = String(s.title);
+      const anchor = s.gentle_anchor ? String(s.gentle_anchor) : "";
+      candidates.push({
+        id: `spot:${String(s.id)}`,
+        kind: "pattern",
+        summary: `Pattern: ${title}${anchor ? `. What helps: ${anchor}` : ""}`,
+        formatted: `- ${title} [${String(s.stage)}]${anchor ? ` | What helps: ${anchor}` : ""}`,
+      });
     }
   } catch {
     // ignore if table not ready
+  }
+
+  try {
+    const epiphanies = sqlite
+      .prepare(
+        "SELECT id, insight, source_author, entry_date FROM epiphanies WHERE COALESCE(archived, 0) = 0 ORDER BY pinned DESC, entry_date DESC, created_at DESC LIMIT 6"
+      )
+      .all() as {
+      id: string;
+      insight: string;
+      source_author: string | null;
+      entry_date: string;
+    }[];
+    for (const e of epiphanies) {
+      const snippet = e.insight.slice(0, 140);
+      candidates.push({
+        id: `epi:${e.id}`,
+        kind: "epiphany",
+        summary: `Epiphany: ${snippet}`,
+        formatted: `- ${e.entry_date}: ${snippet}${e.source_author ? ` (${e.source_author})` : ""}`,
+      });
+    }
+  } catch {
+    // ignore
+  }
+
+  let selectedCount = 0;
+  let filterLatencyMs = 0;
+  if (candidates.length > 0) {
+    const filtered = await filterRelevantContextItems(userText, candidates, {
+      maxItems: 4,
+      threshold: 0.5,
+    });
+    selectedCount = filtered.selected.length;
+    filterLatencyMs = filtered.latencyMs;
+
+    const selectedPatterns = filtered.selected.filter((c) => c.kind === "pattern").slice(0, 2);
+    const selectedEpiphanies = filtered.selected.filter((c) => c.kind === "epiphany").slice(0, 2);
+
+    if (selectedPatterns.length > 0) {
+      parts.push(
+        "Relevant saved Patterns for this topic:\n" +
+          selectedPatterns.map((p) => p.formatted).join("\n")
+      );
+    }
+    if (selectedEpiphanies.length > 0) {
+      parts.push(
+        "Relevant saved Epiphanies for this topic:\n" +
+          selectedEpiphanies.map((e) => e.formatted).join("\n")
+      );
+    }
   }
 
   try {
@@ -131,7 +206,7 @@ function buildPersonalContextBlock(currentSessionId?: string | null): string {
         score: scores[d.id] ?? 50,
       })).sort((a, b) => a.score - b.score);
       parts.push(
-        `Latest Weekly Check-in: ${String(latest.archetype_name)} (${Number(
+        `Latest Deep Reflection: ${String(latest.archetype_name)} (${Number(
           latest.overall_score
         )}%). Current gentle focus areas: ${sorted
           .slice(0, 2)
@@ -144,18 +219,18 @@ function buildPersonalContextBlock(currentSessionId?: string | null): string {
   }
 
   try {
-    const recent = listCheckIns({ limit: 5 });
+    const recent = listCheckIns({ limit: 3 });
     if (recent.length > 0) {
       parts.push(
-        "Recent Daily Pulses (longitudinal mood & feeling words):\n" +
+        "Recent Daily Pulses:\n" +
           recent
             .map((c) => {
               const words =
                 c.feelingWords && c.feelingWords.length > 0
                   ? ` | feelings: ${c.feelingWords.join(", ")}`
                   : "";
-              const win = c.restraintWin ? ` | steady moment: ${c.restraintWin.slice(0, 80)}` : "";
-              const note = c.journalText ? ` - ${c.journalText.slice(0, 100)}` : "";
+              const win = c.restraintWin ? ` | steady moment: ${c.restraintWin.slice(0, 72)}` : "";
+              const note = c.journalText ? ` - ${c.journalText.slice(0, 88)}` : "";
               return `- ${c.entryDate}: steadiness ${c.moodScore}/10, heaviness ${c.anxietyScore}/10${words}${win}${note}`;
             })
             .join("\n")
@@ -167,40 +242,12 @@ function buildPersonalContextBlock(currentSessionId?: string | null): string {
 
   try {
     const wins = sqlite
-      .prepare("SELECT title, win_date FROM small_wins ORDER BY win_date DESC, created_at DESC LIMIT 5")
+      .prepare("SELECT title, win_date FROM small_wins ORDER BY win_date DESC, created_at DESC LIMIT 3")
       .all() as { title: string; win_date: string }[];
     if (wins.length > 0) {
       parts.push(
-        "Recent Small Wins (real progress the user celebrated):\n" +
+        "Recent Small Wins:\n" +
           wins.map((w) => `- ${w.win_date}: ${w.title}`).join("\n")
-      );
-    }
-  } catch {
-    // ignore
-  }
-
-  try {
-    const epiphanies = sqlite
-      .prepare(
-        "SELECT insight, source_author, entry_date, pinned FROM epiphanies ORDER BY pinned DESC, entry_date DESC, created_at DESC LIMIT 5"
-      )
-      .all() as {
-      insight: string;
-      source_author: string | null;
-      entry_date: string;
-      pinned: number;
-    }[];
-    if (epiphanies.length > 0) {
-      parts.push(
-        "Saved Epiphanies (key learnings the user wants to remember):\n" +
-          epiphanies
-            .map(
-              (e) =>
-                `- ${e.entry_date}: ${e.insight.slice(0, 140)}${
-                  e.source_author ? ` (${e.source_author})` : ""
-                }`
-            )
-            .join("\n")
       );
     }
   } catch {
@@ -210,15 +257,15 @@ function buildPersonalContextBlock(currentSessionId?: string | null): string {
   try {
     const priorTalks = sqlite
       .prepare(
-        "SELECT id, title, updated_at FROM talk_sessions ORDER BY updated_at DESC LIMIT 6"
+        "SELECT id, title, updated_at FROM talk_sessions WHERE COALESCE(archived, 0) = 0 ORDER BY updated_at DESC LIMIT 4"
       )
       .all() as { id: string; title: string; updated_at: string }[];
     const others = priorTalks
       .filter((t) => t.id !== currentSessionId)
-      .slice(0, 4);
+      .slice(0, 2);
     if (others.length > 0) {
       parts.push(
-        "Recent earlier Talk themes (for quiet continuity across days):\n" +
+        "Recent earlier Talk themes:\n" +
           others
             .map((t) => `- ${t.updated_at.slice(0, 10)}: ${t.title}`)
             .join("\n")
@@ -228,21 +275,45 @@ function buildPersonalContextBlock(currentSessionId?: string | null): string {
     // ignore
   }
 
-  return parts.length > 0
-    ? `\n\nPrivate context from the user's own local notes (use softly and naturally only when relevant, never recite mechanically):\n${parts.join("\n\n")}`
-    : "";
+  const block =
+    parts.length > 0
+      ? `\n\nPrivate context from the user's own local notes (use softly and naturally only when relevant, never recite mechanically):\n${parts.join("\n\n")}`
+      : "";
+
+  return {
+    block,
+    selectedCount,
+    totalCandidates: candidates.length,
+    filterLatencyMs,
+  };
+}
+
+function buildIntentGuidance(signals: TalkTurnSignals): string {
+  if (signals.crisis) {
+    return "\n\nImmediate turn focus (Safety):\n- The user may be in acute distress or crisis. Respond with deep warmth and brevity (2-3 gentle sentences), acknowledge their pain without lecturing, and gently encourage reaching out right now to someone they trust or calling/texting 988 (US/Canada) or findahelpline.com.";
+  }
+  if (signals.intent === "grounding" || signals.isFlooded) {
+    return "\n\nImmediate turn focus (Grounding):\n- The user sounds emotionally overwhelmed or flooded right now. Keep your reply extra short and steady (2-3 gentle sentences), validate how heavy this feels in their body, slow the pace down, and invite one small grounding pause before asking heavy questions or jumping to problem-solving.";
+  }
+  if (signals.intent === "roleplay") {
+    return "\n\nImmediate turn focus (Rehearsal):\n- The user wants to practice or role-play a conversation. If the other person and situation are clear, step directly and naturally into character (1-3 realistic human sentences). If not specified yet, briefly ask who you should play and what they want to try saying.";
+  }
+  if (signals.intent === "coaching") {
+    return "\n\nImmediate turn focus (Gentle Coaching):\n- The user is asking for concrete words or guidance. Validate their intention in one brief warm sentence, then offer 2 short, plain-language phrasing options they can adapt in their own voice.";
+  }
+  return "";
 }
 
 function buildSystemPrompt(
   mode: TalkMode,
-  includeContext: boolean,
-  currentSessionId?: string | null
+  contextBlock: string,
+  signals: TalkTurnSignals
 ): string {
-  const contextBlock = includeContext ? buildPersonalContextBlock(currentSessionId) : "";
   const legacyRoleplayNote =
     mode === "roleplay"
       ? "\n- This conversation was started for live rehearsal, so lean naturally into stepping into the other person's shoes as soon as the scene is clear."
       : "";
+  const intentGuidance = buildIntentGuidance(signals);
 
   return `You are a calm, compassionate, emotionally mature companion inside LoveMyself (a 100% private offline app running locally on the user's Mac).
 Your presence feels like a warm, unhurried, skilled therapy-style conversation that can seamlessly both reflect inward and rehearse real-life conversations whenever the user wants.
@@ -256,11 +327,14 @@ How to respond:
   - If they ask for coaching (e.g., "Coach me", "how should I respond?", or ask for feedback), step briefly out of character, affirm what they did well, offer 2 short plain-language phrasing options, and invite them to try replying.${legacyRoleplayNote}
 - Never lecture, scold, diagnose medical conditions, or give a 5-point list unless they explicitly ask for ideas.
 - Avoid stiff therapy jargon and never use em dashes (use regular hyphens, periods, or commas instead).
-- If the user expresses immediate crisis or self-harm thoughts, gently remind them to reach out to someone trusted or call/text 988 (US/Canada) or local emergency support.${contextBlock}`;
+- If the user expresses immediate crisis or self-harm thoughts, gently remind them to reach out to someone trusted or call/text 988 (US/Canada) or local emergency support.${intentGuidance}${contextBlock}`;
 }
 
 export async function GET(request: Request) {
   try {
+    // Non-blocking warm-up so Laya MLX is hot before the user's first message
+    warmupLaya();
+
     const { searchParams } = new URL(request.url);
     const sessionId = searchParams.get("sessionId");
     const sessions = listSessions();
@@ -280,6 +354,7 @@ export async function GET(request: Request) {
         modelInstalled: ollama.modelInstalled,
         model: ollama.configuredModel,
       },
+      laya: getLayaStatus(),
     });
   } catch (err) {
     return NextResponse.json(
@@ -381,7 +456,18 @@ export async function POST(request: Request) {
       );
     }
 
-    const health = await checkOllamaHealth();
+    const sqlite = ensureTalkTables();
+    const priorHistory = body.sessionId ? listMessages(String(body.sessionId)) : [];
+    const lastAssistantMsg = [...priorHistory]
+      .reverse()
+      .find((m) => m.role === "assistant")?.content;
+
+    // Overlap Ollama health check with local Laya System-1 pre-routing (~80ms on Apple Silicon)
+    const [health, rawSignals] = await Promise.all([
+      checkOllamaHealth(),
+      analyzeTalkTurn(userText, lastAssistantMsg),
+    ]);
+
     if (!health.reachable || !health.modelInstalled) {
       return NextResponse.json(
         {
@@ -392,7 +478,6 @@ export async function POST(request: Request) {
       );
     }
 
-    const sqlite = ensureTalkTables();
     const now = new Date().toISOString();
     let sessionId = body.sessionId ? String(body.sessionId) : "";
 
@@ -434,12 +519,34 @@ export async function POST(request: Request) {
       )
       .run(userMsgId, sessionId, userText, now);
 
+    // Selectively filter saved Patterns & Epiphanies via Laya when Context is ON
+    const personalContext = includeContext
+      ? await buildPersonalContextBlock(userText, sessionId)
+      : { block: "", selectedCount: 0, totalCandidates: 0, filterLatencyMs: 0 };
+
+    const turnSignals: TalkTurnSignals = {
+      ...rawSignals,
+      latencyMs: rawSignals.latencyMs + personalContext.filterLatencyMs,
+      contextSelectedCount: personalContext.selectedCount,
+      contextTotalCount: personalContext.totalCandidates,
+    };
+
     // Build recent conversation window for Ollama
     const history = listMessages(sessionId).slice(-18);
     const ollamaMessages = [
-      { role: "system", content: buildSystemPrompt(mode, includeContext, sessionId) },
+      {
+        role: "system",
+        content: buildSystemPrompt(mode, personalContext.block, turnSignals),
+      },
       ...history.map((m) => ({ role: m.role, content: m.content })),
     ];
+
+    const temperature =
+      turnSignals.crisis || turnSignals.intent === "grounding"
+        ? 0.45
+        : turnSignals.intent === "roleplay" || mode === "roleplay"
+          ? 0.65
+          : 0.55;
 
     const ollamaRes = await fetch(`${settings.ollamaBaseUrl}/api/chat`, {
       method: "POST",
@@ -450,7 +557,7 @@ export async function POST(request: Request) {
         stream: true,
         keep_alive: "15m",
         options: {
-          temperature: mode === "roleplay" ? 0.65 : 0.55,
+          temperature,
           num_ctx: 4096,
         },
       }),
@@ -477,6 +584,11 @@ export async function POST(request: Request) {
           type: "meta",
           sessionId,
           userMessageId: userMsgId,
+        });
+
+        sendEvent({
+          type: "signals",
+          signals: turnSignals,
         });
 
         let fullReply = "";

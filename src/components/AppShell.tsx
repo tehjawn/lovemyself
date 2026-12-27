@@ -598,8 +598,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         });
       }
     };
+    const onOpenBreath = () => {
+      setPauseOpen(true);
+    };
     window.addEventListener("lovemyself:cloud-sync-config-changed", onCloudConfigChanged);
     window.addEventListener(CLOUD_SYNCED_EVENT, onCloudSynced);
+    window.addEventListener("lovemyself:open-breath", onOpenBreath);
     return () => {
       disposed = true;
       unsubCloud?.();
@@ -607,6 +611,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       stopPwaLifecycle();
       window.removeEventListener("lovemyself:cloud-sync-config-changed", onCloudConfigChanged);
       window.removeEventListener(CLOUD_SYNCED_EVENT, onCloudSynced);
+      window.removeEventListener("lovemyself:open-breath", onOpenBreath);
     };
   }, []);
 

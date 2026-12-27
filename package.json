@@ -13,7 +13,8 @@
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
     "review:weekly": "node scripts/run-pattern-review.mjs weekly",
-    "review:monthly": "node scripts/run-pattern-review.mjs monthly"
+    "review:monthly": "node scripts/run-pattern-review.mjs monthly",
+    "setup:laya": "bash scripts/setup-laya.sh"
   },
   "dependencies": {
     "@mediapipe/tasks-vision": "^1.5.0",

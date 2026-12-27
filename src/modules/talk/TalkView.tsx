@@ -11,12 +11,14 @@ import {
   ArrowDown,
   ArrowUp,
   ArrowUpRight,
+  BookOpen,
   Check,
   ChevronDown,
   Copy,
   Download,
   Feather,
   Flower2,
+  HeartHandshake,
   History,
   Loader2,
   MessageCircleHeart,
@@ -25,12 +27,14 @@ import {
   PanelRightClose,
   PanelRightOpen,
   Pencil,
+  Phone,
   Plus,
   Sparkles,
   Square,
   Trash2,
   Volume2,
   VolumeX,
+  Wind,
   X,
 } from "lucide-react";
 import { DraftRestoredPill } from "@/components/DraftRestoredPill";
@@ -82,6 +86,26 @@ interface TalkMessage {
   role: "user" | "assistant";
   content: string;
   createdAt: string;
+}
+
+interface TalkTurnSignals {
+  engine: "laya" | "heuristic";
+  intent: "listen" | "roleplay" | "coaching" | "grounding";
+  floodingScore: number;
+  isFlooded: boolean;
+  crisis: boolean;
+  suggestAction: "win" | "pattern" | "epiphany" | null;
+  latencyMs: number;
+  contextSelectedCount?: number;
+  contextTotalCount?: number;
+}
+
+interface LayaStatusInfo {
+  installed: boolean;
+  ready: boolean;
+  warming: boolean;
+  model: string;
+  loadMs: number | null;
 }
 
 const TALK_TTS_KEY = "mirror_talk_tts_enabled_v1";
@@ -252,6 +276,9 @@ export function TalkView() {
   const [softSpots, setSoftSpots] = useState<SoftSpotRecord[]>([]);
   const [ollamaReady, setOllamaReady] = useState<boolean | null>(null);
   const [ollamaModel, setOllamaModel] = useState<string>("qwen2.5:14b");
+  const [layaInfo, setLayaInfo] = useState<LayaStatusInfo | null>(null);
+  const [turnSignals, setTurnSignals] = useState<TalkTurnSignals | null>(null);
+  const [crisisDismissed, setCrisisDismissed] = useState(false);
   const [whisperReady, setWhisperReady] = useState<boolean>(true);
 
   const [includeContext, setIncludeContext] = useState(true);
@@ -346,8 +373,10 @@ export function TalkView() {
   const recordingTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const recordingCancelledRef = useRef(false);
 
-  // Quick inline save to Small Wins or Patterns
-  const [quickSaveType, setQuickSaveType] = useState<"win" | "softspot" | null>(null);
+  // Quick inline save to Small Wins, Patterns, or Epiphanies
+  const [quickSaveType, setQuickSaveType] = useState<
+    "win" | "softspot" | "epiphany" | null
+  >(null);
   const [quickSaveText, setQuickSaveText] = useState("");
 
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -366,7 +395,7 @@ export function TalkView() {
   useEffect(() => {
     const saved = readDraft<{
       input?: string;
-      quickSaveType?: "win" | "softspot" | null;
+      quickSaveType?: "win" | "softspot" | "epiphany" | null;
       quickSaveText?: string;
     }>("talk_composer");
     if (saved?.data) {
@@ -374,7 +403,11 @@ export function TalkView() {
       if (saved.data.input) setInput(saved.data.input);
       if (saved.data.quickSaveText) {
         setQuickSaveText(saved.data.quickSaveText);
-        if (saved.data.quickSaveType === "win" || saved.data.quickSaveType === "softspot") {
+        if (
+          saved.data.quickSaveType === "win" ||
+          saved.data.quickSaveType === "softspot" ||
+          saved.data.quickSaveType === "epiphany"
+        ) {
           setQuickSaveType(saved.data.quickSaveType);
         }
       }
@@ -478,6 +511,9 @@ export function TalkView() {
       if (data.ollama) {
         setOllamaReady(Boolean(data.ollama.reachable && data.ollama.modelInstalled));
         if (data.ollama.model) setOllamaModel(data.ollama.model);
+      }
+      if (data.laya) {
+        setLayaInfo(data.laya);
       }
     } catch {
       // ignore
@@ -785,6 +821,7 @@ export function TalkView() {
     setInput("");
     talkDraft.clearNow();
     setQuickSaveType(null);
+    setCrisisDismissed(false);
     sfx.tick(560);
 
     const tempUserId = `tmp-u-${Date.now()}`;
@@ -876,6 +913,7 @@ export function TalkView() {
             type: string;
             sessionId?: string;
             text?: string;
+            signals?: TalkTurnSignals;
             assistantMessageId?: string;
             sessions?: TalkSession[];
             error?: string;
@@ -889,6 +927,21 @@ export function TalkView() {
           if (ev.type === "meta" && ev.sessionId) {
             resolvedSessionId = ev.sessionId;
             setActiveSessionId(ev.sessionId);
+          } else if (ev.type === "signals" && ev.signals) {
+            setTurnSignals(ev.signals);
+            if (ev.signals.engine === "laya") {
+              setLayaInfo((prev) =>
+                prev
+                  ? { ...prev, ready: true, warming: false }
+                  : {
+                      installed: true,
+                      ready: true,
+                      warming: false,
+                      model: "aac6fef/laya-mlx",
+                      loadMs: null,
+                    }
+              );
+            }
           } else if (ev.type === "delta" && ev.text) {
             // Pre-synthesize complete sentences in background (playback stays held until text is visible)
             if (speechRunId !== null && ttsEnabledRef.current) {
@@ -1001,6 +1054,8 @@ export function TalkView() {
     setMessages([]);
     setError(null);
     setQuickSaveType(null);
+    setTurnSignals(null);
+    setCrisisDismissed(false);
     setMobileHistoryOpen(false);
     setShowJumpButton(false);
     audioSanctuary.stopSpeaking();
@@ -1016,6 +1071,8 @@ export function TalkView() {
     setMobileHistoryOpen(false);
     setError(null);
     setQuickSaveType(null);
+    setTurnSignals(null);
+    setCrisisDismissed(false);
     sfx.tick(520);
     await loadTalkState(session.id);
     setTimeout(() => scrollToBottom("auto"), 40);
@@ -1113,6 +1170,9 @@ export function TalkView() {
         sfx.chime();
         setQuickSaveText("");
         setQuickSaveType(null);
+        setTurnSignals((prev) =>
+          prev?.suggestAction === "win" ? { ...prev, suggestAction: null } : prev
+        );
         showCalmToast({
           message: "Saved to Small Wins",
           tone: "sage",
@@ -1121,6 +1181,36 @@ export function TalkView() {
             ? {
                 onUndo: async () => {
                   await fetch(`/api/wins/${encodeURIComponent(createdId)}`, {
+                    method: "DELETE",
+                  });
+                },
+              }
+            : undefined,
+        });
+      }
+    } else if (quickSaveType === "epiphany") {
+      const res = await fetch("/api/epiphanies", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ insight: cleaned, theme: "perspective" }),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as { epiphany?: { id?: string } };
+        const createdId = data.epiphany?.id ?? null;
+        sfx.chime();
+        setQuickSaveText("");
+        setQuickSaveType(null);
+        setTurnSignals((prev) =>
+          prev?.suggestAction === "epiphany" ? { ...prev, suggestAction: null } : prev
+        );
+        showCalmToast({
+          message: "Saved to Epiphanies",
+          tone: "sage",
+          link: { label: "View", href: "/epiphanies" },
+          undo: createdId
+            ? {
+                onUndo: async () => {
+                  await fetch(`/api/epiphanies/${encodeURIComponent(createdId)}`, {
                     method: "DELETE",
                   });
                 },
@@ -1140,6 +1230,9 @@ export function TalkView() {
         sfx.chime();
         setQuickSaveText("");
         setQuickSaveType(null);
+        setTurnSignals((prev) =>
+          prev?.suggestAction === "pattern" ? { ...prev, suggestAction: null } : prev
+        );
         showCalmToast({
           message: "Saved to Patterns",
           tone: "sage",
@@ -1865,7 +1958,58 @@ export function TalkView() {
           </div>
         )}
 
-        {/* Inline Quick-Save Bar (Small Win / Soft Spot) */}
+        {/* Gentle Immediate Human Support Card (only when crisis signal is detected) */}
+        <AnimatePresence>
+          {turnSignals?.crisis && !crisisDismissed && (
+            <motion.div
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 4 }}
+              transition={{ duration: 0.25, ease: EASE_PEACE }}
+              className="rounded-2xl border border-rose-400/30 bg-rose-500/[0.08] px-4 py-3 text-xs text-rose-100 space-y-2.5"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex items-start gap-2.5">
+                  <HeartHandshake className="h-4 w-4 text-rose-300 shrink-0 mt-0.5" />
+                  <div className="space-y-0.5">
+                    <p className="font-medium text-rose-100">
+                      You don&apos;t have to carry this alone right now.
+                    </p>
+                    <p className="text-rose-200/80 leading-relaxed">
+                      A real person is available 24/7, free and confidential, if you want immediate support.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setCrisisDismissed(true)}
+                  aria-label="Dismiss support note"
+                  className="text-rose-200/60 hover:text-rose-100 p-1 cursor-pointer shrink-0"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 pl-6">
+                <a
+                  href="tel:988"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-rose-200 text-zinc-950 hover:bg-white px-3 py-1.5 text-xs font-medium transition"
+                >
+                  <Phone className="h-3 w-3" /> Call or text 988 (US/Canada)
+                </a>
+                <a
+                  href="https://findahelpline.com/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 rounded-full border border-rose-300/35 bg-rose-500/10 hover:bg-rose-500/20 px-3 py-1.5 text-xs text-rose-100 transition"
+                >
+                  Find a helpline worldwide <ArrowUpRight className="h-3 w-3" />
+                </a>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Inline Quick-Save Bar (Small Win / Pattern / Epiphany) */}
         <AnimatePresence>
           {quickSaveType && (
             <motion.form
@@ -1884,7 +2028,9 @@ export function TalkView() {
                 placeholder={
                   quickSaveType === "win"
                     ? "Name a small win from this talk..."
-                    : "Name a pattern you just noticed..."
+                    : quickSaveType === "epiphany"
+                      ? "Write the realization you want to keep..."
+                      : "Name a pattern you just noticed..."
                 }
                 className="composer-field flex-1 bg-transparent px-1 text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none"
               />
@@ -1913,6 +2059,19 @@ export function TalkView() {
             <div className="flex flex-wrap items-center gap-1.5">
               {messages.length >= 2 && !thinking && !streaming && (
                 <>
+                  {(turnSignals?.isFlooded || turnSignals?.intent === "grounding") &&
+                    !turnSignals?.crisis && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          sfx.tick(460);
+                          window.dispatchEvent(new CustomEvent("lovemyself:open-breath"));
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-sky-400/35 bg-sky-500/12 hover:bg-sky-500/20 px-3 py-1 text-xs text-sky-200 transition cursor-pointer"
+                      >
+                        <Wind className="h-3 w-3" /> Take a 60s breath
+                      </button>
+                    )}
                   <button
                     type="button"
                     onClick={() =>
@@ -1930,7 +2089,11 @@ export function TalkView() {
                       setQuickSaveType("win");
                       sfx.tick(520);
                     }}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] hover:bg-white/[0.05] px-3 py-1 text-xs text-zinc-400 hover:text-zinc-100 transition cursor-pointer"
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs transition cursor-pointer ${
+                      turnSignals?.suggestAction === "win"
+                        ? "border-amber-400/40 bg-amber-500/14 text-amber-100 hover:bg-amber-500/20"
+                        : "border-[var(--border-subtle)] bg-white/[0.02] hover:bg-white/[0.05] text-zinc-400 hover:text-zinc-100"
+                    }`}
                   >
                     <Flower2 className="h-3 w-3 text-amber-300" /> Save a Small Win
                   </button>
@@ -1940,9 +2103,27 @@ export function TalkView() {
                       setQuickSaveType("softspot");
                       sfx.tick(520);
                     }}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] hover:bg-white/[0.05] px-3 py-1 text-xs text-zinc-400 hover:text-zinc-100 transition cursor-pointer"
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs transition cursor-pointer ${
+                      turnSignals?.suggestAction === "pattern"
+                        ? "border-rose-400/40 bg-rose-500/14 text-rose-100 hover:bg-rose-500/20"
+                        : "border-[var(--border-subtle)] bg-white/[0.02] hover:bg-white/[0.05] text-zinc-400 hover:text-zinc-100"
+                    }`}
                   >
                     <Feather className="h-3 w-3 text-rose-300" /> Save a Pattern
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQuickSaveType("epiphany");
+                      sfx.tick(520);
+                    }}
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs transition cursor-pointer ${
+                      turnSignals?.suggestAction === "epiphany"
+                        ? "border-indigo-400/40 bg-indigo-500/15 text-indigo-100 hover:bg-indigo-500/22"
+                        : "border-[var(--border-subtle)] bg-white/[0.02] hover:bg-white/[0.05] text-zinc-400 hover:text-zinc-100"
+                    }`}
+                  >
+                    <BookOpen className="h-3 w-3 text-indigo-300" /> Keep Epiphany
                   </button>
                 </>
               )}
@@ -2145,7 +2326,8 @@ export function TalkView() {
         </form>
 
         <p className="text-center text-xs text-zinc-500">
-          100% private offline reflection with {ollamaModel} - not a substitute for licensed therapy.
+          100% private offline reflection with {ollamaModel}
+          {layaInfo?.ready || turnSignals?.engine === "laya" ? " · Laya local routing" : ""} - not a substitute for licensed therapy.
         </p>
       </div>
         </div>
