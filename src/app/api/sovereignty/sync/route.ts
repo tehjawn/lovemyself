@@ -3,6 +3,8 @@ import { getSqlite } from "@/db";
 import {
   ensureCouplesTables,
   getCouplesProfileDb,
+  getCouplesSettingsDb,
+  listAllCouplesSpacesForSyncDb,
   listCouplesBundleDb,
   saveCouplesProfileDb,
 } from "@/lib/couplesDb";
@@ -95,6 +97,8 @@ export async function GET() {
     }));
 
     const ourselves = listCouplesBundleDb();
+    const ourselvesSpaces = listAllCouplesSpacesForSyncDb();
+    const settings = getCouplesSettingsDb();
     const personalNames = getCouplesProfileDb();
 
     const payload: SyncPayload = {
@@ -111,6 +115,8 @@ export async function GET() {
         practiceSessions,
       },
       ourselves,
+      ourselvesSpaces,
+      ourselvesHidden: settings.ourselvesHidden,
     };
 
     return NextResponse.json(payload);
@@ -356,19 +362,62 @@ export async function POST(request: Request) {
         if (r.changes > 0) added.practiceSessions++;
       }
 
-      // LoveOurselves non-destructive merge
-      const us = payload.ourselves;
-      if (us) {
-        const insPulse = sqlite.prepare(`
-          INSERT OR IGNORE INTO couples_pulses (
-            id, entry_date, created_at, speaker, connection_score, tags_json,
-            gratitude_note, need_note, loop_ids_json
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-        `);
-        for (const p of capArray(us.pulses)) {
+      // LoveOurselves non-destructive merge (supports both multi-space and legacy v1 payloads)
+      const insSpace = sqlite.prepare(`
+        INSERT OR IGNORE INTO couples_spaces (
+          id, partner_name, label, status, created_at, archived_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?)
+      `);
+      const insPulse = sqlite.prepare(`
+        INSERT OR IGNORE INTO couples_pulses (
+          id, space_id, entry_date, created_at, speaker, connection_score, tags_json,
+          gratitude_note, need_note, loop_ids_json
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `);
+      const insAssess = sqlite.prepare(`
+        INSERT OR IGNORE INTO couples_assessments (
+          id, space_id, created_at, speaker, overall_score, pillar_scores_json, answers_json, archetype_name
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      `);
+      const insApp = sqlite.prepare(`
+        INSERT OR IGNORE INTO couples_appreciations (
+          id, space_id, author, title, note, sticker, entry_date, pinned, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `);
+      const insLoop = sqlite.prepare(`
+        INSERT OR IGNORE INTO couples_loops (
+          id, space_id, title, emblem, stage, pause_signal, partner_a_feels, partner_b_feels,
+          repair_ritual, pillar, came_up_count, repaired_count, last_repaired_at,
+          created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `);
+      const insRev = sqlite.prepare(`
+        INSERT OR IGNORE INTO couples_pass_reveals (
+          id, space_id, entry_date, prompt_id, prompt_text, partner_a_answer, partner_b_answer, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      `);
+      const insPrac = sqlite.prepare(`
+        INSERT OR IGNORE INTO couples_practice (
+          id, space_id, scenario_id, scenario_title, pillar, score, feeling, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      `);
+
+      const mergeSpaceSlice = (
+        spaceId: string,
+        slice: {
+          pulses?: typeof payload.ourselves.pulses;
+          assessments?: typeof payload.ourselves.assessments;
+          appreciations?: typeof payload.ourselves.appreciations;
+          loops?: typeof payload.ourselves.loops;
+          passReveals?: typeof payload.ourselves.passReveals;
+          practiceSessions?: typeof payload.ourselves.practiceSessions;
+        }
+      ) => {
+        for (const p of capArray(slice.pulses)) {
           if (!p?.id) continue;
           const r = insPulse.run(
             p.id,
+            spaceId,
             p.entryDate,
             p.createdAt,
             p.speaker || "together",
@@ -381,15 +430,11 @@ export async function POST(request: Request) {
           if (r.changes > 0) added.couplesPulses++;
         }
 
-        const insAssess = sqlite.prepare(`
-          INSERT OR IGNORE INTO couples_assessments (
-            id, created_at, speaker, overall_score, pillar_scores_json, answers_json, archetype_name
-          ) VALUES (?, ?, ?, ?, ?, ?, ?)
-        `);
-        for (const a of capArray(us.assessments)) {
+        for (const a of capArray(slice.assessments)) {
           if (!a?.id) continue;
           const r = insAssess.run(
             a.id,
+            spaceId,
             a.createdAt,
             a.speaker || "together",
             Number(a.overallScore ?? 0),
@@ -400,15 +445,11 @@ export async function POST(request: Request) {
           if (r.changes > 0) added.couplesAssessments++;
         }
 
-        const insApp = sqlite.prepare(`
-          INSERT OR IGNORE INTO couples_appreciations (
-            id, author, title, note, sticker, entry_date, pinned, created_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-        `);
-        for (const a of capArray(us.appreciations)) {
+        for (const a of capArray(slice.appreciations)) {
           if (!a?.id) continue;
           const r = insApp.run(
             a.id,
+            spaceId,
             a.author || "together",
             a.title || "",
             a.note || "",
@@ -420,17 +461,11 @@ export async function POST(request: Request) {
           if (r.changes > 0) added.couplesAppreciations++;
         }
 
-        const insLoop = sqlite.prepare(`
-          INSERT OR IGNORE INTO couples_loops (
-            id, title, emblem, stage, pause_signal, partner_a_feels, partner_b_feels,
-            repair_ritual, pillar, came_up_count, repaired_count, last_repaired_at,
-            created_at, updated_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        `);
-        for (const l of capArray(us.loops)) {
+        for (const l of capArray(slice.loops)) {
           if (!l?.id) continue;
           const r = insLoop.run(
             l.id,
+            spaceId,
             l.title || "",
             l.emblem || "pebble",
             l.stage || "active",
@@ -448,15 +483,11 @@ export async function POST(request: Request) {
           if (r.changes > 0) added.couplesLoops++;
         }
 
-        const insRev = sqlite.prepare(`
-          INSERT OR IGNORE INTO couples_pass_reveals (
-            id, entry_date, prompt_id, prompt_text, partner_a_answer, partner_b_answer, created_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?)
-        `);
-        for (const rev of capArray(us.passReveals)) {
+        for (const rev of capArray(slice.passReveals)) {
           if (!rev?.id) continue;
           const r = insRev.run(
             rev.id,
+            spaceId,
             rev.entryDate,
             rev.promptId || "custom",
             rev.promptText || "",
@@ -467,15 +498,11 @@ export async function POST(request: Request) {
           if (r.changes > 0) added.couplesPassReveals++;
         }
 
-        const insPrac = sqlite.prepare(`
-          INSERT OR IGNORE INTO couples_practice (
-            id, scenario_id, scenario_title, pillar, score, feeling, created_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?)
-        `);
-        for (const pr of capArray(us.practiceSessions)) {
+        for (const pr of capArray(slice.practiceSessions)) {
           if (!pr?.id) continue;
           const r = insPrac.run(
             pr.id,
+            spaceId,
             pr.scenarioId || "",
             pr.scenarioTitle || "",
             pr.pillar || "repair",
@@ -485,6 +512,27 @@ export async function POST(request: Request) {
           );
           if (r.changes > 0) added.couplesPractice++;
         }
+      };
+
+      if (Array.isArray(payload.ourselvesSpaces) && payload.ourselvesSpaces.length > 0) {
+        const now = new Date().toISOString();
+        for (const spBundle of payload.ourselvesSpaces.slice(0, 50)) {
+          if (!spBundle?.space?.id) continue;
+          const sp = spBundle.space;
+          insSpace.run(
+            capStr(sp.id, 128),
+            capStr(sp.partnerName, 32),
+            capStr(sp.label, 32),
+            sp.status === "archived" ? "archived" : "active",
+            capStr(sp.createdAt || now, 64),
+            sp.archivedAt ? capStr(sp.archivedAt, 64) : null,
+            capStr(sp.updatedAt || now, 64)
+          );
+          mergeSpaceSlice(sp.id, spBundle);
+        }
+      } else if (payload.ourselves) {
+        const targetSpaceId = payload.ourselves.spaceId || "default";
+        mergeSpaceSlice(targetSpaceId, payload.ourselves);
       }
     });
 

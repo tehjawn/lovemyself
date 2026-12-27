@@ -1173,6 +1173,10 @@ export function webWipeAllData() {
   if (typeof window === "undefined") return;
   const extraKeys = [
     "loveourselves_data_v1",
+    "loveourselves_spaces_v2",
+    "loveourselves_active_space_id_v1",
+    "loveourselves_hidden_v1",
+    "loveourselves_spaces_cache_v1",
     "lovemyself_personal_names_v1",
     "lovemyself_active_space_v1",
     "mirror_offline_api_cache_v1",

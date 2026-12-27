@@ -6,6 +6,7 @@ export interface OnboardingState {
   introSeen: boolean;
   sidebarMode: SidebarMode;
   sidebarModeManual: boolean;
+  sidebarCollapsed: boolean;
 }
 
 const STORAGE_KEY = "lovemyself_onboarding_v1";
@@ -14,6 +15,7 @@ const DEFAULT_STATE: OnboardingState = {
   introSeen: false,
   sidebarMode: "quiet",
   sidebarModeManual: false,
+  sidebarCollapsed: false,
 };
 
 type Listener = (state: OnboardingState) => void;
@@ -29,6 +31,7 @@ export function getOnboardingState(): OnboardingState {
       introSeen: Boolean(parsed.introSeen),
       sidebarMode: parsed.sidebarMode === "full" ? "full" : "quiet",
       sidebarModeManual: Boolean(parsed.sidebarModeManual),
+      sidebarCollapsed: Boolean(parsed.sidebarCollapsed),
     };
   } catch {
     return DEFAULT_STATE;

@@ -29,8 +29,10 @@ import { SpeakButton } from "@/components/SpeakButton";
 import { UndoToast } from "@/components/UndoToast";
 import {
   formatPartnerLabels,
+  getActiveCouplesSpaceId,
   getPersonalNames,
   speakerDisplayName,
+  subscribeActiveCouplesSpaceId,
   subscribePersonalNames,
   type PartnerSpeaker,
   type PersonalNames,
@@ -248,7 +250,11 @@ export function CouplesTalkView() {
 
   const loadState = useCallback(async (sessionId?: string | null) => {
     try {
-      const qs = sessionId ? `?sessionId=${encodeURIComponent(sessionId)}` : "";
+      const spaceId = getActiveCouplesSpaceId();
+      const params = new URLSearchParams();
+      if (sessionId) params.set("sessionId", sessionId);
+      if (spaceId) params.set("spaceId", spaceId);
+      const qs = params.toString() ? `?${params.toString()}` : "";
       const res = await fetch(`/api/couples/talk${qs}`, { cache: "no-store" });
       if (!res.ok) return;
       const d = await res.json();
@@ -270,6 +276,12 @@ export function CouplesTalkView() {
     if (webMode) return;
     void loadState();
     audioSanctuary.warmup();
+    const unsubSpace = subscribeActiveCouplesSpaceId(() => {
+      setActiveSessionId(null);
+      setMessages([]);
+      void loadState();
+    });
+    return unsubSpace;
   }, [webMode, loadState]);
 
   useEffect(() => {
@@ -468,6 +480,7 @@ export function CouplesTalkView() {
         signal: controller.signal,
         body: JSON.stringify({
           sessionId: activeSessionId,
+          spaceId: getActiveCouplesSpaceId(),
           message: text,
           speaker,
           mode: activeMode,

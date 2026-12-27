@@ -20,6 +20,8 @@ import {
   Lock,
   MessageCircleHeart,
   Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
   PlusCircle,
   Repeat,
   Search,
@@ -30,7 +32,7 @@ import {
   X,
 } from "lucide-react";
 import { FrameworkIcon } from "@/components/SemanticIcons";
-import type { AppSpace } from "@/lib/appSpace";
+import { isOurselvesHidden, type AppSpace } from "@/lib/appSpace";
 import { openWelcomeTour } from "@/lib/onboarding";
 import { getPrivacyLockConfig, lockSessionNow } from "@/lib/privacyLock";
 import { sfx } from "@/lib/sfx";
@@ -61,6 +63,9 @@ export function CommandPaletteModal({
   theme,
   onToggleTheme,
   onOpenPause,
+  sidebarCollapsed = false,
+  onToggleSidebar,
+  isMac = true,
 }: {
   open: boolean;
   onClose: () => void;
@@ -68,12 +73,16 @@ export function CommandPaletteModal({
   theme: "dark" | "light";
   onToggleTheme: () => void;
   onOpenPause: () => void;
+  sidebarCollapsed?: boolean;
+  onToggleSidebar?: () => void;
+  isMac?: boolean;
 }) {
   const router = useRouter();
   const [mounted, setMounted] = useState(false);
   const [query, setQuery] = useState("");
   const [activeIdx, setActiveIdx] = useState(0);
   const [patterns, setPatterns] = useState<SoftSpotRecord[]>([]);
+  const [ourselvesHidden, setOurselvesHidden] = useState(false);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
 
@@ -93,6 +102,8 @@ export function CommandPaletteModal({
     const focusTimer = setTimeout(() => {
       inputRef.current?.focus();
     }, 30);
+
+    setOurselvesHidden(isOurselvesHidden());
 
     // Lightly load saved personal patterns when opened so users can jump straight to them
     if (isWebMode()) {
@@ -262,33 +273,37 @@ export function CommandPaletteModal({
         icon: Compass,
         run: () => navigate("/emotional-age"),
       },
-      {
-        id: "nav-us-summary",
-        group: "Go to",
-        title: "LoveOurselves · Our Summary",
-        subtitle: "Shared couples harmony & pillars",
-        keywords: "loveourselves couples partner relationship us summary",
-        icon: HeartHandshake,
-        run: () => navigate("/us"),
-      },
-      {
-        id: "nav-us-loops",
-        group: "Go to",
-        title: "LoveOurselves · Our Loops",
-        subtitle: "Shared pause signals & repair rituals",
-        keywords: "our loops couples patterns repair signals",
-        icon: Repeat,
-        run: () => navigate("/us/loops"),
-      },
-      {
-        id: "nav-us-appreciations",
-        group: "Go to",
-        title: "LoveOurselves · Appreciations",
-        subtitle: "Little moments you love about each other",
-        keywords: "appreciations gratitude couples jar thank you",
-        icon: Sparkles,
-        run: () => navigate("/us/appreciations"),
-      },
+      ...(ourselvesHidden
+        ? []
+        : [
+            {
+              id: "nav-us-summary",
+              group: "Go to" as const,
+              title: "LoveOurselves · Our Summary",
+              subtitle: "Shared couples harmony & pillars",
+              keywords: "loveourselves couples partner relationship us summary",
+              icon: HeartHandshake,
+              run: () => navigate("/us"),
+            },
+            {
+              id: "nav-us-loops",
+              group: "Go to" as const,
+              title: "LoveOurselves · Our Loops",
+              subtitle: "Shared pause signals & repair rituals",
+              keywords: "our loops couples patterns repair signals",
+              icon: Repeat,
+              run: () => navigate("/us/loops"),
+            },
+            {
+              id: "nav-us-appreciations",
+              group: "Go to" as const,
+              title: "LoveOurselves · Appreciations",
+              subtitle: "Little moments you love about each other",
+              keywords: "appreciations gratitude couples jar thank you",
+              icon: Sparkles,
+              run: () => navigate("/us/appreciations"),
+            },
+          ]),
       {
         id: "nav-appendix",
         group: "Controls",
@@ -299,18 +314,43 @@ export function CommandPaletteModal({
         defaultVisible: true,
         run: () => navigate("/appendix"),
       },
-      {
-        id: "control-switch-space",
-        group: "Controls",
-        title: isUs ? "Switch to LoveMyself" : "Switch to LoveOurselves",
-        subtitle: isUs
-          ? "Return to your personal quiet space"
-          : "Open your shared couples space",
-        keywords: "switch space lovemyself loveourselves couples personal mode",
-        icon: HeartHandshake,
-        defaultVisible: true,
-        run: () => switchSpace(isUs ? "myself" : "ourselves"),
-      },
+      ...(!ourselvesHidden || isUs
+        ? [
+            {
+              id: "control-switch-space",
+              group: "Controls" as const,
+              title: isUs ? "Switch to LoveMyself" : "Switch to LoveOurselves",
+              subtitle: isUs
+                ? "Return to your personal quiet space"
+                : "Open your shared couples space",
+              keywords: "switch space lovemyself loveourselves couples personal mode",
+              icon: HeartHandshake,
+              defaultVisible: true,
+              run: () => switchSpace(isUs ? "myself" : "ourselves"),
+            },
+          ]
+        : []),
+      ...(onToggleSidebar
+        ? [
+            {
+              id: "control-sidebar",
+              group: "Controls" as const,
+              title: sidebarCollapsed ? "Show sidebar" : "Hide sidebar",
+              subtitle: sidebarCollapsed
+                ? "Bring back the navigation sidebar"
+                : "Expand into a quieter full-width view",
+              keywords:
+                "sidebar collapse hide show expand toggle focus zen distraction free panel",
+              icon: sidebarCollapsed ? PanelLeftOpen : PanelLeftClose,
+              badge: isMac ? "⌘B" : "Ctrl B",
+              defaultVisible: true,
+              run: () => {
+                onToggleSidebar();
+                onClose();
+              },
+            },
+          ]
+        : []),
       {
         id: "control-theme",
         group: "Controls",
@@ -428,7 +468,7 @@ export function CommandPaletteModal({
 
     return [...quickAndNav, ...patternItems, ...lensItems, ...conceptItems];
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [space, theme, patterns, open]);
+  }, [space, theme, patterns, open, ourselvesHidden, sidebarCollapsed, isMac]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();

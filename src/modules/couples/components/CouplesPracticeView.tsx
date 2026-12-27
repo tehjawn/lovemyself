@@ -14,6 +14,7 @@ import {
 import {
   formatPartnerLabels,
   getPersonalNames,
+  subscribeActiveCouplesSpaceId,
   subscribePersonalNames,
   type PersonalNames,
 } from "@/lib/appSpace";
@@ -413,7 +414,13 @@ export function CouplesPracticeView() {
     setNames(getPersonalNames());
     const unsub = subscribePersonalNames(setNames);
     loadCouplesData().then((b) => setSessions(b.practiceSessions));
-    return unsub;
+    const unsubSpace = subscribeActiveCouplesSpaceId(() => {
+      loadCouplesData().then((b) => setSessions(b.practiceSessions));
+    });
+    return () => {
+      unsub();
+      unsubSpace();
+    };
   }, []);
 
   const labels = formatPartnerLabels(names);

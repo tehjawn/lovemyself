@@ -93,8 +93,48 @@ export interface CouplesPassRevealRecord {
   createdAt: string;
 }
 
+export type CouplesSpaceStatus = "active" | "archived";
+
+export interface CouplesSpaceRecord {
+  id: string;
+  partnerName: string;
+  label: string;
+  status: CouplesSpaceStatus;
+  createdAt: string;
+  archivedAt: string | null;
+  updatedAt: string;
+}
+
+export interface CouplesSpaceCounts {
+  pulses: number;
+  assessments: number;
+  appreciations: number;
+  loops: number;
+  practiceSessions: number;
+  passReveals: number;
+  talkSessions: number;
+}
+
+export interface CouplesSpaceSummary extends CouplesSpaceRecord {
+  counts: CouplesSpaceCounts;
+}
+
 export interface CouplesDataBundle {
+  spaceId?: string;
+  space?: CouplesSpaceRecord | null;
+  spaces?: CouplesSpaceSummary[];
+  ourselvesHidden?: boolean;
   profile: PersonalNames;
+  pulses: CouplesPulseRecord[];
+  assessments: CouplesAssessmentRecord[];
+  appreciations: CouplesAppreciationRecord[];
+  loops: CouplesLoopRecord[];
+  practiceSessions: CouplesPracticeRecord[];
+  passReveals: CouplesPassRevealRecord[];
+}
+
+export interface CouplesSpaceSyncBundle {
+  space: CouplesSpaceRecord;
   pulses: CouplesPulseRecord[];
   assessments: CouplesAssessmentRecord[];
   appreciations: CouplesAppreciationRecord[];

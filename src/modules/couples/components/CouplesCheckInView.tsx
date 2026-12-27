@@ -10,6 +10,7 @@ import {
   formatPartnerLabels,
   getPersonalNames,
   speakerDisplayName,
+  subscribeActiveCouplesSpaceId,
   subscribePersonalNames,
   type PartnerSpeaker,
   type PersonalNames,
@@ -105,7 +106,13 @@ export function CouplesCheckInView() {
     setNames(getPersonalNames());
     const unsub = subscribePersonalNames(setNames);
     loadCouplesData().then((b) => setAttempts(b.assessments));
-    return unsub;
+    const unsubSpace = subscribeActiveCouplesSpaceId(() => {
+      loadCouplesData().then((b) => setAttempts(b.assessments));
+    });
+    return () => {
+      unsub();
+      unsubSpace();
+    };
   }, []);
 
   // Gentle Voice Guide narration + lookahead prefetch

@@ -8,6 +8,7 @@ import {
   formatPartnerLabels,
   getPersonalNames,
   speakerDisplayName,
+  subscribeActiveCouplesSpaceId,
   subscribePersonalNames,
   type PartnerSpeaker,
   type PersonalNames,
@@ -130,11 +131,17 @@ export function CouplesTodayView() {
     setNames(getPersonalNames());
     const unsub = subscribePersonalNames(setNames);
     loadCouplesData().then(setBundle);
+    const unsubSpace = subscribeActiveCouplesSpaceId(() => {
+      loadCouplesData().then(setBundle);
+    });
     if (typeof window !== "undefined") {
       const sp = new URLSearchParams(window.location.search);
       if (sp.get("tab") === "reveal") setTab("reveal");
     }
-    return unsub;
+    return () => {
+      unsub();
+      unsubSpace();
+    };
   }, []);
 
   const labels = formatPartnerLabels(names);

@@ -6,6 +6,7 @@ import Link from "next/link";
 import {
   formatPartnerLabels,
   getPersonalNames,
+  subscribeActiveCouplesSpaceId,
   subscribePersonalNames,
   type PersonalNames,
 } from "@/lib/appSpace";
@@ -41,7 +42,13 @@ export function CouplesJourneyView() {
     setNames(getPersonalNames());
     const unsub = subscribePersonalNames(setNames);
     loadCouplesData().then(setBundle);
-    return unsub;
+    const unsubSpace = subscribeActiveCouplesSpaceId(() => {
+      loadCouplesData().then(setBundle);
+    });
+    return () => {
+      unsub();
+      unsubSpace();
+    };
   }, []);
 
   if (!bundle) {

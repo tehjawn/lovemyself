@@ -11,6 +11,10 @@ import type {
   CouplesPassRevealRecord,
   CouplesPracticeRecord,
   CouplesPulseRecord,
+  CouplesSpaceRecord,
+  CouplesSpaceStatus,
+  CouplesSpaceSummary,
+  CouplesSpaceSyncBundle,
   CouplesTalkMessage,
   CouplesTalkSession,
 } from "@/modules/couples/types";
@@ -18,6 +22,34 @@ import type { WinStickerId } from "@/components/WinStickers";
 import type { SoftSpotEmblemId } from "@/types/mirror";
 
 const ensuredConnections = new WeakSet<object>();
+
+const SCOPED_TABLES = [
+  "couples_pulses",
+  "couples_assessments",
+  "couples_appreciations",
+  "couples_loops",
+  "couples_practice",
+  "couples_talk_sessions",
+  "couples_pass_reveals",
+] as const;
+
+function addColumnIfMissing(
+  sqlite: ReturnType<typeof getSqlite>,
+  table: string,
+  column: string,
+  definition: string
+) {
+  try {
+    const cols = sqlite
+      .prepare(`PRAGMA table_info(${table})`)
+      .all() as { name: string }[];
+    if (!cols.some((c) => c.name === column)) {
+      sqlite.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+    }
+  } catch {
+    // non-fatal
+  }
+}
 
 export function ensureCouplesTables() {
   const sqlite = getSqlite();
@@ -29,11 +61,25 @@ export function ensureCouplesTables() {
       id INTEGER PRIMARY KEY CHECK (id = 1),
       my_name TEXT NOT NULL DEFAULT '',
       partner_name TEXT NOT NULL DEFAULT '',
+      active_space_id TEXT NOT NULL DEFAULT 'default',
+      ourselves_hidden INTEGER NOT NULL DEFAULT 0,
       updated_at TEXT NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS couples_spaces (
+      id TEXT PRIMARY KEY,
+      partner_name TEXT NOT NULL DEFAULT '',
+      label TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'active',
+      created_at TEXT NOT NULL,
+      archived_at TEXT,
+      updated_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_couples_spaces_status ON couples_spaces(status, updated_at DESC);
+
     CREATE TABLE IF NOT EXISTS couples_pulses (
       id TEXT PRIMARY KEY,
+      space_id TEXT NOT NULL DEFAULT 'default',
       entry_date TEXT NOT NULL,
       created_at TEXT NOT NULL,
       speaker TEXT NOT NULL DEFAULT 'together',
@@ -47,6 +93,7 @@ export function ensureCouplesTables() {
 
     CREATE TABLE IF NOT EXISTS couples_assessments (
       id TEXT PRIMARY KEY,
+      space_id TEXT NOT NULL DEFAULT 'default',
       created_at TEXT NOT NULL,
       speaker TEXT NOT NULL DEFAULT 'together',
       overall_score INTEGER NOT NULL,
@@ -58,6 +105,7 @@ export function ensureCouplesTables() {
 
     CREATE TABLE IF NOT EXISTS couples_appreciations (
       id TEXT PRIMARY KEY,
+      space_id TEXT NOT NULL DEFAULT 'default',
       author TEXT NOT NULL DEFAULT 'together',
       title TEXT NOT NULL,
       note TEXT NOT NULL DEFAULT '',
@@ -70,6 +118,7 @@ export function ensureCouplesTables() {
 
     CREATE TABLE IF NOT EXISTS couples_loops (
       id TEXT PRIMARY KEY,
+      space_id TEXT NOT NULL DEFAULT 'default',
       title TEXT NOT NULL,
       emblem TEXT NOT NULL DEFAULT 'pebble',
       stage TEXT NOT NULL DEFAULT 'active',
@@ -88,6 +137,7 @@ export function ensureCouplesTables() {
 
     CREATE TABLE IF NOT EXISTS couples_practice (
       id TEXT PRIMARY KEY,
+      space_id TEXT NOT NULL DEFAULT 'default',
       scenario_id TEXT NOT NULL,
       scenario_title TEXT NOT NULL,
       pillar TEXT NOT NULL,
@@ -99,6 +149,7 @@ export function ensureCouplesTables() {
 
     CREATE TABLE IF NOT EXISTS couples_talk_sessions (
       id TEXT PRIMARY KEY,
+      space_id TEXT NOT NULL DEFAULT 'default',
       title TEXT NOT NULL,
       mode TEXT NOT NULL DEFAULT 'reflect',
       include_context INTEGER NOT NULL DEFAULT 1,
@@ -119,6 +170,7 @@ export function ensureCouplesTables() {
 
     CREATE TABLE IF NOT EXISTS couples_pass_reveals (
       id TEXT PRIMARY KEY,
+      space_id TEXT NOT NULL DEFAULT 'default',
       entry_date TEXT NOT NULL,
       prompt_id TEXT NOT NULL,
       prompt_text TEXT NOT NULL,
@@ -128,6 +180,57 @@ export function ensureCouplesTables() {
     );
     CREATE INDEX IF NOT EXISTS idx_couples_pass_reveals_created ON couples_pass_reveals(created_at DESC);
   `);
+
+  // Safe additive migrations for existing databases created prior to multi-space support
+  addColumnIfMissing(
+    sqlite,
+    "couples_profile",
+    "active_space_id",
+    "TEXT NOT NULL DEFAULT 'default'"
+  );
+  addColumnIfMissing(
+    sqlite,
+    "couples_profile",
+    "ourselves_hidden",
+    "INTEGER NOT NULL DEFAULT 0"
+  );
+  for (const tbl of SCOPED_TABLES) {
+    addColumnIfMissing(sqlite, tbl, "space_id", "TEXT NOT NULL DEFAULT 'default'");
+    try {
+      sqlite.exec(`CREATE INDEX IF NOT EXISTS idx_${tbl}_space ON ${tbl}(space_id)`);
+    } catch {
+      // non-fatal
+    }
+  }
+
+  // Bootstrap default space if none exist yet (preserving any legacy partner_name and rows)
+  const spaceCount = sqlite
+    .prepare("SELECT COUNT(*) as count FROM couples_spaces")
+    .get() as { count: number };
+
+  if (spaceCount.count === 0) {
+    const profileRow = sqlite
+      .prepare("SELECT partner_name, ourselves_hidden FROM couples_profile WHERE id = 1")
+      .get() as { partner_name?: string; ourselves_hidden?: number } | undefined;
+
+    const legacyPartner = profileRow?.partner_name ? String(profileRow.partner_name).trim() : "";
+    const hidden = Number(profileRow?.ourselves_hidden || 0) === 1;
+
+    // Only seed a default space if not explicitly hidden with zero spaces
+    if (!hidden) {
+      const now = new Date().toISOString();
+      sqlite
+        .prepare(
+          `
+          INSERT OR IGNORE INTO couples_spaces (
+            id, partner_name, label, status, created_at, archived_at, updated_at
+          ) VALUES ('default', ?, '', 'active', ?, NULL, ?)
+        `
+        )
+        .run(legacyPartner, now, now);
+    }
+  }
+
   ensuredConnections.add(sqlite);
   return sqlite;
 }
@@ -145,44 +248,438 @@ function cleanSpeaker(v: unknown): PartnerSpeaker {
   return "together";
 }
 
-export function getCouplesProfileDb(): PersonalNames {
+function rowToSpaceRecord(r: Record<string, unknown>): CouplesSpaceRecord {
+  const status: CouplesSpaceStatus = r.status === "archived" ? "archived" : "active";
+  return {
+    id: String(r.id),
+    partnerName: String(r.partner_name || ""),
+    label: String(r.label || ""),
+    status,
+    createdAt: String(r.created_at),
+    archivedAt: r.archived_at ? String(r.archived_at) : null,
+    updatedAt: String(r.updated_at),
+  };
+}
+
+function ensureProfileRow(sqlite: ReturnType<typeof getSqlite>) {
+  const now = new Date().toISOString();
+  sqlite
+    .prepare(
+      `
+      INSERT OR IGNORE INTO couples_profile (
+        id, my_name, partner_name, active_space_id, ourselves_hidden, updated_at
+      ) VALUES (1, '', '', 'default', 0, ?)
+    `
+    )
+    .run(now);
+}
+
+export function getCouplesSettingsDb(): {
+  myName: string;
+  activeSpaceId: string;
+  ourselvesHidden: boolean;
+} {
   const sqlite = ensureCouplesTables();
+  const row = sqlite
+    .prepare(
+      "SELECT my_name, active_space_id, ourselves_hidden FROM couples_profile WHERE id = 1"
+    )
+    .get() as
+    | { my_name?: string; active_space_id?: string; ourselves_hidden?: number }
+    | undefined;
+
+  let activeSpaceId = row?.active_space_id ? String(row.active_space_id) : "default";
+  const ourselvesHidden = Number(row?.ourselves_hidden || 0) === 1;
+
+  // Verify activeSpaceId points to an active space if one exists
+  const activeSpace = sqlite
+    .prepare("SELECT id FROM couples_spaces WHERE id = ? AND status = 'active'")
+    .get(activeSpaceId) as { id: string } | undefined;
+
+  if (!activeSpace) {
+    const fallback = sqlite
+      .prepare("SELECT id FROM couples_spaces WHERE status = 'active' ORDER BY updated_at DESC LIMIT 1")
+      .get() as { id: string } | undefined;
+    activeSpaceId = fallback ? fallback.id : "";
+  }
+
+  return {
+    myName: row?.my_name ? String(row.my_name) : "",
+    activeSpaceId,
+    ourselvesHidden,
+  };
+}
+
+export function listCouplesSpacesDb(): CouplesSpaceSummary[] {
+  const sqlite = ensureCouplesTables();
+  const rows = sqlite
+    .prepare(
+      "SELECT * FROM couples_spaces ORDER BY CASE WHEN status = 'active' THEN 0 ELSE 1 END ASC, updated_at DESC"
+    )
+    .all() as Record<string, unknown>[];
+
+  const countBySpace = (table: string): Map<string, number> => {
+    const map = new Map<string, number>();
+    const counts = sqlite
+      .prepare(`SELECT space_id, COUNT(*) as c FROM ${table} GROUP BY space_id`)
+      .all() as { space_id: string; c: number }[];
+    for (const row of counts) {
+      map.set(String(row.space_id || "default"), Number(row.c) || 0);
+    }
+    return map;
+  };
+
+  const pulsesMap = countBySpace("couples_pulses");
+  const assessMap = countBySpace("couples_assessments");
+  const appMap = countBySpace("couples_appreciations");
+  const loopMap = countBySpace("couples_loops");
+  const pracMap = countBySpace("couples_practice");
+  const revMap = countBySpace("couples_pass_reveals");
+  const talkMap = countBySpace("couples_talk_sessions");
+
+  return rows.map((r) => {
+    const rec = rowToSpaceRecord(r);
+    return {
+      ...rec,
+      counts: {
+        pulses: pulsesMap.get(rec.id) || 0,
+        assessments: assessMap.get(rec.id) || 0,
+        appreciations: appMap.get(rec.id) || 0,
+        loops: loopMap.get(rec.id) || 0,
+        practiceSessions: pracMap.get(rec.id) || 0,
+        passReveals: revMap.get(rec.id) || 0,
+        talkSessions: talkMap.get(rec.id) || 0,
+      },
+    };
+  });
+}
+
+export function getCouplesSpaceDb(spaceId: string): CouplesSpaceRecord | null {
+  const sqlite = ensureCouplesTables();
+  const row = sqlite
+    .prepare("SELECT * FROM couples_spaces WHERE id = ?")
+    .get(spaceId) as Record<string, unknown> | undefined;
+  return row ? rowToSpaceRecord(row) : null;
+}
+
+export function resolveActiveSpaceId(requestedSpaceId?: string | null): string {
+  const sqlite = ensureCouplesTables();
+  if (requestedSpaceId) {
+    const found = sqlite
+      .prepare("SELECT id FROM couples_spaces WHERE id = ?")
+      .get(requestedSpaceId) as { id: string } | undefined;
+    if (found) return found.id;
+  }
+  const settings = getCouplesSettingsDb();
+  if (settings.activeSpaceId) return settings.activeSpaceId;
+
+  // If no active space exists, create one on demand only if not explicitly empty
+  const anyActive = sqlite
+    .prepare("SELECT id FROM couples_spaces WHERE status = 'active' ORDER BY updated_at DESC LIMIT 1")
+    .get() as { id: string } | undefined;
+  return anyActive?.id || "";
+}
+
+export function getCouplesProfileDb(spaceId?: string | null): PersonalNames {
+  const sqlite = ensureCouplesTables();
+  const settings = getCouplesSettingsDb();
+  const resolvedId = resolveActiveSpaceId(spaceId);
+  const space = resolvedId ? getCouplesSpaceDb(resolvedId) : null;
+  if (space) {
+    return {
+      myName: settings.myName,
+      partnerName: space.partnerName,
+    };
+  }
   const row = sqlite
     .prepare("SELECT my_name, partner_name FROM couples_profile WHERE id = 1")
     .get() as { my_name?: string; partner_name?: string } | undefined;
   return {
     myName: row?.my_name ? String(row.my_name) : "",
-    partnerName: row?.partner_name ? String(row.partner_name) : "",
+    partnerName: "",
   };
 }
 
-export function saveCouplesProfileDb(next: PersonalNames): PersonalNames {
+export function saveCouplesProfileDb(
+  next: PersonalNames,
+  options?: { spaceId?: string | null; updatePartner?: boolean }
+): PersonalNames {
   const sqlite = ensureCouplesTables();
+  ensureProfileRow(sqlite);
   const myName = String(next.myName || "").trim().slice(0, 32);
   const partnerName = String(next.partnerName || "").trim().slice(0, 32);
+  const now = new Date().toISOString();
+
+  const shouldUpdatePartner = options?.updatePartner !== false;
+  const resolvedId = resolveActiveSpaceId(options?.spaceId);
+
+  if (shouldUpdatePartner && resolvedId) {
+    sqlite
+      .prepare("UPDATE couples_spaces SET partner_name = ?, updated_at = ? WHERE id = ?")
+      .run(partnerName, now, resolvedId);
+    sqlite
+      .prepare(
+        "UPDATE couples_profile SET my_name = ?, partner_name = ?, updated_at = ? WHERE id = 1"
+      )
+      .run(myName, partnerName, now);
+    return { myName, partnerName };
+  }
+
+  sqlite
+    .prepare("UPDATE couples_profile SET my_name = ?, updated_at = ? WHERE id = 1")
+    .run(myName, now);
+
+  const activeSpace = resolvedId ? getCouplesSpaceDb(resolvedId) : null;
+  return {
+    myName,
+    partnerName: activeSpace?.partnerName || "",
+  };
+}
+
+export function setActiveCouplesSpaceDb(spaceId: string) {
+  const sqlite = ensureCouplesTables();
+  ensureProfileRow(sqlite);
+  const space = getCouplesSpaceDb(spaceId);
+  if (!space) return null;
   const now = new Date().toISOString();
   sqlite
     .prepare(
       `
-      INSERT INTO couples_profile (id, my_name, partner_name, updated_at)
-      VALUES (1, ?, ?, ?)
-      ON CONFLICT(id) DO UPDATE SET
-        my_name = excluded.my_name,
-        partner_name = excluded.partner_name,
-        updated_at = excluded.updated_at
+      UPDATE couples_profile
+      SET active_space_id = ?, partner_name = ?, ourselves_hidden = 0, updated_at = ?
+      WHERE id = 1
     `
     )
-    .run(myName, partnerName, now);
-  return { myName, partnerName };
+    .run(space.id, space.partnerName, now);
+  return space;
 }
 
-export function listCouplesBundleDb(): CouplesDataBundle {
+export function setOurselvesHiddenDb(hidden: boolean) {
   const sqlite = ensureCouplesTables();
+  ensureProfileRow(sqlite);
+  const now = new Date().toISOString();
+  sqlite
+    .prepare("UPDATE couples_profile SET ourselves_hidden = ?, updated_at = ? WHERE id = 1")
+    .run(hidden ? 1 : 0, now);
+
+  // If unhiding and there are no active spaces yet, create a clean default space
+  if (!hidden) {
+    const active = sqlite
+      .prepare("SELECT id FROM couples_spaces WHERE status = 'active' LIMIT 1")
+      .get() as { id: string } | undefined;
+    if (!active) {
+      createCouplesSpaceDb({ partnerName: "", label: "", makeActive: true });
+    }
+  }
+}
+
+export function createCouplesSpaceDb(input: {
+  partnerName?: string;
+  label?: string;
+  makeActive?: boolean;
+}): CouplesSpaceRecord {
+  const sqlite = ensureCouplesTables();
+  ensureProfileRow(sqlite);
+  const id = `space-${crypto.randomUUID()}`;
+  const now = new Date().toISOString();
+  const partnerName = String(input.partnerName || "").trim().slice(0, 32);
+  const label = String(input.label || "").trim().slice(0, 32);
+
+  sqlite
+    .prepare(
+      `
+      INSERT INTO couples_spaces (
+        id, partner_name, label, status, created_at, archived_at, updated_at
+      ) VALUES (?, ?, ?, 'active', ?, NULL, ?)
+    `
+    )
+    .run(id, partnerName, label, now, now);
+
+  if (input.makeActive !== false) {
+    sqlite
+      .prepare(
+        `
+        UPDATE couples_profile
+        SET active_space_id = ?, partner_name = ?, ourselves_hidden = 0, updated_at = ?
+        WHERE id = 1
+      `
+      )
+      .run(id, partnerName, now);
+  }
+
+  return {
+    id,
+    partnerName,
+    label,
+    status: "active",
+    createdAt: now,
+    archivedAt: null,
+    updatedAt: now,
+  };
+}
+
+export function updateCouplesSpaceDb(
+  spaceId: string,
+  patch: { partnerName?: string; label?: string }
+): CouplesSpaceRecord | null {
+  const sqlite = ensureCouplesTables();
+  const existing = getCouplesSpaceDb(spaceId);
+  if (!existing) return null;
+  const now = new Date().toISOString();
+  const nextPartner =
+    patch.partnerName !== undefined
+      ? String(patch.partnerName).trim().slice(0, 32)
+      : existing.partnerName;
+  const nextLabel =
+    patch.label !== undefined ? String(patch.label).trim().slice(0, 32) : existing.label;
+
+  sqlite
+    .prepare(
+      "UPDATE couples_spaces SET partner_name = ?, label = ?, updated_at = ? WHERE id = ?"
+    )
+    .run(nextPartner, nextLabel, now, spaceId);
+
+  const settings = getCouplesSettingsDb();
+  if (settings.activeSpaceId === spaceId) {
+    ensureProfileRow(sqlite);
+    sqlite
+      .prepare("UPDATE couples_profile SET partner_name = ?, updated_at = ? WHERE id = 1")
+      .run(nextPartner, now);
+  }
+
+  return getCouplesSpaceDb(spaceId);
+}
+
+export function archiveCouplesSpaceDb(spaceId: string) {
+  const sqlite = ensureCouplesTables();
+  ensureProfileRow(sqlite);
+  const now = new Date().toISOString();
+  sqlite
+    .prepare(
+      "UPDATE couples_spaces SET status = 'archived', archived_at = ?, updated_at = ? WHERE id = ?"
+    )
+    .run(now, now, spaceId);
+
+  const settings = getCouplesSettingsDb();
+  if (settings.activeSpaceId === spaceId || !settings.activeSpaceId) {
+    const nextActive = sqlite
+      .prepare(
+        "SELECT id, partner_name FROM couples_spaces WHERE status = 'active' ORDER BY updated_at DESC LIMIT 1"
+      )
+      .get() as { id: string; partner_name: string } | undefined;
+
+    if (nextActive) {
+      sqlite
+        .prepare(
+          "UPDATE couples_profile SET active_space_id = ?, partner_name = ?, updated_at = ? WHERE id = 1"
+        )
+        .run(nextActive.id, nextActive.partner_name || "", now);
+    } else {
+      // No active relationship spaces left: gently pause/hide LoveOurselves
+      sqlite
+        .prepare(
+          "UPDATE couples_profile SET active_space_id = '', partner_name = '', ourselves_hidden = 1, updated_at = ? WHERE id = 1"
+        )
+        .run(now);
+    }
+  }
+}
+
+export function restoreCouplesSpaceDb(spaceId: string, makeActive = true) {
+  const sqlite = ensureCouplesTables();
+  ensureProfileRow(sqlite);
+  const existing = getCouplesSpaceDb(spaceId);
+  if (!existing) return null;
+  const now = new Date().toISOString();
+  sqlite
+    .prepare(
+      "UPDATE couples_spaces SET status = 'active', archived_at = NULL, updated_at = ? WHERE id = ?"
+    )
+    .run(now, spaceId);
+
+  if (makeActive) {
+    sqlite
+      .prepare(
+        "UPDATE couples_profile SET active_space_id = ?, partner_name = ?, ourselves_hidden = 0, updated_at = ? WHERE id = 1"
+      )
+      .run(spaceId, existing.partnerName, now);
+  }
+  return getCouplesSpaceDb(spaceId);
+}
+
+export function deleteCouplesSpaceDb(spaceId: string) {
+  const sqlite = ensureCouplesTables();
+  ensureProfileRow(sqlite);
+  const now = new Date().toISOString();
+
+  const tx = sqlite.transaction(() => {
+    for (const tbl of SCOPED_TABLES) {
+      sqlite.prepare(`DELETE FROM ${tbl} WHERE space_id = ?`).run(spaceId);
+    }
+    sqlite.prepare("DELETE FROM couples_spaces WHERE id = ?").run(spaceId);
+
+    const nextActive = sqlite
+      .prepare(
+        "SELECT id, partner_name FROM couples_spaces WHERE status = 'active' ORDER BY updated_at DESC LIMIT 1"
+      )
+      .get() as { id: string; partner_name: string } | undefined;
+
+    const currentProfile = sqlite
+      .prepare("SELECT active_space_id FROM couples_profile WHERE id = 1")
+      .get() as { active_space_id?: string } | undefined;
+
+    if (!nextActive) {
+      sqlite
+        .prepare(
+          "UPDATE couples_profile SET active_space_id = '', partner_name = '', ourselves_hidden = 1, updated_at = ? WHERE id = 1"
+        )
+        .run(now);
+    } else if (currentProfile?.active_space_id === spaceId) {
+      sqlite
+        .prepare(
+          "UPDATE couples_profile SET active_space_id = ?, partner_name = ?, updated_at = ? WHERE id = 1"
+        )
+        .run(nextActive.id, nextActive.partner_name || "", now);
+    }
+  });
+
+  tx();
+  try {
+    sqlite.pragma("wal_checkpoint(TRUNCATE)");
+  } catch {
+    // non-fatal
+  }
+}
+
+export function listCouplesBundleDb(requestedSpaceId?: string | null): CouplesDataBundle {
+  const sqlite = ensureCouplesTables();
+  const settings = getCouplesSettingsDb();
+  const spaces = listCouplesSpacesDb();
+  const resolvedId = resolveActiveSpaceId(requestedSpaceId);
+  const space = resolvedId ? getCouplesSpaceDb(resolvedId) : null;
+
+  if (!resolvedId) {
+    return {
+      spaceId: "",
+      space: null,
+      spaces,
+      ourselvesHidden: settings.ourselvesHidden,
+      profile: { myName: settings.myName, partnerName: "" },
+      pulses: [],
+      assessments: [],
+      appreciations: [],
+      loops: [],
+      practiceSessions: [],
+      passReveals: [],
+    };
+  }
 
   const pulses = (
     sqlite
-      .prepare("SELECT * FROM couples_pulses ORDER BY created_at DESC LIMIT 80")
-      .all() as Record<string, unknown>[]
+      .prepare(
+        "SELECT * FROM couples_pulses WHERE space_id = ? ORDER BY created_at DESC LIMIT 80"
+      )
+      .all(resolvedId) as Record<string, unknown>[]
   ).map<CouplesPulseRecord>((r) => ({
     id: String(r.id),
     entryDate: String(r.entry_date),
@@ -197,8 +694,10 @@ export function listCouplesBundleDb(): CouplesDataBundle {
 
   const assessments = (
     sqlite
-      .prepare("SELECT * FROM couples_assessments ORDER BY created_at DESC LIMIT 40")
-      .all() as Record<string, unknown>[]
+      .prepare(
+        "SELECT * FROM couples_assessments WHERE space_id = ? ORDER BY created_at DESC LIMIT 40"
+      )
+      .all(resolvedId) as Record<string, unknown>[]
   ).map<CouplesAssessmentRecord>((r) => ({
     id: String(r.id),
     createdAt: String(r.created_at),
@@ -215,9 +714,9 @@ export function listCouplesBundleDb(): CouplesDataBundle {
   const appreciations = (
     sqlite
       .prepare(
-        "SELECT * FROM couples_appreciations ORDER BY pinned DESC, created_at DESC LIMIT 120"
+        "SELECT * FROM couples_appreciations WHERE space_id = ? ORDER BY pinned DESC, created_at DESC LIMIT 120"
       )
-      .all() as Record<string, unknown>[]
+      .all(resolvedId) as Record<string, unknown>[]
   ).map<CouplesAppreciationRecord>((r) => ({
     id: String(r.id),
     author: cleanSpeaker(r.author),
@@ -231,8 +730,10 @@ export function listCouplesBundleDb(): CouplesDataBundle {
 
   const loops = (
     sqlite
-      .prepare("SELECT * FROM couples_loops ORDER BY updated_at DESC LIMIT 60")
-      .all() as Record<string, unknown>[]
+      .prepare(
+        "SELECT * FROM couples_loops WHERE space_id = ? ORDER BY updated_at DESC LIMIT 60"
+      )
+      .all(resolvedId) as Record<string, unknown>[]
   ).map<CouplesLoopRecord>((r) => ({
     id: String(r.id),
     title: String(r.title),
@@ -255,8 +756,10 @@ export function listCouplesBundleDb(): CouplesDataBundle {
 
   const practiceSessions = (
     sqlite
-      .prepare("SELECT * FROM couples_practice ORDER BY created_at DESC LIMIT 60")
-      .all() as Record<string, unknown>[]
+      .prepare(
+        "SELECT * FROM couples_practice WHERE space_id = ? ORDER BY created_at DESC LIMIT 60"
+      )
+      .all(resolvedId) as Record<string, unknown>[]
   ).map<CouplesPracticeRecord>((r) => ({
     id: String(r.id),
     scenarioId: String(r.scenario_id),
@@ -269,8 +772,10 @@ export function listCouplesBundleDb(): CouplesDataBundle {
 
   const passReveals = (
     sqlite
-      .prepare("SELECT * FROM couples_pass_reveals ORDER BY created_at DESC LIMIT 60")
-      .all() as Record<string, unknown>[]
+      .prepare(
+        "SELECT * FROM couples_pass_reveals WHERE space_id = ? ORDER BY created_at DESC LIMIT 60"
+      )
+      .all(resolvedId) as Record<string, unknown>[]
   ).map<CouplesPassRevealRecord>((r) => ({
     id: String(r.id),
     entryDate: String(r.entry_date),
@@ -282,7 +787,14 @@ export function listCouplesBundleDb(): CouplesDataBundle {
   }));
 
   return {
-    profile: getCouplesProfileDb(),
+    spaceId: resolvedId,
+    space,
+    spaces,
+    ourselvesHidden: settings.ourselvesHidden,
+    profile: {
+      myName: settings.myName,
+      partnerName: space?.partnerName || "",
+    },
     pulses,
     assessments,
     appreciations,
@@ -292,7 +804,39 @@ export function listCouplesBundleDb(): CouplesDataBundle {
   };
 }
 
+export function listAllCouplesSpacesForSyncDb(): CouplesSpaceSyncBundle[] {
+  const spaces = listCouplesSpacesDb();
+  return spaces.map((s) => {
+    const b = listCouplesBundleDb(s.id);
+    return {
+      space: {
+        id: s.id,
+        partnerName: s.partnerName,
+        label: s.label,
+        status: s.status,
+        createdAt: s.createdAt,
+        archivedAt: s.archivedAt,
+        updatedAt: s.updatedAt,
+      },
+      pulses: b.pulses,
+      assessments: b.assessments,
+      appreciations: b.appreciations,
+      loops: b.loops,
+      practiceSessions: b.practiceSessions,
+      passReveals: b.passReveals,
+    };
+  });
+}
+
+function ensureWriteSpaceId(requestedSpaceId?: string | null): string {
+  const resolved = resolveActiveSpaceId(requestedSpaceId);
+  if (resolved) return resolved;
+  const created = createCouplesSpaceDb({ partnerName: "", label: "", makeActive: true });
+  return created.id;
+}
+
 export function addCouplesPulseDb(input: {
+  spaceId?: string | null;
   speaker?: PartnerSpeaker;
   connectionScore?: number;
   tags?: string[];
@@ -302,6 +846,7 @@ export function addCouplesPulseDb(input: {
   entryDate?: string;
 }): CouplesPulseRecord {
   const sqlite = ensureCouplesTables();
+  const spaceId = ensureWriteSpaceId(input.spaceId);
   const id = crypto.randomUUID();
   const now = new Date().toISOString();
   const entryDate = (input.entryDate || now.slice(0, 10)).slice(0, 10);
@@ -316,13 +861,14 @@ export function addCouplesPulseDb(input: {
     .prepare(
       `
       INSERT INTO couples_pulses (
-        id, entry_date, created_at, speaker, connection_score, tags_json,
+        id, space_id, entry_date, created_at, speaker, connection_score, tags_json,
         gratitude_note, need_note, loop_ids_json
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `
     )
     .run(
       id,
+      spaceId,
       entryDate,
       now,
       speaker,
@@ -333,13 +879,13 @@ export function addCouplesPulseDb(input: {
       JSON.stringify(loopIds)
     );
 
-  // Gently bump came_up_count on any tagged loops
+  // Gently bump came_up_count on any tagged loops in this space
   for (const loopId of loopIds) {
     sqlite
       .prepare(
-        "UPDATE couples_loops SET came_up_count = came_up_count + 1, updated_at = ? WHERE id = ?"
+        "UPDATE couples_loops SET came_up_count = came_up_count + 1, updated_at = ? WHERE id = ? AND space_id = ?"
       )
-      .run(now, loopId);
+      .run(now, loopId, spaceId);
   }
 
   return {
@@ -356,6 +902,7 @@ export function addCouplesPulseDb(input: {
 }
 
 export function addCouplesAssessmentDb(input: {
+  spaceId?: string | null;
   speaker?: PartnerSpeaker;
   overallScore: number;
   pillarScores: Record<CouplesPillarId, number>;
@@ -363,6 +910,7 @@ export function addCouplesAssessmentDb(input: {
   archetypeName: string;
 }): CouplesAssessmentRecord {
   const sqlite = ensureCouplesTables();
+  const spaceId = ensureWriteSpaceId(input.spaceId);
   const id = crypto.randomUUID();
   const now = new Date().toISOString();
   const speaker = cleanSpeaker(input.speaker);
@@ -371,12 +919,13 @@ export function addCouplesAssessmentDb(input: {
     .prepare(
       `
       INSERT INTO couples_assessments (
-        id, created_at, speaker, overall_score, pillar_scores_json, answers_json, archetype_name
-      ) VALUES (?, ?, ?, ?, ?, ?, ?)
+        id, space_id, created_at, speaker, overall_score, pillar_scores_json, answers_json, archetype_name
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
     `
     )
     .run(
       id,
+      spaceId,
       now,
       speaker,
       Math.max(0, Math.min(100, Math.round(Number(input.overallScore || 0)))),
@@ -397,6 +946,7 @@ export function addCouplesAssessmentDb(input: {
 }
 
 export function addCouplesAppreciationDb(input: {
+  spaceId?: string | null;
   author?: PartnerSpeaker;
   title: string;
   note?: string;
@@ -404,6 +954,7 @@ export function addCouplesAppreciationDb(input: {
   entryDate?: string;
 }): CouplesAppreciationRecord {
   const sqlite = ensureCouplesTables();
+  const spaceId = ensureWriteSpaceId(input.spaceId);
   const id = crypto.randomUUID();
   const now = new Date().toISOString();
   const author = cleanSpeaker(input.author);
@@ -416,11 +967,11 @@ export function addCouplesAppreciationDb(input: {
     .prepare(
       `
       INSERT INTO couples_appreciations (
-        id, author, title, note, sticker, entry_date, pinned, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, 0, ?)
+        id, space_id, author, title, note, sticker, entry_date, pinned, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?)
     `
     )
-    .run(id, author, title, note, sticker, entryDate, now);
+    .run(id, spaceId, author, title, note, sticker, entryDate, now);
 
   return { id, author, title, note, sticker, entryDate, pinned: false, createdAt: now };
 }
@@ -428,7 +979,9 @@ export function addCouplesAppreciationDb(input: {
 export function togglePinCouplesAppreciationDb(id: string) {
   const sqlite = ensureCouplesTables();
   sqlite
-    .prepare("UPDATE couples_appreciations SET pinned = CASE WHEN pinned = 1 THEN 0 ELSE 1 END WHERE id = ?")
+    .prepare(
+      "UPDATE couples_appreciations SET pinned = CASE WHEN pinned = 1 THEN 0 ELSE 1 END WHERE id = ?"
+    )
     .run(id);
 }
 
@@ -438,6 +991,7 @@ export function deleteCouplesAppreciationDb(id: string) {
 }
 
 export function addCouplesLoopDb(input: {
+  spaceId?: string | null;
   title: string;
   emblem?: SoftSpotEmblemId;
   stage?: CouplesLoopStage;
@@ -448,6 +1002,7 @@ export function addCouplesLoopDb(input: {
   pillar?: CouplesPillarId | null;
 }): CouplesLoopRecord {
   const sqlite = ensureCouplesTables();
+  const spaceId = ensureWriteSpaceId(input.spaceId);
   const id = crypto.randomUUID();
   const now = new Date().toISOString();
   const title = String(input.title || "").trim().slice(0, 180);
@@ -464,14 +1019,15 @@ export function addCouplesLoopDb(input: {
     .prepare(
       `
       INSERT INTO couples_loops (
-        id, title, emblem, stage, pause_signal, partner_a_feels, partner_b_feels,
+        id, space_id, title, emblem, stage, pause_signal, partner_a_feels, partner_b_feels,
         repair_ritual, pillar, came_up_count, repaired_count, last_repaired_at,
         created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, NULL, ?, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, NULL, ?, ?)
     `
     )
     .run(
       id,
+      spaceId,
       title,
       emblem,
       stage,
@@ -578,6 +1134,7 @@ export function deleteCouplesLoopDb(id: string) {
 }
 
 export function addCouplesPracticeDb(input: {
+  spaceId?: string | null;
   scenarioId: string;
   scenarioTitle: string;
   pillar: CouplesPillarId;
@@ -585,17 +1142,20 @@ export function addCouplesPracticeDb(input: {
   feeling?: string | null;
 }): CouplesPracticeRecord {
   const sqlite = ensureCouplesTables();
+  const spaceId = ensureWriteSpaceId(input.spaceId);
   const id = crypto.randomUUID();
   const now = new Date().toISOString();
   sqlite
     .prepare(
       `
-      INSERT INTO couples_practice (id, scenario_id, scenario_title, pillar, score, feeling, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO couples_practice (
+        id, space_id, scenario_id, scenario_title, pillar, score, feeling, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
     `
     )
     .run(
       id,
+      spaceId,
       String(input.scenarioId || ""),
       String(input.scenarioTitle || ""),
       String(input.pillar || "repair"),
@@ -620,6 +1180,7 @@ export function updateCouplesPracticeFeelingDb(id: string, feeling: string) {
 }
 
 export function addCouplesPassRevealDb(input: {
+  spaceId?: string | null;
   promptId: string;
   promptText: string;
   partnerAAnswer: string;
@@ -627,6 +1188,7 @@ export function addCouplesPassRevealDb(input: {
   entryDate?: string;
 }): CouplesPassRevealRecord {
   const sqlite = ensureCouplesTables();
+  const spaceId = ensureWriteSpaceId(input.spaceId);
   const id = crypto.randomUUID();
   const now = new Date().toISOString();
   const entryDate = (input.entryDate || now.slice(0, 10)).slice(0, 10);
@@ -639,11 +1201,11 @@ export function addCouplesPassRevealDb(input: {
     .prepare(
       `
       INSERT INTO couples_pass_reveals (
-        id, entry_date, prompt_id, prompt_text, partner_a_answer, partner_b_answer, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?)
+        id, space_id, entry_date, prompt_id, prompt_text, partner_a_answer, partner_b_answer, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
     `
     )
-    .run(id, entryDate, promptId, promptText, partnerAAnswer, partnerBAnswer, now);
+    .run(id, spaceId, entryDate, promptId, promptText, partnerAAnswer, partnerBAnswer, now);
 
   return {
     id,
@@ -661,11 +1223,15 @@ export function deleteCouplesPassRevealDb(id: string) {
   sqlite.prepare("DELETE FROM couples_pass_reveals WHERE id = ?").run(id);
 }
 
-export function listCouplesTalkSessionsDb(): CouplesTalkSession[] {
+export function listCouplesTalkSessionsDb(requestedSpaceId?: string | null): CouplesTalkSession[] {
   const sqlite = ensureCouplesTables();
+  const resolvedId = resolveActiveSpaceId(requestedSpaceId);
+  if (!resolvedId) return [];
   const rows = sqlite
-    .prepare("SELECT * FROM couples_talk_sessions ORDER BY updated_at DESC LIMIT 40")
-    .all() as Record<string, unknown>[];
+    .prepare(
+      "SELECT * FROM couples_talk_sessions WHERE space_id = ? ORDER BY updated_at DESC LIMIT 40"
+    )
+    .all(resolvedId) as Record<string, unknown>[];
   return rows.map((r) => ({
     id: String(r.id),
     title: String(r.title),

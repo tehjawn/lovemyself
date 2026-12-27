@@ -23,6 +23,8 @@ import {
   Menu,
   MessageCircleHeart,
   Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
   PlusCircle,
   Repeat,
   RotateCcw,
@@ -83,13 +85,17 @@ import {
 import {
   getActiveSpace,
   getPersonalNames,
+  saveCachedCouplesSpaces,
   savePersonalNames,
+  setActiveCouplesSpaceId,
   setActiveSpace,
+  setOurselvesHidden,
   subscribeActiveSpace,
   subscribePersonalNames,
   type AppSpace,
   type PersonalNames,
 } from "@/lib/appSpace";
+import { loadCouplesSpacesState, selectCouplesSpace } from "@/lib/couplesStore";
 import {
   getOfflineState,
   installOfflineResilience,
@@ -172,10 +178,12 @@ interface HealthSummary {
 const RouteContentFrame = React.memo(function RouteContentFrame({
   pathname,
   isTalkRoute,
+  sidebarCollapsed,
   children,
 }: {
   pathname: string;
   isTalkRoute: boolean;
+  sidebarCollapsed: boolean;
   children: React.ReactNode;
 }) {
   return (
@@ -196,7 +204,9 @@ const RouteContentFrame = React.memo(function RouteContentFrame({
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.38, ease: [0.22, 1, 0.36, 1] }}
-          className="mx-auto max-w-6xl px-5 py-7 sm:px-6 sm:py-8 md:px-12 md:py-11"
+          className={`mx-auto max-w-6xl px-5 py-7 sm:px-6 sm:py-8 md:px-12 md:py-11 transition-[padding] duration-200 ${
+            sidebarCollapsed ? "lg:pl-16" : ""
+          }`}
         >
           {children}
         </motion.div>
@@ -233,6 +243,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     introSeen: true,
     sidebarMode: "full",
     sidebarModeManual: false,
+    sidebarCollapsed: false,
   });
   const [moreToolsOpen, setMoreToolsOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -322,6 +333,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     window.addEventListener("lovemyself:open-welcome", onOpenWelcome);
 
     if (webMode) {
+      void loadCouplesSpacesState();
       if (needsOnboardingCheck) {
         const hasWebActivity =
           webListCheckIns(1).length > 0 ||
@@ -363,10 +375,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         .catch(() => {});
     };
 
-    // Hydrate saved names from local SQLite if present
+    // Hydrate saved names, active chapter & hidden preference from local SQLite if present
     fetch("/api/couples/profile")
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
+        if (Array.isArray(d?.spaces)) {
+          saveCachedCouplesSpaces(d.spaces);
+        }
+        if (typeof d?.ourselvesHidden === "boolean") {
+          setOurselvesHidden(d.ourselvesHidden);
+        }
+        if (typeof d?.activeSpaceId === "string" && d.activeSpaceId) {
+          setActiveCouplesSpaceId(d.activeSpaceId);
+        }
         if (d?.profile && (d.profile.myName || d.profile.partnerName)) {
           savePersonalNames(d.profile);
         }
@@ -452,9 +473,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   // Choreographed full-screen transition between LoveMyself and LoveOurselves
   useEffect(() => {
     const onSpaceTransition = (event: Event) => {
-      const detail = (event as CustomEvent<{ to?: AppSpace }>).detail;
+      const detail = (
+        event as CustomEvent<{ to?: AppSpace; couplesSpaceId?: string }>
+      ).detail;
       const targetSpace = detail?.to;
       if (targetSpace !== "myself" && targetSpace !== "ourselves") return;
+
+      if (targetSpace === "ourselves" && detail?.couplesSpaceId) {
+        void selectCouplesSpace(detail.couplesSpaceId);
+      }
 
       transitionTimersRef.current.forEach((t) => clearTimeout(t));
       transitionTimersRef.current = [];
@@ -484,9 +511,28 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     };
   }, [router]);
 
-  // Global shortcuts: Cmd/Ctrl + K (Search palette) & Cmd/Ctrl + Shift + G (Pause & Ground)
+  // Global shortcuts: Cmd/Ctrl + B (Toggle sidebar), Cmd/Ctrl + K (Search), Cmd/Ctrl + Shift + G (Pause & Ground)
   useEffect(() => {
     const onShortcut = (e: KeyboardEvent) => {
+      if (
+        (e.metaKey || e.ctrlKey) &&
+        !e.shiftKey &&
+        !e.altKey &&
+        e.key.toLowerCase() === "b"
+      ) {
+        e.preventDefault();
+        if (window.innerWidth < 1024) {
+          setMobileMenuOpen((prev) => {
+            sfx.tick(prev ? 440 : 540);
+            return !prev;
+          });
+        } else {
+          const next = !getOnboardingState().sidebarCollapsed;
+          updateOnboardingState({ sidebarCollapsed: next });
+          sfx.tick(next ? 440 : 560);
+        }
+        return;
+      }
       if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setPaletteOpen((prev) => !prev);
@@ -540,6 +586,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     };
   }, [mobileMenuOpen]);
 
+  const toggleSidebarCollapsed = () => {
+    const next = !onboarding.sidebarCollapsed;
+    updateOnboardingState({ sidebarCollapsed: next });
+    sfx.tick(next ? 440 : 560);
+  };
+
   const toggleTheme = () => {
     const next = theme === "dark" ? "light" : "dark";
     setTheme(next);
@@ -579,6 +631,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     0
   );
   const isQuietSidebar = onboarding.sidebarMode === "quiet";
+  const sidebarCollapsed = onboarding.sidebarCollapsed;
+  const sidebarShortcutLabel = isMac ? "⌘B" : "Ctrl+B";
 
   const isNavItemActive = (href: string) => {
     if (href === "/") return pathname === "/";
@@ -626,10 +680,35 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </div>
 
       <div className="relative z-10 flex min-h-screen w-full">
-        {/* Quiet Warm Stone Sidebar - flush to left edge like a native Mac app */}
-        <aside className="hidden lg:flex lg:w-64 lg:flex-col lg:justify-between border-r border-[var(--border-subtle)] bg-[var(--bg-sidebar)] px-5 py-7 sticky top-0 h-screen shrink-0 z-40 transition-colors duration-200">
-          <div className="space-y-6 overflow-y-auto -mx-1.5 px-1.5 py-1">
-            <BrandSpaceSwitcher space={space} names={names} />
+        {/* Quiet Warm Stone Sidebar - collapsible on desktop via Cmd/Ctrl + B */}
+        <div
+          className={`hidden lg:block sticky top-0 h-screen shrink-0 z-40 overflow-hidden transition-[width] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            sidebarCollapsed ? "lg:w-0" : "lg:w-64"
+          }`}
+        >
+          <aside
+            aria-hidden={sidebarCollapsed}
+            className={`flex h-full w-64 flex-col justify-between border-r border-[var(--border-subtle)] bg-[var(--bg-sidebar)] px-5 py-7 transition-[transform,opacity,visibility,background-color,border-color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+              sidebarCollapsed
+                ? "-translate-x-3 opacity-0 invisible pointer-events-none"
+                : "translate-x-0 opacity-100 visible"
+            }`}
+          >
+            <div className="space-y-6 overflow-y-auto -mx-1.5 px-1.5 py-1">
+              <div className="flex items-center justify-between gap-1">
+                <div className="min-w-0 flex-1">
+                  <BrandSpaceSwitcher space={space} names={names} />
+                </div>
+                <button
+                  type="button"
+                  onClick={toggleSidebarCollapsed}
+                  aria-label={`Hide sidebar (${sidebarShortcutLabel})`}
+                  title={`Hide sidebar (${sidebarShortcutLabel})`}
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-zinc-500/75 hover:text-zinc-100 hover:bg-white/[0.06] transition cursor-pointer"
+                >
+                  <PanelLeftClose className="h-4 w-4" />
+                </button>
+              </div>
 
             <nav aria-label="Main navigation" className="space-y-5">
               {/* Primary Check-in group - always clear and prominent */}
@@ -973,7 +1052,27 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </div>
             </div>
           </div>
-        </aside>
+          </aside>
+        </div>
+
+        {/* Whisper-subtle Floating Expand Button when Desktop Sidebar is Hidden */}
+        <AnimatePresence>
+          {sidebarCollapsed && (
+            <motion.button
+              type="button"
+              initial={{ opacity: 0, x: -8 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: -8 }}
+              transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+              onClick={toggleSidebarCollapsed}
+              aria-label={`Show sidebar (${sidebarShortcutLabel})`}
+              title={`Show sidebar (${sidebarShortcutLabel})`}
+              className="hidden lg:inline-flex fixed top-4 left-3.5 z-40 h-9 w-9 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-sidebar)]/85 backdrop-blur-md text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.08] hover:border-[var(--border-strong)] shadow-sm transition-colors cursor-pointer"
+            >
+              <PanelLeftOpen className="h-4 w-4" />
+            </motion.button>
+          )}
+        </AnimatePresence>
 
         {/* Main Content Canvas */}
         <main
@@ -983,8 +1082,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               : "pb-12 md:pb-16"
           }`}
         >
-          <header className="flex lg:hidden shrink-0 items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-sidebar)]/95 backdrop-blur-xl px-4 py-3 sticky top-0 z-30">
-            <div className="flex items-center gap-2.5">
+          <header className="flex lg:hidden shrink-0 items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-sidebar)]/95 backdrop-blur-xl px-3 py-2.5 sticky top-0 z-30">
+            <div className="flex items-center gap-2 min-w-0 flex-1">
               <button
                 type="button"
                 onClick={() => {
@@ -993,21 +1092,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 }}
                 aria-label="Open navigation menu"
                 aria-expanded={mobileMenuOpen}
-                className="flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-white/[0.03] text-zinc-200 hover:bg-white/[0.07] transition cursor-pointer"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-white/[0.03] text-zinc-200 hover:bg-white/[0.07] transition cursor-pointer"
               >
-                <Menu className="h-4.5 w-4.5" />
+                <Menu className="h-4 w-4" />
               </button>
-              <BrandSpaceSwitcher space={space} names={names} compact />
+              <div className="min-w-0 flex-1">
+                <BrandSpaceSwitcher space={space} names={names} compact />
+              </div>
             </div>
 
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-0.5 shrink-0">
               <button
                 type="button"
                 onClick={() => {
                   sfx.tick(480);
                   setPauseOpen(true);
                 }}
-                className="flex h-9 w-9 items-center justify-center rounded-xl text-emerald-300 hover:bg-emerald-500/12 transition cursor-pointer"
+                className="flex h-8 w-8 items-center justify-center rounded-xl text-emerald-300 hover:bg-emerald-500/12 transition cursor-pointer"
                 aria-label="Open Pause and Ground"
                 title="Pause & Ground (60s reset)"
               >
@@ -1016,7 +1117,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <button
                 type="button"
                 onClick={toggleTheme}
-                className="flex h-9 w-9 items-center justify-center rounded-xl text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] transition cursor-pointer"
+                className="flex h-8 w-8 items-center justify-center rounded-xl text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] transition cursor-pointer"
                 aria-label="Toggle light or dark theme"
               >
                 {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
@@ -1032,7 +1133,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             onOpenTroubleshoot={() => setTroubleshootOpen(true)}
           />
 
-          <RouteContentFrame pathname={pathname} isTalkRoute={isTalkRoute}>
+          <RouteContentFrame
+            pathname={pathname}
+            isTalkRoute={isTalkRoute}
+            sidebarCollapsed={sidebarCollapsed}
+          >
             {children}
           </RouteContentFrame>
         </main>
@@ -1383,6 +1488,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           theme={theme}
           onToggleTheme={toggleTheme}
           onOpenPause={() => setPauseOpen(true)}
+          sidebarCollapsed={sidebarCollapsed}
+          onToggleSidebar={toggleSidebarCollapsed}
+          isMac={isMac}
         />
       )}
 

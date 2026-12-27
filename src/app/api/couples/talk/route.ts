@@ -1,11 +1,13 @@
 import crypto from "crypto";
 import { NextResponse } from "next/server";
 import {
+  createCouplesSpaceDb,
   ensureCouplesTables,
   getCouplesProfileDb,
   listCouplesBundleDb,
   listCouplesTalkMessagesDb,
   listCouplesTalkSessionsDb,
+  resolveActiveSpaceId,
 } from "@/lib/couplesDb";
 import { getLocalSettings, isLocalhostUrl } from "@/lib/settings";
 import { checkOllamaHealth } from "@/lib/llm/ollama";
@@ -16,15 +18,16 @@ export const dynamic = "force-dynamic";
 function buildCouplesSystemPrompt(
   mode: "reflect" | "rehearse",
   includeContext: boolean,
+  spaceId: string,
   currentSessionId?: string | null
 ): string {
-  const profile = getCouplesProfileDb();
+  const profile = getCouplesProfileDb(spaceId);
   const me = profile.myName || "Partner A";
   const partner = profile.partnerName || "Partner B";
 
   let contextBlock = "";
   if (includeContext) {
-    const bundle = listCouplesBundleDb();
+    const bundle = listCouplesBundleDb(spaceId);
     const parts: string[] = [];
     if (bundle.loops.length > 0) {
       parts.push(
@@ -83,7 +86,7 @@ function buildCouplesSystemPrompt(
       );
     }
     try {
-      const priorSessions = listCouplesTalkSessionsDb()
+      const priorSessions = listCouplesTalkSessionsDb(spaceId)
         .filter((s) => s.id !== currentSessionId)
         .slice(0, 3);
       if (priorSessions.length > 0) {
@@ -127,12 +130,17 @@ export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
     const sessionId = searchParams.get("sessionId");
-    const sessions = listCouplesTalkSessionsDb();
-    const activeId = sessionId || sessions[0]?.id || null;
+    const spaceId = resolveActiveSpaceId(searchParams.get("spaceId"));
+    const sessions = listCouplesTalkSessionsDb(spaceId);
+    const activeId =
+      sessionId && sessions.some((s) => s.id === sessionId)
+        ? sessionId
+        : sessions[0]?.id || null;
     const messages = activeId ? listCouplesTalkMessagesDb(activeId) : [];
     const ollama = await checkOllamaHealth();
 
     return NextResponse.json({
+      spaceId,
       sessions,
       activeSessionId: activeId,
       messages,
@@ -154,12 +162,13 @@ export async function DELETE(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
     const sessionId = searchParams.get("sessionId");
+    const spaceId = resolveActiveSpaceId(searchParams.get("spaceId"));
     if (!sessionId) {
       return NextResponse.json({ error: "Missing sessionId" }, { status: 400 });
     }
     const sqlite = ensureCouplesTables();
     sqlite.prepare("DELETE FROM couples_talk_sessions WHERE id = ?").run(sessionId);
-    return NextResponse.json({ deleted: true, sessions: listCouplesTalkSessionsDb() });
+    return NextResponse.json({ deleted: true, sessions: listCouplesTalkSessionsDb(spaceId) });
   } catch (err) {
     return NextResponse.json(
       { error: err instanceof Error ? err.message : "Failed to delete talk" },
@@ -172,6 +181,7 @@ export async function POST(request: Request) {
   try {
     const body = (await request.json()) as {
       sessionId?: string | null;
+      spaceId?: string | null;
       message?: string;
       speaker?: PartnerSpeaker;
       mode?: "reflect" | "rehearse";
@@ -210,7 +220,11 @@ export async function POST(request: Request) {
     }
 
     const sqlite = ensureCouplesTables();
-    const profile = getCouplesProfileDb();
+    let spaceId = resolveActiveSpaceId(body.spaceId);
+    if (!spaceId) {
+      spaceId = createCouplesSpaceDb({ partnerName: "", label: "", makeActive: true }).id;
+    }
+    const profile = getCouplesProfileDb(spaceId);
     const me = profile.myName || "Partner A";
     const partner = profile.partnerName || "Partner B";
     const now = new Date().toISOString();
@@ -218,8 +232,8 @@ export async function POST(request: Request) {
 
     const existing = sessionId
       ? (sqlite
-          .prepare("SELECT id FROM couples_talk_sessions WHERE id = ?")
-          .get(sessionId) as { id: string } | undefined)
+          .prepare("SELECT id FROM couples_talk_sessions WHERE id = ? AND space_id = ?")
+          .get(sessionId, spaceId) as { id: string } | undefined)
       : undefined;
 
     if (!existing) {
@@ -230,11 +244,11 @@ export async function POST(request: Request) {
       sqlite
         .prepare(
           `
-          INSERT INTO couples_talk_sessions (id, title, mode, include_context, created_at, updated_at)
-          VALUES (?, ?, ?, ?, ?, ?)
+          INSERT INTO couples_talk_sessions (id, space_id, title, mode, include_context, created_at, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?)
         `
         )
-        .run(sessionId, shortTitle, mode, includeContext ? 1 : 0, now, now);
+        .run(sessionId, spaceId, shortTitle, mode, includeContext ? 1 : 0, now, now);
     } else {
       sqlite
         .prepare(
@@ -258,7 +272,7 @@ export async function POST(request: Request) {
 
     const history = listCouplesTalkMessagesDb(sessionId).slice(-18);
     const ollamaMessages = [
-      { role: "system", content: buildCouplesSystemPrompt(mode, includeContext, sessionId) },
+      { role: "system", content: buildCouplesSystemPrompt(mode, includeContext, spaceId, sessionId) },
       ...history.map((m) => ({
         role: m.role,
         content: m.role === "user" ? `[${speakerTag(m.speaker)}]: ${m.content}` : m.content,
@@ -348,7 +362,7 @@ export async function POST(request: Request) {
             type: "done",
             sessionId,
             assistantMessageId: assistantId,
-            sessions: listCouplesTalkSessionsDb(),
+            sessions: listCouplesTalkSessionsDb(spaceId),
           });
         } catch (err) {
           sendEvent({

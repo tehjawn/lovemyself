@@ -1,7 +1,11 @@
 "use client";
 
 import { getPersonalNames, savePersonalNames, type PersonalNames } from "@/lib/appSpace";
-import { loadCouplesData } from "@/lib/couplesStore";
+import {
+  collectWebCouplesSpacesForSync,
+  loadCouplesData,
+  mergeWebCouplesSpacesFromSync,
+} from "@/lib/couplesStore";
 import {
   isWebMode,
   webListAssessments,
@@ -12,7 +16,7 @@ import {
   webListWins,
 } from "@/lib/webStore";
 import type { AssessmentAttempt } from "@/modules/assessment/types";
-import type { CouplesDataBundle } from "@/modules/couples/types";
+import type { CouplesDataBundle, CouplesSpaceSyncBundle } from "@/modules/couples/types";
 import type { PracticeSessionRecord } from "@/modules/practice/types";
 import type {
   CheckInRecord,
@@ -35,6 +39,8 @@ export interface SyncPayload {
     practiceSessions: PracticeSessionRecord[];
   };
   ourselves: CouplesDataBundle;
+  ourselvesSpaces?: CouplesSpaceSyncBundle[];
+  ourselvesHidden?: boolean;
 }
 
 export interface SyncMergeCounts {
@@ -205,6 +211,7 @@ export async function collectSyncPayloadForCurrentRuntime(): Promise<SyncPayload
   }
 
   const ourselves = await loadCouplesData();
+  const { spaces: ourselvesSpaces, ourselvesHidden } = collectWebCouplesSpacesForSync();
   const names = getPersonalNames();
   return {
     version: 1,
@@ -220,6 +227,8 @@ export async function collectSyncPayloadForCurrentRuntime(): Promise<SyncPayload
       practiceSessions: webListPractice(),
     },
     ourselves,
+    ourselvesSpaces,
+    ourselvesHidden,
   };
 }
 
@@ -286,28 +295,40 @@ export async function mergeSyncPayloadIntoCurrentRuntime(
   pr.merged.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   window.localStorage.setItem("lovemyself_practice_v1", JSON.stringify(pr.merged));
 
-  const existingCouples = await loadCouplesData();
-  const incCouples = payload.ourselves;
-  const cPulses = mergeById(existingCouples.pulses || [], incCouples?.pulses || []);
-  const cAssess = mergeById(existingCouples.assessments || [], incCouples?.assessments || []);
-  const cApps = mergeById(existingCouples.appreciations || [], incCouples?.appreciations || []);
-  const cLoops = mergeById(existingCouples.loops || [], incCouples?.loops || []);
-  const cRev = mergeById(existingCouples.passReveals || [], incCouples?.passReveals || []);
-  const cPrac = mergeById(
-    existingCouples.practiceSessions || [],
-    incCouples?.practiceSessions || []
-  );
-
-  const nextCouples: CouplesDataBundle = {
-    profile: getPersonalNames(),
-    pulses: cPulses.merged,
-    assessments: cAssess.merged,
-    appreciations: cApps.merged,
-    loops: cLoops.merged,
-    practiceSessions: cPrac.merged,
-    passReveals: cRev.merged,
+  let cCounts = {
+    couplesPulses: 0,
+    couplesAssessments: 0,
+    couplesAppreciations: 0,
+    couplesLoops: 0,
+    couplesPassReveals: 0,
+    couplesPractice: 0,
   };
-  window.localStorage.setItem("loveourselves_data_v1", JSON.stringify(nextCouples));
+
+  if (Array.isArray(payload.ourselvesSpaces) && payload.ourselvesSpaces.length > 0) {
+    cCounts = mergeWebCouplesSpacesFromSync(payload.ourselvesSpaces);
+  } else if (payload.ourselves) {
+    const now = new Date().toISOString();
+    const sid = payload.ourselves.spaceId || "default";
+    cCounts = mergeWebCouplesSpacesFromSync([
+      {
+        space: payload.ourselves.space ?? {
+          id: sid,
+          partnerName: payload.ourselves.profile?.partnerName || payload.personalNames?.partnerName || "",
+          label: "",
+          status: "active",
+          createdAt: now,
+          archivedAt: null,
+          updatedAt: now,
+        },
+        pulses: payload.ourselves.pulses || [],
+        assessments: payload.ourselves.assessments || [],
+        appreciations: payload.ourselves.appreciations || [],
+        loops: payload.ourselves.loops || [],
+        practiceSessions: payload.ourselves.practiceSessions || [],
+        passReveals: payload.ourselves.passReveals || [],
+      },
+    ]);
+  }
 
   return {
     checkIns: ci.added,
@@ -316,11 +337,6 @@ export async function mergeSyncPayloadIntoCurrentRuntime(
     epiphanies: ep.added,
     patterns: pt.added,
     practiceSessions: pr.added,
-    couplesPulses: cPulses.added,
-    couplesAssessments: cAssess.added,
-    couplesAppreciations: cApps.added,
-    couplesLoops: cLoops.added,
-    couplesPassReveals: cRev.added,
-    couplesPractice: cPrac.added,
+    ...cCounts,
   };
 }

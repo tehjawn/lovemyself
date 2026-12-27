@@ -35,12 +35,19 @@ import { WinSticker } from "@/components/WinStickers";
 import {
   formatPartnerLabels,
   getPersonalNames,
+  isOurselvesHidden,
   speakerDisplayName,
+  subscribeActiveCouplesSpaceId,
+  subscribeOurselvesHidden,
   subscribePersonalNames,
   type PersonalNames,
 } from "@/lib/appSpace";
 import { SpeakButton } from "@/components/SpeakButton";
-import { loadCouplesData, syncPersonalNamesEverywhere } from "@/lib/couplesStore";
+import {
+  createCouplesSpace,
+  loadCouplesData,
+  syncPersonalNamesEverywhere,
+} from "@/lib/couplesStore";
 import { isTodayEntry } from "@/lib/dateUtils";
 import { sfx } from "@/lib/sfx";
 import {
@@ -105,23 +112,37 @@ export function CouplesSummaryView() {
   const [selectedPillar, setSelectedPillar] = useState<CouplesPillarId | null>(null);
   const [copied, setCopied] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [hidden, setHidden] = useState(false);
+  const [newPartnerName, setNewPartnerName] = useState("");
+  const [startingChapter, setStartingChapter] = useState(false);
 
   useEffect(() => {
     const initial = getPersonalNames();
     setNames(initial);
     setDraftMe(initial.myName);
     setDraftPartner(initial.partnerName);
-    const unsub = subscribePersonalNames((n) => {
+    setHidden(isOurselvesHidden());
+    const unsubNames = subscribePersonalNames((n) => {
       setNames(n);
       setDraftMe(n.myName);
       setDraftPartner(n.partnerName);
     });
+    const unsubHidden = subscribeOurselvesHidden(setHidden);
+    const refresh = () => {
+      loadCouplesData()
+        .then((data) => setBundle(data))
+        .finally(() => setLoading(false));
+    };
+    refresh();
+    const unsubSpaceId = subscribeActiveCouplesSpaceId(() => {
+      refresh();
+    });
 
-    loadCouplesData()
-      .then((data) => setBundle(data))
-      .finally(() => setLoading(false));
-
-    return unsub;
+    return () => {
+      unsubNames();
+      unsubHidden();
+      unsubSpaceId();
+    };
   }, []);
 
   const labels = formatPartnerLabels(names);
@@ -151,6 +172,24 @@ export function CouplesSummaryView() {
     }
   };
 
+  const handleStartFreshChapter = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (startingChapter) return;
+    setStartingChapter(true);
+    try {
+      const state = await createCouplesSpace({
+        partnerName: newPartnerName.trim(),
+        makeActive: true,
+      });
+      setBundle(state.bundle);
+      setHidden(false);
+      setNewPartnerName("");
+      sfx.chime();
+    } finally {
+      setStartingChapter(false);
+    }
+  };
+
   if (loading) {
     return (
       <div className="max-w-5xl mx-auto space-y-8">
@@ -161,6 +200,67 @@ export function CouplesSummaryView() {
         </div>
         <div className="h-72 rounded-3xl mirror-shimmer" />
       </div>
+    );
+  }
+
+  if (hidden || !bundle?.spaceId) {
+    return (
+      <motion.div
+        initial={{ opacity: 0, y: 6 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="max-w-xl mx-auto py-12 text-center space-y-6"
+      >
+        <div className="mx-auto flex h-16 w-20 items-center justify-center rounded-3xl border border-[var(--border-subtle)] bg-white/[0.025]">
+          <OurselvesVennMark />
+        </div>
+        <div className="space-y-2">
+          <h1 className="text-2xl sm:text-3xl text-zinc-50">LoveOurselves is paused</h1>
+          <p className="text-sm text-zinc-400 leading-relaxed">
+            There&apos;s no active shared chapter right now. Your personal LoveMyself space stays
+            completely unaffected, and any past chapters you archived remain tucked quietly in
+            Settings.
+          </p>
+        </div>
+
+        <form
+          onSubmit={handleStartFreshChapter}
+          className="mirror-card rounded-3xl p-5 space-y-3 text-left"
+        >
+          <div className="text-xs font-medium text-zinc-200">Start a fresh chapter</div>
+          <div className="flex flex-col sm:flex-row gap-2.5">
+            <input
+              type="text"
+              value={newPartnerName}
+              onChange={(e) => setNewPartnerName(e.target.value)}
+              placeholder="Partner's first name (optional)"
+              maxLength={32}
+              className="mirror-input flex-1 rounded-full px-4 py-2 text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none"
+            />
+            <button
+              type="submit"
+              disabled={startingChapter}
+              className="rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-5 py-2 text-xs font-medium transition cursor-pointer disabled:opacity-50 shrink-0"
+            >
+              {startingChapter ? "Starting..." : "Begin chapter"}
+            </button>
+          </div>
+        </form>
+
+        <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+          <Link
+            href="/"
+            className="rounded-full border border-[var(--border-strong)] px-5 py-2.5 text-xs text-zinc-200 hover:bg-white/[0.05] transition"
+          >
+            Return to LoveMyself
+          </Link>
+          <Link
+            href="/vault#spaces"
+            className="rounded-full px-4 py-2.5 text-xs text-zinc-400 hover:text-zinc-100 transition"
+          >
+            Manage chapters in Settings
+          </Link>
+        </div>
+      </motion.div>
     );
   }
 

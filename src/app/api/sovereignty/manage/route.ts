@@ -163,6 +163,7 @@ export async function POST(request: Request) {
           "couples_appreciations",
           "couples_assessments",
           "couples_pulses",
+          "couples_spaces",
           "couples_profile",
         ];
         for (const tbl of optionalTables) {

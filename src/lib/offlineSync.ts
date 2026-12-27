@@ -214,6 +214,7 @@ function isCacheableGetPath(pathname: string): boolean {
     pathname === "/api/settings" ||
     pathname === "/api/talk" ||
     pathname === "/api/couples/data" ||
+    pathname === "/api/couples/spaces" ||
     pathname === "/api/couples/talk" ||
     pathname === "/api/health"
   );
@@ -256,6 +257,23 @@ function fallbackPayloadForGet(pathname: string): unknown {
         activeSessionId: null,
         messages: [],
         ollama: { reachable: false, modelInstalled: false, model: "local" },
+      };
+    case "/api/couples/spaces":
+      return {
+        spaces: [],
+        activeSpaceId: "",
+        ourselvesHidden: false,
+        myName: "",
+        profile: { myName: "", partnerName: "" },
+        bundle: {
+          profile: { myName: "", partnerName: "" },
+          pulses: [],
+          assessments: [],
+          appreciations: [],
+          loops: [],
+          practiceSessions: [],
+          passReveals: [],
+        },
       };
     case "/api/couples/data":
       return {
@@ -746,6 +764,16 @@ function handleOfflineMutation(
       label: "LoveOurselves update",
     });
     // Return 503-free offline marker so couplesStore applies its local fallback snapshot cleanly
+    return jsonResponse({ offlineQueued: true }, 202);
+  }
+
+  if (pathname === "/api/couples/spaces" && (method === "POST" || method === "DELETE")) {
+    enqueueMutation({
+      url: pathname,
+      method,
+      body: rawBody,
+      label: "LoveOurselves spaces update",
+    });
     return jsonResponse({ offlineQueued: true }, 202);
   }
 

@@ -12,6 +12,7 @@ import {
   formatPartnerLabels,
   getPersonalNames,
   speakerDisplayName,
+  subscribeActiveCouplesSpaceId,
   subscribePersonalNames,
   type PartnerSpeaker,
   type PersonalNames,
@@ -81,12 +82,17 @@ export function CouplesAppreciationsView() {
   useEffect(() => {
     setNames(getPersonalNames());
     const unsub = subscribePersonalNames(setNames);
-    loadCouplesData()
-      .then((b) => setItems(b.appreciations))
-      .finally(() => setLoading(false));
+    const refresh = () => {
+      loadCouplesData()
+        .then((b) => setItems(b.appreciations))
+        .finally(() => setLoading(false));
+    };
+    refresh();
+    const unsubSpace = subscribeActiveCouplesSpaceId(refresh);
 
     return () => {
       unsub();
+      unsubSpace();
       if (deleteTimerRef.current) clearTimeout(deleteTimerRef.current);
       if (pendingRef.current) void deleteCouplesAppreciation(pendingRef.current.item.id);
     };

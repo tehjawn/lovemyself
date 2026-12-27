@@ -25,6 +25,7 @@ import { handleFormModEnter } from "@/lib/keyboardShortcuts";
 import {
   formatPartnerLabels,
   getPersonalNames,
+  subscribeActiveCouplesSpaceId,
   subscribePersonalNames,
   type PersonalNames,
 } from "@/lib/appSpace";
@@ -170,15 +171,20 @@ export function CouplesLoopsView() {
     setMounted(true);
     setNames(getPersonalNames());
     const unsub = subscribePersonalNames(setNames);
-    loadCouplesData()
-      .then((b) => {
-        setLoops(b.loops);
-        setComposerOpen((prev) => prev || b.loops.length === 0);
-      })
-      .finally(() => setLoading(false));
+    const refresh = () => {
+      loadCouplesData()
+        .then((b) => {
+          setLoops(b.loops);
+          setComposerOpen((prev) => prev || b.loops.length === 0);
+        })
+        .finally(() => setLoading(false));
+    };
+    refresh();
+    const unsubSpace = subscribeActiveCouplesSpaceId(refresh);
 
     return () => {
       unsub();
+      unsubSpace();
       if (deleteTimerRef.current) clearTimeout(deleteTimerRef.current);
       if (pendingRef.current) void deleteCouplesLoop(pendingRef.current.loop.id);
     };
