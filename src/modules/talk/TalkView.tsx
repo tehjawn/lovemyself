@@ -346,6 +346,7 @@ export function TalkView() {
 
   // Talk rename, Small Wins icon picker, archive, and floating 3-dot menu states
   const [editingSessionId, setEditingSessionId] = useState<string | null>(null);
+  const [headerEditing, setHeaderEditing] = useState(false);
   const [editTitle, setEditTitle] = useState("");
   const [editIcon, setEditIcon] = useState<WinStickerId | "">("");
   const [savingSessionMeta, setSavingSessionMeta] = useState(false);
@@ -355,6 +356,7 @@ export function TalkView() {
     top: number;
     left: number;
     confirmDelete: boolean;
+    source: "header" | "sidebar";
   } | null>(null);
   const sessionMenuRef = useRef<HTMLDivElement | null>(null);
 
@@ -1238,6 +1240,8 @@ export function TalkView() {
     setQuickSaveType(null);
     setTurnSignals(null);
     setCrisisDismissed(false);
+    setHeaderEditing(false);
+    setEditingSessionId(null);
     setMobileHistoryOpen(false);
     setShowJumpButton(false);
     audioSanctuary.stopSpeaking();
@@ -1263,6 +1267,8 @@ export function TalkView() {
     setQuickSaveType(null);
     setTurnSignals(null);
     setCrisisDismissed(false);
+    setHeaderEditing(false);
+    setEditingSessionId(null);
     sfx.tick(520);
     await loadTalkState(session.id);
     setTimeout(() => scrollToBottom("auto"), 40);
@@ -1459,7 +1465,17 @@ export function TalkView() {
   const openEditSession = (session: TalkSession, e?: React.MouseEvent) => {
     e?.stopPropagation();
     sfx.tick(520);
+    setHeaderEditing(false);
     setEditingSessionId(session.id);
+    setEditTitle(session.title);
+    setEditIcon(asStickerId(session.icon) ?? "");
+  };
+
+  const openHeaderEdit = (session: TalkSession, e?: React.MouseEvent) => {
+    e?.stopPropagation();
+    sfx.tick(520);
+    setEditingSessionId(null);
+    setHeaderEditing(true);
     setEditTitle(session.title);
     setEditIcon(asStickerId(session.icon) ?? "");
   };
@@ -1467,6 +1483,7 @@ export function TalkView() {
   const cancelEditSession = (e?: React.MouseEvent) => {
     e?.stopPropagation();
     setEditingSessionId(null);
+    setHeaderEditing(false);
     setEditTitle("");
     setEditIcon("");
   };
@@ -1501,6 +1518,7 @@ export function TalkView() {
       }
       sfx.chime();
       setEditingSessionId(null);
+      setHeaderEditing(false);
     } finally {
       setSavingSessionMeta(false);
     }
@@ -1564,11 +1582,12 @@ export function TalkView() {
 
   const openSessionMenu = (
     sessionId: string,
-    e: React.MouseEvent<HTMLButtonElement>
+    e: React.MouseEvent<HTMLButtonElement>,
+    source: "header" | "sidebar" = "sidebar"
   ) => {
     e.stopPropagation();
     sfx.tick(500);
-    if (sessionMenu?.sessionId === sessionId) {
+    if (sessionMenu?.sessionId === sessionId && sessionMenu?.source === source) {
       setSessionMenu(null);
       return;
     }
@@ -1584,7 +1603,7 @@ export function TalkView() {
     const top = openUpward
       ? Math.max(margin, rect.top - menuHeight - 6)
       : rect.bottom + 6;
-    setSessionMenu({ sessionId, top, left, confirmDelete: false });
+    setSessionMenu({ sessionId, top, left, confirmDelete: false, source });
   };
 
   const renderSessionRow = (s: TalkSession) => {
@@ -1858,88 +1877,206 @@ export function TalkView() {
         <div className="flex flex-1 min-h-0 flex-col w-full max-w-3xl mx-auto px-4 sm:px-8">
           {/* ==================== 1. CLEAN SPACIOUS HEADER ==================== */}
           <div className="shrink-0 pt-3 sm:pt-5 pb-3 border-b border-[var(--border-subtle)] space-y-2.5">
-            <div className="flex items-center justify-between gap-3">
-              {/* Generous Full-Width Active Talk Title + Icon */}
-              <div className="flex items-center gap-2.5 flex-1 min-w-0">
-                {(() => {
-                  const activeSticker = asStickerId(activeSession?.icon);
-                  const stickerMeta = activeSticker
-                    ? WIN_STICKERS.find((w) => w.id === activeSticker)
-                    : null;
-                  return activeSticker && stickerMeta ? (
-                    <span
-                      className={`flex h-8 w-8 items-center justify-center rounded-full shrink-0 ${stickerMeta.bgClass}`}
-                    >
-                      <WinSticker id={activeSticker} className="h-5 w-5" />
-                    </span>
-                  ) : (
+            {headerEditing && activeSession ? (
+              <form
+                onSubmit={(e) => void handleSaveSessionMeta(activeSession.id, e)}
+                className="rounded-2xl border border-emerald-400/30 bg-white/[0.04] p-3 space-y-2.5"
+              >
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    autoFocus
+                    maxLength={120}
+                    value={editTitle}
+                    onChange={(e) => setEditTitle(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Escape") {
+                        e.preventDefault();
+                        cancelEditSession();
+                      }
+                    }}
+                    placeholder="Name this talk..."
+                    className="flex-1 min-w-0 rounded-xl border border-[var(--border-subtle)] bg-black/20 px-3 py-1.5 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-[var(--border-strong)] focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={cancelEditSession}
+                    className="rounded-full px-3 py-1.5 text-xs text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] transition cursor-pointer shrink-0"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={!editTitle.trim() || savingSessionMeta}
+                    className="rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-3.5 py-1.5 text-xs font-medium transition cursor-pointer disabled:opacity-40 shrink-0"
+                  >
+                    Save
+                  </button>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[11px] text-zinc-500 mr-1">Icon:</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditIcon("");
+                      sfx.tick(460);
+                    }}
+                    title="Default icon"
+                    className={`flex h-7 px-2.5 items-center justify-center rounded-lg text-[11px] border transition cursor-pointer ${
+                      editIcon === ""
+                        ? "border-emerald-400/45 bg-emerald-500/15 text-emerald-200"
+                        : "border-[var(--border-subtle)] bg-white/[0.02] text-zinc-400 hover:text-zinc-200"
+                    }`}
+                  >
+                    None
+                  </button>
+                  {WIN_STICKERS.map((st) => {
+                    const selected = editIcon === st.id;
+                    return (
+                      <button
+                        key={st.id}
+                        type="button"
+                        onClick={() => {
+                          setEditIcon(st.id);
+                          sfx.tick(540);
+                        }}
+                        title={st.label}
+                        aria-label={`Choose ${st.label} icon`}
+                        className={`flex h-7 w-7 items-center justify-center rounded-lg border transition cursor-pointer ${
+                          selected
+                            ? "border-emerald-400/55 bg-white/[0.12]"
+                            : "border-transparent bg-white/[0.03] hover:bg-white/[0.08]"
+                        }`}
+                      >
+                        <WinSticker id={st.id} className="h-4 w-4" />
+                      </button>
+                    );
+                  })}
+                </div>
+              </form>
+            ) : (
+              <div className="flex items-center justify-between gap-3">
+                {/* Generous Full-Width Active Talk Title + Icon (clickable to edit when active) */}
+                {activeSession ? (
+                  <button
+                    type="button"
+                    onClick={(e) => openHeaderEdit(activeSession, e)}
+                    title="Click to rename or change icon"
+                    className="group flex items-center gap-2.5 flex-1 min-w-0 -ml-2 px-2 py-1 rounded-xl text-left hover:bg-white/[0.045] transition cursor-pointer"
+                  >
+                    {(() => {
+                      const activeSticker = asStickerId(activeSession.icon);
+                      const stickerMeta = activeSticker
+                        ? WIN_STICKERS.find((w) => w.id === activeSticker)
+                        : null;
+                      return activeSticker && stickerMeta ? (
+                        <span
+                          className={`flex h-8 w-8 items-center justify-center rounded-full shrink-0 ${stickerMeta.bgClass}`}
+                        >
+                          <WinSticker id={activeSticker} className="h-5 w-5" />
+                        </span>
+                      ) : (
+                        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-500/12 text-emerald-300 shrink-0">
+                          <MessageCircleHeart className="h-4 w-4" />
+                        </span>
+                      );
+                    })()}
+                    <h1 className="font-serif-soft text-lg sm:text-[1.2rem] text-zinc-100 truncate min-w-0">
+                      {activeSession.title}
+                    </h1>
+                    <Pencil className="h-3.5 w-3.5 text-zinc-500 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity shrink-0" />
+                  </button>
+                ) : (
+                  <div className="flex items-center gap-2.5 flex-1 min-w-0">
                     <span className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-500/12 text-emerald-300 shrink-0">
                       <MessageCircleHeart className="h-4 w-4" />
                     </span>
-                  );
-                })()}
-                <h1 className="font-serif-soft text-lg sm:text-[1.2rem] text-zinc-100 truncate min-w-0 flex-1">
-                  {activeSession ? activeSession.title : "Talk"}
-                </h1>
-              </div>
-
-              {/* Quiet, Minimal Icon Controls */}
-              <div className="flex items-center gap-1 shrink-0">
-                {messages.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={startNewTalk}
-                    title="Start a new talk"
-                    aria-label="Start a new talk"
-                    className="flex h-8 w-8 items-center justify-center rounded-full text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] transition cursor-pointer"
-                  >
-                    <Plus className="h-4 w-4" />
-                  </button>
+                    <h1 className="font-serif-soft text-lg sm:text-[1.2rem] text-zinc-100 truncate min-w-0 flex-1">
+                      Talk
+                    </h1>
+                  </div>
                 )}
 
-                {/* Desktop Right-Pane Toggle (lg+) - subdued icon only */}
-                <button
-                  type="button"
-                  onClick={toggleDesktopHistory}
-                  aria-expanded={desktopHistoryOpen}
-                  aria-label={
-                    desktopHistoryOpen
-                      ? `Hide past talks (${activeTalks.length})`
-                      : `Show past talks (${activeTalks.length})`
-                  }
-                  title={
-                    desktopHistoryOpen
-                      ? `Hide past talks (${activeTalks.length})`
-                      : `Past talks (${activeTalks.length})`
-                  }
-                  className={`hidden lg:flex h-8 w-8 items-center justify-center rounded-full transition cursor-pointer ${
-                    desktopHistoryOpen
-                      ? "text-zinc-200 bg-white/[0.06] hover:bg-white/[0.1]"
-                      : "text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.06]"
-                  }`}
-                >
-                  {desktopHistoryOpen ? (
-                    <PanelRightClose className="h-4 w-4" />
-                  ) : (
-                    <PanelRightOpen className="h-4 w-4" />
+                {/* Quiet, Minimal Icon Controls */}
+                <div className="flex items-center gap-1 shrink-0">
+                  {activeSession && (
+                    <button
+                      type="button"
+                      onClick={(e) => openSessionMenu(activeSession.id, e, "header")}
+                      title="Talk options (rename, archive, delete)"
+                      aria-label="Talk options"
+                      aria-expanded={
+                        sessionMenu?.sessionId === activeSession.id &&
+                        sessionMenu?.source === "header"
+                      }
+                      className={`flex h-8 w-8 items-center justify-center rounded-full transition cursor-pointer ${
+                        sessionMenu?.sessionId === activeSession.id &&
+                        sessionMenu?.source === "header"
+                          ? "text-zinc-100 bg-white/[0.08]"
+                          : "text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06]"
+                      }`}
+                    >
+                      <MoreHorizontal className="h-4 w-4" />
+                    </button>
                   )}
-                </button>
 
-                {/* Mobile / Tablet Slide-Over Trigger (< lg) - subdued icon only */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMobileHistoryOpen(true);
-                    sfx.tick(520);
-                  }}
-                  aria-label={`Past talks (${activeTalks.length})`}
-                  title={`Past talks (${activeTalks.length})`}
-                  className="flex lg:hidden h-8 w-8 items-center justify-center rounded-full text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.06] transition cursor-pointer"
-                >
-                  <History className="h-4 w-4" />
-                </button>
+                  {messages.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={startNewTalk}
+                      title="Start a new talk"
+                      aria-label="Start a new talk"
+                      className="flex h-8 w-8 items-center justify-center rounded-full text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] transition cursor-pointer"
+                    >
+                      <Plus className="h-4 w-4" />
+                    </button>
+                  )}
+
+                  {/* Desktop Right-Pane Toggle (lg+) - subdued icon only */}
+                  <button
+                    type="button"
+                    onClick={toggleDesktopHistory}
+                    aria-expanded={desktopHistoryOpen}
+                    aria-label={
+                      desktopHistoryOpen
+                        ? `Hide past talks (${activeTalks.length})`
+                        : `Show past talks (${activeTalks.length})`
+                    }
+                    title={
+                      desktopHistoryOpen
+                        ? `Hide past talks (${activeTalks.length})`
+                        : `Past talks (${activeTalks.length})`
+                    }
+                    className={`hidden lg:flex h-8 w-8 items-center justify-center rounded-full transition cursor-pointer ${
+                      desktopHistoryOpen
+                        ? "text-zinc-200 bg-white/[0.06] hover:bg-white/[0.1]"
+                        : "text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.06]"
+                    }`}
+                  >
+                    {desktopHistoryOpen ? (
+                      <PanelRightClose className="h-4 w-4" />
+                    ) : (
+                      <PanelRightOpen className="h-4 w-4" />
+                    )}
+                  </button>
+
+                  {/* Mobile / Tablet Slide-Over Trigger (< lg) - subdued icon only */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileHistoryOpen(true);
+                      sfx.tick(520);
+                    }}
+                    aria-label={`Past talks (${activeTalks.length})`}
+                    title={`Past talks (${activeTalks.length})`}
+                    className="flex lg:hidden h-8 w-8 items-center justify-center rounded-full text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.06] transition cursor-pointer"
+                  >
+                    <History className="h-4 w-4" />
+                  </button>
+                </div>
               </div>
-            </div>
+            )}
 
             {ollamaReady === false && (
               <div className="rounded-2xl border border-amber-400/30 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-200 flex flex-wrap items-center justify-between gap-2">
@@ -2709,8 +2846,13 @@ export function TalkView() {
                 type="button"
                 role="menuitem"
                 onClick={(e) => {
+                  const fromHeader = sessionMenu.source === "header";
                   setSessionMenu(null);
-                  openEditSession(targetSession, e);
+                  if (fromHeader) {
+                    openHeaderEdit(targetSession, e);
+                  } else {
+                    openEditSession(targetSession, e);
+                  }
                 }}
                 className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs text-zinc-200 hover:bg-white/[0.07] hover:text-zinc-50 transition cursor-pointer"
               >
