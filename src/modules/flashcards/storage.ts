@@ -1,10 +1,32 @@
 "use client";
 
+import type { DimensionId } from "@/modules/assessment/types";
 import { safeSetLocalStorage } from "@/lib/storageHealth";
 import { emitLocalMutation } from "@/lib/syncEvents";
-import { EMOTIONAL_MATURITY_DECK, type EmotionalMaturityCard } from "./deck";
+import {
+  DEFAULT_ACTIVE_DECK_IDS,
+  EMOTIONAL_MATURITY_DECK,
+  inferDimensionFromTag,
+  type EmotionalMaturityCard,
+} from "./deck";
 
 export type FlashcardReviewStatus = "got_it" | "review_later";
+
+const VALID_DIMENSIONS = new Set<DimensionId>([
+  "ownership",
+  "autonomy",
+  "deescalation",
+  "non_reactive",
+  "direct_expression",
+  "repair",
+]);
+
+function normalizeDimension(raw: unknown, fallbackTag: string): DimensionId {
+  if (typeof raw === "string" && VALID_DIMENSIONS.has(raw as DimensionId)) {
+    return raw as DimensionId;
+  }
+  return inferDimensionFromTag(fallbackTag);
+}
 
 export interface CustomFlashcard extends EmotionalMaturityCard {
   isCustom: true;
@@ -13,6 +35,7 @@ export interface CustomFlashcard extends EmotionalMaturityCard {
 }
 
 export interface FlashcardOverride {
+  dimension?: DimensionId;
   tag: string;
   front: string;
   back: string;
@@ -22,6 +45,9 @@ export interface FlashcardOverride {
 export interface ResolvedFlashcard extends EmotionalMaturityCard {
   isCustom: boolean;
   isEdited: boolean;
+  /** True when the card is currently selected for the active Practice Deck */
+  inDeck: boolean;
+  /** Legacy alias kept for compatibility (`!inDeck`) */
   isHidden: boolean;
   createdAt?: string;
   updatedAt?: string;
@@ -33,11 +59,16 @@ export interface FlashcardsState {
   reviewLaterOnly: boolean;
   customCards: CustomFlashcard[];
   overrides: Record<string, FlashcardOverride>;
+  /** Ordered list of card IDs currently in the user's active Practice Deck */
+  activeDeckIds: string[];
+  /** Legacy field preserved cleanly for older clients during migration */
   hiddenIds: string[];
   updatedAt?: string;
 }
 
 export const FLASHCARDS_STORAGE_KEY = "lovemyself_em_flashcards_v1";
+
+const BUILTIN_ID_SET = new Set(EMOTIONAL_MATURITY_DECK.map((c) => c.id));
 
 const DEFAULT_STATE: FlashcardsState = {
   statuses: {},
@@ -45,10 +76,9 @@ const DEFAULT_STATE: FlashcardsState = {
   reviewLaterOnly: false,
   customCards: [],
   overrides: {},
+  activeDeckIds: [...DEFAULT_ACTIVE_DECK_IDS],
   hiddenIds: [],
 };
-
-const BUILTIN_ID_SET = new Set(EMOTIONAL_MATURITY_DECK.map((c) => c.id));
 
 function sanitizeText(value: unknown, maxLen: number): string {
   if (typeof value !== "string") return "";
@@ -62,6 +92,55 @@ export function createCustomCardId(): string {
   return `custom-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 }
 
+/**
+ * Picks a fresh, balanced 10-card deck spanning all 6 Emotional Maturity dimensions
+ * (at least 1 from each dimension + 4 additional varied cards).
+ */
+export function buildBalancedRandomDeck(
+  allCards: ResolvedFlashcard[],
+  targetSize = 10
+): string[] {
+  if (allCards.length <= targetSize) return allCards.map((c) => c.id);
+
+  const shuffle = <T,>(arr: T[]): T[] => {
+    const copy = [...arr];
+    for (let i = copy.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    return copy;
+  };
+
+  const byDim = new Map<DimensionId, ResolvedFlashcard[]>();
+  for (const c of allCards) {
+    const list = byDim.get(c.dimension) || [];
+    list.push(c);
+    byDim.set(c.dimension, list);
+  }
+
+  const picked: string[] = [];
+  const pickedSet = new Set<string>();
+
+  // Guarantee at least 1 card from every represented dimension
+  for (const list of byDim.values()) {
+    const shuffledDim = shuffle(list);
+    if (shuffledDim[0] && picked.length < targetSize) {
+      picked.push(shuffledDim[0].id);
+      pickedSet.add(shuffledDim[0].id);
+    }
+  }
+
+  // Fill remaining slots from the rest of the library
+  const remaining = shuffle(allCards.filter((c) => !pickedSet.has(c.id)));
+  for (const card of remaining) {
+    if (picked.length >= targetSize) break;
+    picked.push(card.id);
+    pickedSet.add(card.id);
+  }
+
+  return shuffle(picked);
+}
+
 export function normalizeFlashcardsState(raw: unknown): FlashcardsState {
   if (!raw || typeof raw !== "object") {
     return {
@@ -69,6 +148,7 @@ export function normalizeFlashcardsState(raw: unknown): FlashcardsState {
       statuses: {},
       customCards: [],
       overrides: {},
+      activeDeckIds: [...DEFAULT_ACTIVE_DECK_IDS],
       hiddenIds: [],
     };
   }
@@ -93,6 +173,10 @@ export function normalizeFlashcardsState(raw: unknown): FlashcardsState {
       const front = sanitizeText((item as CustomFlashcard).front, 600);
       const back = sanitizeText((item as CustomFlashcard).back, 900);
       const tag = sanitizeText((item as CustomFlashcard).tag, 48) || "Personal";
+      const dimension = normalizeDimension(
+        (item as CustomFlashcard).dimension,
+        tag
+      );
       if (!id || !front || !back || seenCustom.has(id) || BUILTIN_ID_SET.has(id)) {
         continue;
       }
@@ -100,6 +184,7 @@ export function normalizeFlashcardsState(raw: unknown): FlashcardsState {
       const now = new Date().toISOString();
       customCards.push({
         id,
+        dimension,
         tag,
         front,
         back,
@@ -125,6 +210,7 @@ export function normalizeFlashcardsState(raw: unknown): FlashcardsState {
       const tag = sanitizeText((ov as FlashcardOverride).tag, 48) || "Personal";
       if (!front || !back) continue;
       overrides[id] = {
+        dimension: normalizeDimension((ov as FlashcardOverride).dimension, tag),
         tag,
         front,
         back,
@@ -147,6 +233,30 @@ export function normalizeFlashcardsState(raw: unknown): FlashcardsState {
     }
   }
 
+  const validCardIdSet = new Set<string>([
+    ...BUILTIN_ID_SET,
+    ...customCards.map((c) => c.id),
+  ]);
+
+  let activeDeckIds: string[];
+  if (Array.isArray(parsed.activeDeckIds)) {
+    const seenActive = new Set<string>();
+    activeDeckIds = [];
+    for (const id of parsed.activeDeckIds) {
+      if (typeof id === "string" && validCardIdSet.has(id) && !seenActive.has(id)) {
+        seenActive.add(id);
+        activeDeckIds.push(id);
+      }
+    }
+  } else {
+    // Seamless migration from older v1 state (10 starter cards minus legacy hiddenIds + custom cards)
+    const hiddenSet = new Set(hiddenIds);
+    activeDeckIds = [
+      ...customCards.map((c) => c.id),
+      ...DEFAULT_ACTIVE_DECK_IDS.filter((id) => !hiddenSet.has(id)),
+    ];
+  }
+
   const reviewLaterOnly =
     typeof parsed.reviewLaterOnly === "boolean"
       ? parsed.reviewLaterOnly
@@ -158,6 +268,7 @@ export function normalizeFlashcardsState(raw: unknown): FlashcardsState {
     reviewLaterOnly,
     customCards,
     overrides,
+    activeDeckIds,
     hiddenIds,
     updatedAt: typeof parsed.updatedAt === "string" ? parsed.updatedAt : undefined,
   };
@@ -192,29 +303,36 @@ export function saveFlashcardsState(
 }
 
 /**
- * Resolves the full library (custom cards first, followed by built-in starter cards
- * with any user edits or hidden flags applied).
+ * Resolves the full library (custom cards first, followed by all 30 built-in cards
+ * with user edits and active-deck membership applied).
  */
 export function resolveLibraryCards(state: FlashcardsState): ResolvedFlashcard[] {
-  const hiddenSet = new Set(state.hiddenIds);
-  const custom: ResolvedFlashcard[] = state.customCards.map((c) => ({
-    ...c,
-    isCustom: true,
-    isEdited: false,
-    isHidden: false,
-  }));
+  const inDeckSet = new Set(state.activeDeckIds);
+  const custom: ResolvedFlashcard[] = state.customCards.map((c) => {
+    const inDeck = inDeckSet.has(c.id);
+    return {
+      ...c,
+      isCustom: true,
+      isEdited: false,
+      inDeck,
+      isHidden: !inDeck,
+    };
+  });
 
   const builtin: ResolvedFlashcard[] = EMOTIONAL_MATURITY_DECK.map((base) => {
     const override = state.overrides[base.id];
+    const inDeck = inDeckSet.has(base.id);
     if (override) {
       return {
         id: base.id,
+        dimension: override.dimension ?? base.dimension,
         tag: override.tag,
         front: override.front,
         back: override.back,
         isCustom: false,
         isEdited: true,
-        isHidden: hiddenSet.has(base.id),
+        inDeck,
+        isHidden: !inDeck,
         updatedAt: override.updatedAt,
       };
     }
@@ -222,7 +340,8 @@ export function resolveLibraryCards(state: FlashcardsState): ResolvedFlashcard[]
       ...base,
       isCustom: false,
       isEdited: false,
-      isHidden: hiddenSet.has(base.id),
+      inDeck,
+      isHidden: !inDeck,
     };
   });
 
@@ -277,7 +396,7 @@ export function mergeFlashcardsStates(
     }
   }
 
-  // Prefer fresher snapshot for review statuses and hiddenIds
+  // Prefer fresher snapshot for review statuses and activeDeckIds
   const localTs = local.updatedAt || "";
   const incomingTs = incoming.updatedAt || "";
   const incomingIsNewer = incomingTs > localTs;
@@ -286,6 +405,12 @@ export function mergeFlashcardsStates(
     ? { ...local.statuses, ...incoming.statuses }
     : { ...incoming.statuses, ...local.statuses };
 
+  const validIds = new Set<string>([
+    ...BUILTIN_ID_SET,
+    ...customCards.map((c) => c.id),
+  ]);
+  const rawActiveIds = incomingIsNewer ? incoming.activeDeckIds : local.activeDeckIds;
+  const activeDeckIds = rawActiveIds.filter((id) => validIds.has(id));
   const hiddenIds = incomingIsNewer ? incoming.hiddenIds : local.hiddenIds;
   if (incomingIsNewer) changed = true;
 
@@ -296,6 +421,7 @@ export function mergeFlashcardsStates(
       reviewLaterOnly: local.reviewLaterOnly,
       customCards,
       overrides,
+      activeDeckIds,
       hiddenIds,
       updatedAt: incomingIsNewer ? incoming.updatedAt : local.updatedAt || new Date().toISOString(),
     },

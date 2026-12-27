@@ -26,9 +26,12 @@ import { GlossaryTerm } from "@/components/TermTooltip";
 import { sfx } from "@/lib/sfx";
 import { CLOUD_SYNCED_EVENT, recordSyncTombstone } from "@/lib/syncEvents";
 import { showCalmToast } from "@/lib/toastStore";
-import { EMOTIONAL_MATURITY_DECK, getTagToneClass } from "./deck";
+import { ASSESSMENT_DIMENSIONS } from "@/modules/assessment/questions";
+import type { DimensionId } from "@/modules/assessment/types";
+import { DEFAULT_ACTIVE_DECK_IDS, getTagToneClass } from "./deck";
 import { IndexCardLibrary } from "./IndexCardLibrary";
 import {
+  buildBalancedRandomDeck,
   createCustomCardId,
   loadFlashcardsState,
   resolveLibraryCards,
@@ -52,7 +55,7 @@ function shuffleIds(ids: string[], avoidTopId?: string | null): string[] {
   return next;
 }
 
-const DEFAULT_BUILTIN_ORDER = EMOTIONAL_MATURITY_DECK.map((c) => c.id);
+const DEFAULT_STARTER_DECK_ORDER = [...DEFAULT_ACTIVE_DECK_IDS];
 
 const FLIP_SPRING = {
   type: "spring" as const,
@@ -137,9 +140,7 @@ export function FlashcardsView() {
   const [shuffled, setShuffled] = useState(false);
   const [customCards, setCustomCards] = useState<CustomFlashcard[]>([]);
   const [overrides, setOverrides] = useState<Record<string, FlashcardOverride>>({});
-  const [hiddenIds, setHiddenIds] = useState<string[]>([]);
-
-  const [order, setOrder] = useState<string[]>(DEFAULT_BUILTIN_ORDER);
+  const [activeDeckIds, setActiveDeckIds] = useState<string[]>(DEFAULT_STARTER_DECK_ORDER);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [flippedCardId, setFlippedCardId] = useState<string | null>(null);
   const [flipCount, setFlipCount] = useState(0);
@@ -179,12 +180,7 @@ export function FlashcardsView() {
     setShuffled(saved.shuffled);
     setCustomCards(saved.customCards);
     setOverrides(saved.overrides);
-    setHiddenIds(saved.hiddenIds);
-
-    const resolvedActiveIds = resolveLibraryCards(saved)
-      .filter((c) => !c.isHidden)
-      .map((c) => c.id);
-    setOrder(saved.shuffled ? shuffleIds(resolvedActiveIds) : resolvedActiveIds);
+    setActiveDeckIds(saved.activeDeckIds);
   }, []);
 
   useEffect(() => {
@@ -207,11 +203,12 @@ export function FlashcardsView() {
         reviewLaterOnly,
         customCards,
         overrides,
-        hiddenIds,
+        activeDeckIds,
+        hiddenIds: [],
       },
       { silentSync }
     );
-  }, [mounted, statuses, shuffled, reviewLaterOnly, customCards, overrides, hiddenIds]);
+  }, [mounted, statuses, shuffled, reviewLaterOnly, customCards, overrides, activeDeckIds]);
 
   const libraryCards = useMemo(
     () =>
@@ -221,36 +218,28 @@ export function FlashcardsView() {
         reviewLaterOnly,
         customCards,
         overrides,
-        hiddenIds,
+        activeDeckIds,
+        hiddenIds: [],
       }),
-    [statuses, shuffled, reviewLaterOnly, customCards, overrides, hiddenIds]
+    [statuses, shuffled, reviewLaterOnly, customCards, overrides, activeDeckIds]
   );
 
-  const activeLibraryCards = useMemo(
-    () => libraryCards.filter((c) => !c.isHidden),
-    [libraryCards]
-  );
-
-  const activeCardMap = useMemo(() => {
+  const libraryCardMap = useMemo(() => {
     const map = new Map<string, ResolvedFlashcard>();
-    for (const c of activeLibraryCards) {
+    for (const c of libraryCards) {
       map.set(c.id, c);
     }
     return map;
-  }, [activeLibraryCards]);
+  }, [libraryCards]);
 
-  // Keep deck order in sync whenever cards are added, removed, or hidden/unhidden
-  useEffect(() => {
-    const activeIds = activeLibraryCards.map((c) => c.id);
-    const activeSet = new Set(activeIds);
-    setOrder((prev) => {
-      const kept = prev.filter((id) => activeSet.has(id));
-      const keptSet = new Set(kept);
-      const added = activeIds.filter((id) => !keptSet.has(id));
-      if (added.length === 0 && kept.length === prev.length) return prev;
-      return [...added, ...kept];
-    });
-  }, [activeLibraryCards]);
+  const activeLibraryCards = useMemo(() => {
+    const list: ResolvedFlashcard[] = [];
+    for (const id of activeDeckIds) {
+      const card = libraryCardMap.get(id);
+      if (card) list.push(card);
+    }
+    return list;
+  }, [activeDeckIds, libraryCardMap]);
 
   const counts = useMemo(() => {
     let gotIt = 0;
@@ -279,16 +268,9 @@ export function FlashcardsView() {
   }, [reviewLaterOnly, counts.reviewLater]);
 
   const visibleCards = useMemo(() => {
-    const list: ResolvedFlashcard[] = [];
-    for (const id of order) {
-      const card = activeCardMap.get(id);
-      if (!card) continue;
-      if (!reviewLaterOnly || statuses[id] === "review_later") {
-        list.push(card);
-      }
-    }
-    return list;
-  }, [order, activeCardMap, reviewLaterOnly, statuses]);
+    if (!reviewLaterOnly) return activeLibraryCards;
+    return activeLibraryCards.filter((card) => statuses[card.id] === "review_later");
+  }, [activeLibraryCards, reviewLaterOnly, statuses]);
 
   const safeIndex =
     visibleCards.length === 0
@@ -385,8 +367,8 @@ export function FlashcardsView() {
   }, [activeCard, resetTilt]);
 
   const handleToggleShuffle = () => {
-    const defaultIds = activeLibraryCards.map((c) => c.id);
-    if (defaultIds.length <= 1 || shufflePhase !== "idle") return;
+    const currentIds = activeLibraryCards.map((c) => c.id);
+    if (currentIds.length <= 1 || shufflePhase !== "idle") return;
 
     const currentTopId = activeCard?.id ?? null;
     resetTilt();
@@ -399,7 +381,7 @@ export function FlashcardsView() {
 
     if (prefersReducedMotion) {
       setCurrentIndex(0);
-      setOrder(shuffleIds(defaultIds, currentTopId));
+      setActiveDeckIds(shuffleIds(currentIds, currentTopId));
       return;
     }
 
@@ -412,7 +394,7 @@ export function FlashcardsView() {
 
     // Beat 2: Weave in the fresh shuffled order and gather neatly back to center
     const tGather = setTimeout(() => {
-      setOrder(shuffleIds(defaultIds, currentTopId));
+      setActiveDeckIds(shuffleIds(currentIds, currentTopId));
       setCurrentIndex(0);
       setShufflePhase("gather");
     }, 240);
@@ -481,22 +463,26 @@ export function FlashcardsView() {
     });
   };
 
-  // ==================== LIBRARY ACTIONS ====================
+  // ==================== LIBRARY & DECK CURATION ACTIONS ====================
 
   const handleJumpToCard = useCallback(
     (cardId: string) => {
+      const wasInDeck = activeDeckIds.includes(cardId);
+      const nextDeckIds = wasInDeck ? activeDeckIds : [cardId, ...activeDeckIds];
+      if (!wasInDeck) {
+        setActiveDeckIds(nextDeckIds);
+      }
+
       const needsUnfilter = reviewLaterOnly && statuses[cardId] !== "review_later";
       if (needsUnfilter) {
         setReviewLaterOnly(false);
       }
 
       const targetOrder = needsUnfilter
-        ? order.filter((id) => activeCardMap.has(id))
-        : visibleCards.map((c) => c.id);
+        ? nextDeckIds
+        : nextDeckIds.filter((id) => !reviewLaterOnly || statuses[id] === "review_later");
       const idx = targetOrder.indexOf(cardId);
-      if (idx >= 0) {
-        setCurrentIndex(idx);
-      }
+      setCurrentIndex(idx >= 0 ? idx : 0);
       setNavEvent(null);
       setFlippedCardId(null);
       setFlipCount(0);
@@ -504,14 +490,163 @@ export function FlashcardsView() {
       sfx.tick(530);
       deckStageRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
     },
-    [reviewLaterOnly, statuses, order, activeCardMap, visibleCards, resetTilt]
+    [activeDeckIds, reviewLaterOnly, statuses, resetTilt]
   );
 
+  const handleToggleInDeck = useCallback(
+    (cardId: string) => {
+      const isCurrentlyInDeck = activeDeckIds.includes(cardId);
+      if (isCurrentlyInDeck) {
+        const previousDeck = [...activeDeckIds];
+        setActiveDeckIds((prev) => prev.filter((id) => id !== cardId));
+        setNavEvent(null);
+        if (flippedCardId === cardId) setFlippedCardId(null);
+        sfx.tick(450);
+        showCalmToast({
+          message: "Moved card back to library shelf",
+          tone: "calm",
+          undo: {
+            onUndo: () => {
+              setActiveDeckIds(previousDeck);
+            },
+          },
+        });
+      } else {
+        setActiveDeckIds((prev) => [...prev, cardId]);
+        sfx.tick(550);
+        showCalmToast({
+          message: "Added card to active deck",
+          tone: "sage",
+        });
+      }
+    },
+    [activeDeckIds, flippedCardId]
+  );
+
+  const handleAddMultipleToDeck = useCallback(
+    (cardIds: string[], label?: string) => {
+      const existing = new Set(activeDeckIds);
+      const toAdd = cardIds.filter((id) => !existing.has(id));
+      if (toAdd.length === 0) return;
+
+      const previousDeck = [...activeDeckIds];
+      setActiveDeckIds((prev) => [...prev, ...toAdd]);
+      sfx.chime();
+      showCalmToast({
+        message: label
+          ? `Added ${toAdd.length} ${label} card${toAdd.length === 1 ? "" : "s"} to deck`
+          : `Added ${toAdd.length} card${toAdd.length === 1 ? "" : "s"} to deck`,
+        tone: "sage",
+        undo: {
+          onUndo: () => {
+            setActiveDeckIds(previousDeck);
+          },
+        },
+      });
+    },
+    [activeDeckIds]
+  );
+
+  const handleAddRandomCards = useCallback(
+    (count: number, dimensionFilter: DimensionId | "all") => {
+      const pool = libraryCards.filter(
+        (c) =>
+          !c.inDeck && (dimensionFilter === "all" || c.dimension === dimensionFilter)
+      );
+      if (pool.length === 0) return;
+
+      const pickedIds = shuffleIds(pool.map((c) => c.id)).slice(0, count);
+      const dimLabel =
+        dimensionFilter !== "all"
+          ? ASSESSMENT_DIMENSIONS.find((d) => d.id === dimensionFilter)?.shortLabel
+          : undefined;
+      const previousDeck = [...activeDeckIds];
+
+      setActiveDeckIds((prev) => [...prev, ...pickedIds]);
+      sfx.chime();
+      showCalmToast({
+        message: dimLabel
+          ? `Added ${pickedIds.length} random ${dimLabel} card${pickedIds.length === 1 ? "" : "s"}`
+          : `Added ${pickedIds.length} random card${pickedIds.length === 1 ? "" : "s"} to deck`,
+        tone: "sage",
+        undo: {
+          onUndo: () => {
+            setActiveDeckIds(previousDeck);
+          },
+        },
+      });
+    },
+    [libraryCards, activeDeckIds]
+  );
+
+  const handleDealFreshDeck = useCallback(() => {
+    if (libraryCards.length === 0) return;
+    const previousDeck = [...activeDeckIds];
+    const freshIds = buildBalancedRandomDeck(libraryCards, 10);
+    setActiveDeckIds(freshIds);
+    setReviewLaterOnly(false);
+    setShuffled(true);
+    setCurrentIndex(0);
+    setNavEvent(null);
+    setFlippedCardId(null);
+    setFlipCount(0);
+    sfx.cardShuffle();
+    showCalmToast({
+      message: `Dealt a fresh ${freshIds.length}-card deck across all 6 skills`,
+      tone: "sage",
+      undo: {
+        onUndo: () => {
+          setActiveDeckIds(previousDeck);
+          setCurrentIndex(0);
+        },
+      },
+    });
+  }, [libraryCards, activeDeckIds]);
+
+  const handleShuffleDeckFromLibrary = useCallback(() => {
+    if (activeDeckIds.length <= 1) return;
+    const currentTopId = activeCard?.id ?? null;
+    setActiveDeckIds(shuffleIds(activeDeckIds, currentTopId));
+    setShuffled(true);
+    setCurrentIndex(0);
+    setNavEvent(null);
+    setFlippedCardId(null);
+    setFlipCount(0);
+    sfx.cardShuffle();
+    showCalmToast({
+      message: "Shuffled your active deck",
+      tone: "calm",
+    });
+  }, [activeDeckIds, activeCard?.id]);
+
+  const handleResetDefaultDeck = useCallback(() => {
+    const previousDeck = [...activeDeckIds];
+    setActiveDeckIds([...DEFAULT_ACTIVE_DECK_IDS]);
+    setReviewLaterOnly(false);
+    setShuffled(false);
+    setCurrentIndex(0);
+    setNavEvent(null);
+    setFlippedCardId(null);
+    setFlipCount(0);
+    sfx.tick(500);
+    showCalmToast({
+      message: "Reset to the 10 starter cards",
+      tone: "calm",
+      undo: {
+        onUndo: () => {
+          setActiveDeckIds(previousDeck);
+          setCurrentIndex(0);
+        },
+      },
+    });
+  }, [activeDeckIds]);
+
   const handleCreateCard = useCallback(
-    (input: { tag: string; front: string; back: string }) => {
+    (input: { dimension: DimensionId; tag: string; front: string; back: string }) => {
       const now = new Date().toISOString();
       const newCard: CustomFlashcard = {
         id: createCustomCardId(),
+        dimension: input.dimension,
         tag: input.tag,
         front: input.front,
         back: input.back,
@@ -520,7 +655,7 @@ export function FlashcardsView() {
         updatedAt: now,
       };
       setCustomCards((prev) => [newCard, ...prev]);
-      setOrder((prev) => [newCard.id, ...prev.filter((id) => id !== newCard.id)]);
+      setActiveDeckIds((prev) => [newCard.id, ...prev.filter((id) => id !== newCard.id)]);
       if (reviewLaterOnly) setReviewLaterOnly(false);
       setCurrentIndex(0);
       setNavEvent(null);
@@ -536,7 +671,10 @@ export function FlashcardsView() {
   );
 
   const handleUpdateCard = useCallback(
-    (cardId: string, input: { tag: string; front: string; back: string }) => {
+    (
+      cardId: string,
+      input: { dimension: DimensionId; tag: string; front: string; back: string }
+    ) => {
       const now = new Date().toISOString();
       const isCustom = customCards.some((c) => c.id === cardId);
       if (isCustom) {
@@ -545,6 +683,7 @@ export function FlashcardsView() {
             c.id === cardId
               ? {
                   ...c,
+                  dimension: input.dimension,
                   tag: input.tag,
                   front: input.front,
                   back: input.back,
@@ -557,6 +696,7 @@ export function FlashcardsView() {
         setOverrides((prev) => ({
           ...prev,
           [cardId]: {
+            dimension: input.dimension,
             tag: input.tag,
             front: input.front,
             back: input.back,
@@ -578,8 +718,10 @@ export function FlashcardsView() {
       const removed = customCards.find((c) => c.id === cardId);
       if (!removed) return;
       const previousStatus = statuses[cardId];
+      const wasInDeck = activeDeckIds.includes(cardId);
 
       setCustomCards((prev) => prev.filter((c) => c.id !== cardId));
+      setActiveDeckIds((prev) => prev.filter((id) => id !== cardId));
       setStatuses((prev) => {
         if (!(cardId in prev)) return prev;
         const copy = { ...prev };
@@ -599,6 +741,11 @@ export function FlashcardsView() {
             setCustomCards((prev) =>
               prev.some((c) => c.id === removed.id) ? prev : [removed, ...prev]
             );
+            if (wasInDeck) {
+              setActiveDeckIds((prev) =>
+                prev.includes(removed.id) ? prev : [removed.id, ...prev]
+              );
+            }
             if (previousStatus) {
               setStatuses((prev) => ({ ...prev, [removed.id]: previousStatus }));
             }
@@ -606,7 +753,7 @@ export function FlashcardsView() {
         },
       });
     },
-    [customCards, statuses, flippedCardId]
+    [customCards, statuses, activeDeckIds, flippedCardId]
   );
 
   const handleRestoreBuiltinCard = useCallback(
@@ -620,7 +767,7 @@ export function FlashcardsView() {
       });
       sfx.tick(490);
       showCalmToast({
-        message: "Restored original starter wording",
+        message: "Restored original wording",
         tone: "calm",
         undo: {
           onUndo: () => {
@@ -630,35 +777,6 @@ export function FlashcardsView() {
       });
     },
     [overrides]
-  );
-
-  const handleToggleHideBuiltinCard = useCallback(
-    (cardId: string) => {
-      const isCurrentlyHidden = hiddenIds.includes(cardId);
-      if (isCurrentlyHidden) {
-        setHiddenIds((prev) => prev.filter((id) => id !== cardId));
-        sfx.tick(540);
-        showCalmToast({
-          message: "Restored card to your deck",
-          tone: "sage",
-        });
-      } else {
-        setHiddenIds((prev) => [...prev, cardId]);
-        setNavEvent(null);
-        if (flippedCardId === cardId) setFlippedCardId(null);
-        sfx.tick(450);
-        showCalmToast({
-          message: "Tucked card out of active deck",
-          tone: "calm",
-          undo: {
-            onUndo: () => {
-              setHiddenIds((prev) => prev.filter((id) => id !== cardId));
-            },
-          },
-        });
-      }
-    },
-    [hiddenIds, flippedCardId]
   );
 
   // Gentle desktop keyboard navigation (Space flip, Left/Right arrows)
@@ -850,31 +968,32 @@ export function FlashcardsView() {
               Your active deck is resting empty.
             </p>
             <p className="text-sm text-zinc-400 max-w-sm mx-auto">
-              Write a personal index card of your own, or restore the starter cards whenever you feel ready.
+              Deal a balanced set from the {libraryCards.length}-card library, pick cards by skill, or write your own.
             </p>
             <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
               <button
                 type="button"
-                onClick={() => setExternalEditCardId("__new__")}
+                onClick={handleDealFreshDeck}
                 className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-4 py-2 text-xs sm:text-sm font-medium transition-colors cursor-pointer"
+              >
+                <Layers className="h-3.5 w-3.5" />
+                <span>Deal fresh 10</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setExternalEditCardId("__open__")}
+                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-white/[0.03] hover:bg-white/[0.07] px-4 py-2 text-xs sm:text-sm text-zinc-200 transition-colors cursor-pointer"
+              >
+                <span>Open Library</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setExternalEditCardId("__new__")}
+                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] hover:bg-white/[0.06] px-4 py-2 text-xs sm:text-sm text-zinc-300 transition-colors cursor-pointer"
               >
                 <Plus className="h-3.5 w-3.5" />
                 <span>Write a card</span>
               </button>
-              {hiddenIds.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setHiddenIds([]);
-                    sfx.chime();
-                    showCalmToast({ message: "Restored starter cards", tone: "sage" });
-                  }}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-white/[0.03] hover:bg-white/[0.07] px-4 py-2 text-xs sm:text-sm text-zinc-200 transition-colors cursor-pointer"
-                >
-                  <RotateCcw className="h-3.5 w-3.5" />
-                  <span>Restore starter cards</span>
-                </button>
-              )}
             </div>
           </div>
         ) : (
@@ -1399,18 +1518,24 @@ export function FlashcardsView() {
       {/* ==================== INDEX CARD LIBRARY FLOATING MODAL ==================== */}
       <IndexCardLibrary
         cards={libraryCards}
+        activeDeckIds={activeDeckIds}
         activeCardId={activeCard?.id ?? null}
         statuses={statuses}
         externalEditCardId={externalEditCardId}
         onClearExternalEdit={() => setExternalEditCardId(null)}
         onOpenChange={setLibraryModalOpen}
         onJumpToCard={handleJumpToCard}
+        onToggleInDeck={handleToggleInDeck}
+        onAddMultipleToDeck={handleAddMultipleToDeck}
+        onAddRandomCards={handleAddRandomCards}
+        onDealFreshDeck={handleDealFreshDeck}
+        onShuffleDeck={handleShuffleDeckFromLibrary}
+        onResetDefaultDeck={handleResetDefaultDeck}
         onCycleCardStatus={handleCycleCardStatus}
         onCreateCard={handleCreateCard}
         onUpdateCard={handleUpdateCard}
         onDeleteCustomCard={handleDeleteCustomCard}
         onRestoreBuiltinCard={handleRestoreBuiltinCard}
-        onToggleHideBuiltinCard={handleToggleHideBuiltinCard}
       />
 
       {/* ==================== QUIET DELIBERATE PRACTICE LINKS ==================== */}
