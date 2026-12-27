@@ -2,9 +2,6 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import dynamic from "next/dynamic";
-import { motion } from "framer-motion";
-import { SPRING_PILL } from "@/lib/motion";
-import { sfx } from "@/lib/sfx";
 
 const AnalyticsPage = dynamic(() => import("@/app/analytics/page"), {
   ssr: false,
@@ -43,13 +40,6 @@ const PatternReviewPage = dynamic(() => import("@/app/reviews/page"), {
 });
 
 type JourneyTab = "trends" | "canvas" | "markers" | "reviews";
-
-const JOURNEY_TABS: { id: JourneyTab; label: string; freq: number }[] = [
-  { id: "trends", label: "Charts", freq: 500 },
-  { id: "canvas", label: "Canvas", freq: 525 },
-  { id: "markers", label: "20 Markers", freq: 550 },
-  { id: "reviews", label: "Reflections", freq: 580 },
-];
 
 const prefetchedTabs = new Set<JourneyTab>();
 function prefetchTabChunk(id: JourneyTab) {
@@ -112,54 +102,30 @@ export default function InsightsPage() {
         selectTab(next, true);
       }
     };
+    const onPrefetchTab = (ev: Event) => {
+      const next = (ev as CustomEvent<{ tab?: JourneyTab }>).detail?.tab;
+      if (
+        next === "trends" ||
+        next === "canvas" ||
+        next === "markers" ||
+        next === "reviews"
+      ) {
+        prefetchTabChunk(next);
+      }
+    };
     window.addEventListener("lovemyself:journey-tab", onExternalTab);
+    window.addEventListener("lovemyself:journey-prefetch", onPrefetchTab);
     window.addEventListener("popstate", syncFromUrl);
     return () => {
       window.removeEventListener("lovemyself:journey-tab", onExternalTab);
+      window.removeEventListener("lovemyself:journey-prefetch", onPrefetchTab);
       window.removeEventListener("popstate", syncFromUrl);
     };
   }, [selectTab]);
 
   return (
-    <div className="space-y-8">
-      {/* Clean 4-Tab Switcher with silky sliding active pill + hover prefetch */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-4">
-        <div className="inline-flex flex-wrap items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] p-1 text-xs">
-          {JOURNEY_TABS.map((t) => {
-            const active = tab === t.id;
-            return (
-              <button
-                key={t.id}
-                type="button"
-                onMouseEnter={() => prefetchTabChunk(t.id)}
-                onFocus={() => prefetchTabChunk(t.id)}
-                onClick={() => {
-                  selectTab(t.id);
-                  sfx.tick(t.freq);
-                }}
-                className={`relative rounded-full px-4 py-1.5 font-medium transition-colors cursor-pointer ${
-                  active ? "text-zinc-950" : "text-zinc-400 hover:text-zinc-100"
-                }`}
-              >
-                {active && (
-                  <motion.span
-                    layoutId="journey-tab-active"
-                    transition={SPRING_PILL}
-                    className="absolute inset-0 rounded-full bg-zinc-100"
-                  />
-                )}
-                <span className="relative z-10">{t.label}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        <span className="hidden sm:inline text-xs text-zinc-500">
-          Computed 100% locally
-        </span>
-      </div>
-
-      {/* Keep-alive lazy-mounted tab panels with silky GPU fade-glide on reveal */}
+    <div>
+      {/* Keep-alive lazy-mounted Journey views driven by the sidebar Journey accordion */}
       {visited.trends && (
         <div
           className={tab === "trends" ? "block tab-panel-enter" : "hidden"}
