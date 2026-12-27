@@ -55,7 +55,7 @@ import {
 import { readDraft, useAutoDraft } from "@/lib/draftStore";
 import { handleFormModEnter, isChatSubmitKey } from "@/lib/keyboardShortcuts";
 import { sfx } from "@/lib/sfx";
-import { popReadySentences } from "@/lib/textStream";
+import { popDisplaySegments, popReadySentences } from "@/lib/textStream";
 import { showCalmToast } from "@/lib/toastStore";
 import { isWebMode } from "@/lib/webStore";
 import type { SoftSpotRecord } from "@/types/mirror";
@@ -86,6 +86,13 @@ interface TalkMessage {
   role: "user" | "assistant";
   content: string;
   createdAt: string;
+  /** Transient sentence/thought segments revealed softly during active streaming */
+  segments?: string[];
+}
+
+interface QueuedTalkMessage {
+  id: string;
+  text: string;
 }
 
 interface TalkTurnSignals {
@@ -221,17 +228,52 @@ const TalkMessageRow = React.memo(function TalkMessageRow({
 
           <div className="text-base text-zinc-100 leading-[1.72] whitespace-pre-wrap font-serif-soft">
             {isActivelyStreaming ? (
-              msg.content
+              msg.segments && msg.segments.length > 0 ? (
+                msg.segments.map((seg, segIdx) => (
+                  <motion.span
+                    key={segIdx}
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    transition={{ duration: 0.44, ease: EASE_PEACE }}
+                  >
+                    {seg}
+                  </motion.span>
+                ))
+              ) : (
+                <motion.span
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  transition={{ duration: 0.4, ease: EASE_PEACE }}
+                >
+                  {msg.content}
+                </motion.span>
+              )
             ) : (
               <GlossaryRichText text={msg.content} />
             )}
-            {isActivelyStreaming && (
-              <span
-                aria-hidden
-                className="inline-block ml-1 h-4 w-1.5 rounded-full bg-emerald-300/75 align-middle mirror-breathe"
-              />
-            )}
           </div>
+
+          {/* Quiet breathing continuation dots underneath while more sentences arrive */}
+          {isActivelyStreaming && (
+            <div
+              className="flex items-center gap-1.5 pt-0.5"
+              aria-label="Writing more"
+            >
+              {[0, 1, 2].map((i) => (
+                <motion.span
+                  key={i}
+                  animate={{ opacity: [0.2, 0.72, 0.2] }}
+                  transition={{
+                    duration: 1.85,
+                    repeat: Infinity,
+                    delay: i * 0.26,
+                    ease: "easeInOut",
+                  }}
+                  className="h-1.5 w-1.5 rounded-full bg-emerald-300/75"
+                />
+              ))}
+            </div>
+          )}
 
           {/* Subtle Gemini/Claude-style action row */}
           {!isActivelyStreaming && msg.content && (
@@ -288,6 +330,7 @@ export function TalkView() {
   const [audioSpeaking, setAudioSpeaking] = useState(false);
 
   const [input, setInput] = useState("");
+  const [queuedMessages, setQueuedMessages] = useState<QueuedTalkMessage[]>([]);
   const [thinking, setThinking] = useState(false);
   const [thinkPhraseIdx, setThinkPhraseIdx] = useState(0);
   const [streaming, setStreaming] = useState(false);
@@ -382,6 +425,11 @@ export function TalkView() {
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const streamAbortRef = useRef<AbortController | null>(null);
   const ttsEnabledRef = useRef(true);
+  const activeSessionIdRef = useRef<string | null>(null);
+  const isBusyRef = useRef(false);
+  const wasStoppedRef = useRef(false);
+  const queuedMessagesRef = useRef<QueuedTalkMessage[]>([]);
+  const queueDrainTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const talkDraft = useAutoDraft(
     "talk_composer",
@@ -443,6 +491,14 @@ export function TalkView() {
     ttsEnabledRef.current = ttsEnabled;
   }, [ttsEnabled]);
 
+  useEffect(() => {
+    activeSessionIdRef.current = activeSessionId;
+  }, [activeSessionId]);
+
+  useEffect(() => {
+    queuedMessagesRef.current = queuedMessages;
+  }, [queuedMessages]);
+
   // Track global audioSanctuary speaking state & pace so Listen/Stop and speed chip stay accurate
   useEffect(() => {
     return audioSanctuary.subscribe((prefs, isSpeakingNow) => {
@@ -483,6 +539,7 @@ export function TalkView() {
         mediaStreamRef.current.getTracks().forEach((t) => t.stop());
       }
       if (deleteSessionTimerRef.current) clearTimeout(deleteSessionTimerRef.current);
+      if (queueDrainTimerRef.current) clearTimeout(queueDrainTimerRef.current);
       if (pendingDeleteSessionRef.current) {
         commitPendingSessionDelete(pendingDeleteSessionRef.current.session.id);
       }
@@ -801,28 +858,96 @@ export function TalkView() {
 
   // ==================== STOP GENERATING ====================
   const stopGenerating = () => {
+    wasStoppedRef.current = true;
+    if (queueDrainTimerRef.current) {
+      clearTimeout(queueDrainTimerRef.current);
+      queueDrainTimerRef.current = null;
+    }
     streamAbortRef.current?.abort();
     streamAbortRef.current = null;
     audioSanctuary.stopSpeaking();
     setSpeakingMessageId(null);
+    isBusyRef.current = false;
     setThinking(false);
     setStreaming(false);
     sfx.tick(420);
   };
 
-  // ==================== LOCAL STREAMING SEND ====================
-  const sendMessage = async (textOverride?: string) => {
-    const text = (textOverride ?? input).trim();
-    if (!text || thinking || streaming || isRecording || transcribing) return;
+  // ==================== QUEUE HELPERS ====================
+  const enqueueMessage = (rawText: string) => {
+    const cleaned = rawText.trim();
+    if (!cleaned) return;
+    const item: QueuedTalkMessage = {
+      id: `q-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      text: cleaned,
+    };
+    const next = [...queuedMessagesRef.current, item];
+    queuedMessagesRef.current = next;
+    setQueuedMessages(next);
+    sfx.tick(500);
+  };
 
+  const removeQueuedMessage = (id: string) => {
+    const next = queuedMessagesRef.current.filter((m) => m.id !== id);
+    queuedMessagesRef.current = next;
+    setQueuedMessages(next);
+    sfx.tick(420);
+  };
+
+  const editQueuedMessage = (item: QueuedTalkMessage) => {
+    const next = queuedMessagesRef.current.filter((m) => m.id !== item.id);
+    queuedMessagesRef.current = next;
+    setQueuedMessages(next);
+    setInput((prev) => (prev.trim() ? `${prev.trim()}\n${item.text}` : item.text));
+    sfx.tick(520);
+    setTimeout(() => textareaRef.current?.focus(), 20);
+  };
+
+  const clearQueuedMessages = () => {
+    queuedMessagesRef.current = [];
+    setQueuedMessages([]);
+    sfx.tick(400);
+  };
+
+  // ==================== LOCAL STREAMING SEND (SENTENCE-BY-SENTENCE REVEAL) ====================
+  const sendMessage = async (
+    textOverride?: string,
+    sessionIdOverride?: string | null
+  ) => {
+    const text = (textOverride ?? input).trim();
+    if (!text || isRecording || transcribing) return;
+
+    // If a response is already in flight, queue this message instead of blocking the user
+    if (isBusyRef.current) {
+      enqueueMessage(text);
+      if (textOverride === undefined) {
+        setInput("");
+        talkDraft.clearNow();
+      }
+      setTimeout(() => textareaRef.current?.focus(), 20);
+      return;
+    }
+
+    if (queueDrainTimerRef.current) {
+      clearTimeout(queueDrainTimerRef.current);
+      queueDrainTimerRef.current = null;
+    }
+
+    isBusyRef.current = true;
+    wasStoppedRef.current = false;
     audioSanctuary.stopSpeaking();
     setSpeakingMessageId(null);
     setError(null);
-    setInput("");
-    talkDraft.clearNow();
+    if (textOverride === undefined) {
+      setInput("");
+      talkDraft.clearNow();
+    }
     setQuickSaveType(null);
     setCrisisDismissed(false);
     sfx.tick(560);
+
+    const effectiveSessionId =
+      sessionIdOverride !== undefined ? sessionIdOverride : activeSessionIdRef.current;
 
     const tempUserId = `tmp-u-${Date.now()}`;
     const tempAssistantId = `tmp-a-${Date.now()}`;
@@ -834,7 +959,7 @@ export function TalkView() {
       ...prev,
       {
         id: tempUserId,
-        sessionId: activeSessionId || "pending",
+        sessionId: effectiveSessionId || "pending",
         role: "user",
         content: text,
         createdAt: nowIso,
@@ -846,34 +971,67 @@ export function TalkView() {
     streamAbortRef.current = controller;
 
     // Prepare sentence-level streaming TTS if voice reply is ON.
-    // Hold playback until the reply text is actually revealed on screen so
-    // the voice never speaks before the user sees the words.
+    // Sentences are only queued for TTS once they are revealed on screen, so
+    // reading and listening stay calmly in sync.
     const speechRunId = ttsEnabledRef.current
       ? audioSanctuary.beginStreamSpeech({ holdUntilReleased: true })
       : null;
     let speechBuffer = "";
 
     let startedAssistant = false;
-    let pendingPreRevealText = "";
-    let resolvedSessionId = activeSessionId;
+    let displayBuffer = "";
+    let lastRevealAtMs = sentAtMs;
+    let resolvedSessionId = effectiveSessionId;
+    let hadError = false;
 
-    const revealAssistantWithText = (initialText: string) => {
-      startedAssistant = true;
-      setThinking(false);
-      setStreaming(true);
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: tempAssistantId,
-          sessionId: resolvedSessionId || "pending",
-          role: "assistant",
-          content: initialText,
-          createdAt: new Date().toISOString(),
-        },
-      ]);
-      if (speechRunId !== null && ttsEnabledRef.current) {
-        setSpeakingMessageId(tempAssistantId);
-        audioSanctuary.releaseStreamSpeech(speechRunId, 480);
+    const enqueueSpeechForRevealedText = (revealedText: string) => {
+      if (speechRunId === null || !ttsEnabledRef.current) return;
+      speechBuffer += revealedText;
+      const { sentences, rest } = popReadySentences(speechBuffer);
+      speechBuffer = rest;
+      for (const s of sentences) {
+        audioSanctuary.enqueueSentence(s, speechRunId, { force: true });
+      }
+    };
+
+    const appendVisibleSegments = (newSegments: string[]) => {
+      const nonEmpty = newSegments.filter((s) => s.length > 0);
+      if (nonEmpty.length === 0) return;
+      const joined = nonEmpty.join("");
+
+      if (!startedAssistant) {
+        startedAssistant = true;
+        setThinking(false);
+        setStreaming(true);
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: tempAssistantId,
+            sessionId: resolvedSessionId || "pending",
+            role: "assistant",
+            content: joined,
+            segments: nonEmpty,
+            createdAt: new Date().toISOString(),
+          },
+        ]);
+        enqueueSpeechForRevealedText(joined);
+        if (speechRunId !== null && ttsEnabledRef.current) {
+          setSpeakingMessageId(tempAssistantId);
+          audioSanctuary.releaseStreamSpeech(speechRunId, 420);
+        }
+      } else {
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === tempAssistantId
+              ? {
+                  ...m,
+                  content: m.content + joined,
+                  segments: [...(m.segments ?? [m.content]), ...nonEmpty],
+                }
+              : m
+          )
+        );
+        enqueueSpeechForRevealedText(joined);
       }
     };
 
@@ -883,7 +1041,7 @@ export function TalkView() {
         headers: { "Content-Type": "application/json" },
         signal: controller.signal,
         body: JSON.stringify({
-          sessionId: activeSessionId,
+          sessionId: effectiveSessionId,
           message: text,
           mode: "reflect",
           includeContext,
@@ -926,6 +1084,7 @@ export function TalkView() {
 
           if (ev.type === "meta" && ev.sessionId) {
             resolvedSessionId = ev.sessionId;
+            activeSessionIdRef.current = ev.sessionId;
             setActiveSessionId(ev.sessionId);
           } else if (ev.type === "signals" && ev.signals) {
             setTurnSignals(ev.signals);
@@ -943,49 +1102,39 @@ export function TalkView() {
               );
             }
           } else if (ev.type === "delta" && ev.text) {
-            // Pre-synthesize complete sentences in background (playback stays held until text is visible)
-            if (speechRunId !== null && ttsEnabledRef.current) {
-              speechBuffer += ev.text;
-              const { sentences, rest } = popReadySentences(speechBuffer);
-              speechBuffer = rest;
-              for (const s of sentences) {
-                audioSanctuary.enqueueSentence(s, speechRunId, { force: true });
-              }
-            }
+            displayBuffer += ev.text;
+            const allowClauseFallback = Date.now() - lastRevealAtMs >= 2400;
+            const { segments, rest } = popDisplaySegments(displayBuffer, {
+              allowClauseFallback,
+            });
 
-            if (!startedAssistant) {
-              pendingPreRevealText += ev.text;
-              const elapsed = Date.now() - sentAtMs;
-              if (elapsed < MIN_THINK_PAUSE_MS) {
-                // Keep showing the calm thinking cue briefly so replies feel thoughtful
-                await new Promise((r) =>
-                  setTimeout(r, Math.max(0, MIN_THINK_PAUSE_MS - elapsed))
-                );
-                if (controller.signal.aborted) break;
+            if (segments.length > 0) {
+              displayBuffer = rest;
+              if (!startedAssistant) {
+                const elapsed = Date.now() - sentAtMs;
+                if (elapsed < MIN_THINK_PAUSE_MS) {
+                  await new Promise((r) =>
+                    setTimeout(r, Math.max(0, MIN_THINK_PAUSE_MS - elapsed))
+                  );
+                  if (controller.signal.aborted) break;
+                }
               }
-              revealAssistantWithText(pendingPreRevealText);
-              pendingPreRevealText = "";
-            } else {
-              const chunk = ev.text;
-              setMessages((prev) =>
-                prev.map((m) =>
-                  m.id === tempAssistantId
-                    ? { ...m, content: m.content + chunk }
-                    : m
-                )
-              );
+              lastRevealAtMs = Date.now();
+              appendVisibleSegments(segments);
             }
           } else if (ev.type === "done") {
-            if (!startedAssistant && pendingPreRevealText) {
-              revealAssistantWithText(pendingPreRevealText);
-              pendingPreRevealText = "";
+            if (displayBuffer.length > 0) {
+              appendVisibleSegments([displayBuffer]);
+              displayBuffer = "";
             }
             if (ev.sessions) setSessions(ev.sessions);
             if (ev.assistantMessageId) {
               const finalId = ev.assistantMessageId;
               setMessages((prev) =>
                 prev.map((m) =>
-                  m.id === tempAssistantId ? { ...m, id: finalId } : m
+                  m.id === tempAssistantId
+                    ? { ...m, id: finalId, segments: undefined }
+                    : m
                 )
               );
               setSpeakingMessageId((curr) =>
@@ -998,9 +1147,10 @@ export function TalkView() {
         }
       }
 
-      // Flush any trailing text if stream closed before minimum pause elapsed
-      if (!startedAssistant && pendingPreRevealText && !controller.signal.aborted) {
-        revealAssistantWithText(pendingPreRevealText);
+      // Flush any trailing display buffer when stream closes normally
+      if (displayBuffer.length > 0 && !controller.signal.aborted) {
+        appendVisibleSegments([displayBuffer]);
+        displayBuffer = "";
       }
 
       // Flush final sentence to Kokoro TTS
@@ -1018,10 +1168,13 @@ export function TalkView() {
       if (err instanceof DOMException && err.name === "AbortError") {
         // User intentionally pressed Stop
       } else {
+        hadError = true;
         if (!startedAssistant) {
           // Server was unreachable before replying - restore user's text safely in composer
           setMessages((prev) => prev.filter((m) => m.id !== tempUserId));
-          setInput(text);
+          if (textOverride === undefined) {
+            setInput(text);
+          }
         }
         const msg = err instanceof Error ? err.message : "Could not send message";
         setError(
@@ -1032,8 +1185,25 @@ export function TalkView() {
       }
     } finally {
       streamAbortRef.current = null;
+      isBusyRef.current = false;
       setThinking(false);
       setStreaming(false);
+
+      // Automatically send the next queued message after a brief, calm pause
+      if (
+        !wasStoppedRef.current &&
+        !hadError &&
+        queuedMessagesRef.current.length > 0
+      ) {
+        const [nextUp, ...remaining] = queuedMessagesRef.current;
+        queuedMessagesRef.current = remaining;
+        setQueuedMessages(remaining);
+        const nextSessionId = resolvedSessionId;
+        queueDrainTimerRef.current = setTimeout(() => {
+          queueDrainTimerRef.current = null;
+          void sendMessage(nextUp.text, nextSessionId);
+        }, 340);
+      }
     }
   };
 
@@ -1049,7 +1219,16 @@ export function TalkView() {
   };
 
   const startNewTalk = () => {
+    wasStoppedRef.current = true;
+    if (queueDrainTimerRef.current) {
+      clearTimeout(queueDrainTimerRef.current);
+      queueDrainTimerRef.current = null;
+    }
     streamAbortRef.current?.abort();
+    isBusyRef.current = false;
+    activeSessionIdRef.current = null;
+    queuedMessagesRef.current = [];
+    setQueuedMessages([]);
     setActiveSessionId(null);
     setMessages([]);
     setError(null);
@@ -1065,7 +1244,15 @@ export function TalkView() {
   };
 
   const openSession = async (session: TalkSession) => {
+    wasStoppedRef.current = true;
+    if (queueDrainTimerRef.current) {
+      clearTimeout(queueDrainTimerRef.current);
+      queueDrainTimerRef.current = null;
+    }
     streamAbortRef.current?.abort();
+    isBusyRef.current = false;
+    queuedMessagesRef.current = [];
+    setQueuedMessages([]);
     audioSanctuary.stopSpeaking();
     setSpeakingMessageId(null);
     setMobileHistoryOpen(false);
@@ -2200,6 +2387,99 @@ export function TalkView() {
           </div>
         )}
 
+        {/* Queued Follow-Up Messages (Claude / Antigravity-style queue) */}
+        <AnimatePresence initial={false}>
+          {queuedMessages.length > 0 && (
+            <motion.div
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 4 }}
+              transition={{ duration: 0.22, ease: EASE_PEACE }}
+              className="rounded-2xl border border-[var(--border-subtle)] bg-white/[0.025] px-3.5 py-2.5 space-y-2"
+            >
+              <div className="flex items-center justify-between gap-2 text-[11px] text-zinc-400">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full shrink-0 ${
+                      thinking || streaming
+                        ? "bg-emerald-300/85 mirror-breathe"
+                        : "bg-amber-300/80"
+                    }`}
+                  />
+                  <span className="font-medium text-zinc-300">
+                    Queued ({queuedMessages.length})
+                  </span>
+                  <span className="text-zinc-500 truncate">
+                    {thinking || streaming
+                      ? "Will send automatically after this reply"
+                      : "Paused - tap send whenever you're ready"}
+                  </span>
+                </div>
+                {queuedMessages.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={clearQueuedMessages}
+                    className="text-zinc-500 hover:text-zinc-200 transition cursor-pointer shrink-0"
+                  >
+                    Clear all
+                  </button>
+                )}
+              </div>
+
+              <div className="space-y-1.5">
+                {queuedMessages.map((item) => (
+                  <div
+                    key={item.id}
+                    className="flex items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)]/80 bg-white/[0.02] px-3 py-1.5"
+                  >
+                    <p className="text-xs text-zinc-200 line-clamp-2 flex-1 min-w-0 leading-relaxed">
+                      {item.text}
+                    </p>
+                    <div className="flex items-center gap-1 shrink-0">
+                      {!thinking && !streaming && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const remaining = queuedMessagesRef.current.filter(
+                              (m) => m.id !== item.id
+                            );
+                            queuedMessagesRef.current = remaining;
+                            setQueuedMessages(remaining);
+                            void sendMessage(item.text);
+                          }}
+                          title="Send now"
+                          aria-label="Send queued message now"
+                          className="inline-flex items-center gap-1 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-2.5 py-1 text-[11px] font-medium transition cursor-pointer"
+                        >
+                          <ArrowUp className="h-3 w-3" /> Send
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => editQueuedMessage(item)}
+                        title="Edit in composer"
+                        aria-label="Edit queued message"
+                        className="flex h-6 w-6 items-center justify-center rounded-full text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.07] transition cursor-pointer"
+                      >
+                        <Pencil className="h-3 w-3" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => removeQueuedMessage(item.id)}
+                        title="Remove from queue"
+                        aria-label="Remove queued message"
+                        className="flex h-6 w-6 items-center justify-center rounded-full text-zinc-500 hover:text-rose-300 hover:bg-white/[0.07] transition cursor-pointer"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
         {/* Subtle Restored Draft Indicator */}
         {talkDraft.restoredAt && (input.trim() || quickSaveText.trim()) && (
           <div className="flex justify-start px-1">
@@ -2274,9 +2554,11 @@ export function TalkView() {
                 placeholder={
                   transcribing
                     ? "Transcribing your voice softly..."
-                    : "Write or speak freely..."
+                    : thinking || streaming
+                      ? "Keep writing to queue your next thought..."
+                      : "Write or speak freely..."
                 }
-                disabled={thinking || streaming || transcribing}
+                disabled={transcribing}
                 className="composer-field flex-1 resize-none bg-transparent py-2 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none max-h-[168px] leading-relaxed"
               />
 
@@ -2284,7 +2566,7 @@ export function TalkView() {
               <button
                 type="button"
                 onClick={() => void startVoiceRecording()}
-                disabled={thinking || streaming || transcribing || !whisperReady}
+                disabled={transcribing || !whisperReady}
                 aria-label="Speak your message"
                 title={
                   whisperReady
@@ -2300,17 +2582,31 @@ export function TalkView() {
                 )}
               </button>
 
-              {/* Stop Generating OR Send Button */}
+              {/* Stop Generating + Queue / Send Controls */}
               {thinking || streaming ? (
-                <button
-                  type="button"
-                  onClick={stopGenerating}
-                  aria-label="Stop response"
-                  title="Stop generating"
-                  className="flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border-strong)] bg-white/[0.09] text-zinc-100 hover:bg-white/[0.15] transition cursor-pointer shrink-0"
-                >
-                  <Square className="h-3.5 w-3.5 fill-current" />
-                </button>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {input.trim() && (
+                    <button
+                      type="submit"
+                      disabled={transcribing}
+                      aria-label="Queue message"
+                      title="Queue message to send next"
+                      className="inline-flex h-10 items-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-3.5 text-xs font-medium transition cursor-pointer shrink-0"
+                    >
+                      <span>Queue</span>
+                      <ArrowUp className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={stopGenerating}
+                    aria-label="Stop response"
+                    title="Stop generating"
+                    className="flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border-strong)] bg-white/[0.09] text-zinc-100 hover:bg-white/[0.15] transition cursor-pointer shrink-0"
+                  >
+                    <Square className="h-3.5 w-3.5 fill-current" />
+                  </button>
+                </div>
               ) : (
                 <button
                   type="submit"

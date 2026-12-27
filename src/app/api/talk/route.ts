@@ -548,6 +548,13 @@ export async function POST(request: Request) {
           ? 0.65
           : 0.55;
 
+    const numPredict =
+      turnSignals.intent === "coaching"
+        ? 300
+        : turnSignals.intent === "roleplay" || mode === "roleplay"
+          ? 220
+          : 260;
+
     const ollamaRes = await fetch(`${settings.ollamaBaseUrl}/api/chat`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -559,6 +566,7 @@ export async function POST(request: Request) {
         options: {
           temperature,
           num_ctx: 4096,
+          num_predict: numPredict,
         },
       }),
     });
