@@ -4,7 +4,12 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
-import { EASE_PEACE, SPRING_GENTLE, TRANSITION_PAGE } from "@/lib/motion";
+import {
+  EASE_PEACE,
+  SPRING_GENTLE,
+  SPRING_PILL,
+  TRANSITION_PAGE,
+} from "@/lib/motion";
 import {
   ArrowLeft,
   ArrowRight,
@@ -28,6 +33,7 @@ const CalmSparklineChart = dynamic(
     loading: () => <div className="h-full w-full rounded-2xl mirror-shimmer" />,
   }
 );
+import { getPersonalNames, subscribePersonalNames } from "@/lib/appSpace";
 import { audioSanctuary } from "@/lib/audioController";
 import { readDraft, useAutoDraft } from "@/lib/draftStore";
 import { sfx } from "@/lib/sfx";
@@ -120,6 +126,22 @@ function formatShortDate(iso: string) {
   }
 }
 
+function formatRelativeReflectionDate(iso: string) {
+  try {
+    const then = new Date(iso);
+    const now = new Date();
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const startOfThen = new Date(then.getFullYear(), then.getMonth(), then.getDate()).getTime();
+    const diffDays = Math.round((startOfToday - startOfThen) / 86_400_000);
+    if (diffDays === 0) return "Today";
+    if (diffDays === 1) return "Yesterday";
+    if (diffDays > 1 && diffDays <= 6) return `${diffDays} days ago`;
+    return formatShortDate(iso);
+  } catch {
+    return formatShortDate(iso);
+  }
+}
+
 function DeltaBadge({ delta }: { delta: number | null }) {
   if (delta === null || delta < 0) return null;
   if (delta === 0) {
@@ -137,6 +159,7 @@ export function AssessmentFlow() {
   const [steadinessOpen, setSteadinessOpen] = useState(false);
   const [attempts, setAttempts] = useState<AssessmentAttempt[]>([]);
   const [loadingHistory, setLoadingHistory] = useState(true);
+  const [myName, setMyName] = useState("");
 
   // Quiz state (defaults to Quick 18-question mode for low friction)
   const [quizMode, setQuizMode] = useState<AssessmentMode>("quick");
@@ -191,6 +214,9 @@ export function AssessmentFlow() {
   }, []);
 
   useEffect(() => {
+    setMyName(getPersonalNames().myName.trim());
+    const unsubNames = subscribePersonalNames((n) => setMyName(n.myName.trim()));
+
     loadAssessmentAttempts()
       .then((list) => setAttempts(list))
       .finally(() => setLoadingHistory(false));
@@ -207,6 +233,7 @@ export function AssessmentFlow() {
     }
 
     return () => {
+      unsubNames();
       if (advanceTimerRef.current) clearTimeout(advanceTimerRef.current);
     };
   }, []);
@@ -439,155 +466,304 @@ export function AssessmentFlow() {
 
   // ==================== INTRO STAGE ====================
   if (stage === "intro") {
+    const firstName = myName.split(/\s+/)[0] || "";
+    const latestDelta =
+      latestAttempt && attempts.length > 1
+        ? latestAttempt.overallScore - attempts[1].overallScore
+        : null;
+    const latestAge = latestAttempt
+      ? computeEmotionalMaturityAge(latestAttempt.overallScore)
+      : null;
+    const latestFocusDim = latestAttempt
+      ? [...ASSESSMENT_DIMENSIONS]
+          .map((d) => ({
+            ...d,
+            score: latestAttempt.dimensionScores[d.id] ?? 0,
+          }))
+          .sort((a, b) => a.score - b.score)[0]
+      : null;
+
+    // Fixed-size SVG ring geometry for recent reflection card
+    const ringSize = 72;
+    const ringStroke = 3.5;
+    const ringRadius = (ringSize - ringStroke * 2) / 2;
+    const ringCircumference = 2 * Math.PI * ringRadius;
+    const latestScoreOffset = latestAttempt
+      ? ringCircumference * (1 - Math.max(0, Math.min(100, latestAttempt.overallScore)) / 100)
+      : ringCircumference;
+
     return (
       <motion.div
         initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
         transition={TRANSITION_PAGE}
-        className="max-w-2xl mx-auto space-y-10 py-6"
+        className="max-w-xl mx-auto py-2 sm:py-4 space-y-7"
       >
-        <div className="space-y-3">
-          <div className="text-xs text-zinc-500">
-            {quizMode === "quick"
-              ? `${QUICK_ASSESSMENT_QUESTIONS.length} questions · ~2 min · light snapshot across all 6 strengths`
-              : `${ASSESSMENT_QUESTIONS.length} questions · ~5 min · deeper mirror for finer nuance`}
+        {/* Focused Narrative Sanctuary Invitation */}
+        <section className="flex flex-col items-center text-center space-y-5">
+          {/* Calm fixed-size luminous mirror emblem (pure opacity breathe, zero scaling) */}
+          <div className="relative flex h-16 w-16 items-center justify-center">
+            <span
+              aria-hidden
+              style={{
+                background:
+                  "radial-gradient(circle, rgba(153,167,141,0.28) 0%, rgba(223,201,174,0.1) 42%, transparent 66%)",
+              }}
+              className="pointer-events-none absolute -inset-8 rounded-full mirror-breathe"
+            />
+            <span className="relative flex h-13 w-13 items-center justify-center rounded-full border border-emerald-300/25 bg-emerald-500/[0.08]">
+              <span className="flex h-7 w-7 items-center justify-center rounded-full border border-emerald-200/25 bg-white/[0.03]">
+                <span className="h-2 w-2 rounded-full bg-emerald-200/85" />
+              </span>
+            </span>
           </div>
-          <h1 className="text-3xl text-zinc-50">Deep Reflection</h1>
-          <p className="text-sm text-zinc-400">
-            Answer honestly for how you usually feel and respond - no schedule, no right or wrong answers.
-          </p>
-        </div>
 
-        {/* Calm Depth Picker: Quick (18 Qs · default) vs Thorough (36 Qs) */}
-        <div
-          role="radiogroup"
-          aria-label="Deep Reflection depth"
-          className="grid grid-cols-1 sm:grid-cols-2 gap-3"
-        >
-          {(
-            [
-              {
-                id: "quick" as const,
-                title: "Quick",
-                badge: "Default",
-                meta: `${QUICK_ASSESSMENT_QUESTIONS.length} questions · ~2 min`,
-                desc: "3 core questions per strength. Fast, accurate, easy to revisit anytime.",
-              },
-              {
-                id: "thorough" as const,
-                title: "Thorough",
-                badge: null,
-                meta: `${ASSESSMENT_QUESTIONS.length} questions · ~5 min`,
-                desc: "6 balanced questions per strength for a finer reading across all 14 lenses.",
-              },
-            ]
-          ).map((opt) => {
-            const active = quizMode === opt.id;
-            return (
-              <button
-                key={opt.id}
-                type="button"
-                role="radio"
-                aria-checked={active}
-                onClick={() => {
-                  setQuizMode(opt.id);
-                  sfx.tick(opt.id === "quick" ? 540 : 600);
-                }}
-                className={`rounded-2xl border p-4 text-left transition cursor-pointer space-y-1.5 ${
-                  active
-                    ? "border-emerald-400/40 bg-emerald-500/[0.08]"
-                    : "border-[var(--border-subtle)] bg-white/[0.02] hover:bg-white/[0.04] hover:border-[var(--border-strong)]"
-                }`}
+          {/* Personal narrative prompt */}
+          <div className="space-y-2.5 max-w-md">
+            <div className="text-[11px] uppercase tracking-[0.16em] text-zinc-500">
+              Deep Reflection
+            </div>
+            <h1 className="font-serif-soft text-3xl sm:text-[34px] text-zinc-50 leading-snug tracking-[-0.01em]">
+              {latestAttempt
+                ? firstName
+                  ? `Take a quiet look inward, ${firstName}.`
+                  : "Take a quiet look inward."
+                : firstName
+                  ? `How have you been moving lately, ${firstName}?`
+                  : "How have you been moving lately?"}
+            </h1>
+            <p className="text-sm text-zinc-400 leading-relaxed">
+              Answer for how you usually feel and respond - no schedule, no right answers, just an
+              honest mirror.
+            </p>
+          </div>
+
+          {/* Primary Invitation CTA + Whisper-Quiet Inline Depth Switch */}
+          <div className="flex flex-col items-center gap-3.5 pt-0.5 w-full">
+            <button
+              type="button"
+              onClick={() => {
+                sfx.tick(540);
+                setSteadinessOpen(true);
+              }}
+              className="inline-flex items-center gap-2.5 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-7 py-3 text-sm font-medium shadow-[0_12px_32px_-12px_rgba(255,255,255,0.22)] transition cursor-pointer"
+            >
+              Begin Deep Reflection
+              <ArrowRight className="h-4 w-4" />
+            </button>
+
+            <div className="flex flex-col items-center gap-2">
+              <div
+                role="radiogroup"
+                aria-label="Deep Reflection depth"
+                className="inline-flex items-center rounded-full border border-[var(--border-subtle)] bg-white/[0.025] p-1"
               >
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span
-                      className={`h-2 w-2 rounded-full transition ${
-                        active ? "bg-emerald-300" : "bg-zinc-600"
+                {(
+                  [
+                    {
+                      id: "quick" as const,
+                      label: "Quick",
+                      meta: "~2 min",
+                    },
+                    {
+                      id: "thorough" as const,
+                      label: "Thorough",
+                      meta: "~5 min",
+                    },
+                  ] as const
+                ).map((opt) => {
+                  const active = quizMode === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      onClick={() => {
+                        setQuizMode(opt.id);
+                        sfx.tick(opt.id === "quick" ? 540 : 600);
+                      }}
+                      className={`relative rounded-full px-3.5 py-1.5 text-xs transition-colors cursor-pointer ${
+                        active
+                          ? "text-zinc-100 font-medium"
+                          : "text-zinc-500 hover:text-zinc-300"
                       }`}
+                    >
+                      {active && (
+                        <motion.span
+                          layoutId="deepReflectionDepthPill"
+                          transition={SPRING_PILL}
+                          className="absolute inset-0 rounded-full bg-white/[0.09]"
+                        />
+                      )}
+                      <span className="relative z-10 inline-flex items-center gap-1.5">
+                        <span>{opt.label}</span>
+                        <span className="text-[11px] text-zinc-400 font-normal">
+                          {opt.meta}
+                        </span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <p className="text-[11px] text-zinc-500">
+                {quizMode === "quick"
+                  ? `${QUICK_ASSESSMENT_QUESTIONS.length} core questions · light snapshot across all 6 strengths`
+                  : `${ASSESSMENT_QUESTIONS.length} balanced questions · finer reading across all 14 lenses`}
+              </p>
+            </div>
+          </div>
+        </section>
+
+        {/* Brief, Visual & Stat-Forward Snapshot of Your Most Recent Reflection */}
+        {!loadingHistory && latestAttempt ? (
+          <motion.button
+            type="button"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.45, ease: EASE_PEACE }}
+            onClick={viewLastResults}
+            className="group w-full rounded-3xl border border-[var(--border-subtle)] bg-white/[0.02] hover:bg-white/[0.038] hover:border-[var(--border-strong)] p-5 text-left transition-all duration-300 cursor-pointer space-y-4"
+          >
+            {/* Header Row: Score Ring + Archetype + Relative Time + View Mirror */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex items-center gap-4 min-w-0">
+                {/* Fixed-size Calm Score Ring */}
+                <div className="relative flex h-[72px] w-[72px] shrink-0 items-center justify-center">
+                  <svg
+                    width={ringSize}
+                    height={ringSize}
+                    className="-rotate-90"
+                    aria-hidden
+                  >
+                    <circle
+                      cx={ringSize / 2}
+                      cy={ringSize / 2}
+                      r={ringRadius}
+                      fill="none"
+                      stroke="var(--border-subtle)"
+                      strokeWidth={ringStroke}
                     />
-                    <span className="font-serif-soft text-base text-zinc-100">
-                      {opt.title}
+                    <motion.circle
+                      cx={ringSize / 2}
+                      cy={ringSize / 2}
+                      r={ringRadius}
+                      fill="none"
+                      stroke="rgba(166, 180, 152, 0.88)"
+                      strokeWidth={ringStroke}
+                      strokeLinecap="round"
+                      strokeDasharray={ringCircumference}
+                      initial={{ strokeDashoffset: ringCircumference }}
+                      animate={{ strokeDashoffset: latestScoreOffset }}
+                      transition={{ duration: 0.9, ease: EASE_PEACE }}
+                    />
+                  </svg>
+                  <div className="absolute inset-0 flex flex-col items-center justify-center">
+                    <span className="font-serif-soft text-xl text-zinc-50 tabular-nums leading-none">
+                      {latestAttempt.overallScore}%
                     </span>
-                    {opt.badge && (
-                      <span className="rounded-full bg-white/[0.06] px-2 py-0.5 text-[10px] text-zinc-300">
-                        {opt.badge}
+                    {latestDelta !== null && latestDelta > 0 && (
+                      <span className="font-mono text-[10px] text-emerald-400 mt-0.5 leading-none">
+                        +{latestDelta}%
                       </span>
                     )}
                   </div>
-                  <span className="font-mono text-[11px] text-zinc-400">
-                    {opt.meta}
-                  </span>
                 </div>
-                <p className="text-xs text-zinc-400 leading-relaxed pl-4">
-                  {opt.desc}
-                </p>
-              </button>
-            );
-          })}
-        </div>
 
-        {/* Last Attempt Preview (if available) */}
-        {!loadingHistory && latestAttempt && (
-          <div className="flex flex-wrap items-center justify-between gap-4 border-y border-[var(--border-subtle)] py-5">
-            <div className="flex items-baseline gap-3">
-              <span className="font-serif-soft text-3xl text-zinc-100">
-                {latestAttempt.overallScore}%
+                <div className="min-w-0 space-y-1">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-zinc-500">
+                    <span>
+                      Last reflection · {formatRelativeReflectionDate(latestAttempt.createdAt)}
+                    </span>
+                    <span aria-hidden>·</span>
+                    <span>
+                      {inferAttemptModeLabel(Object.keys(latestAttempt.answers).length)}
+                    </span>
+                  </div>
+                  <div className="font-serif-soft text-xl text-zinc-100 truncate">
+                    {latestAttempt.archetypeName}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-zinc-400">
+                    {latestAge && <span>Emotional age {latestAge.display}</span>}
+                    {latestFocusDim && (
+                      <>
+                        <span aria-hidden className="text-zinc-600">·</span>
+                        <span>Gentle edge: {latestFocusDim.shortLabel}</span>
+                      </>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <span className="inline-flex items-center gap-1 text-xs text-zinc-400 group-hover:text-zinc-100 transition shrink-0 self-end sm:self-center">
+                View mirror
+                <ArrowRight className="h-3.5 w-3.5 transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:translate-x-0.5" />
               </span>
-              <span className="text-xs text-zinc-400">{latestAttempt.archetypeName}</span>
-              <span className="text-xs text-zinc-500">
-                · {formatShortDate(latestAttempt.createdAt)}
-              </span>
-              {attempts.length > 1 && (
-                <DeltaBadge
-                  delta={latestAttempt.overallScore - attempts[1].overallScore}
-                />
-              )}
             </div>
 
-            <button
-              type="button"
-              onClick={viewLastResults}
-              className="text-xs text-zinc-400 hover:text-zinc-100 inline-flex items-center gap-1 transition cursor-pointer"
-            >
-              Last summary <ArrowRight className="h-3.5 w-3.5" />
-            </button>
+            {/* Compact 6-Strength Visual Hairline Grid */}
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-5 gap-y-3 border-t border-[var(--border-subtle)] pt-4">
+              {ASSESSMENT_DIMENSIONS.map((dim) => {
+                const score = latestAttempt.dimensionScores[dim.id] ?? 0;
+                const barTone =
+                  score >= 75
+                    ? "bg-emerald-400/80"
+                    : score >= 58
+                      ? "bg-zinc-300/65"
+                      : "bg-amber-300/80";
+                const iconTone =
+                  score >= 75
+                    ? "text-emerald-300/90"
+                    : score >= 58
+                      ? "text-zinc-400"
+                      : "text-amber-300/90";
+
+                return (
+                  <div key={dim.id} className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2 text-[11.5px]">
+                      <span className="inline-flex items-center gap-1.5 text-zinc-300 truncate">
+                        <DimensionIcon
+                          dimension={dim.id}
+                          className={`h-3 w-3 shrink-0 ${iconTone}`}
+                        />
+                        <span className="truncate">{dim.shortLabel}</span>
+                      </span>
+                      <span className="font-mono text-[11px] text-zinc-400 tabular-nums shrink-0">
+                        {score}%
+                      </span>
+                    </div>
+                    <div className="h-[3px] w-full overflow-hidden rounded-full bg-white/[0.06]">
+                      <div
+                        style={{ width: `${Math.max(4, score)}%` }}
+                        className={`h-full rounded-full ${barTone}`}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </motion.button>
+        ) : !loadingHistory ? (
+          <div className="rounded-3xl border border-[var(--border-subtle)] bg-white/[0.015] p-5 text-center space-y-3.5">
+            <p className="text-[11px] text-zinc-500">
+              Six gentle strengths you&apos;ll explore
+            </p>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+              {ASSESSMENT_DIMENSIONS.map((dim) => (
+                <div
+                  key={dim.id}
+                  className="inline-flex items-center justify-center gap-2 rounded-2xl border border-[var(--border-subtle)] bg-white/[0.02] px-3 py-2 text-xs text-zinc-400"
+                >
+                  <DimensionIcon dimension={dim.id} className="h-3.5 w-3.5 text-zinc-500" />
+                  <span>{dim.shortLabel}</span>
+                </div>
+              ))}
+            </div>
           </div>
+        ) : (
+          <div className="h-44 w-full rounded-3xl border border-[var(--border-subtle)] bg-white/[0.015] mirror-shimmer" />
         )}
-
-        {/* Quiet 6-Dimension Chip Row */}
-        <div className="flex flex-wrap gap-2">
-          {ASSESSMENT_DIMENSIONS.map((dim) => (
-            <span
-              key={dim.id}
-              className="rounded-full border border-[var(--border-subtle)] bg-white/[0.02] px-3 py-1 text-xs text-zinc-400"
-            >
-              {dim.shortLabel}
-            </span>
-          ))}
-        </div>
-
-        {/* Actions */}
-        <div className="flex items-center justify-between gap-4 border-t border-[var(--border-subtle)] pt-6">
-          <Link
-            href="/"
-            onClick={() => sfx.tick(440)}
-            className="text-xs text-zinc-500 hover:text-zinc-200 inline-flex items-center gap-1.5 transition"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" /> Summary
-          </Link>
-
-          <button
-            type="button"
-            onClick={() => {
-              sfx.tick(520);
-              setSteadinessOpen(true);
-            }}
-            className="inline-flex items-center gap-2 rounded-full bg-zinc-100 text-zinc-950 px-6 py-2.5 text-xs font-medium hover:bg-white transition cursor-pointer"
-          >
-            Begin {quizMode === "quick" ? "Quick" : "Thorough"} <ArrowRight className="h-3.5 w-3.5" />
-          </button>
-        </div>
 
         <SteadinessCheckModal
           open={steadinessOpen}
@@ -815,7 +991,7 @@ export function AssessmentFlow() {
             return (
               <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-mono text-zinc-500">
                 <span>
-                  SELF-CHECK · {inferAttemptModeLabel(Object.keys(activeAttempt.answers).length).toUpperCase()} · {formatShortDate(activeAttempt.createdAt).toUpperCase()}
+                  DEEP REFLECTION · {inferAttemptModeLabel(Object.keys(activeAttempt.answers).length).toUpperCase()} · {formatShortDate(activeAttempt.createdAt).toUpperCase()}
                 </span>
                 <span aria-hidden>·</span>
                 <TermTooltip
