@@ -1697,7 +1697,7 @@ export function TalkView() {
             e.preventDefault();
             void sendMessage();
           }}
-          className={`mirror-card composer-shell rounded-3xl p-2.5 pl-5 ${
+          className={`mirror-card composer-shell rounded-3xl p-2 pl-4 sm:p-2.5 sm:pl-5 ${
             isRecording
               ? "border-rose-400/45 bg-rose-500/[0.06]"
               : ""

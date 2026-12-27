@@ -835,7 +835,7 @@ export function ConnectionsView() {
         <div
           role="tablist"
           aria-label="Connections sections"
-          className="inline-flex items-center rounded-full border border-[var(--border-subtle)] bg-white/[0.025] p-1 self-start sm:self-auto shrink-0"
+          className="inline-flex max-w-full overflow-x-auto no-scrollbar items-center rounded-full border border-[var(--border-subtle)] bg-white/[0.025] p-1 self-start sm:self-auto"
         >
           {(
             [
@@ -871,7 +871,7 @@ export function ConnectionsView() {
                   setTab(item.id);
                   sfx.tick(520);
                 }}
-                className={`relative inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs sm:text-sm transition-colors cursor-pointer ${
+                className={`relative shrink-0 inline-flex items-center gap-1.5 rounded-full px-3 sm:px-3.5 py-2 text-xs sm:text-sm transition-colors cursor-pointer ${
                   active
                     ? "text-zinc-950 font-medium"
                     : "text-zinc-400 hover:text-zinc-100"

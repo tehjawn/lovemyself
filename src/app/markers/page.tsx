@@ -227,8 +227,30 @@ export default function MarkersPage() {
         </div>
       </div>
 
-      {/* Main Crisp Dark Table (honoring the attached visual language) */}
-      <div className="mirror-card rounded-2xl overflow-hidden">
+      {/* Mobile Card List (< sm) + Crisp Dark Table (sm+) */}
+      <div className="sm:hidden space-y-2.5">
+        {filtered.map((m) => (
+          <button
+            key={m.id}
+            type="button"
+            onClick={() => openEditor(m)}
+            className="mirror-card w-full rounded-2xl p-4 text-left space-y-2.5 active:scale-[0.99] transition cursor-pointer"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-mono text-[11px] text-zinc-500">
+                #{m.number} · {m.category}
+              </span>
+              <StatusPill status={m.status} />
+            </div>
+            <div className="text-sm font-medium text-zinc-100 leading-snug">
+              {m.sign}
+            </div>
+            <p className="text-xs text-zinc-400 leading-relaxed">{m.takeaway}</p>
+          </button>
+        ))}
+      </div>
+
+      <div className="hidden sm:block mirror-card rounded-2xl overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>

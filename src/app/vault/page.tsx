@@ -715,7 +715,7 @@ export default function VaultPage() {
         <nav
           aria-label="Settings sections"
           role="tablist"
-          className="md:sticky md:top-8 flex md:flex-col gap-1.5 overflow-x-auto pb-1.5 md:pb-0 -mx-1 px-1"
+          className="md:sticky md:top-8 flex md:flex-col gap-1.5 overflow-x-auto no-scrollbar pb-1.5 md:pb-0 -mx-1 px-1"
         >
           {SETTINGS_NAV.map((item, idx) => {
             const Icon = item.icon;

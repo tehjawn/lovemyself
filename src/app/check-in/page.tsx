@@ -1280,7 +1280,7 @@ function DailyContent() {
             )}
 
             {/* Centered Calming Step Stage */}
-            <div className="min-h-[370px] flex flex-col justify-center py-4">
+            <div className="min-h-[300px] sm:min-h-[370px] flex flex-col justify-center py-2 sm:py-4">
               <AnimatePresence mode="wait" custom={stepDirection}>
                 {/* STEP 0: CALMING BREATHING ARRIVAL INTRO */}
                 {pulseStep === 0 && (

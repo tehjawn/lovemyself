@@ -412,7 +412,7 @@ const RouteContentFrame = React.memo(function RouteContentFrame({
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={TRANSITION_PAGE}
-          className={`mx-auto w-full max-w-6xl px-5 py-7 sm:px-6 sm:py-8 md:px-10 lg:px-12 lg:py-10 transition-[padding] duration-300 ${
+          className={`mx-auto w-full max-w-6xl px-4 py-5 sm:px-6 sm:py-8 md:px-10 lg:px-12 lg:py-10 transition-[padding] duration-300 ${
             sidebarCollapsed ? "lg:pl-16" : ""
           }`}
         >

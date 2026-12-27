@@ -1250,7 +1250,7 @@ export function MindCanvasView({ active = true }: { active?: boolean }) {
               initial={{ opacity: 0, y: -8 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -8 }}
-              className="absolute top-3.5 left-1/2 -translate-x-1/2 z-30 flex flex-wrap items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--bg-elevated)]/95 px-3 py-1.5 shadow-xl backdrop-blur-md"
+              className="absolute top-3.5 left-1/2 -translate-x-1/2 z-30 flex flex-wrap items-center justify-center gap-1.5 rounded-2xl sm:rounded-full border border-[var(--border-strong)] bg-[var(--bg-elevated)]/95 px-2.5 sm:px-3 py-1.5 shadow-xl backdrop-blur-md max-w-[calc(100%-1.5rem)]"
             >
               {EDGE_RELATION_LIST.map((rel) => {
                 const meta = EDGE_RELATION_META[rel];
@@ -1355,7 +1355,7 @@ export function MindCanvasView({ active = true }: { active?: boolean }) {
               animate={{ x: 0, opacity: 1 }}
               exit={{ x: -24, opacity: 0 }}
               transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
-              className="absolute top-14 left-3.5 bottom-20 z-30 w-72 sm:w-80 rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface)]/95 shadow-2xl backdrop-blur-md flex flex-col overflow-hidden"
+              className="absolute top-14 left-3 right-3 sm:right-auto sm:left-3.5 bottom-20 z-30 sm:w-80 rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface)]/95 shadow-2xl backdrop-blur-md flex flex-col overflow-hidden"
             >
               <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--border-subtle)]">
                 <span className="text-xs font-medium text-zinc-100">
@@ -1370,7 +1370,7 @@ export function MindCanvasView({ active = true }: { active?: boolean }) {
                 </button>
               </div>
 
-              <div className="flex items-center gap-1 px-3 py-2 border-b border-[var(--border-subtle)] overflow-x-auto">
+              <div className="flex items-center gap-1 px-3 py-2 border-b border-[var(--border-subtle)] overflow-x-auto no-scrollbar">
                 {(
                   [
                     { id: "patterns", label: "Patterns", icon: Feather },
@@ -1578,7 +1578,7 @@ export function MindCanvasView({ active = true }: { active?: boolean }) {
         {/* Bottom Floating Figma-Style Calm Toolbar */}
         <div
           data-canvas-ui
-          className="absolute bottom-4 left-1/2 -translate-x-1/2 z-30 flex items-center gap-1 rounded-full border border-[var(--border-strong)] bg-[var(--bg-elevated)]/95 px-2 py-1.5 shadow-2xl backdrop-blur-md max-w-[95%]"
+          className="absolute bottom-3.5 sm:bottom-4 left-1/2 -translate-x-1/2 z-30 flex items-center gap-1 rounded-full border border-[var(--border-strong)] bg-[var(--bg-elevated)]/95 px-1.5 sm:px-2 py-1.5 shadow-2xl backdrop-blur-md max-w-[calc(100%-1rem)] overflow-x-auto no-scrollbar"
         >
           <button
             type="button"

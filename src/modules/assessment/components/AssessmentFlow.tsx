@@ -1037,7 +1037,7 @@ export function AssessmentFlow() {
           : null;
 
     return (
-      <div className="max-w-2xl mx-auto space-y-12 py-8">
+      <div className="max-w-2xl mx-auto space-y-8 sm:space-y-12 py-3 sm:py-8">
         {quizDraft.restoredAt && (
           <div className="flex justify-center">
             <DraftRestoredPill
@@ -1074,10 +1074,10 @@ export function AssessmentFlow() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
             transition={{ duration: 0.36, ease: EASE_PEACE }}
-            className="space-y-12 text-center"
+            className="space-y-8 sm:space-y-12 text-center"
           >
             <div className="space-y-2">
-              <h2 className="font-serif-soft text-2xl sm:text-[32px] leading-snug text-zinc-50 min-h-[5.5rem] flex items-center justify-center">
+              <h2 className="font-serif-soft text-2xl sm:text-[32px] leading-snug text-zinc-50 min-h-[4.5rem] sm:min-h-[5.5rem] flex items-center justify-center px-1">
                 {question.text}
               </h2>
               <SpeakButton
@@ -1089,14 +1089,14 @@ export function AssessmentFlow() {
               />
             </div>
 
-            {/* Never  ◯ ○ • ○ ◯  Always */}
-            <div className="space-y-4">
-              <div className="flex items-center justify-center gap-4 sm:gap-7">
-                <span className="text-xs text-zinc-500 w-12 text-right select-none">
+            {/* Never  ◯ ○ • ○ ◯  Always (cleanly stacked anchor labels on narrow mobile) */}
+            <div className="space-y-3 sm:space-y-4">
+              <div className="flex items-center justify-center gap-3 sm:gap-7">
+                <span className="hidden sm:inline text-xs text-zinc-500 w-12 text-right select-none">
                   Never
                 </span>
 
-                <div className="flex items-center justify-center gap-3.5 sm:gap-5">
+                <div className="flex items-center justify-center gap-4 sm:gap-5">
                   {CIRCLE_SCALE.map((opt) => {
                     const active = selectedValue === opt.value;
                     return (
@@ -1131,9 +1131,15 @@ export function AssessmentFlow() {
                   })}
                 </div>
 
-                <span className="text-xs text-zinc-500 w-12 text-left select-none">
+                <span className="hidden sm:inline text-xs text-zinc-500 w-12 text-left select-none">
                   Always
                 </span>
+              </div>
+
+              {/* Mobile-only Never / Always anchors beneath the circles */}
+              <div className="flex sm:hidden items-center justify-between max-w-[280px] mx-auto text-xs text-zinc-500 select-none px-1">
+                <span>Never</span>
+                <span>Always</span>
               </div>
 
               {/* Quiet floating scale caption */}
@@ -1154,7 +1160,7 @@ export function AssessmentFlow() {
             <ArrowLeft className="h-3.5 w-3.5" />
             {currentIndex === 0 ? "Back" : "Previous"}
           </button>
-          <span className="text-[11px] text-zinc-600">1-5 keys</span>
+          <span className="hidden sm:inline text-[11px] text-zinc-600">1-5 keys</span>
         </div>
       </div>
     );
@@ -1203,7 +1209,7 @@ export function AssessmentFlow() {
     >
       {/* Attempt History Strip (if multiple saved attempts) */}
       {attempts.length > 1 && (
-        <div className="flex items-center gap-2 overflow-x-auto py-1.5 px-1 -mx-1">
+        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-1.5 px-1 -mx-1">
           {attempts.slice(0, 6).map((a) => {
             const isCurrent = a.id === activeAttempt.id;
             return (

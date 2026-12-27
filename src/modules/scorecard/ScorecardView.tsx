@@ -415,7 +415,7 @@ export function ScorecardView() {
         {/* Quiet preview of the 6 dimensions you'll unlock */}
         <section className="space-y-3 pt-2">
           <div className="text-sm text-zinc-500">
-            6 areas you&apos;ll track over time (hover any to preview)
+            6 areas you&apos;ll track over time (tap any to preview)
           </div>
           <div className="flex flex-wrap gap-2.5">
             {ASSESSMENT_DIMENSIONS.map((dim) => (
@@ -473,21 +473,21 @@ export function ScorecardView() {
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={TRANSITION_PAGE}
-      className="max-w-5xl mx-auto space-y-12"
+      className="max-w-5xl mx-auto space-y-8 sm:space-y-12"
     >
       {/* 1. WARM ARRIVAL + SERENE HERO */}
-      <div className="space-y-6 pb-9 border-b border-[var(--border-subtle)]">
+      <div className="space-y-5 sm:space-y-6 pb-7 sm:pb-9 border-b border-[var(--border-subtle)]">
         {greeting && (
           <p className="font-serif-soft text-2xl sm:text-[26px] text-zinc-100/95 tracking-tight">
             {myName ? `${greeting}, ${myName}.` : `${greeting}.`}
           </p>
         )}
 
-        <section className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-6">
-          <div className="flex items-center gap-6 min-w-0">
+        <section className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-5 sm:gap-6">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 sm:gap-6 min-w-0">
             <MaturityRing score={evaluation.overallScore} />
 
-            <div className="space-y-2 min-w-0">
+            <div className="space-y-1.5 sm:space-y-2 min-w-0">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm text-zinc-500">
                 <span>
                   {!greeting && myName ? `${myName} · ` : ""}
@@ -519,7 +519,7 @@ export function ScorecardView() {
           </div>
 
           {/* Just 2 uncluttered actions */}
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 shrink-0">
             <Link
               href="/check-in"
               onClick={() => sfx.tick(560)}
