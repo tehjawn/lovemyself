@@ -2,7 +2,9 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { AnimatePresence, motion } from "framer-motion";
 import { Bell, CalendarPlus, Check, Send } from "lucide-react";
+import { TRANSITION_POPOVER } from "@/lib/motion";
 import {
   checkAndFireBrowserReminders,
   DEFAULT_REMINDER_PREFS,
@@ -153,20 +155,34 @@ export function RemindersControl({ align = "left" }: { align?: "left" | "right" 
         )}
       </button>
 
-      {open &&
-        pos &&
-        typeof document !== "undefined" &&
+      {typeof document !== "undefined" &&
         createPortal(
-          <div
-            ref={panelRef}
-            style={{
-              position: "fixed",
-              left: pos.left,
-              top: pos.top,
-              bottom: pos.bottom,
-            }}
-            className="z-[90] w-72 rounded-2xl border border-[var(--tooltip-border)] bg-[var(--tooltip-bg)] p-4 shadow-2xl space-y-4"
-          >
+          <AnimatePresence>
+            {open && pos && (
+              <motion.div
+                ref={panelRef}
+                initial={{
+                  opacity: 0,
+                  scale: 0.96,
+                  y: pos.bottom !== undefined ? 6 : -6,
+                }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{
+                  opacity: 0,
+                  scale: 0.97,
+                  y: pos.bottom !== undefined ? 4 : -4,
+                }}
+                transition={TRANSITION_POPOVER}
+                style={{
+                  position: "fixed",
+                  left: pos.left,
+                  top: pos.top,
+                  bottom: pos.bottom,
+                  transformOrigin:
+                    pos.bottom !== undefined ? "bottom left" : "top right",
+                }}
+                className="z-[90] w-72 rounded-2xl border border-[var(--tooltip-border)] bg-[var(--tooltip-bg)] p-4 shadow-2xl space-y-4"
+              >
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-zinc-100">Gentle Reminders</span>
             <span className="text-[10px] text-zinc-500">
@@ -298,7 +314,9 @@ export function RemindersControl({ align = "left" }: { align?: "left" | "right" 
               )
             )}
           </div>
-          </div>,
+              </motion.div>
+            )}
+          </AnimatePresence>,
           document.body
         )}
     </div>

@@ -113,6 +113,12 @@ import {
   updateOnboardingState,
   type OnboardingState,
 } from "@/lib/onboarding";
+import {
+  EASE_SILK,
+  SPRING_INDICATOR,
+  SPRING_PILL,
+  TRANSITION_PAGE,
+} from "@/lib/motion";
 import { sfx } from "@/lib/sfx";
 import {
   isWebMode,
@@ -123,6 +129,13 @@ import {
 
 type RoomId = "home" | "practice" | "keep" | "journey";
 type JourneyTabId = "trends" | "canvas" | "markers" | "reviews";
+
+const ROOM_ORDER: Record<RoomId, number> = {
+  home: 0,
+  practice: 1,
+  keep: 2,
+  journey: 3,
+};
 
 interface RoomPageItem {
   href: string;
@@ -370,9 +383,9 @@ const RouteContentFrame = React.memo(function RouteContentFrame({
       {isTalkRoute ? (
         <motion.div
           key={pathname}
-          initial={{ opacity: 0, y: 8 }}
+          initial={{ opacity: 0, y: 6 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
+          transition={TRANSITION_PAGE}
           className="flex-1 min-h-0 flex flex-col mx-auto w-full max-w-4xl px-4 sm:px-6 md:px-10"
         >
           {children}
@@ -380,9 +393,9 @@ const RouteContentFrame = React.memo(function RouteContentFrame({
       ) : (
         <motion.div
           key={pathname}
-          initial={{ opacity: 0, y: 10 }}
+          initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
+          transition={TRANSITION_PAGE}
           className={`mx-auto w-full max-w-6xl px-5 py-7 sm:px-6 sm:py-8 md:px-10 lg:px-12 lg:py-10 transition-[padding] duration-200 ${
             sidebarCollapsed ? "lg:pl-16" : ""
           }`}
@@ -426,6 +439,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     sidebarCollapsed: false,
   });
   const [browsedRoomId, setBrowsedRoomId] = useState<RoomId>("home");
+  const [roomDirection, setRoomDirection] = useState<1 | -1>(1);
   const [journeyTab, setJourneyTab] = useState<JourneyTabId>("trends");
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [sidebarPeekOpen, setSidebarPeekOpen] = useState(false);
@@ -943,7 +957,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const handleRoomIconClick = (room: NavRoom, isMobileDrawer = false) => {
     const alreadyBrowsing = browsedRoomId === room.id;
-    setBrowsedRoomId(room.id);
+    if (!alreadyBrowsing) {
+      setRoomDirection(ROOM_ORDER[room.id] >= ROOM_ORDER[browsedRoomId] ? 1 : -1);
+      setBrowsedRoomId(room.id);
+    }
     if (room.items.length === 1 || (alreadyBrowsing && activeRoomId !== room.id)) {
       sfx.tick(540);
       router.push(room.href);
@@ -1063,24 +1080,33 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     title={room.label}
                     aria-label={room.label}
                     aria-pressed={isBrowsed}
-                    className={`relative flex h-10 w-10 items-center justify-center rounded-2xl transition cursor-pointer ${
+                    className={`relative flex h-10 w-10 items-center justify-center rounded-2xl transition-colors cursor-pointer ${
                       isBrowsed
-                        ? "bg-white/[0.1] text-zinc-50"
+                        ? "text-zinc-50"
                         : isActiveRoute
                           ? "bg-white/[0.04] text-zinc-200 hover:bg-white/[0.07]"
                           : "text-zinc-500 hover:bg-white/[0.05] hover:text-zinc-200"
                     }`}
                   >
+                    {isBrowsed && (
+                      <motion.span
+                        layoutId={`dual-rail-room-${mode}-bg`}
+                        transition={SPRING_PILL}
+                        className="absolute inset-0 rounded-2xl bg-white/[0.1]"
+                      />
+                    )}
                     {isActiveRoute && (
-                      <span
-                        className={`absolute -left-[9px] rounded-r-full transition-all ${
+                      <motion.span
+                        layoutId={`dual-rail-room-${mode}-bar`}
+                        transition={SPRING_INDICATOR}
+                        className={`absolute -left-[9px] rounded-r-full ${
                           isBrowsed
                             ? "h-5 w-[3px] bg-emerald-300/90"
                             : "h-2.5 w-[3px] bg-zinc-400/70"
                         }`}
                       />
                     )}
-                    <Icon className="h-[18px] w-[18px]" />
+                    <Icon className="relative z-10 h-[18px] w-[18px]" />
                   </button>
                 );
               })}
@@ -1213,14 +1239,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               )}
             </div>
 
-            {/* Active Room Title + Focused Items */}
+            {/* Active Room Title + Focused Items (directional glide + hover prefetch) */}
             <AnimatePresence mode="wait" initial={false}>
               <motion.div
                 key={`${space}-${browsedRoom.id}`}
-                initial={{ opacity: 0, y: 4 }}
+                initial={{ opacity: 0, y: roomDirection * 7 }}
                 animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -3 }}
-                transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+                exit={{ opacity: 0, y: roomDirection * -5 }}
+                transition={{ duration: 0.17, ease: EASE_SILK }}
                 className="space-y-3"
               >
                 <div className="px-2 pt-1">
@@ -1240,21 +1266,34 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       <Link
                         key={`${mode}-${item.href}`}
                         href={item.href}
+                        onMouseEnter={() => {
+                          if (!item.href.includes("?")) router.prefetch(item.href);
+                        }}
+                        onFocus={() => {
+                          if (!item.href.includes("?")) router.prefetch(item.href);
+                        }}
                         onClick={(e) => handleRoomItemClick(e, item, isMobile)}
-                        className={`group flex items-start gap-2.5 rounded-2xl px-2.5 py-2.5 transition-colors ${
+                        className={`relative group flex items-start gap-2.5 rounded-2xl px-2.5 py-2.5 transition-colors ${
                           active
-                            ? "bg-white/[0.08] text-zinc-50"
+                            ? "text-zinc-50"
                             : "text-zinc-300 hover:bg-white/[0.04] hover:text-zinc-100"
                         }`}
                       >
+                        {active && (
+                          <motion.span
+                            layoutId={`dual-rail-item-${mode}-${browsedRoom.id}`}
+                            transition={SPRING_PILL}
+                            className="absolute inset-0 rounded-2xl bg-white/[0.08]"
+                          />
+                        )}
                         <ItemIcon
-                          className={`mt-0.5 h-4 w-4 shrink-0 transition-colors ${
+                          className={`relative z-10 mt-0.5 h-4 w-4 shrink-0 transition-colors ${
                             active
                               ? "text-zinc-100"
                               : "text-zinc-500 group-hover:text-zinc-300"
                           }`}
                         />
-                        <div className="min-w-0 flex-1">
+                        <div className="relative z-10 min-w-0 flex-1">
                           <div className="text-xs sm:text-sm font-medium leading-tight truncate">
                             {item.label}
                           </div>

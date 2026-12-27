@@ -665,6 +665,22 @@ html[data-theme="light"] .recharts-legend-item-text {
   animation: canvas-thread-glow 2.9s cubic-bezier(0.35, 0.05, 0.45, 0.95) 1 forwards;
 }
 
+/* Gentle GPU-composited reveal for keep-alive tab panels (zero unmount / zero state loss) */
+@keyframes tab-panel-reveal {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 7px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.tab-panel-enter {
+  animation: tab-panel-reveal 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 /* Pause continuous keyframe animations while the tab or window is hidden to save battery & GPU */
 html[data-tab-hidden="1"] .mirror-shimmer,
 html[data-tab-hidden="1"] .pattern-frame,
@@ -676,6 +692,9 @@ html[data-tab-hidden="1"] .canvas-thread-pulse {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .tab-panel-enter {
+    animation: none !important;
+  }
   .canvas-thread-pulse {
     display: none !important;
     animation: none !important;

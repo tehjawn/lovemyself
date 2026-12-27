@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { motion } from "framer-motion";
+import { SPRING_PILL } from "@/lib/motion";
 import { sfx } from "@/lib/sfx";
 
 const AnalyticsPage = dynamic(() => import("@/app/analytics/page"), {
@@ -143,7 +144,7 @@ export default function InsightsPage() {
                 {active && (
                   <motion.span
                     layoutId="journey-tab-active"
-                    transition={{ type: "spring", stiffness: 380, damping: 32 }}
+                    transition={SPRING_PILL}
                     className="absolute inset-0 rounded-full bg-zinc-100"
                   />
                 )}
@@ -158,24 +159,36 @@ export default function InsightsPage() {
         </span>
       </div>
 
-      {/* Keep-alive lazy-mounted tab panels for 0ms switching & preserved Canvas state */}
+      {/* Keep-alive lazy-mounted tab panels with silky GPU fade-glide on reveal */}
       {visited.trends && (
-        <div className={tab === "trends" ? "block" : "hidden"} aria-hidden={tab !== "trends"}>
+        <div
+          className={tab === "trends" ? "block tab-panel-enter" : "hidden"}
+          aria-hidden={tab !== "trends"}
+        >
           <AnalyticsPage />
         </div>
       )}
       {visited.canvas && (
-        <div className={tab === "canvas" ? "block" : "hidden"} aria-hidden={tab !== "canvas"}>
+        <div
+          className={tab === "canvas" ? "block tab-panel-enter" : "hidden"}
+          aria-hidden={tab !== "canvas"}
+        >
           <MindCanvasView active={tab === "canvas"} />
         </div>
       )}
       {visited.markers && (
-        <div className={tab === "markers" ? "block" : "hidden"} aria-hidden={tab !== "markers"}>
+        <div
+          className={tab === "markers" ? "block tab-panel-enter" : "hidden"}
+          aria-hidden={tab !== "markers"}
+        >
           <MarkersPage />
         </div>
       )}
       {visited.reviews && (
-        <div className={tab === "reviews" ? "block" : "hidden"} aria-hidden={tab !== "reviews"}>
+        <div
+          className={tab === "reviews" ? "block tab-panel-enter" : "hidden"}
+          aria-hidden={tab !== "reviews"}
+        >
           <PatternReviewPage />
         </div>
       )}

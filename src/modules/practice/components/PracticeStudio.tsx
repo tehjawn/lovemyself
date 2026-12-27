@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
+import { EASE_SILK, TRANSITION_PAGE } from "@/lib/motion";
 import {
   ArrowLeft,
   ArrowRight,
@@ -414,7 +415,13 @@ export function PracticeStudio() {
     const progressPct = (node.stepNumber / 3) * 100;
 
     return (
-      <div className="max-w-3xl mx-auto space-y-8 py-2">
+      <motion.div
+        key={`scenario-active-${activeScenario.id}`}
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={TRANSITION_PAGE}
+        className="max-w-3xl mx-auto space-y-8 py-2"
+      >
         <div className="space-y-3">
           <div className="flex items-center justify-between text-[11px] font-mono text-zinc-500">
             <span>
@@ -425,7 +432,7 @@ export function PracticeStudio() {
           <div className="h-[2px] w-full overflow-hidden rounded-full bg-white/[0.08]">
             <div
               style={{ width: `${progressPct}%` }}
-              className="h-full bg-zinc-100 transition-all duration-300"
+              className="h-full bg-zinc-100 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
             />
           </div>
         </div>
@@ -435,8 +442,8 @@ export function PracticeStudio() {
             key={node.id}
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.16 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.24, ease: EASE_SILK }}
             className="space-y-6"
           >
             {/* Scene Context + Spoken Line */}
@@ -492,12 +499,16 @@ export function PracticeStudio() {
             </div>
 
             {/* Immediate Branch Reaction & Concise Coaching Insight */}
-            {pickedChoice && (
-              <motion.div
-                initial={{ opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-5 space-y-3"
-              >
+            <AnimatePresence>
+              {pickedChoice && (
+                <motion.div
+                  key={pickedChoice.id}
+                  initial={{ opacity: 0, y: 8, scale: 0.99 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -4 }}
+                  transition={{ duration: 0.26, ease: EASE_SILK }}
+                  className="rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-5 space-y-3"
+                >
                 <div className="flex items-center justify-between text-[11px] font-mono">
                   <span
                     className={
@@ -533,7 +544,8 @@ export function PracticeStudio() {
                   </button>
                 </div>
               </motion.div>
-            )}
+              )}
+            </AnimatePresence>
           </motion.div>
         </AnimatePresence>
 
@@ -549,7 +561,7 @@ export function PracticeStudio() {
             <ArrowLeft className="h-3.5 w-3.5" /> All scenarios
           </button>
         </div>
-      </div>
+      </motion.div>
     );
   }
 
@@ -565,8 +577,10 @@ export function PracticeStudio() {
 
     return (
       <motion.div
-        initial={{ opacity: 0, y: 8 }}
+        key={`scenario-done-${activeScenario.id}`}
+        initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
+        transition={TRANSITION_PAGE}
         className="max-w-3xl mx-auto space-y-8 py-4"
       >
         <div className="text-center space-y-3">

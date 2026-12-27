@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
+import { EASE_SILK, SPRING_PILL, TRANSITION_TAB } from "@/lib/motion";
 import {
   ArrowLeft,
   ArrowRight,
@@ -138,7 +139,7 @@ export function LensDetailView({ lensId }: { lensId: FrameworkIconKey }) {
     <motion.div
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.28 }}
+      transition={{ duration: 0.28, ease: EASE_SILK }}
       className="max-w-3xl mx-auto space-y-8 pb-8"
     >
       {/* Top quiet breadcrumb */}
@@ -286,7 +287,7 @@ export function LensDetailView({ lensId }: { lensId: FrameworkIconKey }) {
                 {active && (
                   <motion.span
                     layoutId="lens-guide-tab"
-                    transition={{ type: "spring", stiffness: 380, damping: 32 }}
+                    transition={SPRING_PILL}
                     className="absolute inset-0 rounded-full bg-zinc-100"
                   />
                 )}
@@ -304,7 +305,7 @@ export function LensDetailView({ lensId }: { lensId: FrameworkIconKey }) {
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -6 }}
-              transition={{ duration: 0.22 }}
+              transition={TRANSITION_TAB}
               className="space-y-5"
             >
               <div className="mirror-card rounded-3xl p-6 space-y-2.5">

@@ -71,6 +71,7 @@ import {
 import { syncPersonalNamesEverywhere } from "@/lib/couplesStore";
 import { getLocalDateKey } from "@/lib/dateUtils";
 import { handleActionModEnter } from "@/lib/keyboardShortcuts";
+import { EASE_SILK, SPRING_PILL } from "@/lib/motion";
 import { sfx } from "@/lib/sfx";
 import {
   DEFAULT_FONT_SCALE,
@@ -154,7 +155,15 @@ const VALID_SECTIONS = new Set<SettingsSectionId>(
   SETTINGS_NAV.map((item) => item.id)
 );
 
-const EASE_CALM = [0.22, 1, 0.36, 1] as const;
+const EASE_CALM = EASE_SILK;
+
+const SECTION_ORDER: Record<SettingsSectionId, number> = {
+  general: 0,
+  spaces: 1,
+  privacy: 2,
+  data: 3,
+  integrations: 4,
+};
 
 interface HealthInfo {
   ollama: {
@@ -212,6 +221,7 @@ function prefetchSectionChunk(id: SettingsSectionId) {
 
 export default function VaultPage() {
   const [activeSection, setActiveSection] = useState<SettingsSectionId>("general");
+  const [sectionDir, setSectionDir] = useState<1 | -1>(1);
   const [health, setHealth] = useState<HealthInfo | null>(null);
   const [settings, setSettings] = useState<LocalSettings | null>(null);
   const [biometrics, setBiometrics] = useState<BiometricRecord[]>([]);
@@ -393,7 +403,10 @@ export default function VaultPage() {
   ]);
 
   const selectSection = useCallback((id: SettingsSectionId) => {
-    setActiveSection(id);
+    setActiveSection((prev) => {
+      setSectionDir(SECTION_ORDER[id] >= SECTION_ORDER[prev] ? 1 : -1);
+      return id;
+    });
     sfx.tick(520);
     if (typeof window !== "undefined") {
       const nextUrl = id === "general" ? "/vault" : `/vault?section=${id}`;
@@ -711,14 +724,21 @@ export default function VaultPage() {
                 onKeyDown={(e) => handleNavKeyDown(e, idx)}
                 onMouseEnter={() => prefetchSectionChunk(item.id)}
                 onFocus={() => prefetchSectionChunk(item.id)}
-                className={`group shrink-0 md:shrink md:w-full flex items-center gap-3 rounded-2xl border px-3.5 py-2.5 text-left transition cursor-pointer ${
+                className={`relative group shrink-0 md:shrink md:w-full flex items-center gap-3 rounded-2xl px-3.5 py-2.5 text-left transition-colors cursor-pointer ${
                   active
-                    ? "border-[var(--border-strong)] bg-white/[0.07] text-zinc-50"
-                    : "border-transparent bg-transparent text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-200"
+                    ? "text-zinc-50"
+                    : "text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-200"
                 }`}
               >
+                {active && (
+                  <motion.span
+                    layoutId="settings-rail-active"
+                    transition={SPRING_PILL}
+                    className="absolute inset-0 rounded-2xl border border-[var(--border-strong)] bg-white/[0.07]"
+                  />
+                )}
                 <span
-                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl transition ${
+                  className={`relative z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl transition ${
                     active
                       ? "bg-white/[0.09] text-zinc-100"
                       : "bg-white/[0.03] text-zinc-500 group-hover:text-zinc-300"
@@ -726,7 +746,7 @@ export default function VaultPage() {
                 >
                   <Icon className="h-4 w-4" />
                 </span>
-                <div className="min-w-0 flex-1">
+                <div className="relative z-10 min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs sm:text-sm font-medium truncate">
                       {item.label}
@@ -763,10 +783,10 @@ export default function VaultPage() {
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
               key={activeSection}
-              initial={{ opacity: 0, y: 6 }}
+              initial={{ opacity: 0, y: sectionDir * 8 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -4 }}
-              transition={{ duration: 0.18, ease: EASE_CALM }}
+              exit={{ opacity: 0, y: sectionDir * -5 }}
+              transition={{ duration: 0.2, ease: EASE_CALM }}
               className="space-y-6"
             >
               {/* Subtle Section Eyebrow for Orientation */}
