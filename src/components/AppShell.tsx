@@ -16,6 +16,7 @@ import {
   Dumbbell,
   Feather,
   Flower2,
+  Footprints,
   HeartHandshake,
   LayoutGrid,
   ListChecks,
@@ -154,8 +155,8 @@ const MYSELF_ROOMS: NavRoom[] = [
     icon: LayoutGrid,
     items: [
       { href: "/", label: "Summary", icon: LayoutGrid },
-      { href: "/check-in", label: "Today", icon: PlusCircle },
-      { href: "/assessment", label: "Self-Check", icon: ClipboardCheck },
+      { href: "/check-in", label: "Quick Check-in", icon: PlusCircle },
+      { href: "/assessment", label: "Deep Reflection", icon: ClipboardCheck },
     ],
   },
   {
@@ -165,12 +166,12 @@ const MYSELF_ROOMS: NavRoom[] = [
     icon: MessageCircleHeart,
     items: [
       { href: "/talk", label: "Talk", icon: MessageCircleHeart },
-      { href: "/practice", label: "Practice", icon: Dumbbell },
+      { href: "/practice", label: "Scenarios", icon: Dumbbell },
     ],
   },
   {
     id: "keep",
-    label: "Keep",
+    label: "Remember",
     href: "/patterns",
     icon: BookOpen,
     items: [
@@ -183,7 +184,7 @@ const MYSELF_ROOMS: NavRoom[] = [
     id: "journey",
     label: "Journey",
     href: "/insights",
-    icon: BarChart3,
+    icon: Footprints,
     items: [
       { href: "/insights", label: "Charts", icon: BarChart3, journeyTab: "trends" },
       {
@@ -216,8 +217,8 @@ const OURSELVES_ROOMS: NavRoom[] = [
     icon: LayoutGrid,
     items: [
       { href: "/us", label: "Our Summary", icon: LayoutGrid },
-      { href: "/us/today", label: "Together", icon: PlusCircle },
-      { href: "/us/check-in", label: "Self-Check", icon: ClipboardCheck },
+      { href: "/us/today", label: "Quick Check-in", icon: PlusCircle },
+      { href: "/us/check-in", label: "Deep Reflection", icon: ClipboardCheck },
     ],
   },
   {
@@ -227,12 +228,12 @@ const OURSELVES_ROOMS: NavRoom[] = [
     icon: MessageCircleHeart,
     items: [
       { href: "/us/talk", label: "Couples Talk", icon: MessageCircleHeart },
-      { href: "/us/practice", label: "Repair Practice", icon: HeartHandshake },
+      { href: "/us/practice", label: "Scenarios", icon: HeartHandshake },
     ],
   },
   {
     id: "keep",
-    label: "Keep",
+    label: "Remember",
     href: "/us/loops",
     icon: Sparkles,
     items: [
@@ -244,8 +245,8 @@ const OURSELVES_ROOMS: NavRoom[] = [
     id: "journey",
     label: "Journey",
     href: "/us/journey",
-    icon: BarChart3,
-    items: [{ href: "/us/journey", label: "Our Journey", icon: BarChart3 }],
+    icon: Footprints,
+    items: [{ href: "/us/journey", label: "Our Journey", icon: Footprints }],
   },
 ];
 

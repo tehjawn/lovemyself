@@ -170,11 +170,11 @@ export function CommandPaletteModal({
       {
         id: "action-self-check",
         group: "Quick start",
-        title: isUs ? "Take Couples Self-Check" : "Take Self-Check",
+        title: isUs ? "Take Couples Deep Reflection" : "Take Deep Reflection",
         subtitle: isUs
           ? "18 questions across your 6 shared pillars"
           : "Quick (18 Qs · ~2 min) or Thorough (36 Qs) across 6 strengths",
-        keywords: "self check quiz assessment weekly scorecard snapshot quick thorough",
+        keywords: "deep reflection self check quiz assessment weekly scorecard snapshot quick thorough",
         icon: ClipboardCheck,
         badge: isUs ? "3 min" : "2 min",
         defaultVisible: true,
@@ -193,9 +193,9 @@ export function CommandPaletteModal({
       {
         id: "action-practice",
         group: "Quick start",
-        title: isUs ? "Repair Practice" : "Practice a scenario",
+        title: isUs ? "Couples Scenarios" : "Practice a Scenario",
         subtitle: "1-minute interactive conversation reps",
-        keywords: "practice scenario reps rehearse skills",
+        keywords: "practice scenarios reps rehearse skills",
         icon: isUs ? HeartHandshake : Dumbbell,
         defaultVisible: true,
         run: () => navigate(isUs ? "/us/practice" : "/practice"),
@@ -213,9 +213,9 @@ export function CommandPaletteModal({
       {
         id: "nav-reflection",
         group: "Go to",
-        title: "My Reflection (Voice / Camera / Write)",
+        title: "Mirror (Voice / Camera / Write)",
         subtitle: "Deeper private reflection on your device",
-        keywords: "reflection journal camera video voice audio biometric",
+        keywords: "mirror reflection journal camera video voice audio biometric",
         icon: Sparkles,
         run: () => navigate("/check-in?mode=biometric"),
       },

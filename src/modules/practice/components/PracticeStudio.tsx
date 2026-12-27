@@ -772,7 +772,7 @@ export function PracticeStudio() {
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div className="space-y-1">
           <h1 className="text-2xl font-medium tracking-tight text-zinc-50">
-            Practice
+            Scenarios
           </h1>
           <p className="text-sm text-zinc-500">
             One-minute everyday conversations to rehearse calm, honest responses.

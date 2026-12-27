@@ -303,7 +303,7 @@ export function ScorecardView() {
               onClick={() => sfx.tick(580)}
               className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 px-5 py-2.5 text-xs font-medium hover:bg-white transition"
             >
-              Start Self-Check <ArrowRight className="h-3.5 w-3.5" />
+              Start Deep Reflection <ArrowRight className="h-3.5 w-3.5" />
             </Link>
             <button
               type="button"
@@ -334,7 +334,7 @@ export function ScorecardView() {
               </div>
               <div className="space-y-1">
                 <h2 className="font-serif-soft text-xl text-zinc-100 group-hover:text-zinc-50">
-                  Self-Check
+                  Deep Reflection
                 </h2>
                 <p className="text-xs text-zinc-400 leading-relaxed">
                   Map your 6 emotional strengths.
@@ -368,7 +368,7 @@ export function ScorecardView() {
               </div>
               <div className="space-y-1">
                 <h2 className="font-serif-soft text-xl text-zinc-100 group-hover:text-zinc-50">
-                  Today
+                  Quick Check-in
                 </h2>
                 <p className="text-xs text-zinc-400 leading-relaxed">
                   Check in as feelings shift.
@@ -553,32 +553,23 @@ export function ScorecardView() {
             onClick={() => sfx.tick(560)}
             title={
               pulseLoggedToday
-                ? "Check in again anytime today"
+                ? "Log another quick Pulse anytime today"
                 : "Log a quick 20-second Pulse"
             }
             className={
               pulseLoggedToday
-                ? "inline-flex items-center gap-1.5 rounded-full border border-emerald-400/25 bg-emerald-500/10 text-emerald-200 px-4 py-2.5 text-xs font-medium hover:bg-emerald-500/15 transition"
+                ? "inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-white/[0.04] text-zinc-100 px-4 py-2.5 text-xs font-medium hover:bg-white/[0.08] transition"
                 : "inline-flex items-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 px-5 py-2.5 text-xs font-medium hover:bg-white transition"
             }
           >
-            {pulseLoggedToday ? (
-              <>
-                <Check className="h-3.5 w-3.5 text-emerald-300" />{" "}
-                {todayPulses.length === 1 ? "1 today" : `${todayPulses.length} today`} · +
-              </>
-            ) : (
-              <>
-                <Plus className="h-3.5 w-3.5" /> Pulse
-              </>
-            )}
+            <Plus className="h-3.5 w-3.5" /> Pulse
           </Link>
           <Link
             href="/assessment"
             onClick={() => sfx.tick(540)}
             className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] px-4 py-2.5 text-xs text-zinc-300 hover:text-zinc-50 hover:bg-white/[0.04] transition"
           >
-            Self-Check
+            Deep Reflection
           </Link>
         </div>
         </section>

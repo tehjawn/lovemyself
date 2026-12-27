@@ -348,7 +348,7 @@ export function WelcomeIntroModal({
                         </div>
                         <div className="space-y-1">
                           <h3 className="font-serif-soft text-xl text-zinc-50">
-                            Today
+                            Quick Check-in
                           </h3>
                           <p className="text-xs text-zinc-400 leading-relaxed">
                             Check in as feelings shift.
@@ -372,7 +372,7 @@ export function WelcomeIntroModal({
                         </div>
                         <div className="space-y-1">
                           <h3 className="font-serif-soft text-xl text-zinc-50">
-                            Self-Check
+                            Deep Reflection
                           </h3>
                           <p className="text-xs text-zinc-400 leading-relaxed">
                             Map your 6 emotional strengths.
@@ -495,7 +495,7 @@ export function WelcomeIntroModal({
                       <div className="inline-flex flex-col items-start gap-2 rounded-2xl border border-[var(--border-subtle)] bg-white/[0.025] px-5 py-3.5 text-sm text-zinc-200">
                         <div className="flex items-center gap-2.5 font-medium text-zinc-100">
                           <span className="h-2 w-2 rounded-full bg-emerald-400" />
-                          Summary · Today · Self-Check
+                          Summary · Quick Check-in · Deep Reflection
                         </div>
                         <div className="flex items-center gap-2 text-xs text-zinc-400 pl-4">
                           <Sparkles className="h-3.5 w-3.5 text-zinc-500" />
@@ -519,7 +519,7 @@ export function WelcomeIntroModal({
                         onClick={() => finishIntro("/assessment")}
                         className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-[var(--border-strong)] bg-white/[0.03] hover:bg-white/[0.07] px-6 py-2.5 text-xs font-medium text-zinc-200 transition cursor-pointer"
                       >
-                        Take my first Self-Check
+                        Take my first Deep Reflection
                       </button>
                       <button
                         type="button"

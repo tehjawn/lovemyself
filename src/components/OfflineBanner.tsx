@@ -274,7 +274,7 @@ export function OfflineBanner({
                       <span>
                         <strong className="font-medium text-zinc-100">Works offline now:</strong>{" "}
                         Auto-saved writing drafts across every page, plus Summary, Pulse, Small
-                        Wins, Patterns, Epiphanies, Self-Check, Practice, 20 Markers &amp;
+                        Wins, Patterns, Epiphanies, Deep Reflection, Scenarios, 20 Markers &amp;
                         LoveOurselves (saved locally &amp; auto-synced).
                       </span>
                     </div>

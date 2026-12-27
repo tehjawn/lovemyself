@@ -53,7 +53,7 @@ const MODE_COPY: Record<
       "Take a quiet minute to help your body settle, or capture a quick 20-second Pulse instead.",
     altHref: "/check-in",
     altLabel: "Switch to 20s Pulse",
-    continueLabel: "Continue to Self-Check anyway",
+    continueLabel: "Continue to Deep Reflection anyway",
   },
   "couples-self-check": {
     eyebrow: "Best in a calmer moment",
@@ -71,7 +71,7 @@ const MODE_COPY: Record<
       "Take 60 seconds to breathe before reflecting, or share a quick Together Pulse instead.",
     altHref: "/us/today",
     altLabel: "Switch to Together Pulse",
-    continueLabel: "Continue to Self-Check anyway",
+    continueLabel: "Continue to Deep Reflection anyway",
   },
   today: {
     eyebrow: "Before you check in",

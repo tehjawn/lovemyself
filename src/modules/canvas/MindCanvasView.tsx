@@ -1346,7 +1346,7 @@ export function MindCanvasView({ active = true }: { active?: boolean }) {
                         <div>
                           <div className="text-xs font-medium text-zinc-100">{d.shortLabel}</div>
                           <div className="text-[10px] text-zinc-500">
-                            {typeof score === "number" ? `Latest Self-Check: ${score}%` : d.label}
+                            {typeof score === "number" ? `Latest Deep Reflection: ${score}%` : d.label}
                           </div>
                         </div>
                         {placed ? (

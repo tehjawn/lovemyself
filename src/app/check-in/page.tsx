@@ -1175,7 +1175,7 @@ function DailyContent() {
             }`}
           >
             <Sparkles className="h-3.5 w-3.5" />
-            My Reflection
+            Mirror
           </button>
         </div>
 
@@ -1193,7 +1193,7 @@ function DailyContent() {
             restoredAt={checkInDraft.restoredAt}
             label={
               mode === "biometric"
-                ? "Reflection draft restored"
+                ? "Mirror draft restored"
                 : "Pulse progress restored"
             }
             onDiscard={clearCheckInDraft}
@@ -1396,7 +1396,7 @@ function DailyContent() {
                         }}
                         className="text-xs text-zinc-500 hover:text-zinc-200 transition cursor-pointer pt-1"
                       >
-                        Or open My Reflection (camera, voice, or writing) →
+                        Or open Mirror (camera, voice, or writing) →
                       </button>
                     </div>
                   </motion.div>
@@ -1784,7 +1784,7 @@ function DailyContent() {
                 <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
                   <div className="space-y-1">
                     <h1 className="text-2xl sm:text-3xl text-zinc-50 leading-tight">
-                      My Reflection
+                      Mirror
                     </h1>
                     <p className="text-sm text-zinc-400">
                       Talk or write through whatever is sitting with you - unhurried and completely private.

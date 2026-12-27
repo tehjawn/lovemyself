@@ -196,7 +196,7 @@ export async function POST(request: Request) {
           weeklyPlist,
           buildLaunchdPlist({
             label: WEEKLY_LABEL,
-            title: "LoveMyself · Self-Check",
+            title: "LoveMyself · Deep Reflection",
             body: "Ready for a calm 4-minute reflection to update your summary?",
             hour,
             minute,

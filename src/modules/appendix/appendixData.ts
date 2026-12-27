@@ -58,7 +58,7 @@ export const APPENDIX_CONCEPTS: AppendixConcept[] = [
     term: "Emotional Reasoning",
     group: "mind",
     summary: "Treating a loud feeling right now ('I feel anxious') as proof of a harsh fact.",
-    cue: "Why Self-Check works best in a steadier moment, not mid-wave.",
+    cue: "Why Deep Reflection works best in a steadier moment, not mid-wave.",
   },
   {
     id: "protective_parts",

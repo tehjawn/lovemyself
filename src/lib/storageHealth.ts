@@ -241,7 +241,7 @@ export function measureLocalStorage(): LocalStorageSnapshot {
   }[] = [
     { id: "pulses", label: "Pulses & Reflections", barClass: "bg-emerald-400/80", dotClass: "bg-emerald-400" },
     { id: "couples", label: "LoveOurselves", barClass: "bg-rose-400/75", dotClass: "bg-rose-400" },
-    { id: "assessments", label: "Self-Checks & Practice", barClass: "bg-amber-400/75", dotClass: "bg-amber-400" },
+    { id: "assessments", label: "Deep Reflections & Scenarios", barClass: "bg-amber-400/75", dotClass: "bg-amber-400" },
     { id: "reflections", label: "Patterns, Wins & Epiphanies", barClass: "bg-violet-400/75", dotClass: "bg-violet-400" },
     { id: "biometrics", label: "Sleep & Biometrics", barClass: "bg-cyan-400/75", dotClass: "bg-cyan-400" },
     { id: "cache", label: "Offline Cache & Drafts", barClass: "bg-zinc-400/70", dotClass: "bg-zinc-400" },

@@ -197,7 +197,7 @@ export default function AnalyticsPage() {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-base font-medium text-zinc-100">
-              Self-Check
+              Deep Reflection
             </h2>
             <p className="text-xs text-zinc-500 mt-0.5">
               How your 6 skills shift over time
@@ -208,8 +208,8 @@ export default function AnalyticsPage() {
             className="rounded-full border border-[var(--border-strong)] px-3.5 py-1.5 text-xs text-zinc-200 hover:bg-white/[0.06] transition"
           >
             {data.assessmentTimeline && data.assessmentTimeline.length > 0
-              ? `${data.assessmentTimeline.length} snapshot${data.assessmentTimeline.length === 1 ? "" : "s"} · Self-Check →`
-              : "Self-Check →"}
+              ? `${data.assessmentTimeline.length} snapshot${data.assessmentTimeline.length === 1 ? "" : "s"} · Deep Reflection →`
+              : "Deep Reflection →"}
           </Link>
         </div>
 
@@ -219,7 +219,7 @@ export default function AnalyticsPage() {
           </div>
         ) : (
           <div className="flex h-28 items-center justify-center text-xs text-zinc-500">
-            Complete your first Self-Check to begin tracking trends over time.
+            Complete your first Deep Reflection to begin tracking trends over time.
           </div>
         )}
       </div>
@@ -363,7 +363,7 @@ export default function AnalyticsPage() {
                 <SomaticTensionBarChart data={tensionChartData} />
               ) : (
                 <div className="flex h-full items-center justify-center text-center text-xs text-zinc-500 px-4">
-                  Log where tension lands during My Reflection to see your body&apos;s patterns over time.
+                  Log where tension lands during Mirror to see your body&apos;s patterns over time.
                 </div>
               )}
             </div>

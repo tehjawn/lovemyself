@@ -163,7 +163,7 @@ export function computeEmotionalMaturityAge(
           : years >= 24
             ? "Finding steadier footing"
             : "Early footing";
-  const tooltip = `${band} - a gentle mirror of how grounded your recent Self-Check responses feel (18 to 50+ scale). Not a clinical measure or fixed trait; it shifts naturally as your habits deepen.`;
+  const tooltip = `${band} - a gentle mirror of how grounded your recent Deep Reflection responses feel (18 to 50+ scale). Not a clinical measure or fixed trait; it shifts naturally as your habits deepen.`;
   return { years, display, band, tooltip };
 }
 

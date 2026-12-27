@@ -386,7 +386,7 @@ export function AssessmentFlow() {
       const data = webUpdateMarker({
         id: markerId,
         status: nextStatus,
-        historyNote: `Aligned from Self-Check (${dimensionLabel} ${score}%)`,
+        historyNote: `Aligned from Deep Reflection (${dimensionLabel} ${score}%)`,
       });
       setMarkers(data.markers);
       setSyncedMarkerIds((prev) =>
@@ -419,7 +419,7 @@ export function AssessmentFlow() {
         body: JSON.stringify({
           id: markerId,
           status: nextStatus,
-          historyNote: `Aligned from Self-Check (${dimensionLabel} ${score}%)`,
+          historyNote: `Aligned from Deep Reflection (${dimensionLabel} ${score}%)`,
         }),
       });
       if (res.ok) {
@@ -452,7 +452,7 @@ export function AssessmentFlow() {
               ? `${QUICK_ASSESSMENT_QUESTIONS.length} questions · ~2 min · light snapshot across all 6 strengths`
               : `${ASSESSMENT_QUESTIONS.length} questions · ~5 min · deeper mirror for finer nuance`}
           </div>
-          <h1 className="text-3xl text-zinc-50">Self-Check</h1>
+          <h1 className="text-3xl text-zinc-50">Deep Reflection</h1>
           <p className="text-sm text-zinc-400">
             Answer honestly for how you usually feel and respond - no schedule, no right or wrong answers.
           </p>
@@ -461,7 +461,7 @@ export function AssessmentFlow() {
         {/* Calm Depth Picker: Quick (18 Qs · default) vs Thorough (36 Qs) */}
         <div
           role="radiogroup"
-          aria-label="Self-Check depth"
+          aria-label="Deep Reflection depth"
           className="grid grid-cols-1 sm:grid-cols-2 gap-3"
         >
           {(

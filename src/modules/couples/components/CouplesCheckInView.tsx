@@ -187,7 +187,7 @@ export function CouplesCheckInView() {
       <div className="max-w-2xl mx-auto py-8 text-center space-y-8">
         <div className="space-y-2.5">
           <div className="text-xs text-zinc-500">
-            Couples Self-Check · 18 questions · ~3 min · anytime
+            Couples Deep Reflection · 18 questions · ~3 min · anytime
           </div>
           <h1 className="text-3xl sm:text-4xl text-zinc-50 leading-tight">
             How are things feeling for {labels.pairTitle}?
@@ -217,7 +217,7 @@ export function CouplesCheckInView() {
             }}
             className="inline-flex items-center gap-2 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-7 py-3 text-sm font-medium transition cursor-pointer"
           >
-            Begin Self-Check <ArrowRight className="h-4 w-4" />
+            Begin Deep Reflection <ArrowRight className="h-4 w-4" />
           </button>
 
           {latest && (
@@ -349,7 +349,7 @@ export function CouplesCheckInView() {
       <section className="flex flex-col sm:flex-row sm:items-end justify-between gap-5 border-b border-[var(--border-subtle)] pb-7">
         <div className="space-y-2">
           <div className="text-xs text-zinc-500">
-            Couples Self-Check · {labels.pairTitle}
+            Couples Deep Reflection · {labels.pairTitle}
           </div>
           <div className="flex flex-wrap items-baseline gap-3">
             <span className="font-serif-soft text-5xl text-zinc-50">

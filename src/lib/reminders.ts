@@ -197,7 +197,7 @@ export function checkAndFireBrowserReminders(prefs: ReminderPrefs) {
     prefs.weeklyTime === currentTime &&
     fired.weekly !== todayKey
   ) {
-    new Notification("LoveMyself · Self-Check", {
+    new Notification("LoveMyself · Deep Reflection", {
       body: "Ready for a calm 4-minute reflection to update your summary?",
       icon: "/icons/icon-192.png",
     });
@@ -271,13 +271,13 @@ export function downloadReminderCalendar(prefs: ReminderPrefs) {
         `DTSTART:${start}`,
         "DURATION:PT10M",
         `RRULE:FREQ=WEEKLY;BYDAY=${byDay}`,
-        "SUMMARY:LoveMyself · Self-Check",
+        "SUMMARY:LoveMyself · Deep Reflection",
         `DESCRIPTION:Take a calm 4-minute reflection to update your summary.\\n${origin}/assessment`,
         `URL:${origin}/assessment`,
         "BEGIN:VALARM",
         "TRIGGER:PT0M",
         "ACTION:DISPLAY",
-        "DESCRIPTION:Ready for a 4-minute Self-Check?",
+        "DESCRIPTION:Ready for a calm Deep Reflection?",
         "END:VALARM",
         "END:VEVENT",
       ].join("\r\n")

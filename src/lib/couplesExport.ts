@@ -127,7 +127,7 @@ export function formatCouplesSpaceExport(
   }
   lines.push("");
 
-  lines.push(`## Couples Self-Checks (${bundle.assessments.length})`);
+  lines.push(`## Couples Deep Reflections (${bundle.assessments.length})`);
   if (bundle.assessments.length === 0) {
     lines.push("_No self-checks recorded._");
   } else {
