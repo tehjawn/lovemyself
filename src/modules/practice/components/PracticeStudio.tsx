@@ -4,7 +4,13 @@ import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
-import { EASE_SILK, TRANSITION_PAGE } from "@/lib/motion";
+import {
+  EASE_SILK,
+  TRANSITION_BACKDROP,
+  TRANSITION_CARD,
+  TRANSITION_MODAL,
+  TRANSITION_PAGE,
+} from "@/lib/motion";
 import {
   ArrowLeft,
   ArrowRight,
@@ -443,7 +449,7 @@ export function PracticeStudio() {
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}
-            transition={{ duration: 0.24, ease: EASE_SILK }}
+            transition={TRANSITION_CARD}
             className="space-y-6"
           >
             {/* Scene Context + Spoken Line */}
@@ -506,7 +512,7 @@ export function PracticeStudio() {
                   initial={{ opacity: 0, y: 8, scale: 0.99 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: -4 }}
-                  transition={{ duration: 0.26, ease: EASE_SILK }}
+                  transition={{ duration: 0.36, ease: EASE_SILK }}
                   className="rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-5 space-y-3"
                 >
                 <div className="flex items-center justify-between text-[11px] font-mono">
@@ -1112,7 +1118,7 @@ export function PracticeStudio() {
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
-                transition={{ duration: 0.18 }}
+                transition={TRANSITION_BACKDROP}
                 onClick={() => {
                   if (!generating) setCustomModalOpen(false);
                 }}
@@ -1122,7 +1128,7 @@ export function PracticeStudio() {
                   initial={{ opacity: 0, y: 10, scale: 0.98 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: 8, scale: 0.98 }}
-                  transition={{ duration: 0.22 }}
+                  transition={TRANSITION_MODAL}
                   onClick={(e) => e.stopPropagation()}
                   className="w-full max-w-xl rounded-3xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-6 sm:p-7 shadow-2xl space-y-5 my-auto"
                 >
@@ -1153,13 +1159,13 @@ export function PracticeStudio() {
                           <motion.span
                             key={i}
                             animate={{
-                              opacity: [0.3, 1, 0.3],
-                              scale: [0.85, 1.2, 0.85],
+                              opacity: [0.3, 0.95, 0.3],
+                              scale: [0.88, 1.14, 0.88],
                             }}
                             transition={{
-                              duration: 1.4,
+                              duration: 2.0,
                               repeat: Infinity,
-                              delay: i * 0.22,
+                              delay: i * 0.28,
                               ease: "easeInOut",
                             }}
                             className="h-2.5 w-2.5 rounded-full bg-emerald-400/85"

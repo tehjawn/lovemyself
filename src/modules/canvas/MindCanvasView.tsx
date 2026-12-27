@@ -1192,7 +1192,7 @@ export function MindCanvasView({ active = true }: { active?: boolean }) {
               initial={{ x: -24, opacity: 0 }}
               animate={{ x: 0, opacity: 1 }}
               exit={{ x: -24, opacity: 0 }}
-              transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+              transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
               className="absolute top-14 left-3.5 bottom-20 z-30 w-72 sm:w-80 rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface)]/95 shadow-2xl backdrop-blur-md flex flex-col overflow-hidden"
             >
               <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--border-subtle)]">
@@ -1404,7 +1404,7 @@ export function MindCanvasView({ active = true }: { active?: boolean }) {
               initial={{ opacity: 0, y: 8, scale: 0.96 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 6, scale: 0.96 }}
-              transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+              transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
               className="pointer-events-none absolute bottom-16 right-4 z-30 inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-[var(--bg-elevated)]/95 px-3 py-1.5 text-[11px] font-medium text-emerald-200 shadow-lg backdrop-blur-md"
             >
               <Check className="h-3 w-3 text-emerald-300" />

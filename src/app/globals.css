@@ -72,6 +72,10 @@
   --text-lg--line-height: 1.45;
   --text-xl: 1.4rem;
   --text-xl--line-height: 1.35;
+
+  /* Unhurried, peaceful default interaction rhythm across all hover/focus/color transitions */
+  --default-transition-duration: 240ms;
+  --default-transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 :root,
@@ -261,9 +265,9 @@ textarea.composer-field:focus-visible {
 
 .composer-shell {
   transition:
-    border-color 0.24s ease,
-    background-color 0.24s ease,
-    box-shadow 0.28s ease;
+    border-color 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.4s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .composer-shell:focus-within {
@@ -275,7 +279,9 @@ textarea.composer-field:focus-visible {
 .mirror-input {
   background: var(--surface-input);
   border: 1px solid var(--border-subtle);
-  transition: border-color 0.15s ease, background-color 0.15s ease;
+  transition:
+    border-color 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.28s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .mirror-input:focus {
@@ -344,7 +350,9 @@ input[type="range"].mirror-slider::-webkit-slider-thumb {
   border: 2px solid var(--bg-obsidian);
   box-shadow: 0 0 0 3px rgba(158, 142, 123, 0.16), 0 2px 8px rgba(0, 0, 0, 0.2);
   cursor: pointer;
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  transition:
+    transform 0.26s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.26s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 input[type="range"].mirror-slider::-webkit-slider-thumb:hover {
@@ -383,7 +391,7 @@ input[type="range"].mirror-slider::-webkit-slider-thumb:hover {
     transparent 75%
   );
   background-size: 240% 100%;
-  animation: mirror-shimmer-wave 2.4s ease-in-out infinite;
+  animation: mirror-shimmer-wave 3.2s ease-in-out infinite;
   border: 1px solid var(--border-subtle);
 }
 
@@ -669,7 +677,7 @@ html[data-theme="light"] .recharts-legend-item-text {
 @keyframes tab-panel-reveal {
   0% {
     opacity: 0;
-    transform: translate3d(0, 7px, 0);
+    transform: translate3d(0, 8px, 0);
   }
   100% {
     opacity: 1;
@@ -678,11 +686,26 @@ html[data-theme="light"] .recharts-legend-item-text {
 }
 
 .tab-panel-enter {
-  animation: tab-panel-reveal 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: tab-panel-reveal 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Slow, meditative breathing opacity (replaces brisk default animate-pulse for calm carets/dots) */
+@keyframes mirror-breathe-slow {
+  0%, 100% {
+    opacity: 0.42;
+  }
+  50% {
+    opacity: 0.92;
+  }
+}
+
+.mirror-breathe {
+  animation: mirror-breathe-slow 2.8s ease-in-out infinite;
 }
 
 /* Pause continuous keyframe animations while the tab or window is hidden to save battery & GPU */
 html[data-tab-hidden="1"] .mirror-shimmer,
+html[data-tab-hidden="1"] .mirror-breathe,
 html[data-tab-hidden="1"] .pattern-frame,
 html[data-tab-hidden="1"] .pattern-wave,
 html[data-tab-hidden="1"] .pattern-steady-halo,

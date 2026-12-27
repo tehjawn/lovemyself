@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
-import { EASE_SILK } from "@/lib/motion";
+import { EASE_PEACE, SPRING_GENTLE, TRANSITION_PAGE } from "@/lib/motion";
 import {
   ArrowLeft,
   ArrowRight,
@@ -443,7 +443,7 @@ export function AssessmentFlow() {
       <motion.div
         initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.25 }}
+        transition={TRANSITION_PAGE}
         className="max-w-2xl mx-auto space-y-10 py-6"
       >
         <div className="space-y-3">
@@ -637,7 +637,7 @@ export function AssessmentFlow() {
           <div className="h-[2px] w-full overflow-hidden rounded-full bg-white/[0.08]">
             <div
               style={{ width: `${progressPct}%` }}
-              className="h-full bg-emerald-400/80 transition-all duration-300 ease-out"
+              className="h-full bg-emerald-400/80 transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]"
             />
           </div>
         </div>
@@ -649,7 +649,7 @@ export function AssessmentFlow() {
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.22, ease: EASE_SILK }}
+            transition={{ duration: 0.36, ease: EASE_PEACE }}
             className="space-y-12 text-center"
           >
             <div className="space-y-2">
@@ -698,7 +698,7 @@ export function AssessmentFlow() {
                             layoutId="quizActivePulse"
                             initial={{ scale: 0.4, opacity: 0 }}
                             animate={{ scale: 1, opacity: 1 }}
-                            transition={{ type: "spring", stiffness: 380, damping: 24 }}
+                            transition={SPRING_GENTLE}
                             className="h-2 w-2 rounded-full bg-[var(--bg-obsidian)]/60"
                           />
                         )}
@@ -778,7 +778,7 @@ export function AssessmentFlow() {
     <motion.div
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.25 }}
+      transition={TRANSITION_PAGE}
       className="max-w-5xl mx-auto space-y-10 pb-6"
     >
       {/* Attempt History Strip (if multiple saved attempts) */}

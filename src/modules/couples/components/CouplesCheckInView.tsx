@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
-import { EASE_SILK } from "@/lib/motion";
+import { EASE_PEACE } from "@/lib/motion";
 import { ArrowLeft, ArrowRight, RotateCcw, Sparkles } from "lucide-react";
 import { DraftRestoredPill } from "@/components/DraftRestoredPill";
 import { SteadinessCheckModal } from "@/components/SteadinessCheckModal";
@@ -292,7 +292,7 @@ export function CouplesCheckInView() {
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.22, ease: EASE_SILK }}
+            transition={{ duration: 0.36, ease: EASE_PEACE }}
             className="text-center space-y-10 py-6"
           >
             <h2 className="font-serif-soft text-2xl sm:text-3xl text-zinc-50 leading-snug max-w-xl mx-auto">

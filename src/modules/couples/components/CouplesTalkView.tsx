@@ -809,7 +809,7 @@ export function CouplesTalkView() {
                     <motion.span
                       aria-hidden
                       animate={{ scale: [0.92, 1.24, 0.92], opacity: [0.45, 0.9, 0.45] }}
-                      transition={{ duration: 2.1, repeat: Infinity, ease: "easeInOut" }}
+                      transition={{ duration: 2.8, repeat: Infinity, ease: "easeInOut" }}
                       style={{
                         background:
                           "radial-gradient(circle, rgba(153,167,141,0.44) 0%, rgba(153,167,141,0.15) 46%, rgba(153,167,141,0) 72%)",

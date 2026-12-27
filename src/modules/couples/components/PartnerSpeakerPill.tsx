@@ -2,6 +2,7 @@
 
 import React from "react";
 import { motion } from "framer-motion";
+import { SPRING_PILL } from "@/lib/motion";
 import {
   formatPartnerLabels,
   type PartnerSpeaker,
@@ -56,7 +57,7 @@ export function PartnerSpeakerPill({
               {active && (
                 <motion.span
                   layoutId={`${layoutPrefix}-pill`}
-                  transition={{ type: "spring", stiffness: 380, damping: 32 }}
+                  transition={SPRING_PILL}
                   className="absolute inset-0 rounded-full bg-zinc-100"
                 />
               )}

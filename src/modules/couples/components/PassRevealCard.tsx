@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
+import { TRANSITION_CARD, TRANSITION_TAB } from "@/lib/motion";
 import {
   ArrowRight,
   Check,
@@ -301,7 +302,7 @@ export function PassRevealCard({
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -6 }}
-              transition={{ duration: 0.24 }}
+              transition={TRANSITION_TAB}
               onSubmit={handleSealA}
               className="space-y-4 pt-1"
             >
@@ -341,7 +342,7 @@ export function PassRevealCard({
               initial={{ opacity: 0, scale: 0.98 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, y: -6 }}
-              transition={{ duration: 0.24 }}
+              transition={TRANSITION_TAB}
               className="rounded-2xl border border-emerald-400/25 bg-emerald-500/[0.07] p-6 text-center space-y-4"
             >
               <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full border border-emerald-400/35 bg-emerald-500/15 text-emerald-300">
@@ -377,7 +378,7 @@ export function PassRevealCard({
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -6 }}
-              transition={{ duration: 0.24 }}
+              transition={TRANSITION_TAB}
               onSubmit={handleRevealBoth}
               className="space-y-4 pt-1"
             >
@@ -421,7 +422,7 @@ export function PassRevealCard({
               key="stage-revealed"
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.3 }}
+              transition={TRANSITION_CARD}
               className="space-y-5 pt-1"
             >
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">

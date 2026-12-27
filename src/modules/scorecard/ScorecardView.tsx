@@ -8,7 +8,6 @@ import {
   ArrowRight,
   Check,
   ChevronDown,
-  ChevronUp,
   ClipboardCheck,
   Copy,
   Feather,
@@ -35,6 +34,7 @@ const CalmSparklineChart = dynamic(
 import { SpeakButton } from "@/components/SpeakButton";
 import { getPersonalNames, subscribePersonalNames } from "@/lib/appSpace";
 import { isTodayEntry } from "@/lib/dateUtils";
+import { EASE_PEACE, EASE_SILK, TRANSITION_PAGE } from "@/lib/motion";
 import { openWelcomeTour } from "@/lib/onboarding";
 import { sfx } from "@/lib/sfx";
 import {
@@ -101,7 +101,7 @@ function MaturityRing({
           strokeWidth={stroke}
           opacity={0.45}
         />
-        <circle
+        <motion.circle
           cx={size / 2}
           cy={size / 2}
           r={radius}
@@ -110,8 +110,9 @@ function MaturityRing({
           strokeWidth={stroke}
           strokeLinecap="round"
           strokeDasharray={circumference}
-          strokeDashoffset={offset}
-          className="transition-all duration-700 ease-out"
+          initial={{ strokeDashoffset: circumference }}
+          animate={{ strokeDashoffset: offset }}
+          transition={{ duration: 0.95, ease: EASE_PEACE }}
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
@@ -233,9 +234,9 @@ export function ScorecardView() {
   if (!evaluation) {
     return (
       <motion.div
-        initial={{ opacity: 0, y: 6 }}
+        initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.25 }}
+        transition={TRANSITION_PAGE}
         className="max-w-5xl mx-auto space-y-10"
       >
         <section className="flex flex-col sm:flex-row sm:items-center justify-between gap-6 pb-8 border-b border-[var(--border-subtle)]">
@@ -479,9 +480,9 @@ export function ScorecardView() {
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 6 }}
+      initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.25 }}
+      transition={TRANSITION_PAGE}
       className="max-w-5xl mx-auto space-y-11"
     >
       {/* 1. WARM ARRIVAL + SERENE HERO */}
@@ -652,7 +653,7 @@ export function ScorecardView() {
 
         {/* 6 Crisp Scannable Bars - Tap any bar to peek its 1-line cue */}
         <div className="lg:col-span-7 space-y-4">
-          {evaluation.dimensions.map((dim) => {
+          {evaluation.dimensions.map((dim, dimIdx) => {
             const band = getDimensionBand(dim.percent);
             const prev = previousAttempt?.dimensionScores[dim.dimension];
             const delta = prev !== undefined ? dim.percent - prev : null;
@@ -700,16 +701,31 @@ export function ScorecardView() {
                   </div>
                 </div>
                 <div className="h-[6px] w-full overflow-hidden rounded-full bg-white/[0.06]">
-                  <div
-                    style={{ width: `${dim.percent}%` }}
-                    className={`h-full rounded-full ${band.barClass} transition-all duration-500`}
+                  <motion.div
+                    initial={{ scaleX: 0 }}
+                    animate={{ scaleX: Math.min(1, Math.max(0, dim.percent / 100)) }}
+                    transition={{
+                      duration: 0.78,
+                      delay: 0.08 + dimIdx * 0.055,
+                      ease: EASE_PEACE,
+                    }}
+                    style={{ transformOrigin: "left" }}
+                    className={`h-full w-full rounded-full ${band.barClass}`}
                   />
                 </div>
-                {expanded && (
-                  <p className="text-xs text-zinc-500 pt-0.5">
-                    {getDimensionCue(dim.dimension, dim.percent)}
-                  </p>
-                )}
+                <AnimatePresence initial={false}>
+                  {expanded && (
+                    <motion.p
+                      initial={{ opacity: 0, height: 0 }}
+                      animate={{ opacity: 1, height: "auto" }}
+                      exit={{ opacity: 0, height: 0 }}
+                      transition={{ duration: 0.34, ease: EASE_SILK }}
+                      className="overflow-hidden text-xs text-zinc-500 pt-0.5"
+                    >
+                      {getDimensionCue(dim.dimension, dim.percent)}
+                    </motion.p>
+                  )}
+                </AnimatePresence>
               </button>
             );
           })}
@@ -843,15 +859,12 @@ export function ScorecardView() {
           </div>
 
           <span className="inline-flex items-center gap-1 text-xs text-zinc-500 group-hover:text-zinc-200 transition">
-            {showDeepLenses ? (
-              <>
-                Hide <ChevronUp className="h-3.5 w-3.5" />
-              </>
-            ) : (
-              <>
-                Expand <ChevronDown className="h-3.5 w-3.5" />
-              </>
-            )}
+            <span>{showDeepLenses ? "Hide" : "Expand"}</span>
+            <ChevronDown
+              className={`h-3.5 w-3.5 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                showDeepLenses ? "rotate-180" : "rotate-0"
+              }`}
+            />
           </span>
         </button>
 
@@ -861,6 +874,7 @@ export function ScorecardView() {
               initial={{ opacity: 0, height: 0 }}
               animate={{ opacity: 1, height: "auto" }}
               exit={{ opacity: 0, height: 0 }}
+              transition={{ duration: 0.44, ease: EASE_PEACE }}
               className="overflow-hidden -mx-1.5 px-1.5 pb-1"
             >
               <div className="pt-6 space-y-8">

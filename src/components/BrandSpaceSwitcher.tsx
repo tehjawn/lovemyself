@@ -19,6 +19,7 @@ import {
   type PersonalNames,
 } from "@/lib/appSpace";
 import { selectCouplesSpace } from "@/lib/couplesStore";
+import { TRANSITION_POPOVER } from "@/lib/motion";
 import { sfx } from "@/lib/sfx";
 import type { CouplesSpaceSummary } from "@/modules/couples/types";
 
@@ -254,7 +255,7 @@ export function BrandSpaceSwitcher({
                 initial={{ opacity: 0, y: -6, scale: 0.97 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: -4, scale: 0.97 }}
-                transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                transition={TRANSITION_POPOVER}
                 style={{ position: "fixed", top: pos.top, left: pos.left }}
                 className="z-[98] w-[272px] rounded-2xl border border-[var(--tooltip-border)] bg-[var(--tooltip-bg)] p-2 shadow-2xl space-y-1"
               >

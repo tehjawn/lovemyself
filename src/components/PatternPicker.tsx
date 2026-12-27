@@ -6,6 +6,7 @@ import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { Check, Feather, Plus, Search, X } from "lucide-react";
 import { SoftSpotEmblem } from "@/components/SoftSpotEmblems";
+import { TRANSITION_BACKDROP, TRANSITION_MODAL } from "@/lib/motion";
 import { sfx } from "@/lib/sfx";
 import { isWebMode, webAddSoftSpot } from "@/lib/webStore";
 import type { SoftSpotRecord } from "@/types/mirror";
@@ -193,7 +194,7 @@ export function PatternPicker({
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
-                transition={{ duration: 0.16 }}
+                transition={TRANSITION_BACKDROP}
                 onClick={() => setOpen(false)}
                 className="fixed inset-0 z-[95] flex items-center justify-center bg-black/55 backdrop-blur-sm p-4 sm:p-6"
               >
@@ -204,7 +205,7 @@ export function PatternPicker({
                   initial={{ opacity: 0, y: 12, scale: 0.98 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: 8, scale: 0.98 }}
-                  transition={{ duration: 0.2 }}
+                  transition={TRANSITION_MODAL}
                   onClick={(e) => e.stopPropagation()}
                   className="w-full max-w-lg rounded-3xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-5 sm:p-6 shadow-2xl space-y-4"
                 >

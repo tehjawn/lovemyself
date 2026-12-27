@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
-import { EASE_SILK, SPRING_PILL, TRANSITION_TAB } from "@/lib/motion";
+import { SPRING_PILL, TRANSITION_PAGE, TRANSITION_TAB } from "@/lib/motion";
 import {
   ArrowLeft,
   ArrowRight,
@@ -139,7 +139,7 @@ export function LensDetailView({ lensId }: { lensId: FrameworkIconKey }) {
     <motion.div
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.28, ease: EASE_SILK }}
+      transition={TRANSITION_PAGE}
       className="max-w-3xl mx-auto space-y-8 pb-8"
     >
       {/* Top quiet breadcrumb */}
@@ -346,7 +346,7 @@ export function LensDetailView({ lensId }: { lensId: FrameworkIconKey }) {
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -6 }}
-              transition={{ duration: 0.22 }}
+              transition={TRANSITION_TAB}
               className="mirror-card rounded-3xl p-6 space-y-5"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -383,7 +383,7 @@ export function LensDetailView({ lensId }: { lensId: FrameworkIconKey }) {
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -6 }}
-              transition={{ duration: 0.22 }}
+              transition={TRANSITION_TAB}
               className="space-y-4"
             >
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">

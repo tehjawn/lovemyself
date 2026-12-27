@@ -114,10 +114,13 @@ import {
   type OnboardingState,
 } from "@/lib/onboarding";
 import {
+  EASE_PEACE,
   EASE_SILK,
   SPRING_INDICATOR,
   SPRING_PILL,
+  TRANSITION_BACKDROP,
   TRANSITION_PAGE,
+  TRANSITION_TOOLTIP,
 } from "@/lib/motion";
 import {
   subscribeStorageWarnings,
@@ -408,10 +411,10 @@ const RouteContentFrame = React.memo(function RouteContentFrame({
       ) : (
         <motion.div
           key={pathname}
-          initial={{ opacity: 0, y: 8 }}
+          initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={TRANSITION_PAGE}
-          className={`mx-auto w-full max-w-6xl px-5 py-7 sm:px-6 sm:py-8 md:px-10 lg:px-12 lg:py-10 transition-[padding] duration-200 ${
+          className={`mx-auto w-full max-w-6xl px-5 py-7 sm:px-6 sm:py-8 md:px-10 lg:px-12 lg:py-10 transition-[padding] duration-300 ${
             sidebarCollapsed ? "lg:pl-16" : ""
           }`}
         >
@@ -1717,7 +1720,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     initial={{ opacity: 0, rotate: -45, scale: 0.72 }}
                     animate={{ opacity: 1, rotate: 0, scale: 1 }}
                     exit={{ opacity: 0, rotate: 45, scale: 0.72 }}
-                    transition={{ duration: 0.26, ease: EASE_SILK }}
+                    transition={{ duration: 0.34, ease: EASE_PEACE }}
                     className="relative z-10 flex items-center justify-center"
                   >
                     <Sun className="h-[18px] w-[18px] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:rotate-12" />
@@ -1728,7 +1731,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     initial={{ opacity: 0, rotate: 45, scale: 0.72 }}
                     animate={{ opacity: 1, rotate: 0, scale: 1 }}
                     exit={{ opacity: 0, rotate: -45, scale: 0.72 }}
-                    transition={{ duration: 0.26, ease: EASE_SILK }}
+                    transition={{ duration: 0.34, ease: EASE_PEACE }}
                     className="relative z-10 flex items-center justify-center"
                   >
                     <Moon className="h-[18px] w-[18px] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-rotate-12" />
@@ -1895,7 +1898,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 initial={{ opacity: 0, y: roomDirection * 7 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: roomDirection * -5 }}
-                transition={{ duration: 0.17, ease: EASE_SILK }}
+                transition={{ duration: 0.28, ease: EASE_SILK }}
                 className="space-y-3"
               >
                 <div className="flex items-center justify-between gap-2 px-3">
@@ -1908,7 +1911,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         initial={{ opacity: 0, scale: 0.94, x: 4 }}
                         animate={{ opacity: 1, scale: 1, x: 0 }}
                         exit={{ opacity: 0, scale: 0.94, x: 4 }}
-                        transition={{ duration: 0.16, ease: EASE_SILK }}
+                        transition={{ duration: 0.24, ease: EASE_SILK }}
                         className="rounded-full border border-[var(--border-subtle)] bg-white/[0.04] px-2 py-0.5 text-[10px] tracking-wide text-zinc-400"
                       >
                         Preview
@@ -2127,14 +2130,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         >
           {/* ==================== DESKTOP SPLIT DUAL-RAIL SIDEBAR (lg+) ==================== */}
           <div
-            className={`hidden lg:block sticky top-0 h-screen shrink-0 z-40 overflow-hidden transition-[width] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            className={`hidden lg:block sticky top-0 h-screen shrink-0 z-40 overflow-hidden transition-[width] duration-[380ms] ease-[cubic-bezier(0.16,1,0.3,1)] ${
               sidebarCollapsed ? "lg:w-0" : "lg:w-[308px]"
             }`}
           >
             <aside
               aria-label="Primary dual-rail navigation"
               aria-hidden={sidebarCollapsed}
-              className={`h-full w-[308px] border-r border-[var(--border-subtle)] bg-[var(--bg-sidebar)] transition-[transform,opacity,visibility,background-color,border-color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+              className={`h-full w-[308px] border-r border-[var(--border-subtle)] bg-[var(--bg-sidebar)] transition-[transform,opacity,visibility,background-color,border-color] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
                 sidebarCollapsed
                   ? "-translate-x-3 opacity-0 invisible pointer-events-none"
                   : "translate-x-0 opacity-100 visible"
@@ -2162,7 +2165,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 initial={{ opacity: 0, x: -8 }}
                 animate={{ opacity: 1, x: 0 }}
                 exit={{ opacity: 0, x: -8 }}
-                transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                transition={{ duration: 0.3, ease: EASE_PEACE }}
                 onClick={toggleSidebarCollapsed}
                 onPointerEnter={schedulePeekOpen}
                 onPointerLeave={schedulePeekClose}
@@ -2183,7 +2186,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 initial={{ opacity: 0, x: -16, scale: 0.985 }}
                 animate={{ opacity: 1, x: 0, scale: 1 }}
                 exit={{ opacity: 0, x: -14, scale: 0.985 }}
-                transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                transition={{ duration: 0.34, ease: EASE_PEACE }}
                 onPointerEnter={keepPeekAlive}
                 onPointerLeave={schedulePeekClose}
                 className="hidden lg:flex fixed top-3.5 bottom-3.5 left-3 z-50 w-[304px] max-h-[calc(100vh-1.75rem)] rounded-3xl border border-[var(--border-strong)] bg-[var(--bg-sidebar)]/95 backdrop-blur-2xl shadow-[0_22px_56px_-14px_rgba(0,0,0,0.48)] overflow-hidden"
@@ -2313,7 +2316,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0 }}
-                    transition={{ duration: 0.2 }}
+                    transition={TRANSITION_BACKDROP}
                     onClick={() => {
                       setMobileDrawerOpen(false);
                       sfx.tick(440);
@@ -2326,7 +2329,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     initial={{ x: "-100%" }}
                     animate={{ x: 0 }}
                     exit={{ x: "-100%" }}
-                    transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }}
+                    transition={{ duration: 0.38, ease: EASE_PEACE }}
                     className="fixed inset-y-0 left-0 flex w-[88vw] max-w-[344px] border-r border-[var(--border-strong)] bg-[var(--bg-sidebar)] shadow-2xl"
                   >
                     {renderDualRail("mobile")}
@@ -2399,13 +2402,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     opacity: 0,
                     x: -5,
                     scale: 0.97,
-                    transition: { duration: 0.14, ease: EASE_SILK },
+                    transition: { duration: 0.18, ease: EASE_SILK },
                   }}
                   transition={{
                     y: SPRING_INDICATOR,
-                    opacity: { duration: 0.16, ease: EASE_SILK },
-                    x: { duration: 0.18, ease: EASE_SILK },
-                    scale: { duration: 0.16, ease: EASE_SILK },
+                    opacity: TRANSITION_TOOLTIP,
+                    x: { duration: 0.24, ease: EASE_SILK },
+                    scale: TRANSITION_TOOLTIP,
                   }}
                   style={{
                     position: "fixed",
@@ -2432,7 +2435,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         initial={{ opacity: 0, y: 2 }}
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0, y: -2 }}
-                        transition={{ duration: 0.11, ease: EASE_SILK }}
+                        transition={{ duration: 0.18, ease: EASE_SILK }}
                         className="relative z-10 flex items-center gap-2.5 whitespace-nowrap"
                       >
                         {hoveredRailItem.dotTone && (

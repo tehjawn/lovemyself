@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { RotateCcw, X } from "lucide-react";
+import { TRANSITION_CARD } from "@/lib/motion";
 
 interface UndoToastProps {
   open: boolean;
@@ -41,7 +42,7 @@ export function UndoToast({
           initial={{ opacity: 0, y: 16, scale: 0.97 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, y: 12, scale: 0.97 }}
-          transition={{ duration: 0.2 }}
+          transition={TRANSITION_CARD}
           className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[96] w-[calc(100vw-2rem)] max-w-md overflow-hidden rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated)] shadow-2xl"
         >
           <div className="flex items-center justify-between gap-3 px-4 py-3">

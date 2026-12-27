@@ -71,7 +71,7 @@ import {
 import { syncPersonalNamesEverywhere } from "@/lib/couplesStore";
 import { getLocalDateKey } from "@/lib/dateUtils";
 import { handleActionModEnter } from "@/lib/keyboardShortcuts";
-import { EASE_SILK, SPRING_PILL } from "@/lib/motion";
+import { SPRING_PILL, TRANSITION_TAB } from "@/lib/motion";
 import { sfx } from "@/lib/sfx";
 import {
   DEFAULT_FONT_SCALE,
@@ -154,8 +154,6 @@ const HASH_TO_SECTION: Record<string, SettingsSectionId> = {
 const VALID_SECTIONS = new Set<SettingsSectionId>(
   SETTINGS_NAV.map((item) => item.id)
 );
-
-const EASE_CALM = EASE_SILK;
 
 const SECTION_ORDER: Record<SettingsSectionId, number> = {
   general: 0,
@@ -658,7 +656,7 @@ export default function VaultPage() {
             initial={{ opacity: 0, y: -6 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}
-            transition={{ duration: 0.2, ease: EASE_CALM }}
+            transition={TRANSITION_TAB}
             className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-xs text-emerald-200 flex items-center justify-between gap-3"
           >
             <span className="flex items-center gap-2">
@@ -680,7 +678,7 @@ export default function VaultPage() {
             initial={{ opacity: 0, y: -6 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}
-            transition={{ duration: 0.2, ease: EASE_CALM }}
+            transition={TRANSITION_TAB}
             className="rounded-2xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-xs text-rose-200 flex items-center justify-between gap-3"
           >
             <span>{errorMsg}</span>
@@ -786,7 +784,7 @@ export default function VaultPage() {
               initial={{ opacity: 0, y: sectionDir * 8 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: sectionDir * -5 }}
-              transition={{ duration: 0.2, ease: EASE_CALM }}
+              transition={TRANSITION_TAB}
               className="space-y-6"
             >
               {/* Subtle Section Eyebrow for Orientation */}

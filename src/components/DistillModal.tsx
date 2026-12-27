@@ -20,6 +20,7 @@ import {
   type DistillResponsePayload,
 } from "@/lib/distillHeuristic";
 import { handleActionModEnter, useSubmitShortcutLabel } from "@/lib/keyboardShortcuts";
+import { TRANSITION_BACKDROP, TRANSITION_MODAL } from "@/lib/motion";
 import { sfx } from "@/lib/sfx";
 import { isWebMode } from "@/lib/webStore";
 
@@ -176,6 +177,7 @@ export function DistillModal({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
+            transition={TRANSITION_BACKDROP}
             onClick={onClose}
             className="fixed inset-0 bg-black/65 backdrop-blur-sm"
           />
@@ -184,7 +186,7 @@ export function DistillModal({
             initial={{ opacity: 0, y: 12, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 8, scale: 0.98 }}
-            transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+            transition={TRANSITION_MODAL}
             className="relative z-10 w-full max-w-2xl max-h-[86vh] flex flex-col rounded-3xl border border-[var(--border-strong)] bg-[var(--bg-surface)] shadow-2xl overflow-hidden"
           >
             {/* Header */}
@@ -282,8 +284,8 @@ export function DistillModal({
                     {[0, 1, 2].map((i) => (
                       <motion.span
                         key={i}
-                        animate={{ opacity: [0.3, 1, 0.3], scale: [0.85, 1.15, 0.85] }}
-                        transition={{ duration: 1.5, repeat: Infinity, delay: i * 0.2 }}
+                        animate={{ opacity: [0.3, 1, 0.3], scale: [0.85, 1.12, 0.85] }}
+                        transition={{ duration: 2.1, repeat: Infinity, ease: "easeInOut", delay: i * 0.28 }}
                         className="h-2.5 w-2.5 rounded-full bg-emerald-300"
                       />
                     ))}

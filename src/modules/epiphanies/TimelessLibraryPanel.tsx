@@ -216,7 +216,7 @@ export function TimelessLibraryPanel({
             initial={{ opacity: 0, y: 10, scale: 0.985 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -6 }}
-            transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
+            transition={{ duration: 0.44, ease: [0.16, 1, 0.3, 1] }}
             className="rounded-3xl border border-emerald-400/30 bg-emerald-500/[0.07] p-6 space-y-3"
           >
             <div className="flex items-center justify-between gap-3">

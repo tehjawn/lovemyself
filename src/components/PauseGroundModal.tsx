@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import type { AppSpace, PersonalNames } from "@/lib/appSpace";
 import { getLocalDateKey } from "@/lib/dateUtils";
+import { TRANSITION_BACKDROP, TRANSITION_MODAL, TRANSITION_TAB } from "@/lib/motion";
 import { sfx } from "@/lib/sfx";
 import { isWebMode, webAddWin } from "@/lib/webStore";
 import { createCouplesAppreciation } from "@/lib/couplesStore";
@@ -273,7 +274,7 @@ export function PauseGroundModal({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
+            transition={TRANSITION_BACKDROP}
             onClick={onClose}
             className="fixed inset-0 bg-black/65 backdrop-blur-md cursor-default"
           />
@@ -282,7 +283,7 @@ export function PauseGroundModal({
             initial={{ opacity: 0, y: 12, scale: 0.97 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 8, scale: 0.98 }}
-            transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+            transition={TRANSITION_MODAL}
             className="relative z-10 w-full max-w-lg rounded-3xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-6 sm:p-8 shadow-2xl overflow-hidden"
           >
             {/* Header */}
@@ -323,7 +324,7 @@ export function PauseGroundModal({
                     initial={{ opacity: 0, y: 8 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -6 }}
-                    transition={{ duration: 0.24 }}
+                    transition={TRANSITION_TAB}
                     className="flex flex-col items-center text-center space-y-6 py-2"
                   >
                     <div className="relative flex h-44 w-44 items-center justify-center">
@@ -393,7 +394,7 @@ export function PauseGroundModal({
                     initial={{ opacity: 0, y: 8 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -6 }}
-                    transition={{ duration: 0.24 }}
+                    transition={TRANSITION_TAB}
                     className="space-y-6"
                   >
                     <div className="space-y-2.5">
@@ -483,7 +484,7 @@ export function PauseGroundModal({
                     initial={{ opacity: 0, y: 8 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -6 }}
-                    transition={{ duration: 0.24 }}
+                    transition={TRANSITION_TAB}
                     className="space-y-4"
                   >
                     <div className="flex flex-wrap gap-1.5">

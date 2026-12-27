@@ -67,7 +67,7 @@ const BiometricHud = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="h-72 rounded-3xl mirror-card animate-pulse" />
+      <div className="h-72 rounded-3xl mirror-shimmer" />
     ),
   }
 );
@@ -157,7 +157,7 @@ function getTimeOfDayGreeting(): string {
   return "Good evening";
 }
 
-const STEP_EASE = [0.22, 1, 0.36, 1] as const;
+const STEP_EASE = [0.16, 1, 0.3, 1] as const;
 
 const stepVariants = {
   enter: (direction: number) => ({
@@ -169,13 +169,13 @@ const stepVariants = {
     opacity: 1,
     y: 0,
     filter: "blur(0px)",
-    transition: { duration: 0.42, ease: STEP_EASE },
+    transition: { duration: 0.48, ease: STEP_EASE },
   },
   exit: (direction: number) => ({
     opacity: 0,
     y: direction >= 0 ? -10 : 12,
     filter: "blur(3px)",
-    transition: { duration: 0.24, ease: STEP_EASE },
+    transition: { duration: 0.3, ease: STEP_EASE },
   }),
 };
 
@@ -2147,7 +2147,7 @@ function DailyContent() {
 
 export default function CheckInPage() {
   return (
-    <Suspense fallback={<div className="max-w-2xl mx-auto h-64 animate-pulse rounded-2xl bg-white/[0.02]" />}>
+    <Suspense fallback={<div className="max-w-2xl mx-auto h-64 mirror-shimmer rounded-2xl" />}>
       <DailyContent />
     </Suspense>
   );

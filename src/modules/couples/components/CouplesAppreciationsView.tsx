@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
+import { SPRING_GENTLE } from "@/lib/motion";
 import { Bookmark, Plus, Trash2 } from "lucide-react";
 import { DraftRestoredPill } from "@/components/DraftRestoredPill";
 import { UndoToast } from "@/components/UndoToast";
@@ -338,7 +339,7 @@ export function CouplesAppreciationsView() {
                   initial={{ opacity: 0, scale: 0.94, y: 8 }}
                   animate={{ opacity: 1, scale: 1, y: 0 }}
                   exit={{ opacity: 0, scale: 0.92 }}
-                  transition={{ type: "spring", stiffness: 320, damping: 26 }}
+                  transition={SPRING_GENTLE}
                   className={`group mirror-card rounded-3xl p-5 flex flex-col justify-between gap-5 transition-transform duration-300 hover:rotate-0 hover:-translate-y-0.5 ${tilt} ${
                     item.pinned ? "ring-1 ring-amber-300/25" : ""
                   }`}

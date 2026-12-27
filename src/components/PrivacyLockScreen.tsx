@@ -21,6 +21,7 @@ import {
   verifyPrivacyCode,
   type PrivacyLockConfig,
 } from "@/lib/privacyLock";
+import { EASE_PEACE, SPRING_GENTLE, TRANSITION_BACKDROP } from "@/lib/motion";
 import { sfx } from "@/lib/sfx";
 
 const KEYPAD = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "del"];
@@ -177,7 +178,7 @@ export function PrivacyLockScreen({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.24 }}
+          transition={TRANSITION_BACKDROP}
           className="fixed inset-0 z-[130] flex flex-col items-center justify-center bg-[var(--bg-obsidian)]/96 backdrop-blur-2xl px-5 py-8 overflow-y-auto"
         >
           <motion.div
@@ -188,7 +189,7 @@ export function PrivacyLockScreen({
               scale: 1,
               x: shake ? [0, -8, 8, -5, 5, 0] : 0,
             }}
-            transition={{ duration: shake ? 0.34 : 0.3 }}
+            transition={{ duration: shake ? 0.34 : 0.4, ease: EASE_PEACE }}
             className="w-full max-w-sm flex flex-col items-center text-center space-y-6 my-auto"
           >
             {/* Calm Emblem & Title */}
@@ -228,7 +229,7 @@ export function PrivacyLockScreen({
                   <motion.span
                     key={idx}
                     animate={{ scale: filled ? 1.15 : 1 }}
-                    transition={{ type: "spring", stiffness: 450, damping: 28 }}
+                    transition={SPRING_GENTLE}
                     className={`h-3.5 w-3.5 rounded-full border transition-colors ${
                       filled
                         ? "border-emerald-300 bg-emerald-300"

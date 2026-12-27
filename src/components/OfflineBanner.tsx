@@ -20,6 +20,7 @@ import {
   subscribeOfflineState,
   type OfflineSyncState,
 } from "@/lib/offlineSync";
+import { TRANSITION_BACKDROP, TRANSITION_MODAL } from "@/lib/motion";
 import { sfx } from "@/lib/sfx";
 import { isWebMode } from "@/lib/webStore";
 
@@ -188,6 +189,7 @@ export function OfflineBanner({
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
+                transition={TRANSITION_BACKDROP}
                 onClick={onCloseTroubleshoot}
                 className="fixed inset-0 z-[97] flex items-center justify-center bg-black/55 backdrop-blur-sm p-4 sm:p-6 overflow-y-auto"
               >
@@ -198,7 +200,7 @@ export function OfflineBanner({
                   initial={{ opacity: 0, y: 12, scale: 0.98 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: 8, scale: 0.98 }}
-                  transition={{ duration: 0.2 }}
+                  transition={TRANSITION_MODAL}
                   onClick={(e) => e.stopPropagation()}
                   className="w-full max-w-lg rounded-3xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-6 shadow-2xl space-y-5 my-auto"
                 >

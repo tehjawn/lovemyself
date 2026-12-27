@@ -3,6 +3,7 @@
 import React, { useDeferredValue, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
+import { SPRING_PILL, TRANSITION_PAGE, TRANSITION_TAB } from "@/lib/motion";
 import {
   ArrowUpRight,
   BookMarked,
@@ -116,7 +117,7 @@ export function AppendixView() {
     <motion.div
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.25 }}
+      transition={TRANSITION_PAGE}
       className="max-w-5xl mx-auto space-y-8 pb-8"
     >
       {/* Quiet Header + Compact Search */}
@@ -302,7 +303,7 @@ export function AppendixView() {
                   {active && (
                     <motion.span
                       layoutId="appendix-tab"
-                      transition={{ type: "spring", stiffness: 380, damping: 32 }}
+                      transition={SPRING_PILL}
                       className="absolute inset-0 rounded-full bg-zinc-100"
                     />
                   )}
@@ -321,7 +322,7 @@ export function AppendixView() {
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -6 }}
-                transition={{ duration: 0.2 }}
+                transition={TRANSITION_TAB}
                 className="space-y-5"
               >
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -403,7 +404,7 @@ export function AppendixView() {
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -6 }}
-                transition={{ duration: 0.2 }}
+                transition={TRANSITION_TAB}
                 className="space-y-6"
               >
                 {LENS_CATEGORIES.map((cat) => {
@@ -460,7 +461,7 @@ export function AppendixView() {
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -6 }}
-                transition={{ duration: 0.2 }}
+                transition={TRANSITION_TAB}
                 className="grid grid-cols-1 sm:grid-cols-2 gap-3.5"
               >
                 {ASSESSMENT_DIMENSIONS.map((dim) => (
@@ -494,7 +495,7 @@ export function AppendixView() {
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -6 }}
-                transition={{ duration: 0.2 }}
+                transition={TRANSITION_TAB}
                 className="space-y-6"
               >
                 {/* Looping Status Glyphs Legend */}

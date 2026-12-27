@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { Check, HardDrive, Sparkles, X } from "lucide-react";
+import { TRANSITION_CARD } from "@/lib/motion";
 import { sfx } from "@/lib/sfx";
 import {
   checkStorageHealthThreshold,
@@ -71,7 +72,7 @@ export function StorageWarningToast() {
           initial={{ opacity: 0, y: 16, scale: 0.97 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, y: 12, scale: 0.97 }}
-          transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+          transition={TRANSITION_CARD}
           className={`fixed bottom-5 right-5 z-[92] max-w-sm rounded-2xl border px-4 py-3.5 shadow-2xl backdrop-blur-md ${
             isQuota
               ? "border-rose-400/35 bg-[var(--bg-elevated)]"

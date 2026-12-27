@@ -4,6 +4,7 @@ import React from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { RotateCcw } from "lucide-react";
 import { formatDraftAge } from "@/lib/draftStore";
+import { TRANSITION_TAB } from "@/lib/motion";
 
 /**
  * Whisper-quiet inline indicator shown only when an unsaved draft
@@ -29,7 +30,7 @@ export function DraftRestoredPill({
           initial={{ opacity: 0, y: -4 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -4 }}
-          transition={{ duration: 0.2 }}
+          transition={TRANSITION_TAB}
           className={`inline-flex flex-wrap items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-white/[0.03] px-3 py-1 text-[11px] text-zinc-400 ${className}`}
         >
           <span className="h-1.5 w-1.5 rounded-full bg-emerald-400/80 shrink-0" />

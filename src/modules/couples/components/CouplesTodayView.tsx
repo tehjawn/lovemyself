@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
+import { SPRING_PILL, TRANSITION_TAB } from "@/lib/motion";
 import { Check, Eye, HeartHandshake, Plus } from "lucide-react";
 import {
   formatPartnerLabels,
@@ -266,7 +267,7 @@ export function CouplesTodayView() {
                 {active && (
                   <motion.span
                     layoutId="couples-today-tab"
-                    transition={{ type: "spring", stiffness: 380, damping: 32 }}
+                    transition={SPRING_PILL}
                     className="absolute inset-0 rounded-full bg-zinc-100"
                   />
                 )}
@@ -294,7 +295,7 @@ export function CouplesTodayView() {
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}
-            transition={{ duration: 0.24 }}
+            transition={TRANSITION_TAB}
           >
             <PassRevealCard
               bundle={bundle}
@@ -308,7 +309,7 @@ export function CouplesTodayView() {
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}
-            transition={{ duration: 0.24 }}
+            transition={TRANSITION_TAB}
             className="space-y-9"
           >
       <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">

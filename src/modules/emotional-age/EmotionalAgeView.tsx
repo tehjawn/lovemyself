@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
+import { EASE_PEACE, TRANSITION_PAGE, TRANSITION_TAB } from "@/lib/motion";
 import {
   ArrowLeft,
   ArrowRight,
@@ -28,8 +29,6 @@ import {
   getStageForEmotionalAge,
   type EmotionalAgeBandId,
 } from "@/modules/emotional-age/ageStages";
-
-const EASE_CALM = [0.22, 1, 0.36, 1] as const;
 
 function getBarColor(level: number): string {
   if (level >= 78) return "bg-emerald-400/80";
@@ -101,7 +100,7 @@ export function EmotionalAgeView() {
     <motion.div
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.28 }}
+      transition={TRANSITION_PAGE}
       className="max-w-5xl mx-auto space-y-10 pb-8"
     >
       {/* Top Breadcrumb */}
@@ -190,7 +189,7 @@ export function EmotionalAgeView() {
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}
-            transition={{ duration: 0.24, ease: EASE_CALM }}
+            transition={TRANSITION_TAB}
             className="mirror-card rounded-3xl p-6 sm:p-7 space-y-7"
           >
             {/* Stage Overview */}
@@ -247,7 +246,7 @@ export function EmotionalAgeView() {
                         <motion.div
                           initial={{ width: 0 }}
                           animate={{ width: `${snap.level}%` }}
-                          transition={{ duration: 0.45, ease: EASE_CALM }}
+                          transition={{ duration: 0.72, ease: EASE_PEACE }}
                           className={`h-full rounded-full ${getBarColor(snap.level)}`}
                         />
                       </div>

@@ -6,6 +6,7 @@ import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowRight, Wind, X } from "lucide-react";
 import { PatternStatusGlyph } from "@/components/PatternStatusGlyph";
+import { TRANSITION_BACKDROP, TRANSITION_MODAL, TRANSITION_TAB } from "@/lib/motion";
 import { sfx } from "@/lib/sfx";
 
 export type SteadinessGateMode = "self-check" | "couples-self-check" | "today";
@@ -140,7 +141,7 @@ export function SteadinessCheckModal({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.2 }}
+          transition={TRANSITION_BACKDROP}
           onClick={onClose}
           className="fixed inset-0 z-[95] flex items-center justify-center bg-black/55 backdrop-blur-sm p-4 sm:p-6"
         >
@@ -151,7 +152,7 @@ export function SteadinessCheckModal({
             initial={{ opacity: 0, y: 12, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 8, scale: 0.98 }}
-            transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+            transition={TRANSITION_MODAL}
             onClick={(e) => e.stopPropagation()}
             className="w-full max-w-md rounded-3xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-6 sm:p-7 shadow-2xl space-y-6"
           >
@@ -162,7 +163,7 @@ export function SteadinessCheckModal({
                   initial={{ opacity: 0, y: 6 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -6 }}
-                  transition={{ duration: 0.18 }}
+                  transition={TRANSITION_TAB}
                   className="space-y-5"
                 >
                   <div className="flex items-start justify-between gap-3">
@@ -269,7 +270,7 @@ export function SteadinessCheckModal({
                   initial={{ opacity: 0, y: 6 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -6 }}
-                  transition={{ duration: 0.18 }}
+                  transition={TRANSITION_TAB}
                   className="space-y-6 text-center py-1"
                 >
                   <div className="flex justify-end -mb-3">

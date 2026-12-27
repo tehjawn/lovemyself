@@ -5,6 +5,13 @@ import { createPortal } from "react-dom";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
+import {
+  SPRING_GENTLE,
+  SPRING_PILL,
+  TRANSITION_BACKDROP,
+  TRANSITION_MODAL,
+  TRANSITION_PAGE,
+} from "@/lib/motion";
 import type { DistillApplySelection } from "@/components/DistillModal";
 import { describeTending, TendingDots } from "@/components/TendingDots";
 import { UndoToast } from "@/components/UndoToast";
@@ -952,7 +959,7 @@ export function SoftSpotsView() {
     <motion.div
       initial={{ opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.25 }}
+      transition={TRANSITION_PAGE}
       className="max-w-5xl mx-auto space-y-8"
     >
       {/* 1. Calm Visual Header + Add + Soft Veil */}
@@ -1437,7 +1444,7 @@ export function SoftSpotsView() {
                   <motion.div
                     key={spot.id}
                     layout
-                    transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                    transition={SPRING_GENTLE}
                     draggable
                     onDragStart={(e) =>
                       handleDragStartItem(e as unknown as React.DragEvent, spot.id)
@@ -1525,7 +1532,7 @@ export function SoftSpotsView() {
                   <motion.div
                     key={spot.id}
                     layout
-                    transition={{ type: "spring", stiffness: 440, damping: 36 }}
+                    transition={SPRING_PILL}
                     draggable
                     onDragStart={(e) =>
                       handleDragStartItem(e as unknown as React.DragEvent, spot.id)
@@ -1670,7 +1677,7 @@ export function SoftSpotsView() {
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
                   exit={{ opacity: 0 }}
-                  transition={{ duration: 0.18 }}
+                  transition={TRANSITION_BACKDROP}
                   onClick={() => setSelectedSpotId(null)}
                   className="fixed inset-0 z-[95] flex items-center justify-center bg-black/55 backdrop-blur-sm p-4 sm:p-6 overflow-y-auto"
                 >
@@ -1679,7 +1686,7 @@ export function SoftSpotsView() {
                     initial={{ opacity: 0, y: 12, scale: 0.98 }}
                     animate={{ opacity: 1, y: 0, scale: 1 }}
                     exit={{ opacity: 0, y: 8, scale: 0.98 }}
-                    transition={{ duration: 0.22 }}
+                    transition={TRANSITION_MODAL}
                     onClick={(e) => e.stopPropagation()}
                     className="w-full max-w-xl rounded-3xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-6 sm:p-7 shadow-2xl space-y-5 my-auto"
                   >

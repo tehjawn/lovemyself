@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { AnimatePresence, motion } from "framer-motion";
+import { SPRING_PILL, TRANSITION_TAB } from "@/lib/motion";
 import {
   Archive,
   ArrowRight,
@@ -726,7 +727,7 @@ export function EpiphaniesView() {
                 {active && (
                   <motion.span
                     layoutId="epiphanies-tab-active"
-                    transition={{ type: "spring", stiffness: 380, damping: 32 }}
+                    transition={SPRING_PILL}
                     className="absolute inset-0 rounded-full bg-zinc-100"
                   />
                 )}
@@ -747,7 +748,7 @@ export function EpiphaniesView() {
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}
-            transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+            transition={TRANSITION_TAB}
           >
             <TimelessLibraryPanel
               libraryState={libraryState}
@@ -764,7 +765,7 @@ export function EpiphaniesView() {
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}
-            transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+            transition={TRANSITION_TAB}
             className="space-y-8"
           >
             {/* 1. Zero-Friction Personal Capture Box */}

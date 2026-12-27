@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
+import { EASE_SILK, TRANSITION_CARD } from "@/lib/motion";
 import {
   ArrowDown,
   ArrowRight,
@@ -144,9 +145,9 @@ const TalkMessageRow = React.memo(function TalkMessageRow({
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 6 }}
+      initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.22 }}
+      transition={TRANSITION_CARD}
       className={`flex ${isUser ? "justify-end" : "justify-start"}`}
     >
       {isUser ? (
@@ -165,7 +166,7 @@ const TalkMessageRow = React.memo(function TalkMessageRow({
             <span
               className={`h-2 w-2 rounded-full ${
                 isActivelyStreaming || isSpeakingThis
-                  ? "bg-emerald-400 animate-pulse"
+                  ? "bg-emerald-400 mirror-breathe"
                   : "bg-emerald-400/55"
               }`}
             />
@@ -180,7 +181,7 @@ const TalkMessageRow = React.memo(function TalkMessageRow({
             {isActivelyStreaming && (
               <span
                 aria-hidden
-                className="inline-block ml-1 h-4 w-1.5 rounded-full bg-emerald-300/75 align-middle animate-pulse"
+                className="inline-block ml-1 h-4 w-1.5 rounded-full bg-emerald-300/75 align-middle mirror-breathe"
               />
             )}
           </div>
@@ -1472,7 +1473,7 @@ export function TalkView() {
                         aria-hidden
                         animate={{ scale: [0.92, 1.24, 0.92], opacity: [0.45, 0.9, 0.45] }}
                         transition={{
-                          duration: 2.1,
+                          duration: 2.8,
                           repeat: Infinity,
                           ease: "easeInOut",
                         }}
@@ -1492,7 +1493,7 @@ export function TalkView() {
                             initial={{ opacity: 0, y: 3 }}
                             animate={{ opacity: 1, y: 0 }}
                             exit={{ opacity: 0, y: -3 }}
-                            transition={{ duration: 0.25 }}
+                            transition={{ duration: 0.36, ease: EASE_SILK }}
                           >
                             {activeThinkPhrase}
                           </motion.span>
@@ -1503,13 +1504,13 @@ export function TalkView() {
                           <motion.span
                             key={i}
                             animate={{
-                              opacity: [0.25, 0.9, 0.25],
-                              y: [0, -2.5, 0],
+                              opacity: [0.25, 0.85, 0.25],
+                              y: [0, -2, 0],
                             }}
                             transition={{
-                              duration: 1.35,
+                              duration: 1.95,
                               repeat: Infinity,
-                              delay: i * 0.2,
+                              delay: i * 0.28,
                               ease: "easeInOut",
                             }}
                             className="h-1.5 w-1.5 rounded-full bg-zinc-400"
