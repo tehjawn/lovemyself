@@ -43,6 +43,7 @@ import {
 } from "@/lib/webStore";
 import { DimensionIcon } from "@/components/SemanticIcons";
 import { TermTooltip } from "@/components/TermTooltip";
+import { ScenarioVignette } from "./ScenarioVignette";
 import { DIMENSION_TOOLTIPS } from "@/modules/assessment/frameworks";
 import { loadAssessmentAttempts } from "@/modules/assessment/storage";
 import { evaluateAssessment } from "@/modules/assessment/scoring";
@@ -442,6 +443,15 @@ export function PracticeStudio() {
               className="h-full bg-zinc-100 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
             />
           </div>
+        </div>
+
+        {/* Hand-drawn 3-frame animated editorial vignette for this scenario */}
+        <div className="flex justify-center pt-1">
+          <ScenarioVignette
+            scenarioId={activeScenario.id}
+            dimension={activeScenario.dimension}
+            size="md"
+          />
         </div>
 
         <AnimatePresence mode="wait">
@@ -898,12 +908,22 @@ export function PracticeStudio() {
                       <span className="text-amber-300 font-medium">Suggested for you</span>
                     )}
                   </div>
-                  <div className="font-serif-soft text-lg text-zinc-50 group-hover:text-zinc-100 transition">
-                    {scenario.title}
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0 space-y-1.5 flex-1">
+                      <div className="font-serif-soft text-lg text-zinc-50 group-hover:text-zinc-100 transition">
+                        {scenario.title}
+                      </div>
+                      <p className="text-xs text-zinc-400 leading-relaxed">
+                        {scenario.hook}
+                      </p>
+                    </div>
+                    <ScenarioVignette
+                      scenarioId={scenario.id}
+                      dimension={scenario.dimension}
+                      size="sm"
+                      className="shrink-0 opacity-85 group-hover:opacity-100 transition-opacity"
+                    />
                   </div>
-                  <p className="text-xs text-zinc-400 leading-relaxed">
-                    {scenario.hook}
-                  </p>
                 </div>
 
                 <div className="flex items-center justify-between pt-2 text-xs text-zinc-500 border-t border-[var(--border-subtle)]">
@@ -1088,13 +1108,21 @@ export function PracticeStudio() {
                         onClick={() => void startExtraScenario(scenario)}
                         className="group w-full px-5 py-4 text-left hover:bg-white/[0.03] transition flex items-center justify-between gap-4 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--focus-ring)]"
                       >
-                        <div className="min-w-0 space-y-1">
-                          <div className="font-serif-soft text-base text-zinc-100 group-hover:text-zinc-50 transition">
-                            {scenario.title}
+                        <div className="flex items-center gap-3.5 min-w-0">
+                          <ScenarioVignette
+                            scenarioId={scenario.id}
+                            dimension={scenario.dimension}
+                            size="sm"
+                            className="hidden sm:inline-flex shrink-0 opacity-80 group-hover:opacity-100 transition-opacity"
+                          />
+                          <div className="min-w-0 space-y-1">
+                            <div className="font-serif-soft text-base text-zinc-100 group-hover:text-zinc-50 transition">
+                              {scenario.title}
+                            </div>
+                            <p className="text-xs text-zinc-400 leading-relaxed">
+                              {scenario.hook}
+                            </p>
                           </div>
-                          <p className="text-xs text-zinc-400 leading-relaxed">
-                            {scenario.hook}
-                          </p>
                         </div>
 
                         <div className="flex items-center gap-3 shrink-0">

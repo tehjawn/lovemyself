@@ -626,6 +626,19 @@ html[data-theme="light"] .recharts-legend-item-text {
   animation: pattern-step-3 1.95s steps(1, end) infinite;
 }
 
+/* Slow, cozy 3-frame hand-drawn flipbook loop for Practice Scenario vignettes */
+.scenario-sketch-frame.pattern-frame-1 {
+  animation: pattern-step-1 2.55s steps(1, end) infinite;
+}
+
+.scenario-sketch-frame.pattern-frame-2 {
+  animation: pattern-step-2 2.55s steps(1, end) infinite;
+}
+
+.scenario-sketch-frame.pattern-frame-3 {
+  animation: pattern-step-3 2.55s steps(1, end) infinite;
+}
+
 .pattern-steady-halo {
   transform-origin: 14px 14px;
   animation: pattern-steady-halo 3.4s ease-in-out infinite;
@@ -774,6 +787,7 @@ html[data-tab-hidden="1"] .mirror-breathe,
 html[data-tab-hidden="1"] .breath-mote,
 html[data-tab-hidden="1"] .pattern-frame,
 html[data-tab-hidden="1"] .pattern-wave,
+html[data-tab-hidden="1"] .scenario-sketch-frame,
 html[data-tab-hidden="1"] .pattern-steady-halo,
 html[data-tab-hidden="1"] .pattern-steady-core,
 html[data-tab-hidden="1"] .canvas-thread-pulse {
