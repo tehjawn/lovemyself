@@ -219,7 +219,10 @@ export function AppUpdateCard() {
           );
           window.dispatchEvent(
             new CustomEvent("lovemyself:update-info", {
-              detail: { behindCount: data.behindCount ?? 0 },
+              detail: {
+                behindCount: data.behindCount ?? 0,
+                latestCommit: data.latestCommit ?? "",
+              },
             })
           );
         } catch {

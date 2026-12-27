@@ -99,9 +99,11 @@ export function AudioSanctuaryControl({
           sfx.tick(540);
         }}
         className={`relative flex h-8 w-8 sm:h-8 sm:w-8 items-center justify-center rounded-xl transition cursor-pointer ${
-          prefs.ambientOn || prefs.voiceGuideOn
-            ? "text-emerald-400 hover:bg-white/[0.06]"
-            : "text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06]"
+          open
+            ? "bg-white/[0.08] text-zinc-100"
+            : speaking
+              ? "text-emerald-300/90 hover:bg-white/[0.06]"
+              : "text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06]"
         }`}
         aria-label="Audio sanctuary controls"
         title="Ambient soundscape, Voice Guide & UI chimes"
@@ -110,9 +112,6 @@ export function AudioSanctuaryControl({
           <Volume2 className="h-4 w-4" />
         ) : (
           <VolumeX className="h-4 w-4" />
-        )}
-        {(prefs.ambientOn || speaking) && (
-          <span className="absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
         )}
       </button>
 

@@ -119,6 +119,9 @@ import {
   SPRING_PILL,
   TRANSITION_PAGE,
 } from "@/lib/motion";
+import {
+  subscribeStorageWarnings,
+} from "@/lib/storageHealth";
 import { sfx } from "@/lib/sfx";
 import {
   isWebMode,
@@ -430,6 +433,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [isLocked, setIsLocked] = useState(false);
   const hiddenAtRef = useRef<number | null>(null);
   const [updateCount, setUpdateCount] = useState(0);
+  const [updateKey, setUpdateKey] = useState("");
+  const [seenUpdateKey, setSeenUpdateKey] = useState("");
+  const [hasUnseenStorageWarning, setHasUnseenStorageWarning] = useState(false);
   const [isMac, setIsMac] = useState(true);
   const [welcomeOpen, setWelcomeOpen] = useState(false);
   const [onboarding, setOnboarding] = useState<OnboardingState>({
@@ -469,6 +475,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     };
     syncLock();
     const unsubLock = subscribePrivacyLock(syncLock);
+    const unsubStorageWarn = subscribeStorageWarnings(() => {
+      setHasUnseenStorageWarning(true);
+    });
+    try {
+      const savedSeen = window.localStorage.getItem("lovemyself_seen_update_key_v1") || "";
+      setSeenUpdateKey(savedSeen);
+    } catch {
+      // ignore
+    }
 
     const onVisChange = () => {
       document.documentElement.setAttribute(
@@ -554,6 +569,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         unsubNames();
         unsubOnboarding();
         unsubLock();
+        unsubStorageWarn();
         document.removeEventListener("visibilitychange", onVisChange);
         window.removeEventListener("lovemyself:open-welcome", onOpenWelcome);
         window.removeEventListener("lovemyself:journey-tab-changed", onJourneyTabChanged);
@@ -606,9 +622,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
     let updateCheckTimer: ReturnType<typeof setTimeout> | null = null;
     const onUpdateInfo = (ev: Event) => {
-      const detail = (ev as CustomEvent<{ behindCount?: number }>).detail;
+      const detail = (
+        ev as CustomEvent<{ behindCount?: number; latestCommit?: string }>
+      ).detail;
       if (typeof detail?.behindCount === "number") {
         setUpdateCount(detail.behindCount);
+        setUpdateKey(
+          detail.behindCount > 0
+            ? detail.latestCommit || `behind:${detail.behindCount}`
+            : ""
+        );
       }
     };
     window.addEventListener("lovemyself:update-info", onUpdateInfo);
@@ -616,11 +639,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     try {
       const cachedRaw = window.sessionStorage.getItem("lovemyself_update_check_v1");
       const cached = cachedRaw
-        ? (JSON.parse(cachedRaw) as { checkedAt?: number; behindCount?: number })
+        ? (JSON.parse(cachedRaw) as {
+            checkedAt?: number;
+            behindCount?: number;
+            latestCommit?: string;
+          })
         : null;
       const fresh = cached?.checkedAt && Date.now() - cached.checkedAt < 10 * 60 * 1000;
       if (fresh && typeof cached.behindCount === "number") {
         setUpdateCount(cached.behindCount);
+        setUpdateKey(
+          cached.behindCount > 0
+            ? cached.latestCommit || `behind:${cached.behindCount}`
+            : ""
+        );
       } else {
         updateCheckTimer = setTimeout(() => {
           fetch("/api/system/update?fetch=1", { cache: "no-store" })
@@ -628,6 +660,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             .then((d) => {
               if (d?.supported && typeof d.behindCount === "number") {
                 setUpdateCount(d.behindCount);
+                const key =
+                  d.behindCount > 0
+                    ? d.latestCommit || `behind:${d.behindCount}`
+                    : "";
+                setUpdateKey(key);
                 try {
                   window.sessionStorage.setItem(
                     "lovemyself_update_check_v1",
@@ -657,6 +694,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       unsubNames();
       unsubOnboarding();
       unsubLock();
+      unsubStorageWarn();
       document.removeEventListener("visibilitychange", onVisChange);
       window.removeEventListener("lovemyself:open-welcome", onOpenWelcome);
       window.removeEventListener("lovemyself:journey-tab-changed", onJourneyTabChanged);
@@ -703,6 +741,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     setSidebarPeekOpen(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pathname]);
+
+  // Clear unseen Settings indicators once the user visits Settings
+  useEffect(() => {
+    if (!pathname.startsWith("/vault")) return;
+    setHasUnseenStorageWarning(false);
+    if (updateKey && updateKey !== seenUpdateKey) {
+      setSeenUpdateKey(updateKey);
+      try {
+        window.localStorage.setItem("lovemyself_seen_update_key_v1", updateKey);
+      } catch {
+        // ignore
+      }
+    }
+  }, [pathname, updateKey, seenUpdateKey]);
 
   // Lock background scroll & close mobile dual-rail drawer on Escape
   useEffect(() => {
@@ -999,6 +1051,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       health?.ollama.modelInstalled &&
       health?.whisper.ready
   );
+  const hasUnseenUpdate = Boolean(
+    !webMode && !serverOffline && updateCount > 0 && updateKey && updateKey !== seenUpdateKey
+  );
+  const settingsDotTone: "amber-pulse" | "amber" | "emerald" | null = serverOffline
+    ? "amber-pulse"
+    : hasUnseenStorageWarning
+      ? "amber"
+      : hasUnseenUpdate
+        ? "emerald"
+        : null;
+  const settingsTitle = serverOffline
+    ? "Settings & Privacy (local server paused)"
+    : hasUnseenStorageWarning
+      ? "Settings & Privacy (storage needs a quick look)"
+      : hasUnseenUpdate
+        ? `Settings & Privacy (${updateCount} update${updateCount === 1 ? "" : "s"} available)`
+        : "Settings & Privacy";
 
   const isTalkRoute = pathname.startsWith("/talk") || pathname.startsWith("/us/talk");
   const rooms = space === "ourselves" ? OURSELVES_ROOMS : MYSELF_ROOMS;
@@ -1157,7 +1226,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 if (isMobile) setMobileDrawerOpen(false);
                 else closePeekImmediately();
               }}
-              title="Settings & Privacy"
+              title={settingsTitle}
               aria-label="Settings"
               className={`relative flex h-10 w-10 items-center justify-center rounded-2xl transition ${
                 isSettingsActive
@@ -1166,16 +1235,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               }`}
             >
               <SlidersHorizontal className="h-[18px] w-[18px]" />
-              {!webMode && (
+              {settingsDotTone && (
                 <span
                   className={`absolute top-2 right-2 h-1.5 w-1.5 rounded-full ${
-                    serverOffline
+                    settingsDotTone === "amber-pulse"
                       ? "bg-amber-400 animate-pulse"
-                      : updateCount > 0 || allLocalReady
-                        ? "bg-emerald-400"
-                        : health
-                          ? "bg-amber-400/80"
-                          : "bg-zinc-600"
+                      : settingsDotTone === "amber"
+                        ? "bg-amber-400"
+                        : "bg-emerald-400"
                   }`}
                 />
               )}
@@ -1587,6 +1654,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <Link
                   href="/vault"
                   onClick={() => sfx.tick(500)}
+                  title={settingsTitle}
                   aria-label="Settings"
                   className={`relative flex h-8 w-8 items-center justify-center rounded-xl transition ${
                     isSettingsActive
@@ -1595,10 +1663,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   }`}
                 >
                   <SlidersHorizontal className="h-4 w-4" />
-                  {!webMode && (serverOffline || updateCount > 0) && (
+                  {settingsDotTone && (
                     <span
                       className={`absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full ${
-                        serverOffline ? "bg-amber-400 animate-pulse" : "bg-emerald-400"
+                        settingsDotTone === "amber-pulse"
+                          ? "bg-amber-400 animate-pulse"
+                          : settingsDotTone === "amber"
+                            ? "bg-amber-400"
+                            : "bg-emerald-400"
                       }`}
                     />
                   )}

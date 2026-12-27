@@ -43,6 +43,7 @@ export function RemindersControl({ align = "left" }: { align?: "left" | "right" 
   const [open, setOpen] = useState(false);
   const [prefs, setPrefs] = useState<ReminderPrefs>(DEFAULT_REMINDER_PREFS);
   const [statusNote, setStatusNote] = useState<string | null>(null);
+  const [permissionBlockedUnseen, setPermissionBlockedUnseen] = useState(false);
   const [pos, setPos] = useState<{ top?: number; bottom?: number; left: number } | null>(null);
   const buttonRef = useRef<HTMLButtonElement | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
@@ -63,7 +64,24 @@ export function RemindersControl({ align = "left" }: { align?: "left" | "right" 
 
   useEffect(() => {
     syncSharedReminderTimer(prefs);
-  }, [prefs]);
+    const needsBrowserPermission =
+      isWebMode() &&
+      !isNativeMacApp() &&
+      (prefs.dailyEnabled || prefs.weeklyEnabled) &&
+      typeof window !== "undefined" &&
+      "Notification" in window &&
+      window.Notification.permission === "denied";
+    if (!needsBrowserPermission) {
+      setPermissionBlockedUnseen(false);
+    } else if (!open) {
+      try {
+        const ack = window.sessionStorage.getItem("lovemyself_reminder_perm_ack_v1");
+        setPermissionBlockedUnseen(ack !== "1");
+      } catch {
+        setPermissionBlockedUnseen(true);
+      }
+    }
+  }, [prefs, open]);
 
   const updatePosition = useCallback(() => {
     const btn = buttonRef.current;
@@ -139,19 +157,31 @@ export function RemindersControl({ align = "left" }: { align?: "left" | "right" 
         type="button"
         onClick={() => {
           setOpen((v) => !v);
+          if (permissionBlockedUnseen) {
+            setPermissionBlockedUnseen(false);
+            try {
+              window.sessionStorage.setItem("lovemyself_reminder_perm_ack_v1", "1");
+            } catch {
+              // ignore
+            }
+          }
           sfx.tick(540);
         }}
         className={`relative flex h-8 w-8 sm:h-8 sm:w-8 items-center justify-center rounded-xl transition cursor-pointer ${
-          anyActive
-            ? "text-emerald-400 hover:bg-white/[0.06]"
+          open
+            ? "bg-white/[0.08] text-zinc-100"
             : "text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06]"
         }`}
         aria-label="Check-in reminders"
-        title="Daily & Weekly Check-In Reminders"
+        title={
+          permissionBlockedUnseen
+            ? "Reminders need browser notification permission"
+            : "Daily & Weekly Check-In Reminders"
+        }
       >
         <Bell className="h-4 w-4" />
-        {anyActive && (
-          <span className="absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full bg-emerald-400" />
+        {permissionBlockedUnseen && (
+          <span className="absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full bg-amber-400" />
         )}
       </button>
 
