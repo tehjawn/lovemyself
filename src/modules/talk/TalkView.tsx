@@ -11,6 +11,7 @@ import {
   ArrowDown,
   ArrowUp,
   ArrowUpRight,
+  BookmarkPlus,
   BookOpen,
   Check,
   ChevronDown,
@@ -421,11 +422,34 @@ export function TalkView() {
   const recordingTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const recordingCancelledRef = useRef(false);
 
-  // Quick inline save to Small Wins, Patterns, or Epiphanies
+  // Quick inline save to Small Wins, Patterns, or Epiphanies + compact Save menu
   const [quickSaveType, setQuickSaveType] = useState<
     "win" | "softspot" | "epiphany" | null
   >(null);
   const [quickSaveText, setQuickSaveText] = useState("");
+  const [saveMenuOpen, setSaveMenuOpen] = useState(false);
+  const saveMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!saveMenuOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (
+        saveMenuRef.current &&
+        !saveMenuRef.current.contains(e.target as Node)
+      ) {
+        setSaveMenuOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setSaveMenuOpen(false);
+    };
+    window.addEventListener("pointerdown", onPointerDown, true);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("pointerdown", onPointerDown, true);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [saveMenuOpen]);
 
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const streamAbortRef = useRef<AbortController | null>(null);
@@ -2380,153 +2404,6 @@ export function TalkView() {
           )}
         </AnimatePresence>
 
-        {/* Bottom Utility Row: Helper Actions (left) + Context & Voice Toggles (right) */}
-        {!isRecording && (
-          <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-            <div className="flex flex-wrap items-center gap-1.5">
-              {messages.length >= 2 && !thinking && !streaming && (
-                <>
-                  {(turnSignals?.isFlooded || turnSignals?.intent === "grounding") &&
-                    !turnSignals?.crisis && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          sfx.tick(460);
-                          window.dispatchEvent(new CustomEvent("lovemyself:open-breath"));
-                        }}
-                        className="inline-flex items-center gap-1.5 rounded-full border border-sky-400/35 bg-sky-500/12 hover:bg-sky-500/20 px-3 py-1 text-xs text-sky-200 transition cursor-pointer"
-                      >
-                        <Wind className="h-3 w-3" /> Take a 60s breath
-                      </button>
-                    )}
-                  <button
-                    type="button"
-                    onClick={() =>
-                      void sendMessage(
-                        "Coach me honestly here - should I send anything or hold back, and if it makes sense to reply, what's a calm, plain-language way to say it?"
-                      )
-                    }
-                    className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/25 bg-emerald-500/[0.08] hover:bg-emerald-500/[0.15] px-3 py-1 text-xs text-emerald-200 transition cursor-pointer"
-                  >
-                    <Sparkles className="h-3 w-3" /> Coach me
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setQuickSaveType("win");
-                      sfx.tick(520);
-                    }}
-                    className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs transition cursor-pointer ${
-                      turnSignals?.suggestAction === "win"
-                        ? "border-amber-400/40 bg-amber-500/14 text-amber-100 hover:bg-amber-500/20"
-                        : "border-[var(--border-subtle)] bg-white/[0.02] hover:bg-white/[0.05] text-zinc-400 hover:text-zinc-100"
-                    }`}
-                  >
-                    <Flower2 className="h-3 w-3 text-amber-300" /> Save a Small Win
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setQuickSaveType("softspot");
-                      sfx.tick(520);
-                    }}
-                    className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs transition cursor-pointer ${
-                      turnSignals?.suggestAction === "pattern"
-                        ? "border-rose-400/40 bg-rose-500/14 text-rose-100 hover:bg-rose-500/20"
-                        : "border-[var(--border-subtle)] bg-white/[0.02] hover:bg-white/[0.05] text-zinc-400 hover:text-zinc-100"
-                    }`}
-                  >
-                    <Feather className="h-3 w-3 text-rose-300" /> Save a Pattern
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setQuickSaveType("epiphany");
-                      sfx.tick(520);
-                    }}
-                    className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs transition cursor-pointer ${
-                      turnSignals?.suggestAction === "epiphany"
-                        ? "border-indigo-400/40 bg-indigo-500/15 text-indigo-100 hover:bg-indigo-500/22"
-                        : "border-[var(--border-subtle)] bg-white/[0.02] hover:bg-white/[0.05] text-zinc-400 hover:text-zinc-100"
-                    }`}
-                  >
-                    <BookOpen className="h-3 w-3 text-indigo-300" /> Keep Epiphany
-                  </button>
-                </>
-              )}
-            </div>
-
-            {/* Quiet Voice & My Context Toggles */}
-            <div className="flex items-center gap-1.5 ml-auto">
-              <TermTooltip
-                title="My Context (100% Local)"
-                definition="Shares a quiet summary of your saved Patterns, Small Wins, recent Pulses, and Deep Reflection focus with your local Ollama model so replies fit your actual life."
-                cue="Stays strictly offline on your Mac. Turn off anytime for a blank-slate talk."
-                className="no-underline"
-              >
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setIncludeContext((v) => !v);
-                    sfx.tick(500);
-                  }}
-                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] transition cursor-pointer border ${
-                    includeContext
-                      ? "border-amber-400/30 bg-amber-500/10 text-amber-200"
-                      : "border-[var(--border-subtle)] bg-white/[0.02] text-zinc-400 hover:text-zinc-200"
-                  }`}
-                >
-                  <Sparkles className="h-3 w-3" />
-                  <span>Context {includeContext ? "on" : "off"}</span>
-                </button>
-              </TermTooltip>
-
-              <div
-                className={`inline-flex items-center rounded-full border transition ${
-                  ttsEnabled
-                    ? "border-emerald-400/30 bg-emerald-500/10 text-emerald-200"
-                    : "border-[var(--border-subtle)] bg-white/[0.02] text-zinc-400 hover:text-zinc-200"
-                }`}
-              >
-                <button
-                  type="button"
-                  onClick={toggleTts}
-                  title={
-                    ttsEnabled
-                      ? "Replies will be read aloud softly as they arrive (click to mute)"
-                      : "Voice replies are muted (click to speak replies aloud)"
-                  }
-                  aria-label={ttsEnabled ? "Mute voice replies" : "Enable voice replies"}
-                  className="inline-flex items-center gap-1.5 rounded-l-full px-2.5 py-1 text-[11px] transition cursor-pointer"
-                >
-                  {ttsEnabled ? (
-                    <Volume2 className="h-3 w-3" />
-                  ) : (
-                    <VolumeX className="h-3 w-3" />
-                  )}
-                  <span>Voice {ttsEnabled ? "on" : "off"}</span>
-                </button>
-
-                {ttsEnabled && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const next = audioSanctuary.cycleVoiceSpeed();
-                      sfx.tick(480 + Math.round((next - 0.5) * 140));
-                    }}
-                    title="Tap to adjust voice speaking pace (0.5x - 2x)"
-                    aria-label={`Voice speaking pace ${formatVoiceSpeed(voiceSpeed)} (click to change)`}
-                    className="border-l border-emerald-400/25 rounded-r-full pl-1.5 pr-2 py-1 font-mono text-[10.5px] text-emerald-200/90 hover:text-emerald-50 hover:bg-emerald-400/10 transition cursor-pointer"
-                  >
-                    {formatVoiceSpeed(voiceSpeed)}
-                  </button>
-                )}
-              </div>
-            </div>
-          </div>
-        )}
-
         {/* Queued Follow-Up Messages (Claude / Antigravity-style queue) */}
         <AnimatePresence initial={false}>
           {queuedMessages.length > 0 && (
@@ -2637,20 +2514,20 @@ export function TalkView() {
           </div>
         )}
 
-        {/* Calm Anchored Message Composer (with Voice STT + Stop Generating) */}
+        {/* Unified Calm Composer Card (Input + Single-Line Integrated Toolbar) */}
         <form
           onSubmit={(e) => {
             e.preventDefault();
             void sendMessage();
           }}
-          className={`mirror-card composer-shell rounded-3xl p-2 pl-4 sm:p-2.5 sm:pl-5 ${
+          className={`mirror-card composer-shell rounded-3xl px-4 pt-3 pb-2.5 sm:px-5 sm:pt-3.5 sm:pb-2.5 ${
             isRecording
               ? "border-rose-400/45 bg-rose-500/[0.06]"
               : ""
           }`}
         >
           {isRecording ? (
-            <div className="flex items-center justify-between gap-3 py-1.5 pr-1">
+            <div className="flex items-center justify-between gap-3 py-1.5">
               <div className="flex items-center gap-3 min-w-0">
                 <span className="relative flex h-3 w-3 shrink-0">
                   <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-65" />
@@ -2679,7 +2556,7 @@ export function TalkView() {
               </div>
             </div>
           ) : (
-            <div className="flex items-end gap-2">
+            <div className="space-y-2">
               <textarea
                 ref={textareaRef}
                 rows={1}
@@ -2699,64 +2576,306 @@ export function TalkView() {
                       : "Write or speak freely..."
                 }
                 disabled={transcribing}
-                className="composer-field flex-1 resize-none bg-transparent py-2 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none max-h-[168px] leading-relaxed"
+                className="composer-field w-full resize-none bg-transparent text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none max-h-[168px] leading-relaxed"
               />
 
-              {/* Voice Input (Local whisper.cpp STT) */}
-              <button
-                type="button"
-                onClick={() => void startVoiceRecording()}
-                disabled={transcribing || !whisperReady}
-                aria-label="Speak your message"
-                title={
-                  whisperReady
-                    ? "Speak naturally (transcribed 100% locally via whisper.cpp)"
-                    : "Local whisper.cpp isn't ready yet - check Settings"
-                }
-                className="flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-white/[0.03] text-zinc-300 hover:bg-white/[0.08] hover:text-zinc-50 transition cursor-pointer disabled:opacity-35 shrink-0"
-              >
-                {transcribing ? (
-                  <Loader2 className="h-4 w-4 animate-spin text-emerald-300" />
-                ) : (
-                  <Mic className="h-4 w-4" />
-                )}
-              </button>
+              {/* Single-Line Integrated Toolbar */}
+              <div className="flex items-center justify-between gap-2 pt-0.5">
+                {/* Left: Contextual Save Menu + Coach + Grounding Breath */}
+                <div className="flex items-center gap-1 min-w-0">
+                  {messages.length >= 2 && !thinking && !streaming && (
+                    <>
+                      {/* Compact "+ Save" Popover Menu (Small Win / Pattern / Epiphany) */}
+                      <div ref={saveMenuRef} className="relative">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSaveMenuOpen((v) => !v);
+                            sfx.tick(500);
+                          }}
+                          aria-expanded={saveMenuOpen}
+                          aria-haspopup="menu"
+                          title="Save a Small Win, Pattern, or Epiphany from this talk"
+                          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs transition cursor-pointer ${
+                            turnSignals?.suggestAction === "win"
+                              ? "bg-amber-500/14 text-amber-200 hover:bg-amber-500/20"
+                              : turnSignals?.suggestAction === "pattern"
+                                ? "bg-rose-500/14 text-rose-200 hover:bg-rose-500/20"
+                                : turnSignals?.suggestAction === "epiphany"
+                                  ? "bg-indigo-500/15 text-indigo-200 hover:bg-indigo-500/22"
+                                  : saveMenuOpen
+                                    ? "bg-white/[0.08] text-zinc-100"
+                                    : "text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.05]"
+                          }`}
+                        >
+                          <BookmarkPlus className="h-3.5 w-3.5 shrink-0" />
+                          <span>
+                            {turnSignals?.suggestAction === "win"
+                              ? "Save win"
+                              : turnSignals?.suggestAction === "pattern"
+                                ? "Save pattern"
+                                : turnSignals?.suggestAction === "epiphany"
+                                  ? "Keep epiphany"
+                                  : "Save"}
+                          </span>
+                          <ChevronDown
+                            className={`h-3 w-3 opacity-70 transition-transform duration-150 ${
+                              saveMenuOpen ? "rotate-180" : ""
+                            }`}
+                          />
+                        </button>
 
-              {/* Stop Generating + Queue / Send Controls */}
-              {thinking || streaming ? (
-                <div className="flex items-center gap-1.5 shrink-0">
-                  {input.trim() && (
-                    <button
-                      type="submit"
-                      disabled={transcribing}
-                      aria-label="Queue message"
-                      title="Queue message to send next"
-                      className="inline-flex h-10 items-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-3.5 text-xs font-medium transition cursor-pointer shrink-0"
-                    >
-                      <span>Queue</span>
-                      <ArrowUp className="h-3.5 w-3.5" />
-                    </button>
+                        <AnimatePresence>
+                          {saveMenuOpen && (
+                            <motion.div
+                              role="menu"
+                              initial={{ opacity: 0, y: 6 }}
+                              animate={{ opacity: 1, y: 0 }}
+                              exit={{ opacity: 0, y: 4 }}
+                              transition={{ duration: 0.16, ease: EASE_PEACE }}
+                              className="absolute bottom-full left-0 mb-2 z-30 w-52 rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated)] p-1.5 shadow-2xl space-y-0.5"
+                            >
+                              <button
+                                type="button"
+                                role="menuitem"
+                                onClick={() => {
+                                  setSaveMenuOpen(false);
+                                  setQuickSaveType("win");
+                                  sfx.tick(520);
+                                }}
+                                className={`flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs transition cursor-pointer ${
+                                  turnSignals?.suggestAction === "win"
+                                    ? "bg-amber-500/12 text-amber-100 hover:bg-amber-500/18"
+                                    : "text-zinc-200 hover:bg-white/[0.07] hover:text-zinc-50"
+                                }`}
+                              >
+                                <span className="inline-flex items-center gap-2">
+                                  <Flower2 className="h-3.5 w-3.5 text-amber-300" />
+                                  <span>Small Win</span>
+                                </span>
+                                {turnSignals?.suggestAction === "win" && (
+                                  <span className="text-[10px] text-amber-300/90">
+                                    Suggested
+                                  </span>
+                                )}
+                              </button>
+
+                              <button
+                                type="button"
+                                role="menuitem"
+                                onClick={() => {
+                                  setSaveMenuOpen(false);
+                                  setQuickSaveType("softspot");
+                                  sfx.tick(520);
+                                }}
+                                className={`flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs transition cursor-pointer ${
+                                  turnSignals?.suggestAction === "pattern"
+                                    ? "bg-rose-500/12 text-rose-100 hover:bg-rose-500/18"
+                                    : "text-zinc-200 hover:bg-white/[0.07] hover:text-zinc-50"
+                                }`}
+                              >
+                                <span className="inline-flex items-center gap-2">
+                                  <Feather className="h-3.5 w-3.5 text-rose-300" />
+                                  <span>Pattern</span>
+                                </span>
+                                {turnSignals?.suggestAction === "pattern" && (
+                                  <span className="text-[10px] text-rose-300/90">
+                                    Suggested
+                                  </span>
+                                )}
+                              </button>
+
+                              <button
+                                type="button"
+                                role="menuitem"
+                                onClick={() => {
+                                  setSaveMenuOpen(false);
+                                  setQuickSaveType("epiphany");
+                                  sfx.tick(520);
+                                }}
+                                className={`flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs transition cursor-pointer ${
+                                  turnSignals?.suggestAction === "epiphany"
+                                    ? "bg-indigo-500/14 text-indigo-100 hover:bg-indigo-500/20"
+                                    : "text-zinc-200 hover:bg-white/[0.07] hover:text-zinc-50"
+                                }`}
+                              >
+                                <span className="inline-flex items-center gap-2">
+                                  <BookOpen className="h-3.5 w-3.5 text-indigo-300" />
+                                  <span>Epiphany</span>
+                                </span>
+                                {turnSignals?.suggestAction === "epiphany" && (
+                                  <span className="text-[10px] text-indigo-300/90">
+                                    Suggested
+                                  </span>
+                                )}
+                              </button>
+                            </motion.div>
+                          )}
+                        </AnimatePresence>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void sendMessage(
+                            "Coach me honestly here - should I send anything or hold back, and if it makes sense to reply, what's a calm, plain-language way to say it?"
+                          )
+                        }
+                        title="Ask for honest coaching on whether to hold back or respond"
+                        className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs text-emerald-300/90 hover:text-emerald-200 hover:bg-emerald-500/10 transition cursor-pointer shrink-0"
+                      >
+                        <Sparkles className="h-3.5 w-3.5" />
+                        <span>Coach</span>
+                      </button>
+
+                      {(turnSignals?.isFlooded || turnSignals?.intent === "grounding") &&
+                        !turnSignals?.crisis && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              sfx.tick(460);
+                              window.dispatchEvent(new CustomEvent("lovemyself:open-breath"));
+                            }}
+                            className="inline-flex items-center gap-1.5 rounded-full bg-sky-500/12 hover:bg-sky-500/20 px-2.5 py-1.5 text-xs text-sky-200 transition cursor-pointer shrink-0"
+                          >
+                            <Wind className="h-3.5 w-3.5" />
+                            <span className="hidden sm:inline">60s breath</span>
+                          </button>
+                        )}
+                    </>
                   )}
+                </div>
+
+                {/* Right: Quiet Context + Voice Toggles + Mic + Send/Stop */}
+                <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+                  <TermTooltip
+                    title="My Context (100% Local)"
+                    definition="Shares a quiet summary of your relevant Patterns, Epiphanies, Small Wins, and recent Pulses with your local Ollama model so replies fit your actual life."
+                    cue="Stays strictly offline on your Mac. Turn off anytime for a blank-slate talk."
+                    className="no-underline"
+                  >
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setIncludeContext((v) => !v);
+                        sfx.tick(500);
+                      }}
+                      aria-label={includeContext ? "My Context is on" : "My Context is off"}
+                      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs transition cursor-pointer ${
+                        includeContext
+                          ? "bg-amber-500/10 text-amber-200/95 hover:bg-amber-500/16"
+                          : "text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.05]"
+                      }`}
+                    >
+                      <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                      <span className="hidden sm:inline">Context</span>
+                    </button>
+                  </TermTooltip>
+
+                  <div
+                    className={`inline-flex items-center rounded-full transition ${
+                      ttsEnabled
+                        ? "bg-emerald-500/10 text-emerald-200/95"
+                        : "text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.05]"
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={toggleTts}
+                      title={
+                        ttsEnabled
+                          ? "Voice replies on (click to mute)"
+                          : "Voice replies muted (click to turn on)"
+                      }
+                      aria-label={ttsEnabled ? "Mute voice replies" : "Enable voice replies"}
+                      className="inline-flex items-center justify-center rounded-l-full px-2 py-1.5 transition cursor-pointer"
+                    >
+                      {ttsEnabled ? (
+                        <Volume2 className="h-3.5 w-3.5" />
+                      ) : (
+                        <VolumeX className="h-3.5 w-3.5" />
+                      )}
+                    </button>
+
+                    {ttsEnabled && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next = audioSanctuary.cycleVoiceSpeed();
+                          sfx.tick(480 + Math.round((next - 0.5) * 140));
+                        }}
+                        title="Tap to adjust voice speaking pace (0.5x - 2x)"
+                        aria-label={`Voice speaking pace ${formatVoiceSpeed(voiceSpeed)} (click to change)`}
+                        className="border-l border-emerald-400/20 rounded-r-full pl-1.5 pr-2 py-1.5 font-mono text-[11px] text-emerald-200/90 hover:text-emerald-50 hover:bg-emerald-400/10 transition cursor-pointer"
+                      >
+                        {formatVoiceSpeed(voiceSpeed)}
+                      </button>
+                    )}
+                  </div>
+
+                  <span
+                    aria-hidden
+                    className="hidden sm:block h-4 w-px bg-[var(--border-subtle)] mx-0.5"
+                  />
+
+                  {/* Voice Input (Local whisper.cpp STT) */}
                   <button
                     type="button"
-                    onClick={stopGenerating}
-                    aria-label="Stop response"
-                    title="Stop generating"
-                    className="flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border-strong)] bg-white/[0.09] text-zinc-100 hover:bg-white/[0.15] transition cursor-pointer shrink-0"
+                    onClick={() => void startVoiceRecording()}
+                    disabled={transcribing || !whisperReady}
+                    aria-label="Speak your message"
+                    title={
+                      whisperReady
+                        ? "Speak naturally (transcribed 100% locally via whisper.cpp)"
+                        : "Local whisper.cpp isn't ready yet - check Settings"
+                    }
+                    className="flex h-8 w-8 items-center justify-center rounded-full text-zinc-400 hover:bg-white/[0.07] hover:text-zinc-100 transition cursor-pointer disabled:opacity-35 shrink-0"
                   >
-                    <Square className="h-3.5 w-3.5 fill-current" />
+                    {transcribing ? (
+                      <Loader2 className="h-4 w-4 animate-spin text-emerald-300" />
+                    ) : (
+                      <Mic className="h-4 w-4" />
+                    )}
                   </button>
+
+                  {/* Stop Generating + Queue / Send Controls */}
+                  {thinking || streaming ? (
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {input.trim() && (
+                        <button
+                          type="submit"
+                          disabled={transcribing}
+                          aria-label="Queue message"
+                          title="Queue message to send next"
+                          className="inline-flex h-8 items-center gap-1 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-3 text-xs font-medium transition cursor-pointer shrink-0"
+                        >
+                          <span>Queue</span>
+                          <ArrowUp className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={stopGenerating}
+                        aria-label="Stop response"
+                        title="Stop generating"
+                        className="flex h-8 w-8 items-center justify-center rounded-full border border-[var(--border-strong)] bg-white/[0.09] text-zinc-100 hover:bg-white/[0.15] transition cursor-pointer shrink-0"
+                      >
+                        <Square className="h-3 w-3 fill-current" />
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="submit"
+                      disabled={!input.trim() || transcribing}
+                      aria-label="Send message"
+                      className="flex h-8 w-8 items-center justify-center rounded-full bg-zinc-100 text-zinc-950 hover:bg-white transition cursor-pointer disabled:opacity-35 shrink-0"
+                    >
+                      <ArrowUp className="h-4 w-4" />
+                    </button>
+                  )}
                 </div>
-              ) : (
-                <button
-                  type="submit"
-                  disabled={!input.trim() || transcribing}
-                  aria-label="Send message"
-                  className="flex h-10 w-10 items-center justify-center rounded-full bg-zinc-100 text-zinc-950 hover:bg-white transition cursor-pointer disabled:opacity-35 shrink-0"
-                >
-                  <ArrowUp className="h-4 w-4" />
-                </button>
-              )}
+              </div>
             </div>
           )}
         </form>
