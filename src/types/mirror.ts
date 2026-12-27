@@ -277,3 +277,37 @@ export const BODY_REGIONS: { id: BodyRegionId; label: string; cue: string }[] = 
   { id: "hands", label: "Hands / Forearms", cue: "Impulse to react or text" },
   { id: "lower_back", label: "Lower Back", cue: "Fatigue, guarded posture" },
 ];
+
+export type CareConnectionGroup = "care_team" | "support_circle";
+
+export interface CareConnectionRecord {
+  id: string;
+  groupType: CareConnectionGroup;
+  name: string;
+  role: string;
+  cadence: string;
+  contactNote: string;
+  url: string;
+  notes: string;
+  nextSessionNotes: string;
+  lastReachedOutAt: string | null;
+  pinned: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type ResourceBookmarkKind = "book" | "article" | "video" | "podcast";
+export type ResourceBookmarkStatus = "saved" | "in_progress" | "finished";
+
+export interface ResourceBookmarkRecord {
+  id: string;
+  kind: ResourceBookmarkKind;
+  title: string;
+  author: string;
+  url: string;
+  note: string;
+  status: ResourceBookmarkStatus;
+  pinned: boolean;
+  createdAt: string;
+  updatedAt: string;
+}

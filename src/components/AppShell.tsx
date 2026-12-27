@@ -37,6 +37,7 @@ import {
   Sparkles,
   Sprout,
   Sun,
+  Users,
   Wind,
   X,
 } from "lucide-react";
@@ -137,7 +138,7 @@ import {
   webListWins,
 } from "@/lib/webStore";
 
-type RoomId = "home" | "practice" | "keep" | "journey";
+type RoomId = "home" | "practice" | "keep" | "journey" | "connections";
 type JourneyTabId = "trends" | "canvas" | "markers" | "reviews";
 
 interface RoomPageItem {
@@ -214,6 +215,13 @@ const MYSELF_ROOMS: NavRoom[] = [
         journeyTab: "reviews",
       },
     ],
+  },
+  {
+    id: "connections",
+    label: "Connections",
+    href: "/connections",
+    icon: HeartHandshake,
+    items: [{ href: "/connections", label: "Connections", icon: Users }],
   },
 ];
 
@@ -308,6 +316,9 @@ function getActiveRoomId(pathname: string, space: AppSpace): RoomId | null {
     pathname.startsWith("/markers")
   ) {
     return "journey";
+  }
+  if (pathname.startsWith("/connections")) {
+    return "connections";
   }
   return null;
 }

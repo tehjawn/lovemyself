@@ -260,6 +260,39 @@ CREATE TABLE IF NOT EXISTS talk_messages (
 
 CREATE INDEX IF NOT EXISTS idx_talk_messages_session ON talk_messages(session_id, created_at ASC);
 CREATE INDEX IF NOT EXISTS idx_pattern_reviews_created ON pattern_reviews(created_at DESC);
+
+CREATE TABLE IF NOT EXISTS care_connections (
+  id TEXT PRIMARY KEY,
+  group_type TEXT NOT NULL DEFAULT 'care_team',
+  name TEXT NOT NULL,
+  role TEXT NOT NULL DEFAULT '',
+  cadence TEXT NOT NULL DEFAULT '',
+  contact_note TEXT NOT NULL DEFAULT '',
+  url TEXT NOT NULL DEFAULT '',
+  notes TEXT NOT NULL DEFAULT '',
+  next_session_notes TEXT NOT NULL DEFAULT '',
+  last_reached_out_at TEXT,
+  pinned INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_care_connections_group ON care_connections(group_type, pinned DESC, updated_at DESC);
+
+CREATE TABLE IF NOT EXISTS resource_bookmarks (
+  id TEXT PRIMARY KEY,
+  kind TEXT NOT NULL DEFAULT 'article',
+  title TEXT NOT NULL,
+  author TEXT NOT NULL DEFAULT '',
+  url TEXT NOT NULL DEFAULT '',
+  note TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'saved',
+  pinned INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_resource_bookmarks_order ON resource_bookmarks(pinned DESC, updated_at DESC);
 `;
 
 declare global {

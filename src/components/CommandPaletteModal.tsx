@@ -265,6 +265,15 @@ export function CommandPaletteModal({
         run: () => navigate("/insights?tab=canvas"),
       },
       {
+        id: "nav-connections",
+        group: "Go to",
+        title: "Connections (Care Team, Circle & Library)",
+        subtitle: "Therapists, finding care, trusted people, and bookmarked books/articles/videos",
+        keywords: "connections therapist therapy counselor coach support group friends books articles videos podcasts bookmarks resources help",
+        icon: HeartHandshake,
+        run: () => navigate("/connections"),
+      },
+      {
         id: "nav-emotional-age",
         group: "Go to",
         title: "Emotional Maturity Age Guide",

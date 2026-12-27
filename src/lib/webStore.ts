@@ -21,6 +21,8 @@ import type {
 import type {
   BiometricRecord,
   BodyTensionPoint,
+  CareConnectionGroup,
+  CareConnectionRecord,
   CheckInRecord,
   EpiphanyRecord,
   EpiphanyThemeId,
@@ -31,6 +33,9 @@ import type {
   MaturityMarker,
   PatternReviewRecord,
   ProsodyMetrics,
+  ResourceBookmarkKind,
+  ResourceBookmarkRecord,
+  ResourceBookmarkStatus,
   ReviewBlindSpot,
   ReviewProgressMarker,
   ReviewSkillRep,
@@ -52,6 +57,8 @@ const KEYS = {
   softSpots: "lovemyself_soft_spots_v1",
   epiphanies: "lovemyself_epiphanies_v1",
   epiphanyLibrary: "lovemyself_epiphany_library_v1",
+  connections: "lovemyself_connections_v1",
+  bookmarks: "lovemyself_bookmarks_v1",
 } as const;
 
 export function isWebMode(): boolean {
@@ -1081,6 +1088,191 @@ export function webReorderSoftSpots(orderedIds: string[]): SoftSpotRecord[] {
   return webListSoftSpots();
 }
 
+// ---------- Connections & Resource Bookmarks ----------
+function sanitizeWebUrl(raw?: string): string {
+  const s = (raw || "").trim().slice(0, 600);
+  if (!s) return "";
+  const candidate = /^https?:\/\//i.test(s) ? s : `https://${s}`;
+  try {
+    const parsed = new URL(candidate);
+    if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+      return parsed.toString();
+    }
+    return "";
+  } catch {
+    return "";
+  }
+}
+
+export function webListConnections(): CareConnectionRecord[] {
+  const list = readJson<CareConnectionRecord[]>(KEYS.connections, []);
+  return [...list].sort((a, b) => {
+    if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+    return b.updatedAt.localeCompare(a.updatedAt);
+  });
+}
+
+export function webAddConnection(input: {
+  groupType: CareConnectionGroup;
+  name: string;
+  role?: string;
+  cadence?: string;
+  contactNote?: string;
+  url?: string;
+  notes?: string;
+  nextSessionNotes?: string;
+}): { connection: CareConnectionRecord; connections: CareConnectionRecord[] } {
+  const now = new Date().toISOString();
+  const connection: CareConnectionRecord = {
+    id: uid("conn"),
+    groupType: input.groupType,
+    name: input.name.trim(),
+    role: (input.role || "").trim(),
+    cadence: (input.cadence || "").trim(),
+    contactNote: (input.contactNote || "").trim(),
+    url: sanitizeWebUrl(input.url),
+    notes: (input.notes || "").trim(),
+    nextSessionNotes: (input.nextSessionNotes || "").trim(),
+    lastReachedOutAt: null,
+    pinned: false,
+    createdAt: now,
+    updatedAt: now,
+  };
+  const updated = [connection, ...readJson<CareConnectionRecord[]>(KEYS.connections, [])].slice(
+    0,
+    200
+  );
+  writeJson(KEYS.connections, updated);
+  return { connection, connections: webListConnections() };
+}
+
+export function webUpdateConnection(
+  id: string,
+  patch: Partial<
+    Pick<
+      CareConnectionRecord,
+      | "name"
+      | "role"
+      | "cadence"
+      | "contactNote"
+      | "url"
+      | "notes"
+      | "nextSessionNotes"
+      | "lastReachedOutAt"
+      | "pinned"
+    >
+  > & { touchReachedOut?: boolean }
+): CareConnectionRecord[] {
+  const now = new Date().toISOString();
+  const updated = readJson<CareConnectionRecord[]>(KEYS.connections, []).map((c) => {
+    if (c.id !== id) return c;
+    return {
+      ...c,
+      name: patch.name !== undefined ? patch.name.trim() || c.name : c.name,
+      role: patch.role !== undefined ? patch.role.trim() : c.role,
+      cadence: patch.cadence !== undefined ? patch.cadence.trim() : c.cadence,
+      contactNote:
+        patch.contactNote !== undefined ? patch.contactNote.trim() : c.contactNote,
+      url: patch.url !== undefined ? sanitizeWebUrl(patch.url) : c.url,
+      notes: patch.notes !== undefined ? patch.notes.trim() : c.notes,
+      nextSessionNotes:
+        patch.nextSessionNotes !== undefined
+          ? patch.nextSessionNotes.trim()
+          : c.nextSessionNotes,
+      lastReachedOutAt: patch.touchReachedOut
+        ? now
+        : patch.lastReachedOutAt !== undefined
+          ? patch.lastReachedOutAt
+          : c.lastReachedOutAt,
+      pinned: patch.pinned !== undefined ? patch.pinned : c.pinned,
+      updatedAt: now,
+    };
+  });
+  writeJson(KEYS.connections, updated);
+  return webListConnections();
+}
+
+export function webDeleteConnection(id: string): CareConnectionRecord[] {
+  const updated = readJson<CareConnectionRecord[]>(KEYS.connections, []).filter(
+    (c) => c.id !== id
+  );
+  writeJson(KEYS.connections, updated);
+  return webListConnections();
+}
+
+export function webListBookmarks(): ResourceBookmarkRecord[] {
+  const list = readJson<ResourceBookmarkRecord[]>(KEYS.bookmarks, []);
+  return [...list].sort((a, b) => {
+    if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+    return b.updatedAt.localeCompare(a.updatedAt);
+  });
+}
+
+export function webAddBookmark(input: {
+  kind: ResourceBookmarkKind;
+  title: string;
+  author?: string;
+  url?: string;
+  note?: string;
+  status?: ResourceBookmarkStatus;
+}): { bookmark: ResourceBookmarkRecord; bookmarks: ResourceBookmarkRecord[] } {
+  const now = new Date().toISOString();
+  const bookmark: ResourceBookmarkRecord = {
+    id: uid("bm"),
+    kind: input.kind,
+    title: input.title.trim(),
+    author: (input.author || "").trim(),
+    url: sanitizeWebUrl(input.url),
+    note: (input.note || "").trim(),
+    status: input.status || "saved",
+    pinned: false,
+    createdAt: now,
+    updatedAt: now,
+  };
+  const updated = [bookmark, ...readJson<ResourceBookmarkRecord[]>(KEYS.bookmarks, [])].slice(
+    0,
+    300
+  );
+  writeJson(KEYS.bookmarks, updated);
+  return { bookmark, bookmarks: webListBookmarks() };
+}
+
+export function webUpdateBookmark(
+  id: string,
+  patch: Partial<
+    Pick<
+      ResourceBookmarkRecord,
+      "kind" | "title" | "author" | "url" | "note" | "status" | "pinned"
+    >
+  >
+): ResourceBookmarkRecord[] {
+  const now = new Date().toISOString();
+  const updated = readJson<ResourceBookmarkRecord[]>(KEYS.bookmarks, []).map((b) => {
+    if (b.id !== id) return b;
+    return {
+      ...b,
+      kind: patch.kind ?? b.kind,
+      title: patch.title !== undefined ? patch.title.trim() || b.title : b.title,
+      author: patch.author !== undefined ? patch.author.trim() : b.author,
+      url: patch.url !== undefined ? sanitizeWebUrl(patch.url) : b.url,
+      note: patch.note !== undefined ? patch.note.trim() : b.note,
+      status: patch.status ?? b.status,
+      pinned: patch.pinned !== undefined ? patch.pinned : b.pinned,
+      updatedAt: now,
+    };
+  });
+  writeJson(KEYS.bookmarks, updated);
+  return webListBookmarks();
+}
+
+export function webDeleteBookmark(id: string): ResourceBookmarkRecord[] {
+  const updated = readJson<ResourceBookmarkRecord[]>(KEYS.bookmarks, []).filter(
+    (b) => b.id !== id
+  );
+  writeJson(KEYS.bookmarks, updated);
+  return webListBookmarks();
+}
+
 // ---------- Export & Wipe ----------
 export function webBuildExport(format: "json" | "markdown"): {
   filename: string;
@@ -1097,6 +1289,8 @@ export function webBuildExport(format: "json" | "markdown"): {
   const wins = webListWins();
   const softSpots = webListSoftSpots();
   const epiphanies = webListEpiphanies();
+  const connections = webListConnections();
+  const bookmarks = webListBookmarks();
 
   if (format === "markdown") {
     const lines = [
@@ -1162,6 +1356,8 @@ export function webBuildExport(format: "json" | "markdown"): {
         wins,
         softSpots,
         epiphanies,
+        connections,
+        bookmarks,
       },
       null,
       2
