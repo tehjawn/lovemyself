@@ -135,21 +135,167 @@ const CARE_ROLE_PRESETS = [
   "Counselor",
 ];
 
-function formatRelativeTouch(iso: string | null): string {
+function toLocalDateInputValue(iso: string | null | undefined): string {
   if (!iso) return "";
-  try {
-    const then = new Date(iso);
-    const now = new Date();
-    const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-    const startThen = new Date(then.getFullYear(), then.getMonth(), then.getDate()).getTime();
-    const diffDays = Math.round((startToday - startThen) / 86_400_000);
-    if (diffDays === 0) return "Reached out today";
-    if (diffDays === 1) return "Reached out yesterday";
-    if (diffDays <= 14) return `Reached out ${diffDays} days ago`;
-    return `Reached out ${then.toLocaleDateString(undefined, { month: "short", day: "numeric" })}`;
-  } catch {
-    return "";
+  const d = new Date(iso);
+  if (!Number.isFinite(d.getTime())) return "";
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+function localOffsetDaysToIso(offsetDays: number): string {
+  const now = new Date();
+  if (offsetDays === 0) return now.toISOString();
+  const target = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate() - offsetDays,
+    12,
+    0,
+    0
+  );
+  return target.toISOString();
+}
+
+function daysSinceLocalDay(iso: string | null | undefined): number | null {
+  if (!iso) return null;
+  const then = new Date(iso);
+  if (!Number.isFinite(then.getTime())) return null;
+  const now = new Date();
+  const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const startThen = new Date(then.getFullYear(), then.getMonth(), then.getDate()).getTime();
+  return Math.max(0, Math.round((startToday - startThen) / 86_400_000));
+}
+
+interface ConnectionFreshnessInfo {
+  filledDots: number; // 0..5 (5 = fresh, 1 = stale/long ago, 0 = not set)
+  tone: "unset" | "fresh" | "warm" | "stale";
+  shortLabel: string;
+  tooltip: string;
+}
+
+function describeConnectionFreshness(iso: string | null | undefined): ConnectionFreshnessInfo {
+  const days = daysSinceLocalDay(iso);
+  if (days === null || !iso) {
+    return {
+      filledDots: 0,
+      tone: "unset",
+      shortLabel: "Not set",
+      tooltip: "Set when you last connected",
+    };
   }
+
+  const formattedDate = new Date(iso).toLocaleDateString(undefined, {
+    month: "short",
+    day: "numeric",
+  });
+
+  if (days === 0) {
+    return {
+      filledDots: 5,
+      tone: "fresh",
+      shortLabel: "Today",
+      tooltip: "Connected today",
+    };
+  }
+  if (days === 1) {
+    return {
+      filledDots: 5,
+      tone: "fresh",
+      shortLabel: "Yesterday",
+      tooltip: "Connected yesterday",
+    };
+  }
+  if (days <= 3) {
+    return {
+      filledDots: 5,
+      tone: "fresh",
+      shortLabel: `${days}d ago`,
+      tooltip: `Last connected ${days} days ago (${formattedDate})`,
+    };
+  }
+  if (days <= 10) {
+    return {
+      filledDots: 4,
+      tone: "fresh",
+      shortLabel: days < 7 ? `${days}d ago` : "Last week",
+      tooltip: `Last connected ${days} days ago (${formattedDate})`,
+    };
+  }
+  if (days <= 21) {
+    const weeks = Math.round(days / 7);
+    return {
+      filledDots: 3,
+      tone: "warm",
+      shortLabel: `${weeks}w ago`,
+      tooltip: `Last connected ${days} days ago (${formattedDate})`,
+    };
+  }
+  if (days <= 45) {
+    return {
+      filledDots: 2,
+      tone: "stale",
+      shortLabel: formattedDate,
+      tooltip: `Getting quiet - last connected ${days} days ago (${formattedDate})`,
+    };
+  }
+  return {
+    filledDots: 1,
+    tone: "stale",
+    shortLabel: formattedDate,
+    tooltip: `Been a while - last connected ${days} days ago (${formattedDate})`,
+  };
+}
+
+function ConnectionFreshnessDots({ iso }: { iso: string | null | undefined }) {
+  const info = describeConnectionFreshness(iso);
+  const dotClass =
+    info.tone === "fresh"
+      ? info.filledDots === 5
+        ? "bg-emerald-300"
+        : "bg-emerald-300/80"
+      : info.tone === "warm"
+        ? "bg-emerald-300/55"
+        : "bg-amber-300/70";
+
+  return (
+    <div
+      className="inline-flex items-center gap-2"
+      title={info.tooltip}
+      aria-label={info.tooltip}
+    >
+      <span
+        className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 ${
+          info.filledDots === 5 ? "bg-emerald-500/[0.08]" : ""
+        }`}
+      >
+        {[0, 1, 2, 3, 4].map((idx) => {
+          const filled = idx < info.filledDots;
+          return (
+            <span
+              key={idx}
+              className={`h-[6.5px] w-[6.5px] rounded-full transition-colors duration-300 ${
+                filled ? dotClass : "bg-[var(--border-strong)] opacity-45"
+              }`}
+            />
+          );
+        })}
+      </span>
+      <span
+        className={`text-xs ${
+          info.tone === "stale"
+            ? "text-amber-200/85"
+            : info.tone === "unset"
+              ? "text-zinc-500"
+              : "text-zinc-400"
+        }`}
+      >
+        {info.shortLabel}
+      </span>
+    </div>
+  );
 }
 
 export function ConnectionsView() {
@@ -218,6 +364,7 @@ export function ConnectionsView() {
   // Inline "Bring to next session" drafts keyed by connection ID
   const [sessionDrafts, setSessionDrafts] = useState<Record<string, string>>({});
   const [copyingBriefId, setCopyingBriefId] = useState<string | null>(null);
+  const [datePickerConnId, setDatePickerConnId] = useState<string | null>(null);
 
   // Collapsible Find a Therapist & Consult Questions
   const [showDirectory, setShowDirectory] = useState(false);
@@ -451,10 +598,18 @@ export function ConnectionsView() {
     sfx.tick(520);
   };
 
-  const handleTouchReachedOut = async (conn: CareConnectionRecord) => {
-    sfx.chime();
+  const handleSetLastConnected = async (
+    conn: CareConnectionRecord,
+    nextIso: string | null,
+    toastLabel?: string
+  ) => {
+    if (nextIso) sfx.chime();
+    else sfx.tick(450);
+
+    setDatePickerConnId(null);
+
     if (webMode) {
-      setConnections(webUpdateConnection(conn.id, { touchReachedOut: true }));
+      setConnections(webUpdateConnection(conn.id, { lastReachedOutAt: nextIso }));
     } else {
       const res = await fetch("/api/connections", {
         method: "PATCH",
@@ -462,7 +617,7 @@ export function ConnectionsView() {
         body: JSON.stringify({
           entity: "connection",
           id: conn.id,
-          touchReachedOut: true,
+          lastReachedOutAt: nextIso,
         }),
       });
       if (res.ok) {
@@ -470,9 +625,12 @@ export function ConnectionsView() {
         setConnections(d.connections || []);
       }
     }
+
     showCalmToast({
-      message: `Noted reaching out to ${conn.name}`,
-      tone: "sage",
+      message: nextIso
+        ? toastLabel || `Updated last connected with ${conn.name}`
+        : `Cleared last connected date for ${conn.name}`,
+      tone: nextIso ? "sage" : "calm",
     });
   };
 
@@ -1457,7 +1615,10 @@ export function ConnectionsView() {
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {supportCircle.map((conn) => {
-                  const touchedLabel = formatRelativeTouch(conn.lastReachedOutAt);
+                  const isPickerOpen = datePickerConnId === conn.id;
+                  const currentDateVal = toLocalDateInputValue(conn.lastReachedOutAt);
+                  const todayDateVal = toLocalDateInputValue(new Date().toISOString());
+
                   return (
                     <div
                       key={conn.id}
@@ -1506,30 +1667,119 @@ export function ConnectionsView() {
                         )}
                       </div>
 
-                      <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[var(--border-subtle)] text-xs">
-                        <span className="text-zinc-500">
-                          {touchedLabel || "Here whenever you want to connect"}
-                        </span>
+                      <div className="space-y-3 pt-3 border-t border-[var(--border-subtle)] text-xs">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <ConnectionFreshnessDots iso={conn.lastReachedOutAt} />
 
-                        <div className="flex items-center gap-2">
-                          {conn.url && (
-                            <a
-                              href={conn.url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] px-3 py-1 text-zinc-300 hover:text-zinc-50 hover:bg-white/[0.05] transition"
+                          <div className="flex items-center gap-2">
+                            {conn.url && (
+                              <a
+                                href={conn.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] px-3 py-1 text-zinc-300 hover:text-zinc-50 hover:bg-white/[0.05] transition"
+                              >
+                                Open <ArrowUpRight className="h-3 w-3" />
+                              </a>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                sfx.tick(500);
+                                setDatePickerConnId((curr) =>
+                                  curr === conn.id ? null : conn.id
+                                );
+                              }}
+                              aria-expanded={isPickerOpen}
+                              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 transition cursor-pointer ${
+                                isPickerOpen
+                                  ? "border-emerald-400/40 bg-emerald-500/16 text-emerald-100"
+                                  : "border-[var(--border-subtle)] bg-white/[0.03] hover:border-emerald-400/30 hover:bg-emerald-500/10 text-zinc-300 hover:text-emerald-200"
+                              }`}
                             >
-                              Open <ArrowUpRight className="h-3 w-3" />
-                            </a>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => void handleTouchReachedOut(conn)}
-                            className="inline-flex items-center gap-1 rounded-full border border-emerald-400/25 bg-emerald-500/10 hover:bg-emerald-500/18 px-3 py-1 text-emerald-200 transition cursor-pointer"
-                          >
-                            <Check className="h-3 w-3" /> Reached out
-                          </button>
+                              <Calendar className="h-3 w-3" />
+                              <span>Last connected</span>
+                            </button>
+                          </div>
                         </div>
+
+                        <AnimatePresence initial={false}>
+                          {isPickerOpen && (
+                            <motion.div
+                              key={`last-connected-${conn.id}`}
+                              initial={{ opacity: 0, height: 0 }}
+                              animate={{ opacity: 1, height: "auto" }}
+                              exit={{ opacity: 0, height: 0 }}
+                              transition={{ duration: 0.22, ease: EASE_PEACE }}
+                              className="overflow-hidden"
+                            >
+                              <div className="rounded-2xl border border-[var(--border-subtle)] bg-white/[0.025] p-3 space-y-2.5">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  {[
+                                    { label: "Today", days: 0 },
+                                    { label: "Yesterday", days: 1 },
+                                    { label: "1 week ago", days: 7 },
+                                    { label: "1 month ago", days: 30 },
+                                  ].map((preset) => (
+                                    <button
+                                      key={preset.label}
+                                      type="button"
+                                      onClick={() =>
+                                        void handleSetLastConnected(
+                                          conn,
+                                          localOffsetDaysToIso(preset.days),
+                                          `Logged ${preset.label.toLowerCase()} with ${conn.name}`
+                                        )
+                                      }
+                                      className="rounded-full border border-[var(--border-subtle)] bg-white/[0.03] hover:border-emerald-400/35 hover:bg-emerald-500/12 px-2.5 py-1 text-[11px] text-zinc-200 hover:text-emerald-100 transition cursor-pointer"
+                                    >
+                                      {preset.label}
+                                    </button>
+                                  ))}
+                                </div>
+
+                                <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[var(--border-subtle)]/70">
+                                  <label className="inline-flex items-center gap-2 text-[11px] text-zinc-400">
+                                    <span>Pick date</span>
+                                    <input
+                                      type="date"
+                                      max={todayDateVal}
+                                      value={currentDateVal}
+                                      onChange={(e) => {
+                                        const val = e.target.value;
+                                        if (!val) return;
+                                        const iso = new Date(`${val}T12:00:00`).toISOString();
+                                        void handleSetLastConnected(conn, iso);
+                                      }}
+                                      className="rounded-xl border border-[var(--border-subtle)] bg-white/[0.04] px-2.5 py-1 text-xs text-zinc-100 focus:border-[var(--border-strong)] focus:outline-none"
+                                    />
+                                  </label>
+
+                                  <div className="flex items-center gap-2 ml-auto">
+                                    {conn.lastReachedOutAt && (
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          void handleSetLastConnected(conn, null)
+                                        }
+                                        className="text-[11px] text-zinc-500 hover:text-rose-300 transition cursor-pointer"
+                                      >
+                                        Clear
+                                      </button>
+                                    )}
+                                    <button
+                                      type="button"
+                                      onClick={() => setDatePickerConnId(null)}
+                                      className="text-[11px] text-zinc-400 hover:text-zinc-100 transition cursor-pointer"
+                                    >
+                                      Done
+                                    </button>
+                                  </div>
+                                </div>
+                              </div>
+                            </motion.div>
+                          )}
+                        </AnimatePresence>
                       </div>
                     </div>
                   );
