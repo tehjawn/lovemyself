@@ -2145,7 +2145,7 @@ export function ConnectionsView() {
             <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[var(--border-subtle)] pb-6">
               <div className="space-y-1.5">
                 <div className="text-[11px] uppercase tracking-[0.15em] text-zinc-500">
-                  Connections
+                  Remember
                 </div>
                 <h1 className="font-serif-soft text-3xl sm:text-4xl text-zinc-50 leading-tight">
                   Library

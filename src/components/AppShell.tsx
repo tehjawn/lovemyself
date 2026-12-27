@@ -223,6 +223,12 @@ const MYSELF_ROOMS: NavRoom[] = [
       { href: "/patterns", label: "Patterns", icon: Feather },
       { href: "/wins", label: "Small Wins", icon: Flower2 },
       { href: "/epiphanies", label: "Epiphanies", icon: BookOpen },
+      {
+        href: "/connections?tab=library",
+        label: "Library",
+        icon: Library,
+        connectionsTab: "library",
+      },
     ],
   },
   {
@@ -270,12 +276,6 @@ const MYSELF_ROOMS: NavRoom[] = [
         icon: Users,
         connectionsTab: "circle",
       },
-      {
-        href: "/connections?tab=library",
-        label: "Library",
-        icon: Library,
-        connectionsTab: "library",
-      },
     ],
   },
 ];
@@ -321,7 +321,11 @@ const OURSELVES_ROOMS: NavRoom[] = [
   },
 ];
 
-function getActiveRoomId(pathname: string, space: AppSpace): RoomId | null {
+function getActiveRoomId(
+  pathname: string,
+  space: AppSpace,
+  connectionsTab: ConnectionsTabId = "care"
+): RoomId | null {
   if (space === "ourselves" || pathname.startsWith("/us")) {
     if (
       pathname === "/us" ||
@@ -377,7 +381,7 @@ function getActiveRoomId(pathname: string, space: AppSpace): RoomId | null {
     return "journey";
   }
   if (pathname.startsWith("/connections")) {
-    return "connections";
+    return connectionsTab === "library" ? "keep" : "connections";
   }
   return null;
 }
@@ -712,6 +716,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       const next = (ev as CustomEvent<{ tab?: ConnectionsTabId }>).detail?.tab;
       if (next === "care" || next === "circle" || next === "library") {
         setConnectionsTab(next);
+        setExpandedRoomId(next === "library" ? "keep" : "connections");
       }
     };
     window.addEventListener("lovemyself:connections-tab-changed", onConnectionsTabChanged);
@@ -881,7 +886,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       setActiveSpace("myself");
     }
 
-    const matchedRoom = getActiveRoomId(pathname, nextSpace);
+    let nextConnectionsTab: ConnectionsTabId = connectionsTab;
+    if (typeof window !== "undefined" && pathname.startsWith("/connections")) {
+      const sp = new URLSearchParams(window.location.search);
+      const t = sp.get("tab");
+      if (t === "circle" || t === "library") {
+        nextConnectionsTab = t;
+      } else {
+        nextConnectionsTab = "care";
+      }
+      setConnectionsTab(nextConnectionsTab);
+    }
+
+    const matchedRoom = getActiveRoomId(pathname, nextSpace, nextConnectionsTab);
     if (matchedRoom) setExpandedRoomId(matchedRoom);
 
     if (typeof window !== "undefined" && pathname.startsWith("/insights")) {
@@ -891,16 +908,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         setJourneyTab(t);
       } else {
         setJourneyTab("trends");
-      }
-    }
-
-    if (typeof window !== "undefined" && pathname.startsWith("/connections")) {
-      const sp = new URLSearchParams(window.location.search);
-      const t = sp.get("tab");
-      if (t === "circle" || t === "library") {
-        setConnectionsTab(t);
-      } else {
-        setConnectionsTab("care");
       }
     }
 
@@ -1376,7 +1383,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         : room
     );
   }, [space, talkAiUnavailable]);
-  const activeRoomId = getActiveRoomId(pathname, space);
+  const activeRoomId = getActiveRoomId(pathname, space, connectionsTab);
   const activeRoom = rooms.find((r) => r.id === activeRoomId) || null;
   const navigateMobileRoomItem = (item: RoomPageItem, roomId: RoomId) => {
     const active = isRoomItemActive(pathname, journeyTab, connectionsTab, item);

@@ -295,9 +295,9 @@ export function CommandPaletteModal({
       {
         id: "nav-connections-library",
         group: "Go to",
-        title: "Connections · Library",
+        title: "Remember · Library",
         subtitle: "Bookmarked books, articles, videos, and podcasts",
-        keywords: "connections library bookmarks books articles videos podcasts reading resources",
+        keywords: "remember connections library bookmarks books articles videos podcasts reading resources",
         icon: BookOpen,
         run: () => navigate("/connections?tab=library"),
       },
