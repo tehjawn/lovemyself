@@ -151,17 +151,20 @@ export function CalmToastHost() {
                   )}
                 </span>
 
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0 text-[0.82rem] leading-snug">
+                <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 min-w-0 text-[0.82rem] leading-snug">
                   <span className="text-zinc-100">{toast.message}</span>
                   {toast.link && (
-                    <button
-                      type="button"
-                      onClick={handleLinkClick}
-                      className="inline-flex items-center gap-0.5 text-emerald-300 hover:text-emerald-200 underline-offset-4 hover:underline font-medium transition cursor-pointer shrink-0"
-                    >
-                      <span>{toast.link.label}</span>
-                      <ArrowRight className="h-3 w-3" />
-                    </button>
+                    <>
+                      <span aria-hidden className="text-zinc-600">·</span>
+                      <button
+                        type="button"
+                        onClick={handleLinkClick}
+                        className="inline-flex items-center gap-0.5 text-emerald-300 hover:text-emerald-200 underline-offset-4 hover:underline font-medium transition cursor-pointer shrink-0"
+                      >
+                        <span>{toast.link.label}</span>
+                        <ArrowRight className="h-3 w-3" />
+                      </button>
+                    </>
                   )}
                 </div>
               </div>

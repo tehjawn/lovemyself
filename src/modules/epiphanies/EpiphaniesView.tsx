@@ -656,7 +656,7 @@ export function EpiphaniesView() {
         message: "Saved to My Epiphanies",
         tone: "sage",
         link: {
-          label: "My Epiphanies",
+          label: "View",
           onNavigate: () => setTab("mine"),
         },
         undo: createdId

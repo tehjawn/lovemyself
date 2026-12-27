@@ -774,7 +774,7 @@ function DailyContent() {
     showCalmToast({
       message: "Saved to Small Wins",
       tone: "sage",
-      link: { label: "Small Wins", href: "/wins" },
+      link: { label: "View", href: "/wins" },
       undo: createdId
         ? {
             onUndo: async () => {

@@ -798,7 +798,7 @@ export function PauseGroundModal({
         message: isCouples ? "Saved to Appreciations" : "Saved to Small Wins",
         tone: "sage",
         link: {
-          label: isCouples ? "Appreciations" : "Small Wins",
+          label: "View",
           href: isCouples ? "/us/appreciations" : "/wins",
           onNavigate: onClose,
         },
