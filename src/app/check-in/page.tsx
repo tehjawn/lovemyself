@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import {
+  Activity,
   ArrowLeft,
   ArrowRight,
   ArrowUpRight,
@@ -36,6 +37,7 @@ import {
 import { DraftRestoredPill } from "@/components/DraftRestoredPill";
 import { LinguisticScoreCard } from "@/components/LinguisticScoreCard";
 import { PatternStatusGlyph } from "@/components/PatternStatusGlyph";
+import { MirrorSparkleIcon } from "@/components/SemanticIcons";
 import { SpeakButton } from "@/components/SpeakButton";
 
 const PatternPicker = dynamic(
@@ -1194,12 +1196,13 @@ function DailyContent() {
               setMode("pulse");
               sfx.tick(520);
             }}
-            className={`rounded-full px-3 sm:px-4 py-1.5 font-medium transition cursor-pointer whitespace-nowrap ${
+            className={`inline-flex items-center gap-1.5 rounded-full px-3 sm:px-4 py-1.5 font-medium transition cursor-pointer whitespace-nowrap ${
               mode === "pulse"
                 ? "bg-zinc-100 text-zinc-950"
                 : "text-zinc-400 hover:text-zinc-100"
             }`}
           >
+            <Activity className="h-3.5 w-3.5" />
             Pulse · 20s
           </button>
           <button
@@ -1214,7 +1217,7 @@ function DailyContent() {
                 : "text-zinc-400 hover:text-zinc-100"
             }`}
           >
-            <Sparkles className="h-3.5 w-3.5" />
+            <MirrorSparkleIcon className="h-3.5 w-3.5" />
             Mirror
           </button>
         </div>

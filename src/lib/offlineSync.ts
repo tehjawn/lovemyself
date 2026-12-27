@@ -546,7 +546,7 @@ function handleOfflineMutation(
       method: "POST",
       body: rawBody,
       tempId,
-      label: "Weekly check-in",
+      label: "Deep reflection",
     });
     return jsonResponse({ attempt, attempts }, 201);
   }

@@ -251,7 +251,7 @@ export function LensDetailView({ lensId }: { lensId: FrameworkIconKey }) {
                   See how this lens reflects you
                 </div>
                 <p className="text-xs text-zinc-400">
-                  Take a calm 2-minute Quick Self-Check anytime to unlock your personal reading here.
+                  Take a calm 2-minute Short Deep Reflection anytime to unlock your personal reading here.
                 </p>
               </div>
               <Link
@@ -259,7 +259,7 @@ export function LensDetailView({ lensId }: { lensId: FrameworkIconKey }) {
                 onClick={() => sfx.tick(560)}
                 className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-4 py-2 text-xs font-medium transition shrink-0 self-start sm:self-center"
               >
-                Self-Check <ArrowRight className="h-3.5 w-3.5" />
+                Deep Reflection <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </div>
           )}

@@ -174,8 +174,8 @@ export function CommandPaletteModal({
         title: isUs ? "Take Couples Deep Reflection" : "Take Deep Reflection",
         subtitle: isUs
           ? "18 questions across your 6 shared pillars"
-          : "Quick (18 Qs · ~2 min) or Thorough (36 Qs) across 6 strengths",
-        keywords: "deep reflection self check quiz assessment weekly scorecard snapshot quick thorough",
+          : "Short (18 Qs · ~2 min) or Extended (36 Qs) across 6 strengths",
+        keywords: "deep reflection self check quiz assessment weekly scorecard snapshot short extended quick thorough",
         icon: ClipboardCheck,
         badge: isUs ? "3 min" : "2 min",
         defaultVisible: true,

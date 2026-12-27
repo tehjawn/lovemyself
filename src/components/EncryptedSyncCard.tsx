@@ -95,7 +95,7 @@ export function EncryptedSyncCard({ onMerged }: { onMerged?: () => void }) {
   const formatMergeSummary = (added: SyncMergeCounts) => {
     const parts: string[] = [];
     if (added.checkIns) parts.push(`${added.checkIns} check-in(s)`);
-    if (added.assessments) parts.push(`${added.assessments} weekly check-in(s)`);
+    if (added.assessments) parts.push(`${added.assessments} deep reflection(s)`);
     if (added.wins) parts.push(`${added.wins} small win(s)`);
     if (added.epiphanies) parts.push(`${added.epiphanies} epiphany(ies)`);
     if (added.patterns) parts.push(`${added.patterns} pattern(s)`);
@@ -281,7 +281,7 @@ export function EncryptedSyncCard({ onMerged }: { onMerged?: () => void }) {
               </div>
               <div className="text-zinc-300 leading-relaxed">
                 {preview.myself.checkIns.length} pulse(s) · {preview.myself.assessments.length}{" "}
-                weekly check-in(s) · {preview.myself.wins.length} small win(s) ·{" "}
+                deep reflection(s) · {preview.myself.wins.length} small win(s) ·{" "}
                 {preview.myself.epiphanies?.length || 0} epiphany(ies) ·{" "}
                 {preview.myself.patterns.length} pattern(s) ·{" "}
                 {preview.myself.connections?.length || 0} connection(s) ·{" "}

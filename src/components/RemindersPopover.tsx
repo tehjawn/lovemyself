@@ -176,7 +176,7 @@ export function RemindersControl({ align = "left" }: { align?: "left" | "right" 
         title={
           permissionBlockedUnseen
             ? "Reminders need browser notification permission"
-            : "Daily & Weekly Check-In Reminders"
+            : "Daily Pulse & Deep Reflection Reminders"
         }
       >
         <Bell className="h-4 w-4" />

@@ -580,7 +580,7 @@ export function AssessmentFlow() {
                   : "How have you been moving lately?"}
             </h1>
             <p className="text-base text-zinc-400 leading-relaxed">
-              No schedule, no right answers - just an honest, unhurried mirror.
+              No schedule, no right answers - just an honest, unhurried reflection.
             </p>
           </div>
 
@@ -676,7 +676,7 @@ export function AssessmentFlow() {
               </div>
 
               <span className="inline-flex items-center gap-1.5 text-sm text-zinc-400 group-hover:text-zinc-100 transition shrink-0 self-end sm:self-center">
-                View mirror
+                See reflection
                 <ArrowRight className="h-4 w-4 transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:translate-x-0.5" />
               </span>
             </div>
