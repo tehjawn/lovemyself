@@ -21,6 +21,12 @@ import {
 import type { AssessmentAttempt } from "@/modules/assessment/types";
 import type { CanvasDocument } from "@/modules/canvas/types";
 import type { CouplesDataBundle, CouplesSpaceSyncBundle } from "@/modules/couples/types";
+import {
+  loadFlashcardsState,
+  mergeFlashcardsStates,
+  saveFlashcardsState,
+  type FlashcardsState,
+} from "@/modules/flashcards/storage";
 import type { PracticeSessionRecord } from "@/modules/practice/types";
 import type {
   CareConnectionRecord,
@@ -48,6 +54,7 @@ export interface SyncPayload {
     connections?: CareConnectionRecord[];
     bookmarks?: ResourceBookmarkRecord[];
     mindCanvas?: CanvasDocument | null;
+    flashcards?: FlashcardsState | null;
   };
   ourselves: CouplesDataBundle;
   ourselvesSpaces?: CouplesSpaceSyncBundle[];
@@ -65,6 +72,7 @@ export interface SyncMergeCounts {
   connections?: number;
   bookmarks?: number;
   mindCanvasUpdated?: boolean;
+  flashcardsUpdated?: boolean;
   couplesPulses: number;
   couplesAssessments: number;
   couplesAppreciations: number;
@@ -239,6 +247,7 @@ function readLocalCanvasForSync(): CanvasDocument | null {
 
 export async function collectSyncPayloadForCurrentRuntime(): Promise<SyncPayload> {
   const tombstones = readSyncTombstones();
+  const localFlashcards = loadFlashcardsState();
 
   if (!isWebMode()) {
     const res = await fetch("/api/sovereignty/sync", {
@@ -251,6 +260,10 @@ export async function collectSyncPayloadForCurrentRuntime(): Promise<SyncPayload
     const payload = (await res.json()) as SyncPayload;
     return {
       ...payload,
+      myself: {
+        ...payload.myself,
+        flashcards: localFlashcards,
+      },
       tombstones: { ...(payload.tombstones || {}), ...tombstones },
     };
   }
@@ -273,6 +286,7 @@ export async function collectSyncPayloadForCurrentRuntime(): Promise<SyncPayload
       connections: webListConnections(),
       bookmarks: webListBookmarks(),
       mindCanvas: readLocalCanvasForSync(),
+      flashcards: localFlashcards,
     },
     ourselves,
     ourselvesSpaces,
@@ -377,7 +391,22 @@ export async function mergeSyncPayloadIntoCurrentRuntime(
         // ignore
       }
     }
-    return data.added as SyncMergeCounts;
+    let flashcardsUpdated = false;
+    if (payload.myself.flashcards && typeof window !== "undefined") {
+      const { merged, changed } = mergeFlashcardsStates(
+        loadFlashcardsState(),
+        payload.myself.flashcards,
+        mergedTombstones
+      );
+      if (changed) {
+        saveFlashcardsState(merged, { silentSync: true });
+        flashcardsUpdated = true;
+      }
+    }
+    return {
+      ...(data.added as SyncMergeCounts),
+      flashcardsUpdated,
+    };
   }
 
   // Hosted web localStorage merge by ID + freshness + soft-delete tombstones
@@ -491,6 +520,19 @@ export async function mergeSyncPayloadIntoCurrentRuntime(
     }
   }
 
+  let flashcardsUpdated = false;
+  if (payload.myself.flashcards) {
+    const { merged, changed } = mergeFlashcardsStates(
+      loadFlashcardsState(),
+      payload.myself.flashcards,
+      mergedTombstones
+    );
+    if (changed) {
+      saveFlashcardsState(merged, { silentSync: true });
+      flashcardsUpdated = true;
+    }
+  }
+
   let cCounts = {
     couplesPulses: 0,
     couplesAssessments: 0,
@@ -536,6 +578,7 @@ export async function mergeSyncPayloadIntoCurrentRuntime(
     connections: cn.added,
     bookmarks: bm.added,
     mindCanvasUpdated,
+    flashcardsUpdated,
     ...cCounts,
   };
 }

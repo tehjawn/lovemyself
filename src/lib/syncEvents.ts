@@ -14,7 +14,8 @@ export type SyncTombstoneCollection =
   | "epiphanies"
   | "patterns"
   | "connections"
-  | "bookmarks";
+  | "bookmarks"
+  | "flashcards";
 
 export function emitLocalMutation(): void {
   if (typeof window === "undefined") return;

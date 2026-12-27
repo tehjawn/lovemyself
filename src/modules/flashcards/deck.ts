@@ -5,6 +5,38 @@ export interface EmotionalMaturityCard {
   back: string;
 }
 
+export const PRESET_CARD_TAGS = [
+  "Boundaries & Space",
+  "Boundaries",
+  "Regulation",
+  "Accountability",
+  "Differentiation",
+  "Communication",
+  "Repair",
+  "Self-Awareness",
+] as const;
+
+export const CARD_STARTER_TEMPLATES = [
+  {
+    label: "Boundary script",
+    tag: "Boundaries",
+    front: "When someone pushes past my limit on [situation], what do I want to say calmly?",
+    back: "I care about us, and I need [clear limit]. If that doesn't work, I will [what I'll do].",
+  },
+  {
+    label: "Pause reminder",
+    tag: "Regulation",
+    front: "When I feel [tight chest / urgency / urge to fix], what is my first steady step?",
+    back: "Take one slow exhale, step away for 10 minutes, and come back once my tone feels grounded.",
+  },
+  {
+    label: "Repair phrase",
+    tag: "Repair",
+    front: "After a tense moment where I got defensive, how can I open repair cleanly?",
+    back: "I noticed I got reactive earlier. I want to understand how that landed for you when you're ready.",
+  },
+] as const;
+
 export const EMOTIONAL_MATURITY_DECK: EmotionalMaturityCard[] = [
   {
     id: "em-1",
@@ -72,6 +104,13 @@ export const EMOTIONAL_MATURITY_DECK: EmotionalMaturityCard[] = [
   },
 ];
 
+const CUSTOM_TAG_TONES = [
+  "border-teal-400/25 bg-teal-500/10 text-teal-200",
+  "border-indigo-400/25 bg-indigo-500/10 text-indigo-200",
+  "border-orange-300/25 bg-orange-400/10 text-orange-200",
+  "border-cyan-400/25 bg-cyan-500/10 text-cyan-200",
+] as const;
+
 export function getTagToneClass(tag: string): string {
   switch (tag) {
     case "Boundaries & Space":
@@ -87,7 +126,16 @@ export function getTagToneClass(tag: string): string {
     case "Communication":
     case "Repair":
       return "border-rose-300/25 bg-rose-400/10 text-rose-200";
-    default:
-      return "border-[var(--border-strong)] bg-white/[0.04] text-zinc-200";
+    default: {
+      const normalized = tag.trim().toLowerCase();
+      if (!normalized) {
+        return "border-[var(--border-strong)] bg-white/[0.04] text-zinc-200";
+      }
+      let hash = 0;
+      for (let i = 0; i < normalized.length; i++) {
+        hash = (hash * 31 + normalized.charCodeAt(i)) >>> 0;
+      }
+      return CUSTOM_TAG_TONES[hash % CUSTOM_TAG_TONES.length];
+    }
   }
 }
