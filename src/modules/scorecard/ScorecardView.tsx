@@ -44,11 +44,13 @@ import {
   webListPractice,
   webListWins,
 } from "@/lib/webStore";
+import { ArchetypeGuideModal } from "@/components/ArchetypeGuideModal";
 import { LensesGrid } from "@/components/LensesGrid";
 import { DimensionIcon } from "@/components/SemanticIcons";
 import { TermTooltip } from "@/components/TermTooltip";
 import { WinSticker } from "@/components/WinStickers";
 import type { CheckInRecord, SmallWinRecord } from "@/types/mirror";
+import { getArchetypeGuide } from "@/modules/assessment/archetypes";
 import {
   computeEmotionalMaturityAge,
   evaluateAssessment,
@@ -136,6 +138,7 @@ export function ScorecardView() {
   const [myName, setMyName] = useState("");
   const [greeting, setGreeting] = useState("");
   const [showDeepLenses, setShowDeepLenses] = useState(false);
+  const [archetypeModalOpen, setArchetypeModalOpen] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -509,9 +512,35 @@ export function ScorecardView() {
                   </Link>
                 </TermTooltip>
               </div>
-              <h1 className="text-3xl sm:text-[34px] text-zinc-50 leading-tight">
-                {evaluation.archetype.name}
-              </h1>
+              {(() => {
+                const guide = getArchetypeGuide(evaluation.archetype.name);
+                return (
+                  <h1 className="text-3xl sm:text-[34px] text-zinc-50 leading-tight">
+                    <TermTooltip
+                      title={
+                        guide
+                          ? `${guide.name} (${guide.ageRange})`
+                          : evaluation.archetype.name
+                      }
+                      definition={guide?.summary || evaluation.archetype.tagline}
+                      cue="Click to see all 7 archetypes & example behaviors"
+                      className="decoration-zinc-600/60 hover:decoration-zinc-300"
+                    >
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          sfx.tick(540);
+                          setArchetypeModalOpen(true);
+                        }}
+                        className="text-left text-zinc-50 hover:text-white transition-colors cursor-pointer focus:outline-none"
+                      >
+                        {evaluation.archetype.name}
+                      </button>
+                    </TermTooltip>
+                  </h1>
+                );
+              })()}
               <div className="text-sm sm:text-[0.95rem] text-zinc-400">
                 Focus · <span className="text-zinc-200">{evaluation.focusHeadline}</span>
               </div>
@@ -878,6 +907,12 @@ export function ScorecardView() {
           )}
         </AnimatePresence>
       </section>
+
+      <ArchetypeGuideModal
+        open={archetypeModalOpen}
+        onClose={() => setArchetypeModalOpen(false)}
+        currentArchetypeName={evaluation.archetype.name}
+      />
     </motion.div>
   );
 }

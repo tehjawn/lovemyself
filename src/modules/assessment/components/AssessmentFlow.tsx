@@ -41,10 +41,12 @@ import { readDraft, useAutoDraft } from "@/lib/draftStore";
 import { sfx } from "@/lib/sfx";
 import { showCalmToast } from "@/lib/toastStore";
 import { isWebMode, webListMarkers, webUpdateMarker } from "@/lib/webStore";
+import { ArchetypeGuideModal } from "@/components/ArchetypeGuideModal";
 import { DraftRestoredPill } from "@/components/DraftRestoredPill";
 import { LensesGrid } from "@/components/LensesGrid";
 import { PatternStatusGlyph } from "@/components/PatternStatusGlyph";
 import { DimensionIcon } from "@/components/SemanticIcons";
+import { getArchetypeGuide } from "@/modules/assessment/archetypes";
 import { SpeakButton } from "@/components/SpeakButton";
 import { StatusPill } from "@/components/StatusPill";
 import { TermTooltip } from "@/components/TermTooltip";
@@ -165,6 +167,7 @@ export function AssessmentFlow() {
   // Results state
   const [activeAttemptId, setActiveAttemptId] = useState<string | null>(null);
   const [showPastAttempts, setShowPastAttempts] = useState(false);
+  const [archetypeModalOpen, setArchetypeModalOpen] = useState(false);
   const [copiedMd, setCopiedMd] = useState(false);
   const [copiedScriptId, setCopiedScriptId] = useState<string | null>(null);
   const [markers, setMarkers] = useState<MaturityMarker[]>([]);
@@ -1303,11 +1306,18 @@ export function AssessmentFlow() {
                 <span aria-hidden>·</span>
                 <TermTooltip
                   title={`Emotional Maturity Age (${age.display})`}
-                  definition={age.tooltip}
+                  definition={`${age.tooltip} Tap to see how each emotional age shows up in everyday moments.`}
                 >
-                  <span className="font-sans text-xs text-zinc-400">
+                  <Link
+                    href="/emotional-age"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      sfx.tick(540);
+                    }}
+                    className="font-sans text-xs text-zinc-400 hover:text-zinc-100 transition"
+                  >
                     Emotional age {age.display}
-                  </span>
+                  </Link>
                 </TermTooltip>
               </div>
             );
@@ -1316,12 +1326,30 @@ export function AssessmentFlow() {
             <span className="font-serif-soft text-5xl font-medium tracking-tight text-zinc-50 tabular-nums">
               {activeEvaluation.overallScore}%
             </span>
-            <span
-              className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1 text-sm font-medium ${archetypeBadgeClass}`}
-            >
-              <Sparkles className="h-3.5 w-3.5" />
-              {activeEvaluation.archetype.name}
-            </span>
+            {(() => {
+              const guide = getArchetypeGuide(activeEvaluation.archetype.name);
+              return (
+                <TermTooltip
+                  title={guide ? `${guide.name} (${guide.ageRange})` : activeEvaluation.archetype.name}
+                  definition={guide?.summary || activeEvaluation.archetype.tagline}
+                  cue="Click to see all 7 archetypes & example behaviors"
+                  className="no-underline"
+                >
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      sfx.tick(540);
+                      setArchetypeModalOpen(true);
+                    }}
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1 text-sm font-medium transition hover:brightness-115 cursor-pointer ${archetypeBadgeClass}`}
+                  >
+                    <Sparkles className="h-3.5 w-3.5" />
+                    <span>{activeEvaluation.archetype.name}</span>
+                  </button>
+                </TermTooltip>
+              );
+            })()}
           </div>
           <p className="text-base text-zinc-400 max-w-xl leading-relaxed">
             {activeEvaluation.archetype.tagline}
@@ -1633,6 +1661,12 @@ export function AssessmentFlow() {
         Note: This assessment is a private self-reflection tool designed to highlight relational
         habits over time - it is not a clinical diagnosis or substitute for professional therapy.
       </p>
+
+      <ArchetypeGuideModal
+        open={archetypeModalOpen}
+        onClose={() => setArchetypeModalOpen(false)}
+        currentArchetypeName={activeEvaluation.archetype.name}
+      />
     </motion.div>
   );
 }
