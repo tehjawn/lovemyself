@@ -57,9 +57,11 @@ export function CalmRadarChart({
             name="Previous"
             dataKey="previous"
             stroke="#9a9085"
-            strokeDasharray="3 3"
+            strokeWidth={1}
+            strokeOpacity={0.28}
+            strokeDasharray="2 4"
             fill="#9a9085"
-            fillOpacity={0.08}
+            fillOpacity={0.025}
           />
         )}
         <Radar

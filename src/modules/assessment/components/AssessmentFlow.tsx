@@ -13,7 +13,9 @@ import {
   ArrowLeft,
   ArrowRight,
   Check,
+  ChevronDown,
   Copy,
+  History,
   RotateCcw,
   Sparkles,
   Wind,
@@ -162,6 +164,7 @@ export function AssessmentFlow() {
 
   // Results state
   const [activeAttemptId, setActiveAttemptId] = useState<string | null>(null);
+  const [showPastAttempts, setShowPastAttempts] = useState(false);
   const [copiedMd, setCopiedMd] = useState(false);
   const [copiedScriptId, setCopiedScriptId] = useState<string | null>(null);
   const [markers, setMarkers] = useState<MaturityMarker[]>([]);
@@ -1207,29 +1210,83 @@ export function AssessmentFlow() {
       transition={TRANSITION_PAGE}
       className="max-w-5xl mx-auto space-y-10 pb-6"
     >
-      {/* Attempt History Strip (if multiple saved attempts) */}
+      {/* Subdued Past Reflections Disclosure (keeps focus on the current reflection) */}
       {attempts.length > 1 && (
-        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-1.5 px-1 -mx-1">
-          {attempts.slice(0, 6).map((a) => {
-            const isCurrent = a.id === activeAttempt.id;
-            return (
+        <div className="space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <button
+              type="button"
+              onClick={() => {
+                setShowPastAttempts((v) => !v);
+                sfx.tick(490);
+              }}
+              aria-expanded={showPastAttempts}
+              className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.06] bg-white/[0.015] hover:bg-white/[0.04] px-3 py-1 text-[11px] text-zinc-500 hover:text-zinc-300 transition cursor-pointer"
+            >
+              <History className="h-3 w-3 opacity-75" />
+              <span>Past reflections ({attempts.length - 1})</span>
+              <ChevronDown
+                className={`h-3 w-3 opacity-70 transition-transform duration-200 ${
+                  showPastAttempts ? "rotate-180" : ""
+                }`}
+              />
+            </button>
+
+            {attempts[0] && activeAttempt.id !== attempts[0].id && (
               <button
-                key={a.id}
                 type="button"
                 onClick={() => {
-                  setActiveAttemptId(a.id);
-                  sfx.tick(500);
+                  setActiveAttemptId(attempts[0].id);
+                  sfx.tick(520);
                 }}
-                className={`shrink-0 rounded-full border px-3 py-1 text-[11px] font-mono transition cursor-pointer ${
-                  isCurrent
-                    ? "border-zinc-100 bg-zinc-100 text-zinc-950 font-medium"
-                    : "border-white/[0.07] bg-white/[0.02] text-zinc-400 hover:text-zinc-200"
-                }`}
+                className="text-[11px] text-zinc-400 hover:text-zinc-100 transition cursor-pointer"
               >
-                {formatShortDate(a.createdAt)} · {a.overallScore}%
+                Viewing {formatShortDate(activeAttempt.createdAt)} · Return to latest
               </button>
-            );
-          })}
+            )}
+          </div>
+
+          <AnimatePresence initial={false}>
+            {showPastAttempts && (
+              <motion.div
+                key="past-attempts-strip"
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: "auto" }}
+                exit={{ opacity: 0, height: 0 }}
+                transition={{ duration: 0.22, ease: EASE_PEACE }}
+                className="overflow-hidden"
+              >
+                <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                  {attempts.slice(0, 6).map((a, idx) => {
+                    const isCurrent = a.id === activeAttempt.id;
+                    return (
+                      <button
+                        key={a.id}
+                        type="button"
+                        onClick={() => {
+                          setActiveAttemptId(a.id);
+                          sfx.tick(500);
+                        }}
+                        className={`shrink-0 rounded-full border px-2.5 py-1 text-[11px] transition cursor-pointer ${
+                          isCurrent
+                            ? "border-white/15 bg-white/[0.08] text-zinc-200"
+                            : "border-transparent bg-white/[0.015] text-zinc-500 hover:text-zinc-300 hover:bg-white/[0.04]"
+                        }`}
+                      >
+                        <span>
+                          {idx === 0 ? "Latest · " : ""}
+                          {formatShortDate(a.createdAt)}
+                        </span>
+                        <span className="ml-1.5 font-mono text-[10px] opacity-55">
+                          {a.overallScore}%
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
       )}
 
