@@ -106,6 +106,60 @@ class MirrorSfxEngine {
     });
   }
 
+  /** Tactile, whisper-soft linen index card riffle shuffle */
+  cardShuffle() {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    // Create a short filtered noise buffer once for crisp, papery card flutters
+    const sampleRate = ctx.sampleRate;
+    const flutterLen = Math.floor(sampleRate * 0.032);
+    const noiseBuf = ctx.createBuffer(1, flutterLen, sampleRate);
+    const data = noiseBuf.getChannelData(0);
+    for (let i = 0; i < flutterLen; i++) {
+      // Softly tapered white noise for linen-paper texture
+      const env = Math.sin((i / flutterLen) * Math.PI);
+      data[i] = (Math.random() * 2 - 1) * env;
+    }
+
+    const delays = [0.0, 0.048, 0.092, 0.136, 0.182];
+    delays.forEach((delay, idx) => {
+      const src = ctx.createBufferSource();
+      src.buffer = noiseBuf;
+
+      const filter = ctx.createBiquadFilter();
+      filter.type = "bandpass";
+      filter.frequency.setValueAtTime(1450 + idx * 140, now + delay);
+      filter.Q.setValueAtTime(1.6, now + delay);
+
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.0001, now + delay);
+      gain.gain.linearRampToValueAtTime(0.028 - idx * 0.002, now + delay + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + delay + 0.032);
+
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      src.start(now + delay);
+    });
+
+    // Soft wooden-desk landing thump as the stack gathers neatly
+    const osc = ctx.createOscillator();
+    const thumpGain = ctx.createGain();
+    const settleAt = now + 0.27;
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(170, settleAt);
+    osc.frequency.exponentialRampToValueAtTime(92, settleAt + 0.09);
+    thumpGain.gain.setValueAtTime(0.0001, settleAt);
+    thumpGain.gain.linearRampToValueAtTime(0.036, settleAt + 0.012);
+    thumpGain.gain.exponentialRampToValueAtTime(0.0001, settleAt + 0.11);
+    osc.connect(thumpGain);
+    thumpGain.connect(ctx.destination);
+    osc.start(settleAt);
+    osc.stop(settleAt + 0.12);
+  }
+
   /** Warm harmonic bloom for transitioning between LoveMyself and LoveOurselves */
   spaceShift(to: "myself" | "ourselves") {
     const ctx = this.ensureContext();

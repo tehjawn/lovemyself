@@ -39,11 +39,15 @@ import {
   type ResolvedFlashcard,
 } from "./storage";
 
-function shuffleIds(ids: string[]): string[] {
+function shuffleIds(ids: string[], avoidTopId?: string | null): string[] {
   const next = [...ids];
   for (let i = next.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [next[i], next[j]] = [next[j], next[i]];
+  }
+  if (avoidTopId && next.length > 1 && next[0] === avoidTopId) {
+    const swapIdx = 1 + Math.floor(Math.random() * (next.length - 1));
+    [next[0], next[swapIdx]] = [next[swapIdx], next[0]];
   }
   return next;
 }
@@ -70,32 +74,51 @@ const STACK_SLOTS = [
 ] as const;
 
 const CARD_STACK_VARIANTS = {
-  exit: ({ dir, reduced }: { dir: 1 | -1; reduced: boolean }) =>
+  exit: ({
+    dir,
+    reduced,
+    shuffling,
+  }: {
+    dir: 1 | -1;
+    reduced: boolean;
+    shuffling?: boolean;
+  }) =>
     reduced
       ? { opacity: 0, transition: { duration: 0.2 } }
-      : dir === 1
+      : shuffling
         ? {
-            // Current front card sweeps out left, drops behind the stack, and tucks into the back
-            x: ["0%", "-52%", "-48%", "0%"],
-            y: [0, -14, -8, 26],
-            scale: [1, 0.95, 0.93, 0.89],
-            rotateZ: [0, -6, -4.5, 0],
-            opacity: [1, 0.96, 0.88, 0],
-            zIndex: [35, 35, 2, 2],
-            transition: {
-              duration: 0.62,
-              times: [0, 0.42, 0.48, 1],
-              ease: EASE_PEACE,
-            },
-          }
-        : {
-            // Back card quietly recedes deeper into the deck on Previous
-            y: 32,
-            scale: 0.88,
+            // Card weaves smoothly back into the middle of the deck during a riffle shuffle
+            x: "0%",
+            y: 16,
+            scale: 0.94,
+            rotateZ: 0,
             opacity: 0,
-            zIndex: 1,
+            zIndex: 14,
             transition: { duration: 0.34, ease: EASE_PEACE },
-          },
+          }
+        : dir === 1
+          ? {
+              // Current front card sweeps out left, drops behind the stack, and tucks into the back
+              x: ["0%", "-52%", "-48%", "0%"],
+              y: [0, -14, -8, 26],
+              scale: [1, 0.95, 0.93, 0.89],
+              rotateZ: [0, -6, -4.5, 0],
+              opacity: [1, 0.96, 0.88, 0],
+              zIndex: [35, 35, 2, 2],
+              transition: {
+                duration: 0.62,
+                times: [0, 0.42, 0.48, 1],
+                ease: EASE_PEACE,
+              },
+            }
+          : {
+              // Back card quietly recedes deeper into the deck on Previous
+              y: 32,
+              scale: 0.88,
+              opacity: 0,
+              zIndex: 1,
+              transition: { duration: 0.34, ease: EASE_PEACE },
+            },
 };
 
 interface DeckNavEvent {
@@ -122,12 +145,22 @@ export function FlashcardsView() {
   const [flipCount, setFlipCount] = useState(0);
   const [slideDir, setSlideDir] = useState<1 | -1>(1);
   const [navEvent, setNavEvent] = useState<DeckNavEvent | null>(null);
+  const [shufflePhase, setShufflePhase] = useState<"idle" | "fan" | "gather">("idle");
+  const [shuffleSeq, setShuffleSeq] = useState(0);
   const [externalEditCardId, setExternalEditCardId] = useState<string | null>(null);
 
   const deckStageRef = useRef<HTMLDivElement | null>(null);
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const navSeqRef = useRef(0);
   const skipNextSaveSyncRef = useRef(false);
+  const shuffleTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+
+  useEffect(() => {
+    return () => {
+      shuffleTimersRef.current.forEach((t) => clearTimeout(t));
+      shuffleTimersRef.current = [];
+    };
+  }, []);
 
   // Subtle physical 3D tilt on desktop hover (zero React re-renders via motion values)
   const rawTiltX = useMotionValue(0);
@@ -351,15 +384,44 @@ export function FlashcardsView() {
   }, [activeCard, resetTilt]);
 
   const handleToggleShuffle = () => {
-    const nextShuffled = !shuffled;
     const defaultIds = activeLibraryCards.map((c) => c.id);
-    setShuffled(nextShuffled);
+    if (defaultIds.length <= 1 || shufflePhase !== "idle") return;
+
+    const currentTopId = activeCard?.id ?? null;
+    resetTilt();
     setNavEvent(null);
     setFlippedCardId(null);
     setFlipCount(0);
-    setCurrentIndex(0);
-    setOrder(nextShuffled ? shuffleIds(defaultIds) : defaultIds);
-    sfx.tick(nextShuffled ? 580 : 480);
+    setShuffled(true);
+    setShuffleSeq((s) => s + 1);
+    sfx.cardShuffle();
+
+    if (prefersReducedMotion) {
+      setCurrentIndex(0);
+      setOrder(shuffleIds(defaultIds, currentTopId));
+      return;
+    }
+
+    // Clear any leftover timers defensively
+    shuffleTimersRef.current.forEach((t) => clearTimeout(t));
+    shuffleTimersRef.current = [];
+
+    // Beat 1: Physically split / fan the stack into two halves
+    setShufflePhase("fan");
+
+    // Beat 2: Weave in the fresh shuffled order and gather neatly back to center
+    const tGather = setTimeout(() => {
+      setOrder(shuffleIds(defaultIds, currentTopId));
+      setCurrentIndex(0);
+      setShufflePhase("gather");
+    }, 240);
+
+    // Beat 3: Settle into idle resting state
+    const tIdle = setTimeout(() => {
+      setShufflePhase("idle");
+    }, 640);
+
+    shuffleTimersRef.current = [tGather, tIdle];
   };
 
   // Single quiet on-card cycle: Unmarked -> Got it -> Review later -> Unmarked
@@ -742,17 +804,26 @@ export function FlashcardsView() {
           <button
             type="button"
             onClick={handleToggleShuffle}
-            disabled={activeLibraryCards.length <= 1}
-            aria-pressed={shuffled}
-            title={shuffled ? "Shuffle is on (click for original order)" : "Shuffle deck"}
-            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs transition-colors cursor-pointer disabled:opacity-40 ${
-              shuffled
-                ? "border-emerald-400/35 bg-emerald-500/12 text-emerald-200 font-medium"
-                : "border-[var(--border-subtle)] bg-white/[0.02] text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.05]"
+            disabled={activeLibraryCards.length <= 1 || shufflePhase !== "idle"}
+            title="Shuffle deck"
+            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs transition-colors cursor-pointer disabled:opacity-55 ${
+              shufflePhase !== "idle"
+                ? "border-emerald-400/45 bg-emerald-500/16 text-emerald-100 font-medium"
+                : shuffled
+                  ? "border-emerald-400/35 bg-emerald-500/12 text-emerald-200 font-medium hover:bg-emerald-500/18"
+                  : "border-[var(--border-subtle)] bg-white/[0.02] text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.05]"
             }`}
           >
-            <Shuffle className="h-3.5 w-3.5" />
-            <span>Shuffle</span>
+            <motion.span
+              key={shuffleSeq}
+              initial={shuffleSeq > 0 && !prefersReducedMotion ? { x: -2, rotate: -14 } : false}
+              animate={{ x: 0, rotate: 0 }}
+              transition={{ duration: 0.36, ease: EASE_PEACE }}
+              className="inline-flex"
+            >
+              <Shuffle className="h-3.5 w-3.5" />
+            </motion.span>
+            <span>{shufflePhase !== "idle" ? "Shuffling..." : "Shuffle"}</span>
           </button>
 
           {hasAnyMarks && (
@@ -770,7 +841,7 @@ export function FlashcardsView() {
       </header>
 
       {/* ==================== PHYSICAL CYCLING CARD STACK ==================== */}
-      <div ref={deckStageRef}>
+      <div ref={deckStageRef} className="overflow-x-clip px-2 -mx-2 pt-2 -mt-2">
         {!activeCard ? (
           <div className="mirror-card rounded-3xl p-8 sm:p-10 text-center space-y-4">
             <p className="font-serif-soft text-2xl text-zinc-100">
@@ -825,19 +896,44 @@ export function FlashcardsView() {
                 }
               }}
             >
+              {/* Phantom 4th card silhouette during riffle shuffle so the deck feels full */}
+              <AnimatePresence>
+                {shufflePhase !== "idle" && !prefersReducedMotion && (
+                  <motion.div
+                    aria-hidden
+                    initial={{ x: "0%", y: 24, scale: 0.91, rotateZ: 0, opacity: 0 }}
+                    animate={
+                      shufflePhase === "fan"
+                        ? { x: "9%", y: 24, scale: 0.91, rotateZ: 3.4, opacity: 0.55 }
+                        : { x: "0%", y: 24, scale: 0.91, rotateZ: 0, opacity: 0 }
+                    }
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: 0.32, ease: EASE_PEACE }}
+                    className="pointer-events-none absolute inset-x-0 top-0 z-[5] min-h-[312px] sm:min-h-[348px] rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/70"
+                  />
+                )}
+              </AnimatePresence>
+
               <AnimatePresence
                 initial={false}
-                custom={{ dir: slideDir, reduced: Boolean(prefersReducedMotion) }}
+                custom={{
+                  dir: slideDir,
+                  reduced: Boolean(prefersReducedMotion),
+                  shuffling: shufflePhase !== "idle",
+                }}
               >
                 {stackItems.map(({ card, slot }) => {
                   const isFront = slot === 0;
                   const slotStyle = STACK_SLOTS[slot];
                   const cardStatus = statuses[card.id] ?? null;
                   const isCardFlipped = flippedCardId === card.id;
+                  const isFanning = !prefersReducedMotion && shufflePhase === "fan";
+                  const isGathering = !prefersReducedMotion && shufflePhase === "gather";
 
                   // Pull card out from behind stack onto front on "Previous"
                   const isPullingFromBack =
                     !prefersReducedMotion &&
+                    shufflePhase === "idle" &&
                     isFront &&
                     navEvent?.dir === -1 &&
                     navEvent.toId === card.id;
@@ -845,29 +941,76 @@ export function FlashcardsView() {
                   // Small deck (N <= 3): front card visibly arcs to the back slot on "Next"
                   const isTuckingIntoVisibleBack =
                     !prefersReducedMotion &&
+                    shufflePhase === "idle" &&
                     !isFront &&
                     navEvent?.dir === 1 &&
                     navEvent.fromId === card.id;
 
                   const slotInitial = prefersReducedMotion
                     ? { opacity: 0 }
-                    : isFront
+                    : isGathering
+                      ? isFront
+                        ? {
+                            x: "11%",
+                            y: -6,
+                            scale: 0.96,
+                            rotateZ: 4.2,
+                            opacity: 0.65,
+                            zIndex: 32,
+                          }
+                        : {
+                            x: slot === 1 ? "-10%" : "8%",
+                            y: slotStyle.y + 4,
+                            scale: slotStyle.scale - 0.02,
+                            rotateZ: slot === 1 ? -3.8 : 3.0,
+                            opacity: 0.4,
+                            zIndex: slotStyle.zIndex,
+                          }
+                      : isFront
+                        ? {
+                            x: "0%",
+                            y: 26,
+                            scale: 0.89,
+                            rotateZ: 0,
+                            opacity: 0,
+                            zIndex: 2,
+                          }
+                        : {
+                            x: "0%",
+                            y: 30,
+                            scale: 0.88,
+                            rotateZ: 0,
+                            opacity: 0,
+                            zIndex: 4,
+                          };
+
+                  const fanPose =
+                    slot === 0
                       ? {
-                          x: "0%",
-                          y: 26,
-                          scale: 0.89,
-                          rotateZ: 0,
-                          opacity: 0,
-                          zIndex: 2,
+                          x: "-12%",
+                          y: -8,
+                          scale: 0.97,
+                          rotateZ: -4.6,
+                          opacity: 1,
+                          zIndex: 30,
                         }
-                      : {
-                          x: "0%",
-                          y: 30,
-                          scale: 0.88,
-                          rotateZ: 0,
-                          opacity: 0,
-                          zIndex: 4,
-                        };
+                      : slot === 1
+                        ? {
+                            x: "12%",
+                            y: 4,
+                            scale: 0.96,
+                            rotateZ: 4.6,
+                            opacity: 1,
+                            zIndex: 22,
+                          }
+                        : {
+                            x: "-6%",
+                            y: 18,
+                            scale: 0.93,
+                            rotateZ: -2.4,
+                            opacity: 1,
+                            zIndex: 12,
+                          };
 
                   const slotAnimate = prefersReducedMotion
                     ? {
@@ -876,50 +1019,67 @@ export function FlashcardsView() {
                         opacity: 1,
                         zIndex: slotStyle.zIndex,
                       }
-                    : isPullingFromBack
-                      ? {
-                          x: ["0%", "-48%", "-52%", "0%"],
-                          y: [26, -8, -14, 0],
-                          scale: [0.89, 0.93, 0.95, 1],
-                          rotateZ: [0, -4.5, -6, 0],
-                          opacity: [0.25, 0.92, 0.98, 1],
-                          zIndex: [2, 2, 35, 30],
-                        }
-                      : isTuckingIntoVisibleBack
+                    : isFanning
+                      ? fanPose
+                      : isPullingFromBack
                         ? {
-                            x: ["0%", "-52%", "-48%", "0%"],
-                            y: [0, -14, -8, slotStyle.y],
-                            scale: [1, 0.95, 0.93, slotStyle.scale],
-                            rotateZ: [0, -6, -4.5, 0],
-                            opacity: [1, 0.96, 0.94, 1],
-                            zIndex: [35, 35, slotStyle.zIndex, slotStyle.zIndex],
+                            x: ["0%", "-48%", "-52%", "0%"],
+                            y: [26, -8, -14, 0],
+                            scale: [0.89, 0.93, 0.95, 1],
+                            rotateZ: [0, -4.5, -6, 0],
+                            opacity: [0.25, 0.92, 0.98, 1],
+                            zIndex: [2, 2, 35, 30],
                           }
-                        : {
-                            x: "0%",
-                            y: slotStyle.y,
-                            scale: slotStyle.scale,
-                            rotateZ: 0,
-                            opacity: 1,
-                            zIndex: slotStyle.zIndex,
-                          };
+                        : isTuckingIntoVisibleBack
+                          ? {
+                              x: ["0%", "-52%", "-48%", "0%"],
+                              y: [0, -14, -8, slotStyle.y],
+                              scale: [1, 0.95, 0.93, slotStyle.scale],
+                              rotateZ: [0, -6, -4.5, 0],
+                              opacity: [1, 0.96, 0.94, 1],
+                              zIndex: [35, 35, slotStyle.zIndex, slotStyle.zIndex],
+                            }
+                          : {
+                              x: "0%",
+                              y: slotStyle.y,
+                              scale: slotStyle.scale,
+                              rotateZ: 0,
+                              opacity: 1,
+                              zIndex: slotStyle.zIndex,
+                            };
 
                   const slotTransition = prefersReducedMotion
                     ? { duration: 0.24, ease: EASE_PEACE }
-                    : isPullingFromBack || isTuckingIntoVisibleBack
+                    : isFanning
                       ? {
-                          duration: 0.62,
-                          times: [0, 0.42, 0.48, 1],
+                          duration: 0.23,
                           ease: EASE_PEACE,
                         }
-                      : {
-                          duration: 0.46,
-                          ease: EASE_PEACE,
-                        };
+                      : isGathering
+                        ? {
+                            duration: 0.38,
+                            delay: slot * 0.035,
+                            ease: EASE_PEACE,
+                          }
+                        : isPullingFromBack || isTuckingIntoVisibleBack
+                          ? {
+                              duration: 0.62,
+                              times: [0, 0.42, 0.48, 1],
+                              ease: EASE_PEACE,
+                            }
+                          : {
+                              duration: 0.46,
+                              ease: EASE_PEACE,
+                            };
 
                   return (
                     <motion.div
                       key={card.id}
-                      custom={{ dir: slideDir, reduced: Boolean(prefersReducedMotion) }}
+                      custom={{
+                        dir: slideDir,
+                        reduced: Boolean(prefersReducedMotion),
+                        shuffling: shufflePhase !== "idle",
+                      }}
                       variants={CARD_STACK_VARIANTS}
                       initial={slotInitial}
                       animate={slotAnimate}
