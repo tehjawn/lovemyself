@@ -2880,9 +2880,11 @@ export function TalkView() {
           )}
         </form>
 
-        <p className="text-center text-xs text-zinc-500">
-          100% private offline reflection with {ollamaModel}
-          {layaInfo?.ready || turnSignals?.engine === "laya" ? " · Laya local routing" : ""} - not a substitute for licensed therapy.
+        <p
+          title={`Running 100% locally with ${ollamaModel}${layaInfo?.ready || turnSignals?.engine === "laya" ? " · Laya local routing" : ""}`}
+          className="text-center text-[11px] text-zinc-600/85 hover:text-zinc-500 transition-colors select-none"
+        >
+          Private on your Mac · Not a substitute for therapy.
         </p>
       </div>
         </div>
