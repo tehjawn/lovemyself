@@ -1,8 +1,8 @@
 // LoveMyself Offline Service Worker
-// Caches the local app shell, static chunks, and pages so the UI stays
-// responsive and usable even while the local Mac server is stopped or restarting.
+// Caches the app shell, static chunks, RSC payloads, and pages so the UI stays
+// usable even while offline or while the local Mac server is paused/restarting.
 
-const CACHE_NAME = "lovemyself-shell-v9";
+const CACHE_NAME = "lovemyself-shell-v10";
 const CORE_ROUTES = [
   "/",
   "/check-in",
@@ -33,68 +33,126 @@ const CORE_ROUTES = [
   "/icons/apple-touch-icon.png",
 ];
 
+/**
+ * Next.js App Router sends `Vary: rsc, next-router-state-tree, ...` on HTML and RSC
+ * responses, which causes standard `caches.match()` to miss across navigation modes.
+ * Stripping `Vary` on stored offline copies makes cache lookups 100% reliable in
+ * Chrome, Safari, and macOS WKWebView.
+ */
+async function storeCleanResponse(cache, key, response) {
+  if (!response || !response.ok) return;
+  const headers = new Headers(response.headers);
+  headers.delete("vary");
+  headers.delete("Vary");
+  const body = await response.clone().arrayBuffer();
+  const clean = new Response(body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+  await cache.put(key, clean);
+}
+
+function extractNextStaticAssets(htmlText) {
+  const assets = new Set();
+  const re = /(?:src|href)="(\/_next\/static\/[^"]+)"/g;
+  let match;
+  while ((match = re.exec(htmlText)) !== null) {
+    assets.add(match[1]);
+  }
+  return Array.from(assets);
+}
+
+async function fetchWithTimeout(request, timeoutMs, init) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(request, { ...(init || {}), signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches
-      .open(CACHE_NAME)
-      .then((cache) =>
-        Promise.allSettled(
-          CORE_ROUTES.map((route) =>
-            fetch(route, { cache: "no-store" })
-              .then((res) => {
-                if (res && res.ok) return cache.put(route, res.clone());
-              })
-              .catch(() => {})
-          )
-        )
-      )
-      .then(() => self.skipWaiting())
+    (async () => {
+      const cache = await caches.open(CACHE_NAME);
+      const discoveredAssets = new Set();
+
+      // Precache in gentle batches of 4 so local single-process servers never drop requests
+      for (let i = 0; i < CORE_ROUTES.length; i += 4) {
+        const batch = CORE_ROUTES.slice(i, i + 4);
+        await Promise.allSettled(
+          batch.map(async (route) => {
+            try {
+              const res = await fetchWithTimeout(route, 6000, { cache: "no-store" });
+              if (!res || !res.ok) return;
+              const contentType = res.headers.get("content-type") || "";
+              if (route === "/" && contentType.includes("text/html")) {
+                const html = await res.clone().text();
+                for (const asset of extractNextStaticAssets(html)) {
+                  discoveredAssets.add(asset);
+                }
+              }
+              await storeCleanResponse(cache, route, res);
+            } catch {
+              // ignore individual offline failures during install
+            }
+          })
+        );
+      }
+
+      // Precache core JS/CSS chunks discovered from `/` so cold offline boots always render
+      const assetList = Array.from(discoveredAssets);
+      for (let i = 0; i < assetList.length; i += 6) {
+        const batch = assetList.slice(i, i + 6);
+        await Promise.allSettled(
+          batch.map(async (assetUrl) => {
+            try {
+              const res = await fetchWithTimeout(assetUrl, 6000);
+              if (res && res.ok) await cache.put(assetUrl, res.clone());
+            } catch {
+              // ignore
+            }
+          })
+        );
+      }
+
+      await self.skipWaiting();
+    })()
   );
 });
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches
-      .keys()
-      .then((keys) =>
-        Promise.all(
+    (async () => {
+      // Only evict previous caches if the new cache successfully stored the root shell
+      const currentCache = await caches.open(CACHE_NAME);
+      const hasRoot = await currentCache.match("/", { ignoreVary: true });
+      if (hasRoot) {
+        const keys = await caches.keys();
+        await Promise.all(
           keys
             .filter((k) => k !== CACHE_NAME && k.startsWith("lovemyself-shell-"))
             .map((k) => caches.delete(k))
-        )
-      )
-      .then(() => self.clients.claim())
+        );
+      }
+      await self.clients.claim();
+    })()
   );
 });
 
-self.addEventListener("fetch", (event) => {
-  const { request } = event;
-  if (request.method !== "GET") return;
+function buildOfflineFallbackResponse(hostname) {
+  const isLocal = hostname === "127.0.0.1" || hostname === "localhost";
+  const title = isLocal ? "Local server is paused" : "You are offline";
+  const subtitle = isLocal
+    ? "LoveMyself is waiting for your local Mac server on port 3434. Start it below and this page will reconnect automatically."
+    : "Reconnect once so LoveMyself can save the latest pages for offline use on this device.";
+  const codeBlock = isLocal ? "<code>pnpm start</code>" : "";
+  const pingTarget = isLocal ? "/api/health" : "/";
 
-  const url = new URL(request.url);
-  // Only handle same-origin app shell & static assets; never intercept /api/*
-  if (url.origin !== self.location.origin) return;
-  if (url.pathname.startsWith("/api/")) return;
-
-  // Navigation requests (HTML pages): network-first with fast fallback to cached page
-  if (request.mode === "navigate") {
-    event.respondWith(
-      fetch(request)
-        .then((response) => {
-          if (response && response.ok) {
-            const copy = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
-          }
-          return response;
-        })
-        .catch(async () => {
-          const cached =
-            (await caches.match(request)) ||
-            (await caches.match(url.pathname)) ||
-            (await caches.match("/"));
-          if (cached) return cached;
-          return new Response(
-            `<!doctype html>
+  return new Response(
+    `<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
@@ -111,52 +169,103 @@ self.addEventListener("fetch", (event) => {
 </head>
 <body>
   <div class="card">
-    <h1>Local server is paused</h1>
-    <p>LoveMyself is waiting for your local Mac server on port 3434. Start it below and this page will reconnect automatically.</p>
-    <code>pnpm start</code>
+    <h1>${title}</h1>
+    <p>${subtitle}</p>
+    ${codeBlock}
     <button onclick="location.reload()">Retry connection</button>
   </div>
-  <script>setInterval(() => fetch('/api/health').then(r => { if (r.ok) location.reload(); }).catch(() => {}), 4000);</script>
+  <script>setInterval(() => fetch('${pingTarget}', { cache: 'no-store' }).then(r => { if (r.ok) location.reload(); }).catch(() => {}), 2200);</script>
 </body>
 </html>`,
-            { status: 200, headers: { "Content-Type": "text/html; charset=utf-8" } }
-          );
-        })
+    { status: 200, headers: { "Content-Type": "text/html; charset=utf-8" } }
+  );
+}
+
+self.addEventListener("fetch", (event) => {
+  const { request } = event;
+  if (request.method !== "GET") return;
+
+  const url = new URL(request.url);
+  // Only handle same-origin app shell & static assets; never intercept /api/*
+  if (url.origin !== self.location.origin) return;
+  if (url.pathname.startsWith("/api/")) return;
+
+  // 1. Navigation requests (HTML pages): network-first with fast fallback to cached shell
+  if (request.mode === "navigate") {
+    event.respondWith(
+      (async () => {
+        try {
+          const response = await fetchWithTimeout(request, 3500);
+          if (response && response.ok) {
+            const cache = await caches.open(CACHE_NAME);
+            void storeCleanResponse(cache, url.pathname, response.clone());
+          }
+          return response;
+        } catch {
+          const cached =
+            (await caches.match(url.pathname, { ignoreVary: true, ignoreSearch: true })) ||
+            (await caches.match(request, { ignoreVary: true, ignoreSearch: true })) ||
+            (await caches.match("/", { ignoreVary: true, ignoreSearch: true }));
+          if (cached) return cached;
+          return buildOfflineFallbackResponse(url.hostname);
+        }
+      })()
     );
     return;
   }
 
-  // RSC flight payloads: always fetch fresh from network (never mix old RSC payloads
-  // across rebuilds; falls back cleanly only when truly offline)
+  // 2. RSC flight payloads (client-side Next.js <Link> navigation):
+  // Network-first so fresh builds never mix payloads; cache clean copy for offline links.
   const isRscPayload =
     url.searchParams.has("_rsc") || request.headers.get("RSC") === "1";
 
   if (isRscPayload) {
+    const rscCacheKey = `${url.pathname}?__rsc_offline=1`;
     event.respondWith(
-      fetch(request, { cache: "no-store" }).catch(() => caches.match(request))
-    );
-    return;
-  }
-
-  // Next.js build chunks & assets: network-first so fresh builds never collide with stale chunks
-  if (url.pathname.startsWith("/_next/static/")) {
-    event.respondWith(
-      fetch(request)
-        .then((response) => {
+      (async () => {
+        try {
+          const response = await fetchWithTimeout(request, 3000, { cache: "no-store" });
           if (response && response.ok) {
-            const copy = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+            const cache = await caches.open(CACHE_NAME);
+            void storeCleanResponse(cache, rscCacheKey, response.clone());
           }
           return response;
-        })
-        .catch(() => caches.match(request))
+        } catch {
+          const cached =
+            (await caches.match(rscCacheKey, { ignoreVary: true })) ||
+            (await caches.match(request, { ignoreVary: true }));
+          if (cached) return cached;
+          return new Response("", { status: 503 });
+        }
+      })()
     );
     return;
   }
 
-  // Other static assets (icons, CSS, fonts, MediaPipe): stale-while-revalidate
+  // 3. Immutable content-hashed Next.js static chunks & CSS: cache-first with network fallback
+  if (url.pathname.startsWith("/_next/static/")) {
+    event.respondWith(
+      (async () => {
+        const cached = await caches.match(request, { ignoreVary: true });
+        if (cached) return cached;
+        try {
+          const response = await fetch(request);
+          if (response && response.ok) {
+            const cache = await caches.open(CACHE_NAME);
+            void cache.put(request, response.clone());
+          }
+          return response;
+        } catch {
+          return new Response("", { status: 504 });
+        }
+      })()
+    );
+    return;
+  }
+
+  // 4. Other static assets (icons, manifest, fonts, MediaPipe): stale-while-revalidate
   event.respondWith(
-    caches.match(request).then((cached) => {
+    caches.match(request, { ignoreVary: true }).then((cached) => {
       const networkFetch = fetch(request)
         .then((response) => {
           if (response && response.ok) {
