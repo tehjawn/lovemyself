@@ -71,6 +71,13 @@ const CouplesSpacesCard = dynamic(
     loading: () => <div className="h-48 rounded-3xl mirror-shimmer" />,
   }
 );
+const PwaInstallCard = dynamic(
+  () => import("@/components/PwaInstallCard").then((m) => m.PwaInstallCard),
+  {
+    ssr: false,
+    loading: () => <div className="h-32 rounded-3xl mirror-shimmer" />,
+  }
+);
 import {
   getPersonalNames,
   subscribePersonalNames,
@@ -147,6 +154,7 @@ const SETTINGS_NAV: SettingsNavItem[] = [
 const HASH_TO_SECTION: Record<string, SettingsSectionId> = {
   names: "general",
   "text-size": "general",
+  "install-app": "general",
   navigation: "general",
   spaces: "spaces",
   "privacy-lock": "privacy",
@@ -917,6 +925,8 @@ export default function VaultPage() {
                   </section>
 
                   {/* Guides, Glossary & Calm Shortcuts */}
+                  <PwaInstallCard />
+
                   <section
                     id="navigation"
                     className="mirror-card rounded-3xl p-6 space-y-5 scroll-mt-8"

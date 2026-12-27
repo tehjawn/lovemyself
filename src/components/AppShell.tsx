@@ -117,6 +117,8 @@ import {
   subscribeCloudSyncState,
   type CloudSyncState,
 } from "@/lib/cloudSync";
+import { initPwaLifecycle, syncPwaThemeColor } from "@/lib/pwaInstall";
+import { PwaDrawerBanner } from "@/components/PwaInstallCard";
 import { CLOUD_SYNCED_EVENT } from "@/lib/syncEvents";
 import { showCalmToast } from "@/lib/toastStore";
 import {
@@ -456,6 +458,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [expandedRoomId, setExpandedRoomId] = useState<RoomId | null>("home");
   const [journeyTab, setJourneyTab] = useState<JourneyTabId>("trends");
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+  const [mobileRoomSheetId, setMobileRoomSheetId] = useState<RoomId | null>(null);
   const [sidebarPeekOpen, setSidebarPeekOpen] = useState(false);
   const peekOpenTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const peekCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -469,6 +472,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const unsubCloud = subscribeCloudSyncState(setCloudSyncState);
     const stopCloudLifecycle = startCloudSyncLifecycle();
+    const stopPwaLifecycle = initPwaLifecycle();
+    // Support Home Screen long-press shortcut /?breath=1
+    if (typeof window !== "undefined") {
+      const sp = new URLSearchParams(window.location.search);
+      if (sp.get("breath") === "1") {
+        setPauseOpen(true);
+        sp.delete("breath");
+        const nextQuery = sp.toString();
+        const nextUrl = `${window.location.pathname}${nextQuery ? `?${nextQuery}` : ""}${window.location.hash}`;
+        try {
+          window.history.replaceState(null, "", nextUrl);
+        } catch {
+          // ignore
+        }
+      }
+    }
     const onCloudSynced = (ev: Event) => {
       const detail = (ev as CustomEvent<{ addedTotal?: number }>).detail;
       const count = Number(detail?.addedTotal || 0);
@@ -483,6 +502,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return () => {
       unsubCloud();
       stopCloudLifecycle();
+      stopPwaLifecycle();
       window.removeEventListener(CLOUD_SYNCED_EVENT, onCloudSynced);
     };
   }, []);
@@ -761,6 +781,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     }
 
     setMobileDrawerOpen(false);
+    setMobileRoomSheetId(null);
     if (peekOpenTimerRef.current) clearTimeout(peekOpenTimerRef.current);
     if (peekCloseTimerRef.current) clearTimeout(peekCloseTimerRef.current);
     peekHoveredRef.current = false;
@@ -1005,6 +1026,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     const next = theme === "dark" ? "light" : "dark";
     const applyThemeDom = () => {
       document.documentElement.setAttribute("data-theme", next);
+      syncPwaThemeColor(next);
       try {
         window.localStorage.setItem("mirror_theme", next);
       } catch {
@@ -1141,6 +1163,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const isTalkRoute = pathname.startsWith("/talk") || pathname.startsWith("/us/talk");
   const rooms = space === "ourselves" ? OURSELVES_ROOMS : MYSELF_ROOMS;
   const activeRoomId = getActiveRoomId(pathname, space);
+  const activeRoom = rooms.find((r) => r.id === activeRoomId) || null;
+  const navigateMobileRoomItem = (item: RoomPageItem, roomId: RoomId) => {
+    const active = isRoomItemActive(pathname, journeyTab, item);
+    sfx.tick(active ? 440 : 540);
+    setExpandedRoomId(roomId);
+    if (item.journeyTab && pathname.startsWith("/insights")) {
+      setJourneyTab(item.journeyTab);
+      window.dispatchEvent(
+        new CustomEvent("lovemyself:journey-tab", {
+          detail: { tab: item.journeyTab },
+        })
+      );
+      return;
+    }
+    router.push(item.href);
+  };
   const isSettingsActive = pathname.startsWith("/vault");
   const isAppendixActive = pathname.startsWith("/appendix");
   const sidebarCollapsed = onboarding.sidebarCollapsed;
@@ -1401,6 +1439,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </span>
             <span className="text-[0.78rem] text-emerald-300/75 shrink-0">60s</span>
           </button>
+
+          {isMobile && (
+            <PwaDrawerBanner onDone={() => setMobileDrawerOpen(false)} />
+          )}
 
           {/* Subdued Bottom Utility Links */}
           <div className="space-y-0.5 pt-0.5">
@@ -1704,7 +1746,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             }`}
           >
             {/* Mobile & Narrow Window Minimal Header (< lg) */}
-            <header className="flex lg:hidden sticky top-0 z-40 shrink-0 h-14 items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-obsidian)]/92 backdrop-blur-xl px-3">
+            <header className="pwa-no-select flex lg:hidden sticky top-0 z-40 shrink-0 min-h-[3.5rem] pt-[env(safe-area-inset-top)] items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-obsidian)]/92 backdrop-blur-xl px-3">
               <div className="flex items-center gap-2 min-w-0 flex-1">
                 <button
                   type="button"
@@ -1718,16 +1760,40 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 >
                   <PanelLeft className="h-4 w-4" />
                 </button>
-                <div className="flex items-center gap-2 min-w-0">
-                  {space === "ourselves" ? (
-                    <OurselvesVennMark compact />
-                  ) : (
-                    <MyselfLogoMark compact />
-                  )}
-                  <span className="text-sm font-medium text-zinc-100 truncate">
-                    {mobilePageLabel}
-                  </span>
-                </div>
+                {activeRoom && activeRoom.items.length > 1 ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      sfx.tick(520);
+                      setMobileRoomSheetId((prev) =>
+                        prev === activeRoom.id ? null : activeRoom.id
+                      );
+                    }}
+                    className="flex items-center gap-1.5 min-w-0 rounded-xl px-1.5 py-1 hover:bg-white/[0.05] transition cursor-pointer"
+                    aria-label={`Switch page in ${activeRoom.label}`}
+                  >
+                    {space === "ourselves" ? (
+                      <OurselvesVennMark compact />
+                    ) : (
+                      <MyselfLogoMark compact />
+                    )}
+                    <span className="text-sm font-medium text-zinc-100 truncate">
+                      {mobilePageLabel}
+                    </span>
+                    <ChevronDown className="h-3.5 w-3.5 text-zinc-400 shrink-0" />
+                  </button>
+                ) : (
+                  <div className="flex items-center gap-2 min-w-0">
+                    {space === "ourselves" ? (
+                      <OurselvesVennMark compact />
+                    ) : (
+                      <MyselfLogoMark compact />
+                    )}
+                    <span className="text-sm font-medium text-zinc-100 truncate">
+                      {mobilePageLabel}
+                    </span>
+                  </div>
+                )}
               </div>
 
               <div className="flex items-center gap-0.5 shrink-0">
@@ -1792,8 +1858,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <main
               className={`relative z-10 flex-1 min-w-0 ${
                 isTalkRoute
-                  ? "min-h-0 flex flex-col overflow-hidden"
-                  : "pb-12 md:pb-16"
+                  ? "min-h-0 flex flex-col overflow-hidden pb-[env(safe-area-inset-bottom)]"
+                  : pathname.startsWith("/pair")
+                    ? "pb-12 md:pb-16"
+                    : "pb-[calc(5.25rem+env(safe-area-inset-bottom))] lg:pb-16"
               }`}
             >
               <RouteContentFrame
@@ -1804,8 +1872,152 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 {children}
               </RouteContentFrame>
             </main>
+
+            {/* Mobile Thumb-Zone Bottom Tab Bar (< lg, hidden on full-height Talk & /pair) */}
+            {!isTalkRoute && !pathname.startsWith("/pair") && (
+              <nav
+                aria-label="Mobile rooms"
+                className="pwa-no-select lg:hidden fixed inset-x-0 bottom-0 z-40 border-t border-[var(--border-subtle)] bg-[var(--bg-obsidian)]/94 backdrop-blur-2xl pb-[env(safe-area-inset-bottom)]"
+              >
+                <div className="grid grid-cols-5 items-stretch px-1.5 py-1.5 max-w-lg mx-auto">
+                  {rooms.slice(0, 5).map((room) => {
+                    const RoomIcon = room.icon;
+                    const isRoomActive = activeRoomId === room.id;
+                    const hasSubPages = room.items.length > 1;
+                    const shortLabel =
+                      room.label === "Connections" ? "Connect" : room.label;
+                    return (
+                      <button
+                        key={room.id}
+                        type="button"
+                        onClick={() => {
+                          if (isRoomActive && hasSubPages) {
+                            sfx.tick(520);
+                            setMobileRoomSheetId((prev) =>
+                              prev === room.id ? null : room.id
+                            );
+                          } else {
+                            setMobileRoomSheetId(null);
+                            navigateMobileRoomItem(room.items[0], room.id);
+                          }
+                        }}
+                        aria-current={isRoomActive ? "page" : undefined}
+                        className={`relative flex flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 px-1 transition cursor-pointer ${
+                          isRoomActive
+                            ? "text-zinc-50"
+                            : "text-zinc-500 hover:text-zinc-200"
+                        }`}
+                      >
+                        {isRoomActive && (
+                          <motion.span
+                            layoutId="mobile-bottom-tab-pill"
+                            transition={SPRING_PILL}
+                            className="absolute inset-x-1.5 inset-y-0.5 rounded-2xl bg-white/[0.08] border border-white/[0.06]"
+                          />
+                        )}
+                        <span className="relative z-10 flex items-center justify-center">
+                          <RoomIcon
+                            className={`h-[18px] w-[18px] ${
+                              isRoomActive ? "text-zinc-100" : "text-zinc-500"
+                            }`}
+                          />
+                        </span>
+                        <span className="relative z-10 text-[10px] font-medium leading-tight tracking-tight truncate max-w-full">
+                          {shortLabel}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </nav>
+            )}
           </div>
         </div>
+
+        {/* ==================== MOBILE ROOM SUB-PAGE BOTTOM SHEET (< lg) ==================== */}
+        {mounted &&
+          createPortal(
+            <AnimatePresence>
+              {mobileRoomSheetId && (() => {
+                const sheetRoom = rooms.find((r) => r.id === mobileRoomSheetId);
+                if (!sheetRoom || sheetRoom.items.length <= 1) return null;
+                return (
+                  <div className="fixed inset-0 z-[94] lg:hidden flex items-end justify-center">
+                    <motion.div
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      exit={{ opacity: 0 }}
+                      transition={TRANSITION_BACKDROP}
+                      onClick={() => {
+                        setMobileRoomSheetId(null);
+                        sfx.tick(440);
+                      }}
+                      className="fixed inset-0 bg-black/55 backdrop-blur-sm"
+                    />
+                    <motion.div
+                      role="dialog"
+                      aria-modal="true"
+                      aria-label={`${sheetRoom.label} pages`}
+                      initial={{ y: "100%" }}
+                      animate={{ y: 0 }}
+                      exit={{ y: "100%" }}
+                      transition={{ duration: 0.34, ease: EASE_PEACE }}
+                      className="pwa-no-select relative z-10 w-full max-w-lg rounded-t-3xl border-t border-x border-[var(--border-strong)] bg-[var(--bg-surface)] px-4 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl space-y-3"
+                    >
+                      <div className="mx-auto h-1 w-10 rounded-full bg-white/[0.16]" aria-hidden />
+                      <div className="flex items-center justify-between px-1.5">
+                        <span className="font-serif-soft text-lg text-zinc-100">
+                          {sheetRoom.label}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setMobileRoomSheetId(null)}
+                          aria-label="Close menu"
+                          className="rounded-full p-1.5 text-zinc-500 hover:text-zinc-200 transition cursor-pointer"
+                        >
+                          <X className="h-4 w-4" />
+                        </button>
+                      </div>
+                      <div className="space-y-1">
+                        {sheetRoom.items.map((item) => {
+                          const ItemIcon = item.icon;
+                          const active = isRoomItemActive(pathname, journeyTab, item);
+                          return (
+                            <button
+                              key={item.href}
+                              type="button"
+                              onClick={() => {
+                                setMobileRoomSheetId(null);
+                                navigateMobileRoomItem(item, sheetRoom.id);
+                              }}
+                              className={`flex w-full items-center justify-between gap-3 rounded-2xl px-4 py-3 text-left text-sm transition cursor-pointer ${
+                                active
+                                  ? "bg-white/[0.09] text-zinc-50 font-medium border border-[var(--border-strong)]"
+                                  : "text-zinc-300 hover:bg-white/[0.05] border border-transparent"
+                              }`}
+                            >
+                              <span className="flex items-center gap-3">
+                                <ItemIcon
+                                  className={`h-4.5 w-4.5 ${
+                                    active ? "text-emerald-300" : "text-zinc-400"
+                                  }`}
+                                />
+                                {item.label}
+                              </span>
+                              {active && (
+                                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </motion.div>
+                  </div>
+                );
+              })()}
+            </AnimatePresence>,
+            document.body
+          )}
 
         {/* ==================== MOBILE ACCORDION SLIDE-OVER DRAWER (< lg) ==================== */}
         {mounted &&

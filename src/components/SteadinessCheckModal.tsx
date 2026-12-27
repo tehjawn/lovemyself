@@ -143,19 +143,20 @@ export function SteadinessCheckModal({
           exit={{ opacity: 0 }}
           transition={TRANSITION_BACKDROP}
           onClick={onClose}
-          className="fixed inset-0 z-[95] flex items-start justify-center bg-black/55 backdrop-blur-sm p-3 sm:p-6 overflow-y-auto overscroll-contain"
+          className="fixed inset-0 z-[95] flex items-end sm:items-start justify-center bg-black/55 backdrop-blur-sm p-0 sm:p-6 overflow-y-auto overscroll-contain"
         >
           <motion.div
             role="dialog"
             aria-modal="true"
             aria-label={copy.heading}
-            initial={{ opacity: 0, y: 12, scale: 0.98 }}
+            initial={{ opacity: 0, y: 18, scale: 0.99 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 8, scale: 0.98 }}
+            exit={{ opacity: 0, y: 14, scale: 0.99 }}
             transition={TRANSITION_MODAL}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md my-auto rounded-3xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-5 sm:p-7 shadow-2xl space-y-6"
+            className="w-full max-w-md sm:my-auto rounded-t-3xl sm:rounded-3xl border-t sm:border border-[var(--border-strong)] bg-[var(--bg-surface)] px-5 pt-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:p-7 shadow-2xl space-y-5 sm:space-y-6"
           >
+            <div className="mx-auto h-1 w-10 rounded-full bg-white/[0.16] sm:hidden" aria-hidden />
             <AnimatePresence mode="wait">
               {step === "check" ? (
                 <motion.div

@@ -37,6 +37,16 @@ const THEME_INIT_SCRIPT = `
     var saved = localStorage.getItem('mirror_theme');
     var theme = saved === 'light' ? 'light' : 'dark';
     document.documentElement.setAttribute('data-theme', theme);
+    var tcColor = theme === 'light' ? '#f5f1ea' : '#181614';
+    var metas = document.querySelectorAll('meta[name="theme-color"]');
+    if (metas.length > 0) {
+      metas.forEach(function(m) { m.setAttribute('content', tcColor); });
+    } else {
+      var meta = document.createElement('meta');
+      meta.name = 'theme-color';
+      meta.content = tcColor;
+      document.head.appendChild(meta);
+    }
     var fs = localStorage.getItem('mirror_font_scale_v1');
     var scale = (fs === 'sm' || fs === 'md' || fs === 'lg' || fs === 'xl') ? fs : 'lg';
     document.documentElement.setAttribute('data-font-scale', scale);

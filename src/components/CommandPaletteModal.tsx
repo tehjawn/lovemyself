@@ -283,6 +283,15 @@ export function CommandPaletteModal({
         run: () => navigate("/vault#sync"),
       },
       {
+        id: "nav-install-pwa",
+        group: "Go to",
+        title: "Install LoveMyself on Home Screen",
+        subtitle: "Run fullscreen like a native phone app with offline support",
+        keywords: "install app pwa home screen iphone android mobile fullscreen",
+        icon: Sparkles,
+        run: () => navigate("/vault#install-app"),
+      },
+      {
         id: "nav-emotional-age",
         group: "Go to",
         title: "Emotional Maturity Age Guide",

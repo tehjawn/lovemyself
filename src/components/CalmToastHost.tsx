@@ -116,7 +116,7 @@ export function CalmToastHost() {
   if (!mounted || typeof document === "undefined") return null;
 
   return createPortal(
-    <div className="pointer-events-none fixed inset-x-4 bottom-4 sm:inset-x-auto sm:right-6 sm:bottom-6 z-[160] flex justify-center sm:justify-end">
+    <div className="pointer-events-none fixed inset-x-4 bottom-[calc(4.85rem+env(safe-area-inset-bottom))] lg:inset-x-auto lg:right-6 lg:bottom-6 z-[160] flex justify-center lg:justify-end">
       <AnimatePresence mode="wait">
         {toast && (
           <motion.div
