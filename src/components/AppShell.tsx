@@ -1016,55 +1016,57 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
     return (
       <div className="flex h-full w-full min-h-0">
-        {/* RAIL 1: Airy 68px Space + 4-Room Icon Strip (Slack/Discord style) */}
+        {/* RAIL 1: Airy 68px Space + 4-Room Icon Strip (consistent 40px targets, aligned baselines) */}
         <div
           className={`flex w-[68px] shrink-0 flex-col items-center justify-between border-r border-[var(--border-subtle)] bg-[var(--bg-obsidian)]/65 py-6 ${
             isPeek ? "rounded-l-3xl" : ""
           }`}
         >
           {/* Top: Space Icons + 4 Room Icons */}
-          <div className="flex flex-col items-center gap-2.5">
-            {/* Personal Space: LoveMyself */}
-            <button
-              type="button"
-              onClick={() => triggerSpaceSwitch("myself")}
-              title="LoveMyself (Personal space)"
-              aria-label="LoveMyself personal space"
-              aria-current={space === "myself" ? "true" : undefined}
-              className={`relative flex h-10 w-10 items-center justify-center rounded-2xl transition cursor-pointer ${
-                space === "myself"
-                  ? "bg-white/[0.09] ring-1 ring-[var(--border-strong)]"
-                  : "opacity-60 hover:opacity-100 hover:bg-white/[0.04]"
-              }`}
-            >
-              {space === "myself" && (
-                <span className="absolute -left-[14px] h-5 w-[3px] rounded-r-full bg-zinc-200" />
-              )}
-              <MyselfLogoMark compact />
-            </button>
-
-            {/* Shared Space: LoveOurselves (when not hidden) */}
-            {!ourselvesHidden && (
+          <div className="flex flex-col items-center">
+            <div className="flex flex-col items-center gap-2">
+              {/* Personal Space: LoveMyself */}
               <button
                 type="button"
-                onClick={() => triggerSpaceSwitch("ourselves")}
-                title="LoveOurselves (Shared space)"
-                aria-label="LoveOurselves shared space"
-                aria-current={space === "ourselves" ? "true" : undefined}
+                onClick={() => triggerSpaceSwitch("myself")}
+                title="LoveMyself (Personal space)"
+                aria-label="LoveMyself personal space"
+                aria-current={space === "myself" ? "true" : undefined}
                 className={`relative flex h-10 w-10 items-center justify-center rounded-2xl transition cursor-pointer ${
-                  space === "ourselves"
+                  space === "myself"
                     ? "bg-white/[0.09] ring-1 ring-[var(--border-strong)]"
-                    : "opacity-65 hover:opacity-100 hover:bg-white/[0.04]"
+                    : "opacity-60 hover:opacity-100 hover:bg-white/[0.04]"
                 }`}
               >
-                {space === "ourselves" && (
-                  <span className="absolute -left-[14px] h-5 w-[3px] rounded-r-full bg-emerald-300" />
+                {space === "myself" && (
+                  <span className="absolute -left-[14px] h-5 w-[3px] rounded-r-full bg-zinc-200" />
                 )}
-                <OurselvesVennMark compact />
+                <MyselfLogoMark compact />
               </button>
-            )}
 
-            <div className="my-2 h-px w-7 bg-[var(--border-subtle)]" />
+              {/* Shared Space: LoveOurselves (when not hidden) */}
+              {!ourselvesHidden && (
+                <button
+                  type="button"
+                  onClick={() => triggerSpaceSwitch("ourselves")}
+                  title="LoveOurselves (Shared space)"
+                  aria-label="LoveOurselves shared space"
+                  aria-current={space === "ourselves" ? "true" : undefined}
+                  className={`relative flex h-10 w-10 items-center justify-center rounded-2xl transition cursor-pointer ${
+                    space === "ourselves"
+                      ? "bg-white/[0.09] ring-1 ring-[var(--border-strong)]"
+                      : "opacity-65 hover:opacity-100 hover:bg-white/[0.04]"
+                  }`}
+                >
+                  {space === "ourselves" && (
+                    <span className="absolute -left-[14px] h-5 w-[3px] rounded-r-full bg-emerald-300" />
+                  )}
+                  <OurselvesVennMark compact />
+                </button>
+              )}
+            </div>
+
+            <div className="my-3.5 h-px w-7 bg-[var(--border-subtle)]" />
 
             {/* 4 Calm Room Icons */}
             <nav aria-label={`${mode} room rail`} className="flex flex-col items-center gap-2">
@@ -1113,8 +1115,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </nav>
           </div>
 
-          {/* Bottom: Search, Theme, Settings */}
-          <div className="flex flex-col items-center gap-2">
+          {/* Bottom: Search, Theme, Settings (uniform 40px slots, baseline-locked to Rail 2 footer) */}
+          <div className="flex flex-col items-center gap-1.5">
             <button
               type="button"
               onClick={() => {
@@ -1125,9 +1127,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               }}
               title={`Search (${isMac ? "⌘K" : "Ctrl+K"})`}
               aria-label="Search"
-              className="flex h-9 w-9 items-center justify-center rounded-xl text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] transition cursor-pointer"
+              className="flex h-10 w-10 items-center justify-center rounded-2xl text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] transition cursor-pointer"
             >
-              <Search className="h-4 w-4" />
+              <Search className="h-[18px] w-[18px]" />
             </button>
 
             <button
@@ -1139,12 +1141,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   : "Switch to Cozy Umber (Dark)"
               }
               aria-label="Toggle theme"
-              className="flex h-9 w-9 items-center justify-center rounded-xl text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] transition cursor-pointer"
+              className="flex h-10 w-10 items-center justify-center rounded-2xl text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] transition cursor-pointer"
             >
               {theme === "dark" ? (
-                <Sun className="h-4 w-4" />
+                <Sun className="h-[18px] w-[18px]" />
               ) : (
-                <Moon className="h-4 w-4" />
+                <Moon className="h-[18px] w-[18px]" />
               )}
             </button>
 
@@ -1157,16 +1159,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               }}
               title="Settings & Privacy"
               aria-label="Settings"
-              className={`relative flex h-9 w-9 items-center justify-center rounded-xl transition ${
+              className={`relative flex h-10 w-10 items-center justify-center rounded-2xl transition ${
                 isSettingsActive
                   ? "bg-white/[0.1] text-zinc-50"
                   : "text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06]"
               }`}
             >
-              <SlidersHorizontal className="h-4 w-4" />
+              <SlidersHorizontal className="h-[18px] w-[18px]" />
               {!webMode && (
                 <span
-                  className={`absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full ${
+                  className={`absolute top-2 right-2 h-1.5 w-1.5 rounded-full ${
                     serverOffline
                       ? "bg-amber-400 animate-pulse"
                       : updateCount > 0 || allLocalReady
@@ -1181,12 +1183,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </div>
 
-        {/* RAIL 2: Airy Contextual Room Panel (shows only the 2-4 pages of the selected room) */}
+        {/* RAIL 2: Airy Contextual Room Panel (unified optical grid: 16px outer + 12px inner = 28px baseline) */}
         <div className="flex flex-1 min-w-0 flex-col justify-between px-4 py-6">
           <div className="space-y-6 overflow-y-auto -mx-1 px-1 flex-1 min-h-0">
-            {/* Top Space Name + Collapse / Pin / Close Button */}
-            <div className="flex items-center justify-between gap-1.5">
-              <div className="min-w-0 flex-1 overflow-hidden">
+            {/* Top Space Name + Collapse / Pin / Close (40px row locked to Rail 1 top dot) */}
+            <div className="flex h-10 items-center justify-between gap-2">
+              <div className="min-w-0 flex-1 overflow-hidden pl-0.5">
                 <BrandSpaceSwitcher
                   space={space}
                   names={names}
@@ -1206,7 +1208,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   onClick={toggleSidebarCollapsed}
                   aria-label={`Hide sidebar (${sidebarShortcutLabel})`}
                   title={`Hide sidebar (${sidebarShortcutLabel})`}
-                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl text-zinc-500/75 hover:text-zinc-100 hover:bg-white/[0.06] transition cursor-pointer"
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-zinc-500/75 hover:text-zinc-100 hover:bg-white/[0.06] transition cursor-pointer"
                 >
                   <PanelLeftClose className="h-4 w-4" />
                 </button>
@@ -1218,9 +1220,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   onClick={toggleSidebarCollapsed}
                   aria-label={`Pin sidebar open (${sidebarShortcutLabel})`}
                   title={`Pin sidebar open (${sidebarShortcutLabel})`}
-                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.07] transition cursor-pointer"
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.07] transition cursor-pointer"
                 >
-                  <PanelLeftOpen className="h-3.5 w-3.5" />
+                  <PanelLeftOpen className="h-4 w-4" />
                 </button>
               )}
 
@@ -1239,7 +1241,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               )}
             </div>
 
-            {/* Active Room Title + Focused Items (directional glide + hover prefetch) */}
+            {/* Active Room Title + Focused Items (directional glide + unified px-3 optical edge) */}
             <AnimatePresence mode="wait" initial={false}>
               <motion.div
                 key={`${space}-${browsedRoom.id}`}
@@ -1249,7 +1251,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 transition={{ duration: 0.17, ease: EASE_SILK }}
                 className="space-y-3"
               >
-                <div className="px-2.5 pt-0.5">
+                <div className="px-3">
                   <div className="font-serif-soft text-lg text-zinc-100 leading-tight">
                     {browsedRoom.label}
                   </div>
@@ -1287,17 +1289,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                           />
                         )}
                         <ItemIcon
-                          className={`relative z-10 mt-0.5 h-4 w-4 shrink-0 transition-colors ${
+                          className={`relative z-10 mt-[2px] h-4 w-4 shrink-0 transition-colors ${
                             active
                               ? "text-zinc-100"
                               : "text-zinc-500 group-hover:text-zinc-300"
                           }`}
                         />
-                        <div className="relative z-10 min-w-0 flex-1">
-                          <div className="text-xs sm:text-sm font-medium leading-tight truncate">
+                        <div className="relative z-10 min-w-0 flex-1 space-y-0.5">
+                          <div className="text-xs sm:text-sm font-medium leading-snug truncate">
                             {item.label}
                           </div>
-                          <div className="text-[11px] text-zinc-500 leading-snug truncate mt-0.5">
+                          <div className="text-[11px] text-zinc-500 leading-snug truncate">
                             {item.hint}
                           </div>
                         </div>
@@ -1309,8 +1311,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </AnimatePresence>
           </div>
 
-          {/* Room Panel Bottom Footer: Status (if needed) + Take a Breath + Audio/Reminders */}
-          <div className="space-y-3 border-t border-[var(--border-subtle)] pt-4 shrink-0">
+          {/* Room Panel Bottom Footer: baseline-locked to Rail 1 bottom 40px Settings slot */}
+          <div className="space-y-2.5 border-t border-[var(--border-subtle)] pt-4 shrink-0">
             {serverOffline && (
               <button
                 type="button"
@@ -1320,9 +1322,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   else closePeekImmediately();
                   setTroubleshootOpen(true);
                 }}
-                className="w-full flex items-center justify-between rounded-xl border border-amber-400/25 bg-amber-500/10 px-2.5 py-1.5 text-xs text-amber-200 hover:bg-amber-500/15 transition cursor-pointer"
+                className="w-full flex items-center justify-between rounded-xl border border-amber-400/25 bg-amber-500/10 px-3 py-2 text-xs text-amber-200 hover:bg-amber-500/15 transition cursor-pointer"
               >
-                <span className="flex items-center gap-1.5 font-medium">
+                <span className="flex items-center gap-2 font-medium">
                   <span className="h-1.5 w-1.5 rounded-full bg-amber-400 animate-pulse" />
                   Offline
                 </span>
@@ -1342,9 +1344,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   if (isMobile) setMobileDrawerOpen(false);
                   else closePeekImmediately();
                 }}
-                className="flex items-center justify-between rounded-xl border border-emerald-400/25 bg-emerald-500/[0.08] hover:bg-emerald-500/[0.14] px-2.5 py-1.5 text-xs text-emerald-200 transition"
+                className="flex items-center justify-between rounded-xl border border-emerald-400/25 bg-emerald-500/[0.08] hover:bg-emerald-500/[0.14] px-3 py-2 text-xs text-emerald-200 transition"
               >
-                <span className="flex items-center gap-1.5 font-medium">
+                <span className="flex items-center gap-2 font-medium">
                   <RotateCcw className="h-3.5 w-3.5 text-emerald-300" />
                   Update ready
                 </span>
@@ -1363,17 +1365,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 setPauseOpen(true);
               }}
               title="60-second breathing reset & calm scripts (Cmd+Shift+G)"
-              className="w-full flex items-center justify-between gap-2 rounded-2xl border border-emerald-400/20 bg-emerald-500/[0.08] hover:bg-emerald-500/[0.14] px-3.5 py-2.5 text-xs text-emerald-200 transition cursor-pointer"
+              className="w-full flex items-center justify-between gap-2 rounded-2xl border border-emerald-400/20 bg-emerald-500/[0.08] hover:bg-emerald-500/[0.14] px-3 py-2.5 text-xs text-emerald-200 transition cursor-pointer"
             >
-              <span className="flex items-center gap-2 font-medium whitespace-nowrap">
-                <Wind className="h-3.5 w-3.5 shrink-0 text-emerald-300" />
+              <span className="flex items-center gap-2.5 font-medium whitespace-nowrap">
+                <Wind className="h-4 w-4 shrink-0 text-emerald-300" />
                 Take a Breath
               </span>
               <span className="text-[11px] text-emerald-300/75 shrink-0">60s</span>
             </button>
 
-            <div className="flex items-center justify-between gap-1 px-0.5">
-              <div className="flex items-center gap-0.5">
+            <div className="flex h-10 items-center justify-between gap-2 pl-1 pr-3">
+              <div className="flex items-center gap-1">
                 {mode !== "peek" && (
                   <>
                     <RemindersControl align="left" />
@@ -1398,7 +1400,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 )}
               </div>
 
-              <span className="flex items-center gap-1.5 text-[11px] text-zinc-500 pr-1 truncate">
+              <span className="flex items-center gap-1.5 text-[11px] text-zinc-500 truncate">
                 <span
                   className={`h-1.5 w-1.5 rounded-full shrink-0 ${
                     serverOffline
