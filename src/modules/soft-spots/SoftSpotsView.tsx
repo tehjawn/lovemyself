@@ -14,6 +14,7 @@ import {
 } from "@/lib/motion";
 import type { DistillApplySelection } from "@/components/DistillModal";
 import { describeTending, TendingDots } from "@/components/TendingDots";
+import { GlossaryTerm } from "@/components/TermTooltip";
 import { UndoToast } from "@/components/UndoToast";
 import {
   Archive,
@@ -1015,7 +1016,9 @@ export function SoftSpotsView() {
               Patterns
             </h1>
             <p className="text-sm text-zinc-400">
-              Recurring loops you&apos;re untangling - tap any one to open its note card.
+              Recurring loops and{" "}
+              <GlossaryTerm id="triggers_soft_spots">soft spots</GlossaryTerm> you&apos;re
+              untangling - tap any one to open its note card.
             </p>
           </div>
         </div>

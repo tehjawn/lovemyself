@@ -22,6 +22,7 @@ import {
   Shuffle,
 } from "lucide-react";
 import { EASE_PEACE, TRANSITION_PAGE } from "@/lib/motion";
+import { GlossaryTerm } from "@/components/TermTooltip";
 import { sfx } from "@/lib/sfx";
 import { CLOUD_SYNCED_EVENT, recordSyncTombstone } from "@/lib/syncEvents";
 import { showCalmToast } from "@/lib/toastStore";
@@ -708,7 +709,9 @@ export function FlashcardsView() {
             Emotional Maturity
           </h1>
           <p className="text-sm text-zinc-400 leading-relaxed max-w-md">
-            Tap a card to turn it over. Move at your own pace - no streaks, no timer.
+            Tap a card to turn it over. Practice everyday{" "}
+            <GlossaryTerm id="emotional_maturity">emotional maturity</GlossaryTerm> habits
+            at your own pace - no streaks, no timer.
           </p>
         </div>
 

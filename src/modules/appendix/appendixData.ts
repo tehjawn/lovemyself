@@ -1,4 +1,4 @@
-export type ConceptGroup = "body" | "mind" | "connection";
+export type ConceptGroup = "body" | "mind" | "connection" | "support";
 
 export interface AppendixConcept {
   id: string;
@@ -12,6 +12,7 @@ export const CONCEPT_GROUPS: { id: ConceptGroup; label: string; dot: string }[] 
   { id: "body", label: "Body & Nervous System", dot: "bg-emerald-400" },
   { id: "mind", label: "Mind & Inner Patterns", dot: "bg-amber-300" },
   { id: "connection", label: "Closeness & Repair", dot: "bg-rose-300" },
+  { id: "support", label: "Care & Support", dot: "bg-sky-300" },
 ];
 
 export const APPENDIX_CONCEPTS: AppendixConcept[] = [
@@ -51,8 +52,29 @@ export const APPENDIX_CONCEPTS: AppendixConcept[] = [
     summary: "Riding out an intense emotional wave without acting impulsively to escape it.",
     cue: "Most un-fueled waves peak and begin easing within 90 seconds.",
   },
+  {
+    id: "nervous_system_reset",
+    term: "Nervous System Reset",
+    group: "body",
+    summary: "Signaling physical safety to your body - especially through slower exhales - so fight-or-flight dials down.",
+    cue: "Exhaling slightly longer than you inhale directly slows your heart rate.",
+  },
 
   // Mind & Inner Patterns
+  {
+    id: "emotional_regulation",
+    term: "Emotional Regulation",
+    group: "mind",
+    summary: "Working with your feelings so you can pause and choose your response instead of acting on raw impulse.",
+    cue: "Regulation doesn't mean feeling nothing - it means staying in the driver's seat.",
+  },
+  {
+    id: "triggers_soft_spots",
+    term: "Triggers & Soft Spots",
+    group: "mind",
+    summary: "Moments, tones, or silences that spark a reaction stronger than the present situation alone explains.",
+    cue: "A big reaction usually points to an older bruise asking for care, not a flaw.",
+  },
   {
     id: "emotional_reasoning",
     term: "Emotional Reasoning",
@@ -75,6 +97,20 @@ export const APPENDIX_CONCEPTS: AppendixConcept[] = [
     cue: "One curious question replaces hours of quiet tension.",
   },
   {
+    id: "rumination",
+    term: "Rumination",
+    group: "mind",
+    summary: "Replaying a conversation or mistake on a loop hoping to solve it, while mostly amplifying stress.",
+    cue: "If a thought hasn't brought a new insight after 5 minutes, shift to movement or writing.",
+  },
+  {
+    id: "people_pleasing",
+    term: "People-Pleasing (Fawning)",
+    group: "mind",
+    summary: "Saying yes or smoothing things over automatically to avoid tension, even at the cost of your own needs.",
+    cue: "Notice where 'I don't mind' is quietly hiding a real preference.",
+  },
+  {
     id: "self_compassion",
     term: "Self-Compassion",
     group: "mind",
@@ -91,11 +127,53 @@ export const APPENDIX_CONCEPTS: AppendixConcept[] = [
 
   // Closeness & Repair
   {
+    id: "vulnerability",
+    term: "Vulnerability",
+    group: "connection",
+    summary: "Sharing what you genuinely feel, need, or fear without putting up armor or demanding a guaranteed outcome.",
+    cue: "Quiet honesty builds real closeness far faster than trying to look invincible.",
+  },
+  {
+    id: "accountability_vs_shame",
+    term: "Accountability vs. Shame",
+    group: "connection",
+    summary: "Accountability looks honestly at the impact of an action and what to do differently; shame shrinks into 'I am bad'.",
+    cue: "Shame makes people hide or get defensive; accountability actually repairs trust.",
+  },
+  {
     id: "differentiation",
     term: "Self-Differentiation",
     group: "connection",
     summary: "Staying warmly close to someone upset without absorbing their storm as your own.",
     cue: "You can care deeply while keeping your own feet on the floor.",
+  },
+  {
+    id: "boundaries_vs_control",
+    term: "Boundaries vs. Control",
+    group: "connection",
+    summary: "A boundary defines what you will do if a limit is crossed; control tries to dictate what another person must do.",
+    cue: "Healthy boundaries require no one else's permission to hold calmly.",
+  },
+  {
+    id: "boundaries_vs_walls",
+    term: "Boundaries vs. Walls",
+    group: "connection",
+    summary: "Boundaries explain what keeps you open and steady; walls quietly shut people out.",
+    cue: "Clear kindness protects closeness rather than pushing it away.",
+  },
+  {
+    id: "emotional_space",
+    term: "Emotional Space",
+    group: "connection",
+    summary: "Stepping back for a clear window of time during tension so both people can cool down and return steadily.",
+    cue: "Healthy space comes with reassurance ('I care and want to talk tonight') rather than cold silence.",
+  },
+  {
+    id: "active_listening",
+    term: "Active Listening",
+    group: "connection",
+    summary: "Listening to understand someone's experience before preparing your defense, fix, or counter-point.",
+    cue: "Reflecting back what you heard ('So it felt like...') lowers tension almost instantly.",
   },
   {
     id: "repair_bid",
@@ -125,14 +203,59 @@ export const APPENDIX_CONCEPTS: AppendixConcept[] = [
     summary: "Building steady trust in closeness and space later in life through consistent habits.",
     cue: "Attachment patterns are learned habits, never permanent labels.",
   },
+
+  // Care & Support
   {
-    id: "boundaries_vs_walls",
-    term: "Boundaries vs. Walls",
-    group: "connection",
-    summary: "Boundaries explain what keeps you open and steady; walls quietly shut people out.",
-    cue: "Clear kindness protects closeness rather than pushing it away.",
+    id: "emotional_maturity",
+    term: "Emotional Maturity",
+    group: "support",
+    summary: "The steady capacity to feel hard emotions honestly, own your impact, and stay kind without losing yourself.",
+    cue: "It's a set of learnable daily habits - never a fixed personality trait.",
+  },
+  {
+    id: "support_group",
+    term: "Support Group",
+    group: "support",
+    summary: "A small, regular gathering of people walking through similar emotional or life challenges, led by peers or a facilitator.",
+    cue: "Hearing 'me too' from real people breaks the quiet belief that you're the only one.",
+  },
+  {
+    id: "support_circle",
+    term: "Support Circle",
+    group: "support",
+    summary: "A handful of trusted friends, family, or mentors you can lean on instead of carrying tender days alone.",
+    cue: "You don't need dozens of people - 2 or 3 safe ones change how stress feels.",
+  },
+  {
+    id: "therapy_vs_coaching",
+    term: "Therapy vs. Coaching",
+    group: "support",
+    summary: "Therapy pairs you with a licensed clinician for healing, deeper patterns, and mental health; coaching focuses on practical habits and future goals.",
+    cue: "Both can help - therapy is the safer fit when older wounds or overwhelm keep resurfacing.",
+  },
+  {
+    id: "sliding_scale",
+    term: "Sliding Scale",
+    group: "support",
+    summary: "Reduced therapy session fees adjusted to what you can comfortably afford, offered by many therapists and clinics.",
+    cue: "It's completely normal to ask 'Do you offer a sliding scale?' on an intro call.",
+  },
+  {
+    id: "grounding",
+    term: "Grounding",
+    group: "support",
+    summary: "Simple physical cues (slow exhales, feeling your feet, naming what you see) that pull your mind out of a spiral and back to right now.",
+    cue: "Helps most when your thoughts are racing faster than your body can keep up.",
   },
 ];
+
+const CONCEPT_MAP = new Map<string, AppendixConcept>(
+  APPENDIX_CONCEPTS.map((c) => [c.id, c])
+);
+
+export function getConceptById(id: string): AppendixConcept | undefined {
+  return CONCEPT_MAP.get(id);
+}
 
 export const LANGUAGE_SIGNAL_GLOSSARY = [
   {

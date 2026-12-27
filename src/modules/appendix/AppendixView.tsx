@@ -167,7 +167,7 @@ export function AppendixView() {
 
           {totalSearchHits === 0 ? (
             <div className="mirror-card rounded-3xl p-8 text-center text-xs text-zinc-400">
-              Nothing matched that word - try &ldquo;pause&rdquo;, &ldquo;repair&rdquo;, &ldquo;IFS&rdquo;, or &ldquo;flooding&rdquo;.
+              Nothing matched that word - try &ldquo;vulnerability&rdquo;, &ldquo;support group&rdquo;, &ldquo;boundaries&rdquo;, or &ldquo;flooding&rdquo;.
             </div>
           ) : (
             <div className="space-y-6">

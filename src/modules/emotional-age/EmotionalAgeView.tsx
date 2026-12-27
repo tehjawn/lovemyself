@@ -16,6 +16,7 @@ import {
 import { PatternStatusGlyph } from "@/components/PatternStatusGlyph";
 import { DimensionIcon, FrameworkIcon } from "@/components/SemanticIcons";
 import { SpeakButton } from "@/components/SpeakButton";
+import { GlossaryTerm } from "@/components/TermTooltip";
 import { audioSanctuary } from "@/lib/audioController";
 import { sfx } from "@/lib/sfx";
 import { FRAMEWORK_DEFS } from "@/modules/assessment/frameworks";
@@ -131,7 +132,8 @@ export function EmotionalAgeView() {
           How steadier emotional ages show up
         </h1>
         <p className="text-sm text-zinc-400 leading-relaxed">
-          Not a grade or fixed label - just a gentle visual guide to how emotional maturity feels
+          Not a grade or fixed label - just a gentle visual guide to how{" "}
+          <GlossaryTerm id="emotional_maturity">emotional maturity</GlossaryTerm> feels
           across everyday moments, dimensions, and psychological lenses.
         </p>
       </header>

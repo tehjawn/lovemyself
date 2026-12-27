@@ -25,6 +25,7 @@ import {
   Users,
   X,
 } from "lucide-react";
+import { GlossaryTerm } from "@/components/TermTooltip";
 import {
   EASE_PEACE,
   TRANSITION_PAGE,
@@ -1191,7 +1192,8 @@ export function ConnectionsView() {
                   Care &amp; Therapy
                 </h1>
                 <p className="text-sm sm:text-base text-zinc-400 leading-relaxed max-w-xl">
-                  Keep session times, portal links, and notes you want to bring up next.
+                  Keep session times, portal links, and notes for your{" "}
+                  <GlossaryTerm id="therapy_vs_coaching">therapist or coach</GlossaryTerm>.
                 </p>
               </div>
 
@@ -1491,6 +1493,11 @@ export function ConnectionsView() {
                     transition={{ duration: 0.36, ease: EASE_PEACE }}
                     className="overflow-hidden space-y-5 pt-2"
                   >
+                    <p className="text-xs text-zinc-500">
+                      Many therapists offer a{" "}
+                      <GlossaryTerm id="sliding_scale">sliding scale</GlossaryTerm> if
+                      standard session rates feel out of reach.
+                    </p>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       {THERAPIST_DIRECTORIES.map((dir) => (
                         <a
@@ -1608,7 +1615,10 @@ export function ConnectionsView() {
                   Support Circle
                 </h1>
                 <p className="text-sm sm:text-base text-zinc-400 leading-relaxed max-w-xl">
-                  Friends, family, mentors, or support groups you feel safe leaning on.
+                  Friends, family, mentors, or{" "}
+                  <GlossaryTerm id="support_group">support groups</GlossaryTerm> you feel
+                  safe leaning on - practicing quiet{" "}
+                  <GlossaryTerm id="vulnerability">vulnerability</GlossaryTerm> at your own pace.
                 </p>
               </div>
 
@@ -1828,8 +1838,9 @@ export function ConnectionsView() {
                   Who feels safe to lean on?
                 </h3>
                 <p className="text-sm text-zinc-400 max-w-md mx-auto leading-relaxed">
-                  Naming 2 or 3 trusted people or a support group makes it much easier to reach out
-                  on tender days instead of carrying everything alone.
+                  Naming 2 or 3 trusted people or a{" "}
+                  <GlossaryTerm id="support_group">support group</GlossaryTerm> makes it
+                  much easier to reach out on tender days instead of carrying everything alone.
                 </p>
               </div>
             ) : (
