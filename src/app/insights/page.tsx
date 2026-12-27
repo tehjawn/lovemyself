@@ -70,23 +70,53 @@ export default function InsightsPage() {
     reviews: false,
   });
 
-  const selectTab = useCallback((next: JourneyTab) => {
+  const selectTab = useCallback((next: JourneyTab, syncUrl = true) => {
     setTab(next);
     setVisited((prev) => (prev[next] ? prev : { ...prev, [next]: true }));
+    if (syncUrl && typeof window !== "undefined") {
+      const nextUrl = next === "trends" ? "/insights" : `/insights?tab=${next}`;
+      window.history.replaceState(null, "", nextUrl);
+      window.dispatchEvent(
+        new CustomEvent("lovemyself:journey-tab-changed", { detail: { tab: next } })
+      );
+    }
   }, []);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const sp = new URLSearchParams(window.location.search);
-    const initial = sp.get("tab");
-    if (
-      initial === "trends" ||
-      initial === "canvas" ||
-      initial === "markers" ||
-      initial === "reviews"
-    ) {
-      selectTab(initial);
-    }
+    const syncFromUrl = () => {
+      const sp = new URLSearchParams(window.location.search);
+      const initial = sp.get("tab");
+      if (
+        initial === "trends" ||
+        initial === "canvas" ||
+        initial === "markers" ||
+        initial === "reviews"
+      ) {
+        selectTab(initial, false);
+      } else {
+        selectTab("trends", false);
+      }
+    };
+    syncFromUrl();
+
+    const onExternalTab = (ev: Event) => {
+      const next = (ev as CustomEvent<{ tab?: JourneyTab }>).detail?.tab;
+      if (
+        next === "trends" ||
+        next === "canvas" ||
+        next === "markers" ||
+        next === "reviews"
+      ) {
+        selectTab(next, true);
+      }
+    };
+    window.addEventListener("lovemyself:journey-tab", onExternalTab);
+    window.addEventListener("popstate", syncFromUrl);
+    return () => {
+      window.removeEventListener("lovemyself:journey-tab", onExternalTab);
+      window.removeEventListener("popstate", syncFromUrl);
+    };
   }, [selectTab]);
 
   return (

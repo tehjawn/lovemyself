@@ -82,12 +82,14 @@ export function BrandSpaceSwitcher({
   space,
   names,
   compact = false,
+  hideMark = false,
   onSelectComplete,
   onOpenChange,
 }: {
   space: AppSpace;
   names: PersonalNames;
   compact?: boolean;
+  hideMark?: boolean;
   onSelectComplete?: () => void;
   onOpenChange?: (open: boolean) => void;
 }) {
@@ -197,7 +199,7 @@ export function BrandSpaceSwitcher({
   };
 
   return (
-    <div className="relative">
+    <div className="relative max-w-full">
       <button
         ref={triggerRef}
         type="button"
@@ -208,19 +210,20 @@ export function BrandSpaceSwitcher({
         aria-haspopup="menu"
         aria-expanded={open}
         title={hidden ? "Switch space or manage settings" : "Switch between LoveMyself and LoveOurselves"}
-        className={`group flex items-center gap-2.5 rounded-2xl transition cursor-pointer ${
+        className={`group flex max-w-full items-center gap-2 rounded-2xl transition cursor-pointer ${
           compact
             ? "px-1.5 py-1 hover:bg-white/[0.04]"
             : "px-2 py-1.5 w-full hover:bg-white/[0.04]"
         }`}
       >
-        {space === "ourselves" ? (
-          <OurselvesVennMark compact={compact} />
-        ) : (
-          <MyselfLogoMark compact={compact} />
-        )}
+        {!hideMark &&
+          (space === "ourselves" ? (
+            <OurselvesVennMark compact={compact} />
+          ) : (
+            <MyselfLogoMark compact={compact} />
+          ))}
 
-        <div className="flex items-center gap-1.5 min-w-0">
+        <div className="flex items-center gap-1 min-w-0">
           <span
             className={`font-medium tracking-tight text-zinc-100 truncate ${
               compact ? "text-sm" : "text-base"
@@ -229,7 +232,7 @@ export function BrandSpaceSwitcher({
             {space === "ourselves" ? "LoveOurselves" : "LoveMyself"}
           </span>
           <ChevronDown
-            className={`h-3.5 w-3.5 text-zinc-500 transition-all duration-200 ${
+            className={`h-3.5 w-3.5 shrink-0 text-zinc-500 transition-all duration-200 ${
               open
                 ? "rotate-180 opacity-100 text-zinc-200"
                 : "opacity-0 group-hover:opacity-75"
