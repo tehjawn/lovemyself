@@ -10,14 +10,13 @@ import {
   Check,
   CloudRain,
   Copy,
-  Eye,
-  EyeOff,
   MessageCircleHeart,
   MoonStar,
   Music2,
   Pause,
   Play,
   RotateCcw,
+  SlidersHorizontal,
   Sparkles,
   Trees,
   Volume2,
@@ -35,20 +34,14 @@ import {
 } from "@/lib/breathAudio";
 import { createCouplesAppreciation } from "@/lib/couplesStore";
 import { getLocalDateKey } from "@/lib/dateUtils";
-import {
-  EASE_PEACE,
-  EASE_SILK,
-  SPRING_PILL,
-  TRANSITION_BACKDROP,
-  TRANSITION_MODAL,
-  TRANSITION_TAB,
-} from "@/lib/motion";
+import { EASE_PEACE, TRANSITION_BACKDROP } from "@/lib/motion";
 import { sfx } from "@/lib/sfx";
 import { isWebMode, webAddWin } from "@/lib/webStore";
 
+type ModalStage = "invite" | "prepare" | "breathe" | "complete" | "body" | "words";
 type GroundStateId = "heated" | "shutdown" | "misunderstood" | "anxious";
 type RhythmId = "calm" | "box" | "rest";
-type DurationSec = 60 | 120 | 180 | 0; // 0 = open-ended
+type DurationSec = 60 | 120 | 180 | 0;
 
 interface BreathPhase {
   kind: BreathPhaseKind;
@@ -56,10 +49,8 @@ interface BreathPhase {
   spokenCue: string;
   cue: string;
   seconds: number;
-  orbScale: number;
-  lotusScale: number;
-  lotusRotate: number;
   glowOpacity: number;
+  ringOpacity: number;
   glowColor: string;
 }
 
@@ -67,7 +58,6 @@ interface BreathRhythm {
   id: RhythmId;
   label: string;
   cadence: string;
-  hint: string;
   phases: BreathPhase[];
 }
 
@@ -76,7 +66,6 @@ const RHYTHMS: BreathRhythm[] = [
     id: "calm",
     label: "Calm",
     cadence: "4-4-6",
-    hint: "Longer exhale to steady your heart",
     phases: [
       {
         kind: "inhale",
@@ -84,35 +73,29 @@ const RHYTHMS: BreathRhythm[] = [
         spokenCue: "Breathe in.",
         cue: "Slowly through your nose, letting your belly soften",
         seconds: 4,
-        orbScale: 1.18,
-        lotusScale: 1.26,
-        lotusRotate: 22,
         glowOpacity: 0.62,
-        glowColor: "rgba(153, 167, 141, 0.36)",
+        ringOpacity: 0.34,
+        glowColor: "rgba(153, 167, 141, 0.34)",
       },
       {
         kind: "hold",
         label: "Hold gently",
         spokenCue: "Hold gently.",
-        cue: "Float in the quiet top of the breath",
+        cue: "Rest softly at the top of the breath",
         seconds: 4,
-        orbScale: 1.18,
-        lotusScale: 1.3,
-        lotusRotate: 26,
-        glowOpacity: 0.52,
-        glowColor: "rgba(223, 201, 174, 0.32)",
+        glowOpacity: 0.48,
+        ringOpacity: 0.28,
+        glowColor: "rgba(223, 201, 174, 0.30)",
       },
       {
         kind: "exhale",
         label: "Breathe out",
         spokenCue: "Breathe out.",
-        cue: "Long, unhurried exhale - let your shoulders drop",
+        cue: "Long, quiet exhale - let your shoulders drop",
         seconds: 6,
-        orbScale: 0.9,
-        lotusScale: 0.84,
-        lotusRotate: 0,
-        glowOpacity: 0.24,
-        glowColor: "rgba(148, 168, 162, 0.24)",
+        glowOpacity: 0.16,
+        ringOpacity: 0.12,
+        glowColor: "rgba(148, 168, 162, 0.22)",
       },
     ],
   },
@@ -120,7 +103,6 @@ const RHYTHMS: BreathRhythm[] = [
     id: "box",
     label: "Box",
     cadence: "4-4-4-4",
-    hint: "Even four-part rhythm for grounded clarity",
     phases: [
       {
         kind: "inhale",
@@ -128,11 +110,9 @@ const RHYTHMS: BreathRhythm[] = [
         spokenCue: "Breathe in.",
         cue: "Steady, unhurried breath in",
         seconds: 4,
-        orbScale: 1.18,
-        lotusScale: 1.25,
-        lotusRotate: 20,
         glowOpacity: 0.6,
-        glowColor: "rgba(153, 167, 141, 0.36)",
+        ringOpacity: 0.34,
+        glowColor: "rgba(153, 167, 141, 0.34)",
       },
       {
         kind: "hold",
@@ -140,11 +120,9 @@ const RHYTHMS: BreathRhythm[] = [
         spokenCue: "Hold gently.",
         cue: "Keep your jaw and hands relaxed",
         seconds: 4,
-        orbScale: 1.18,
-        lotusScale: 1.28,
-        lotusRotate: 24,
-        glowOpacity: 0.5,
-        glowColor: "rgba(223, 201, 174, 0.32)",
+        glowOpacity: 0.46,
+        ringOpacity: 0.26,
+        glowColor: "rgba(223, 201, 174, 0.30)",
       },
       {
         kind: "exhale",
@@ -152,22 +130,18 @@ const RHYTHMS: BreathRhythm[] = [
         spokenCue: "Breathe out.",
         cue: "Smooth, gentle release",
         seconds: 4,
-        orbScale: 0.9,
-        lotusScale: 0.86,
-        lotusRotate: 4,
-        glowOpacity: 0.24,
-        glowColor: "rgba(148, 168, 162, 0.24)",
+        glowOpacity: 0.2,
+        ringOpacity: 0.14,
+        glowColor: "rgba(148, 168, 162, 0.22)",
       },
       {
         kind: "rest",
         label: "Rest empty",
         spokenCue: "Rest softly.",
-        cue: "Notice the calm stillness before the next breath",
+        cue: "Notice the stillness before the next breath",
         seconds: 4,
-        orbScale: 0.88,
-        lotusScale: 0.82,
-        lotusRotate: 0,
-        glowOpacity: 0.16,
+        glowOpacity: 0.12,
+        ringOpacity: 0.09,
         glowColor: "rgba(153, 167, 141, 0.16)",
       },
     ],
@@ -176,7 +150,6 @@ const RHYTHMS: BreathRhythm[] = [
     id: "rest",
     label: "Deep Rest",
     cadence: "4-7-8",
-    hint: "Deep down-regulation for racing thoughts",
     phases: [
       {
         kind: "inhale",
@@ -184,11 +157,9 @@ const RHYTHMS: BreathRhythm[] = [
         spokenCue: "Breathe in.",
         cue: "Quietly through your nose",
         seconds: 4,
-        orbScale: 1.18,
-        lotusScale: 1.26,
-        lotusRotate: 22,
         glowOpacity: 0.62,
-        glowColor: "rgba(153, 167, 141, 0.36)",
+        ringOpacity: 0.34,
+        glowColor: "rgba(153, 167, 141, 0.34)",
       },
       {
         kind: "hold",
@@ -196,22 +167,18 @@ const RHYTHMS: BreathRhythm[] = [
         spokenCue: "Hold gently.",
         cue: "No rush - let everything slow down",
         seconds: 7,
-        orbScale: 1.2,
-        lotusScale: 1.32,
-        lotusRotate: 28,
-        glowOpacity: 0.54,
-        glowColor: "rgba(223, 201, 174, 0.34)",
+        glowOpacity: 0.5,
+        ringOpacity: 0.28,
+        glowColor: "rgba(223, 201, 174, 0.32)",
       },
       {
         kind: "exhale",
         label: "Slow exhale",
         spokenCue: "Breathe out.",
-        cue: "Soft sigh out, letting all tension melt",
+        cue: "Soft sigh out, letting tension melt",
         seconds: 8,
-        orbScale: 0.88,
-        lotusScale: 0.82,
-        lotusRotate: 0,
-        glowOpacity: 0.2,
+        glowOpacity: 0.15,
+        ringOpacity: 0.11,
         glowColor: "rgba(148, 168, 162, 0.22)",
       },
     ],
@@ -230,11 +197,11 @@ const SOUND_BEDS: {
   label: string;
   icon: React.ComponentType<{ className?: string }>;
 }[] = [
+  { id: "drone", label: "Warm Drone", icon: Sparkles },
   { id: "rain_drum", label: "Rain Drum", icon: Music2 },
   { id: "forest", label: "Forest", icon: Trees },
   { id: "rain", label: "Soft Rain", icon: CloudRain },
   { id: "ocean", label: "Ocean", icon: Waves },
-  { id: "drone", label: "Warm Drone", icon: Sparkles },
   { id: "quiet", label: "Bells Only", icon: Wind },
 ];
 
@@ -253,12 +220,10 @@ const SPACIOUS_WHISPERS = [
 ];
 
 const FLOATING_MOTES = [
-  { left: "18%", top: "24%", size: 4, dx: "9px", dy: "-18px", dur: "8.5s", delay: "0s" },
-  { left: "78%", top: "20%", size: 3, dx: "-10px", dy: "-14px", dur: "10.2s", delay: "1.4s" },
-  { left: "84%", top: "64%", size: 4, dx: "-8px", dy: "-16px", dur: "9.4s", delay: "0.7s" },
-  { left: "16%", top: "70%", size: 3, dx: "11px", dy: "-15px", dur: "11s", delay: "2.1s" },
-  { left: "34%", top: "14%", size: 2.5, dx: "6px", dy: "-12px", dur: "9.8s", delay: "3.0s" },
-  { left: "66%", top: "80%", size: 3, dx: "-7px", dy: "-16px", dur: "10.6s", delay: "1.8s" },
+  { left: "20%", top: "24%", size: 3.5, dx: "7px", dy: "-14px", dur: "9.2s", delay: "0s" },
+  { left: "78%", top: "22%", size: 3, dx: "-8px", dy: "-12px", dur: "10.6s", delay: "1.4s" },
+  { left: "82%", top: "66%", size: 3.5, dx: "-6px", dy: "-13px", dur: "9.8s", delay: "0.7s" },
+  { left: "18%", top: "68%", size: 3, dx: "8px", dy: "-12px", dur: "11.2s", delay: "2.1s" },
 ];
 
 const LOTUS_PETAL_ANGLES = [0, 30, 60, 90, 120, 150];
@@ -361,6 +326,8 @@ function formatClock(sec: number): string {
   return `${m}:${String(s).padStart(2, "0")}`;
 }
 
+const PURE_FADE = { duration: 0.52, ease: EASE_PEACE };
+
 export function PauseGroundModal({
   open,
   onClose,
@@ -372,22 +339,23 @@ export function PauseGroundModal({
   space: AppSpace;
   names: PersonalNames;
 }) {
-  const [step, setStep] = useState<0 | 1 | 2>(0);
+  const [stage, setStage] = useState<ModalStage>("invite");
+  // Calm defaults: Voice ON, Eyes-Closed dim room ON, Warm Drone ON, 1 minute, 4-4-6
   const [rhythmId, setRhythmId] = useState<RhythmId>("calm");
   const [durationSec, setDurationSec] = useState<DurationSec>(60);
-  const [soundBed, setSoundBed] = useState<MeditationBedId>("rain_drum");
+  const [soundBed, setSoundBed] = useState<MeditationBedId>("drone");
   const [soundMuted, setSoundMuted] = useState(false);
-  const [voiceOn, setVoiceOn] = useState(false);
-  const [eyesClosed, setEyesClosed] = useState(false);
-  const [paused, setPaused] = useState(false);
+  const [voiceOn, setVoiceOn] = useState(true);
+  const [dimRoom, setDimRoom] = useState(true);
   const [hideNumbers, setHideNumbers] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
+  const [paused, setPaused] = useState(false);
   const [phaseIdx, setPhaseIdx] = useState(0);
   const [secondsLeft, setSecondsLeft] = useState(RHYTHMS[0].phases[0].seconds);
   const [elapsedSec, setElapsedSec] = useState(0);
   const [cyclesDone, setCyclesDone] = useState(0);
-  const [sessionDone, setSessionDone] = useState(false);
-  const [rippleKey, setRippleKey] = useState(0);
+  const [arcKey, setArcKey] = useState(0);
 
   const [checkedBody, setCheckedBody] = useState<number[]>([]);
   const [selectedState, setSelectedState] = useState<GroundStateId>("heated");
@@ -397,13 +365,27 @@ export function PauseGroundModal({
 
   const phaseRef = useRef(0);
   const cyclesRef = useRef(0);
-  const voiceOnRef = useRef(false);
+  const voiceOnRef = useRef(true);
   const soundMutedRef = useRef(false);
+  const prepareTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const prepareVoiceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   voiceOnRef.current = voiceOn;
   soundMutedRef.current = soundMuted;
 
   const rhythm = RHYTHMS.find((r) => r.id === rhythmId) ?? RHYTHMS[0];
   const currentPhase = rhythm.phases[phaseIdx] ?? rhythm.phases[0];
+
+  const clearPrepareTimers = useCallback(() => {
+    if (prepareTimerRef.current) {
+      clearTimeout(prepareTimerRef.current);
+      prepareTimerRef.current = null;
+    }
+    if (prepareVoiceTimerRef.current) {
+      clearTimeout(prepareVoiceTimerRef.current);
+      prepareVoiceTimerRef.current = null;
+    }
+  }, []);
 
   const speakSoftWhisper = useCallback((line: string) => {
     if (!voiceOnRef.current || soundMutedRef.current) return;
@@ -422,66 +404,63 @@ export function PauseGroundModal({
     }
   }, []);
 
-  const resetBreathClock = useCallback(
-    (nextRhythm: BreathRhythm, triggerSound = true) => {
+  const beginActiveBreathing = useCallback(
+    (targetRhythm: BreathRhythm) => {
+      clearPrepareTimers();
       phaseRef.current = 0;
       cyclesRef.current = 0;
       setPhaseIdx(0);
-      setSecondsLeft(nextRhythm.phases[0].seconds);
+      setSecondsLeft(targetRhythm.phases[0].seconds);
       setElapsedSec(0);
       setCyclesDone(0);
-      setSessionDone(false);
       setPaused(false);
-      setRippleKey((k) => k + 1);
-      if (triggerSound) {
-        breathAudio.playBreathPhase(
-          nextRhythm.phases[0].kind,
-          nextRhythm.phases[0].seconds
-        );
+      setArcKey((k) => k + 1);
+      setStage("breathe");
+
+      const firstPhase = targetRhythm.phases[0];
+      breathAudio.playBreathPhase(firstPhase.kind, firstPhase.seconds);
+      if (voiceOnRef.current && !soundMutedRef.current) {
+        speakSoftWhisper(firstPhase.spokenCue);
       }
     },
-    []
+    [clearPrepareTimers, speakSoftWhisper]
   );
 
-  // Start & clean up procedural meditation audio + suspend global felt-piano ambient
+  // Reset calmly on open & clean up audio on close
   useEffect(() => {
     if (!open) {
+      clearPrepareTimers();
       breathAudio.stopSession();
       audioSanctuary.stopSpeaking();
       audioSanctuary.setAmbientSuspended(false);
       return;
     }
 
-    const defaultRhythm = RHYTHMS[0];
-    setStep(0);
+    setStage("invite");
     setRhythmId("calm");
     setDurationSec(60);
+    setSoundBed("drone");
+    setSoundMuted(false);
+    setVoiceOn(true);
+    setDimRoom(true);
+    setHideNumbers(false);
+    setSettingsOpen(false);
+    setPaused(false);
     setCheckedBody([]);
     setCopiedIdx(null);
     setWinSaved(false);
-    setSessionDone(false);
-    setPaused(false);
-    setEyesClosed(false);
     phaseRef.current = 0;
     cyclesRef.current = 0;
     setPhaseIdx(0);
-    setSecondsLeft(defaultRhythm.phases[0].seconds);
+    setSecondsLeft(RHYTHMS[0].phases[0].seconds);
     setElapsedSec(0);
     setCyclesDone(0);
-    setRippleKey((k) => k + 1);
 
-    audioSanctuary.setAmbientSuspended(true);
-    breathAudio.startSession(soundBed, soundMuted);
-    const openTimer = window.setTimeout(() => {
-      breathAudio.playBowl("open");
-      breathAudio.playBreathPhase(
-        defaultRhythm.phases[0].kind,
-        defaultRhythm.phases[0].seconds
-      );
-    }, 180);
+    // Quietly pre-warm meditation voice cues while user reads the invitation
+    prefetchVoiceCues();
 
     return () => {
-      window.clearTimeout(openTimer);
+      clearPrepareTimers();
       breathAudio.stopSession();
       audioSanctuary.stopSpeaking();
       audioSanctuary.setAmbientSuspended(false);
@@ -489,82 +468,55 @@ export function PauseGroundModal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
-  // Pre-synthesize meditation voice cues whenever Voice Guide is turned on
+  // Sync mute & soundbed smoothly once session audio has started
   useEffect(() => {
-    if (!open || !voiceOn) return;
-    prefetchVoiceCues();
-  }, [open, voiceOn, prefetchVoiceCues]);
-
-  // Sync mute & ambient bed changes smoothly
-  useEffect(() => {
-    if (!open) return;
+    if (!open || stage === "invite") return;
     breathAudio.setMuted(soundMuted);
     if (soundMuted) audioSanctuary.stopSpeaking();
-  }, [open, soundMuted]);
+  }, [open, stage, soundMuted]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || stage === "invite") return;
     breathAudio.setBed(soundBed);
-  }, [open, soundBed]);
+  }, [open, stage, soundBed]);
 
-  // Escape (exits Eyes-Closed first, then closes modal), Space (pause/resume), E (Eyes-Closed)
+  // Escape closes settings popover first, otherwise closes modal; Space pauses/resumes during breathing
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        if (eyesClosed) {
-          setEyesClosed(false);
-          sfx.tick(460);
+        if (settingsOpen) {
+          setSettingsOpen(false);
         } else {
           onClose();
         }
         return;
       }
-      const inControl =
-        e.target instanceof HTMLButtonElement ||
-        e.target instanceof HTMLInputElement ||
-        e.target instanceof HTMLTextAreaElement;
-      if (e.code === "Space" && step === 0 && !sessionDone && !inControl) {
-        e.preventDefault();
-        setPaused((p) => !p);
-        return;
-      }
       if (
-        e.key.toLowerCase() === "e" &&
-        !e.metaKey &&
-        !e.ctrlKey &&
-        !e.altKey &&
-        step === 0 &&
-        !sessionDone &&
-        !inControl
+        e.code === "Space" &&
+        stage === "breathe" &&
+        !settingsOpen &&
+        !(e.target instanceof HTMLButtonElement) &&
+        !(e.target instanceof HTMLInputElement) &&
+        !(e.target instanceof HTMLTextAreaElement)
       ) {
         e.preventDefault();
-        setEyesClosed((prev) => {
-          const next = !prev;
-          if (next && !soundMutedRef.current) {
-            setVoiceOn(true);
-            voiceOnRef.current = true;
-            prefetchVoiceCues();
-            speakSoftWhisper("Let your eyes soften and close. No rush. Just follow the sound.");
-          }
-          return next;
-        });
+        setPaused((p) => !p);
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [open, onClose, step, sessionDone, eyesClosed, prefetchVoiceCues, speakSoftWhisper]);
+  }, [open, onClose, stage, settingsOpen]);
 
-  // Main breath cadence, soft voice pacing, & session timer on Step 0
+  // Main breath cadence & session timer
   useEffect(() => {
-    if (!open || step !== 0 || paused || sessionDone) return;
+    if (!open || stage !== "breathe" || paused) return;
 
     const timer = window.setInterval(() => {
       setElapsedSec((prevElapsed) => {
         const nextElapsed = prevElapsed + 1;
         if (durationSec > 0 && nextElapsed >= durationSec) {
-          setSessionDone(true);
-          setEyesClosed(false);
+          setStage("complete");
           breathAudio.playBowl("complete");
           if (voiceOnRef.current && !soundMutedRef.current) {
             window.setTimeout(() => {
@@ -582,7 +534,7 @@ export function PauseGroundModal({
         const nextIdx = (phaseRef.current + 1) % rhythm.phases.length;
         phaseRef.current = nextIdx;
         setPhaseIdx(nextIdx);
-        setRippleKey((k) => k + 1);
+        setArcKey((k) => k + 1);
 
         let currentCycle = cyclesRef.current;
         if (nextIdx === 0) {
@@ -596,14 +548,15 @@ export function PauseGroundModal({
         breathAudio.playBreathPhase(nextPhase.kind, nextPhase.seconds);
 
         // Thoughtful, non-repetitive voice pacing:
-        // Cycles 0-1: speak every phase cue to establish rhythm;
-        // Cycles 2+: fade into spacious stillness with occasional gentle grounding whispers.
+        // Cycles 0-1 guide every phase; Cycles 2+ leave generous silence with occasional soft whispers.
         if (voiceOnRef.current && !soundMutedRef.current) {
           if (currentCycle < 2) {
             speakSoftWhisper(nextPhase.spokenCue);
           } else if (nextIdx === 0 && currentCycle % 2 === 0) {
             const whisper =
-              SPACIOUS_WHISPERS[(Math.floor(currentCycle / 2) - 1) % SPACIOUS_WHISPERS.length];
+              SPACIOUS_WHISPERS[
+                (Math.floor(currentCycle / 2) - 1) % SPACIOUS_WHISPERS.length
+              ];
             speakSoftWhisper(whisper);
           }
         }
@@ -613,34 +566,30 @@ export function PauseGroundModal({
     }, 1000);
 
     return () => window.clearInterval(timer);
-  }, [open, step, paused, sessionDone, durationSec, rhythm, speakSoftWhisper]);
+  }, [open, stage, paused, durationSec, rhythm, speakSoftWhisper]);
 
-  const handleToggleEyesClosed = () => {
-    const next = !eyesClosed;
-    setEyesClosed(next);
-    sfx.tick(next ? 460 : 540);
-    if (next && !soundMuted) {
-      setVoiceOn(true);
-      voiceOnRef.current = true;
-      prefetchVoiceCues();
-      speakSoftWhisper("Let your eyes soften and close. No rush. Just follow the sound.");
-    }
-  };
+  /** Step 1 -> Step 2: Accept invitation, start Warm Drone + singing bowl, pause calmly to settle */
+  const handleAcceptInvitation = () => {
+    setSettingsOpen(false);
+    setStage("prepare");
+    audioSanctuary.setAmbientSuspended(true);
+    breathAudio.startSession(soundBed, soundMuted);
+    breathAudio.playBowl("open");
+    prefetchVoiceCues();
 
-  const handleToggleVoice = () => {
-    const next = !voiceOn;
-    setVoiceOn(next);
-    voiceOnRef.current = next;
-    sfx.tick(next ? 560 : 440);
-    if (next) {
-      setSoundMuted(false);
-      soundMutedRef.current = false;
-      prefetchVoiceCues();
-      speakSoftWhisper("Soft voice guidance is on. Breathe at your own pace.");
-    } else {
-      audioSanctuary.stopSpeaking();
-      breathAudio.setVoiceDuck(false);
-    }
+    // Give user time to read the settle words before soft voice begins
+    prepareVoiceTimerRef.current = setTimeout(() => {
+      speakSoftWhisper(
+        dimRoom
+          ? "Find a comfortable spot. Let your shoulders drop, and gently close your eyes."
+          : "Find a comfortable spot. Let your shoulders drop, and settle in."
+      );
+    }, 780);
+
+    // Pause gently (~4.8s) so user can settle before breath 1 begins
+    prepareTimerRef.current = setTimeout(() => {
+      beginActiveBreathing(rhythm);
+    }, 4800);
   };
 
   const handleSelectRhythm = (nextId: RhythmId) => {
@@ -648,23 +597,15 @@ export function PauseGroundModal({
     const nextRhythm = RHYTHMS.find((r) => r.id === nextId) ?? RHYTHMS[0];
     setRhythmId(nextId);
     sfx.tick(520);
-    resetBreathClock(nextRhythm, true);
+    if (stage === "breathe") {
+      beginActiveBreathing(nextRhythm);
+    }
   };
 
-  const handleSelectDuration = (sec: DurationSec) => {
-    setDurationSec(sec);
-    setSessionDone(false);
-    setElapsedSec(0);
-    sfx.tick(500);
-  };
-
-  const handleContinueBreathing = () => {
+  const handleContinueLonger = () => {
     setDurationSec(0);
-    setSessionDone(false);
-    setPaused(false);
-    setRippleKey((k) => k + 1);
     breathAudio.playBowl("open");
-    breathAudio.playBreathPhase(currentPhase.kind, currentPhase.seconds);
+    beginActiveBreathing(rhythm);
   };
 
   const scripts = getTailoredScripts(selectedState, space, names);
@@ -731,13 +672,15 @@ export function PauseGroundModal({
     );
   };
 
-  // Continuous SVG progress ring dimensions
-  const ringSize = 148;
-  const ringStroke = 2.5;
+  // Fixed-size SVG progress ring (never changes dimensions!)
+  const ringSize = 164;
+  const ringStroke = 2;
   const ringRadius = (ringSize - ringStroke * 2) / 2;
   const ringCircumference = 2 * Math.PI * ringRadius;
   const sessionProgressPct =
     durationSec > 0 ? Math.min(100, (elapsedSec / durationSec) * 100) : 0;
+
+  const isDimmedBreathing = stage === "breathe" && dimRoom && !settingsOpen;
 
   return (
     <AnimatePresence>
@@ -746,9 +689,9 @@ export function PauseGroundModal({
           className="fixed inset-0 z-[140] flex items-center justify-center p-4 sm:p-6 overflow-y-auto"
           role="dialog"
           aria-modal="true"
-          aria-label="Take a Breath Meditation"
+          aria-label="Take a Breath"
         >
-          {/* Deep, calm meditative vignette backdrop */}
+          {/* Serene backdrop that gently deepens during eyes-closed breathing (pure opacity) */}
           <motion.button
             type="button"
             aria-label="Close Take a Breath"
@@ -757,209 +700,404 @@ export function PauseGroundModal({
             exit={{ opacity: 0 }}
             transition={TRANSITION_BACKDROP}
             onClick={onClose}
-            className="fixed inset-0 bg-black/75 backdrop-blur-xl cursor-default"
+            className={`fixed inset-0 backdrop-blur-xl transition-colors duration-700 cursor-default ${
+              isDimmedBreathing ? "bg-[#0a0908]/92" : "bg-black/72"
+            }`}
           />
 
+          {/* Pure opacity modal card (zero scale/zoom transitions!) */}
           <motion.div
-            initial={{ opacity: 0, y: 14, scale: 0.97 }}
-            animate={{
-              opacity: eyesClosed ? 0.15 : 1,
-              y: 0,
-              scale: eyesClosed ? 0.985 : 1,
-            }}
-            exit={{ opacity: 0, y: 10, scale: 0.98 }}
-            transition={TRANSITION_MODAL}
-            className="relative z-10 my-auto w-full max-w-xl rounded-[28px] border border-[var(--border-strong)] bg-[var(--bg-surface)] p-5 sm:p-7 shadow-[0_32px_90px_-20px_rgba(0,0,0,0.65)] overflow-hidden"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.42, ease: EASE_PEACE }}
+            className={`relative z-10 my-auto w-full max-w-lg max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-[28px] border p-6 sm:p-8 shadow-[0_32px_90px_-20px_rgba(0,0,0,0.65)] transition-colors duration-700 ${
+              isDimmedBreathing
+                ? "border-white/[0.06] bg-[#131210]"
+                : "border-[var(--border-strong)] bg-[var(--bg-surface)]"
+            }`}
           >
-            {/* Subtle breath-synced ambient room glow inside the sanctuary card */}
+            {/* Fixed-size breath-synced ambient radial glow (opacity & warmth only - never scales!) */}
             <motion.div
               aria-hidden
               animate={{
-                opacity: step === 0 && !paused ? currentPhase.glowOpacity * 0.55 : 0.22,
-                scale: step === 0 && !paused ? currentPhase.orbScale : 1,
+                opacity:
+                  stage === "breathe" && !paused
+                    ? currentPhase.glowOpacity * (isDimmedBreathing ? 0.42 : 0.6)
+                    : stage === "prepare" || stage === "complete"
+                      ? 0.34
+                      : 0.22,
               }}
               transition={{
-                duration: paused ? 0.5 : currentPhase.seconds,
+                duration: stage === "breathe" && !paused ? currentPhase.seconds : 1.1,
                 ease: "easeInOut",
               }}
               style={{
-                background: `radial-gradient(circle at 50% 42%, ${currentPhase.glowColor} 0%, transparent 66%)`,
+                background: `radial-gradient(circle at 50% 45%, ${
+                  stage === "breathe"
+                    ? currentPhase.glowColor
+                    : "rgba(153, 167, 141, 0.28)"
+                } 0%, transparent 68%)`,
               }}
-              className="pointer-events-none absolute inset-0"
+              className="pointer-events-none absolute inset-0 rounded-[28px]"
             />
 
-            {/* Header: Title + Voice Guide + Audio Mute + Close */}
-            <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[var(--border-subtle)]">
+            {/* Minimal Top Header: Title + Tucked-Away Settings Icon + Close */}
+            <div className="relative z-20 flex items-center justify-between gap-3 pb-4 border-b border-[var(--border-subtle)]">
               <div className="flex items-center gap-2.5 min-w-0">
-                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-500/12 text-emerald-300 shrink-0">
+                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-500/12 text-emerald-300/90 shrink-0">
                   <Wind className="h-4 w-4" />
                 </span>
-                <div className="min-w-0">
-                  <div className="text-sm font-medium text-zinc-100 leading-tight">
-                    Take a Breath
-                  </div>
-                  <div className="text-[11px] text-zinc-500 truncate">
-                    {step === 0
-                      ? sessionDone
-                        ? "Stillness complete"
-                        : rhythm.hint
-                      : step === 1
-                        ? "Soften tension in your body"
-                        : "Calm, grounded words ready to borrow"}
-                  </div>
-                </div>
+                <span className="text-sm font-medium text-zinc-100 truncate">
+                  Take a Breath
+                </span>
               </div>
 
-              <div className="flex items-center gap-1.5 shrink-0">
-                {step === 0 && !sessionDone && (
+              <div className="flex items-center gap-1 shrink-0">
+                {(stage === "invite" || stage === "prepare" || stage === "breathe") && (
                   <button
                     type="button"
-                    onClick={handleToggleVoice}
-                    aria-pressed={voiceOn && !soundMuted}
-                    title={
-                      voiceOn && !soundMuted
-                        ? "Soft voice guidance is on"
-                        : "Turn on soft spoken breath guidance"
-                    }
-                    className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] transition cursor-pointer ${
-                      voiceOn && !soundMuted
-                        ? "border-emerald-400/35 bg-emerald-500/14 text-emerald-200"
-                        : "border-[var(--border-subtle)] bg-white/[0.02] text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06]"
+                    onClick={() => {
+                      sfx.tick(500);
+                      setSettingsOpen((v) => !v);
+                    }}
+                    aria-expanded={settingsOpen}
+                    aria-label="Session options"
+                    title="Session options (rhythm, sound, voice)"
+                    className={`flex h-8 w-8 items-center justify-center rounded-full transition cursor-pointer ${
+                      settingsOpen
+                        ? "bg-white/[0.1] text-zinc-100"
+                        : "text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.06]"
                     }`}
                   >
-                    <AudioLines className="h-3.5 w-3.5" />
-                    <span>{voiceOn && !soundMuted ? "Voice on" : "Voice"}</span>
+                    <SlidersHorizontal className="h-3.5 w-3.5" />
                   </button>
                 )}
 
                 <button
                   type="button"
-                  onClick={() => {
-                    setSoundMuted((m) => !m);
-                    sfx.tick(soundMuted ? 560 : 420);
-                  }}
-                  aria-label={soundMuted ? "Unmute meditation sound" : "Mute meditation sound"}
-                  title={soundMuted ? "Unmute soundscape & bowls" : "Mute soundscape & bowls"}
-                  className="flex h-8 w-8 items-center justify-center rounded-full text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] transition cursor-pointer"
-                >
-                  {soundMuted ? (
-                    <VolumeX className="h-4 w-4" />
-                  ) : (
-                    <Volume2 className="h-4 w-4 text-emerald-300/90" />
-                  )}
-                </button>
-                <button
-                  type="button"
                   onClick={onClose}
                   aria-label="Close"
-                  className="flex h-8 w-8 items-center justify-center rounded-full text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] transition cursor-pointer"
+                  className="flex h-8 w-8 items-center justify-center rounded-full text-zinc-500 hover:text-zinc-100 hover:bg-white/[0.06] transition cursor-pointer"
                 >
                   <X className="h-4 w-4" />
                 </button>
               </div>
             </div>
 
-            {/* Quiet 3-Stage Mode Switcher: Breathe · Body · Calm Words */}
-            <div className="relative z-10 flex items-center justify-center pt-4">
-              <div className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] p-1 text-xs">
-                {(
-                  [
-                    { id: 0 as const, label: "Breathe" },
-                    { id: 1 as const, label: "Body" },
-                    { id: 2 as const, label: "Calm Words" },
-                  ] as const
-                ).map((item) => {
-                  const active = step === item.id;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => {
-                        sfx.tick(520);
-                        setStep(item.id);
-                      }}
-                      className={`relative rounded-full px-3.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
-                        active ? "text-zinc-950" : "text-zinc-400 hover:text-zinc-100"
-                      }`}
-                    >
-                      {active && (
-                        <motion.span
-                          layoutId="breath-modal-stage-pill"
-                          transition={SPRING_PILL}
-                          className="absolute inset-0 rounded-full bg-zinc-100"
-                        />
-                      )}
-                      <span className="relative z-10">{item.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Main Sanctuary Stage */}
-            <div className="relative z-10 pt-5 min-h-[415px] flex flex-col justify-between">
-              <AnimatePresence mode="wait">
-                {/* ==================== STAGE 0: MINI-MEDITATION SANCTUARY ==================== */}
-                {step === 0 && !sessionDone && (
-                  <motion.div
-                    key="pause-breath"
-                    initial={{ opacity: 0, y: 8 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -6 }}
-                    transition={TRANSITION_TAB}
-                    className="flex flex-col items-center text-center space-y-5"
-                  >
-                    {/* Compact Rhythm + Duration Bar */}
-                    <div className="flex flex-wrap items-center justify-center gap-2 text-[11px]">
-                      <div className="inline-flex items-center gap-0.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] p-0.5">
-                        {RHYTHMS.map((r) => {
-                          const active = r.id === rhythmId;
-                          return (
-                            <button
-                              key={r.id}
-                              type="button"
-                              onClick={() => handleSelectRhythm(r.id)}
-                              className={`rounded-full px-2.5 py-1 transition cursor-pointer ${
-                                active
-                                  ? "bg-white/[0.1] text-zinc-100 font-medium"
-                                  : "text-zinc-500 hover:text-zinc-200"
-                              }`}
-                            >
-                              {r.label} <span className="opacity-70">{r.cadence}</span>
-                            </button>
-                          );
-                        })}
+            {/* Tucked-Away Compact Options Drawer (Hidden by default unless explicitly opened) */}
+            <AnimatePresence initial={false}>
+              {settingsOpen && (
+                <motion.div
+                  key="meditation-options"
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: "auto" }}
+                  exit={{ opacity: 0, height: 0 }}
+                  transition={{ duration: 0.36, ease: EASE_PEACE }}
+                  className="relative z-20 overflow-hidden border-b border-[var(--border-subtle)]"
+                >
+                  <div className="py-3 space-y-2.5 text-xs">
+                    {/* Rhythm + Length */}
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-[11px] text-zinc-500">Rhythm</span>
+                      <div className="inline-flex items-center gap-1">
+                        {RHYTHMS.map((r) => (
+                          <button
+                            key={r.id}
+                            type="button"
+                            onClick={() => handleSelectRhythm(r.id)}
+                            className={`rounded-full px-2.5 py-1 text-[11px] border transition cursor-pointer ${
+                              r.id === rhythmId
+                                ? "border-emerald-400/35 bg-emerald-500/12 text-emerald-200"
+                                : "border-[var(--border-subtle)] text-zinc-400 hover:text-zinc-200"
+                            }`}
+                          >
+                            {r.label} {r.cadence}
+                          </button>
+                        ))}
                       </div>
+                    </div>
 
-                      <div className="inline-flex items-center gap-0.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] p-0.5">
-                        {DURATIONS.map((d) => {
-                          const active = d.sec === durationSec;
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-[11px] text-zinc-500">Length</span>
+                      <div className="inline-flex items-center gap-1">
+                        {DURATIONS.map((d) => (
+                          <button
+                            key={d.label}
+                            type="button"
+                            onClick={() => {
+                              setDurationSec(d.sec);
+                              setElapsedSec(0);
+                              sfx.tick(500);
+                            }}
+                            className={`rounded-full px-2.5 py-1 text-[11px] border transition cursor-pointer ${
+                              d.sec === durationSec
+                                ? "border-emerald-400/35 bg-emerald-500/12 text-emerald-200"
+                                : "border-[var(--border-subtle)] text-zinc-400 hover:text-zinc-200"
+                            }`}
+                          >
+                            {d.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Soundscape */}
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11px] text-zinc-500">Soundscape</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSoundMuted((m) => !m);
+                            sfx.tick(soundMuted ? 540 : 420);
+                          }}
+                          className="inline-flex items-center gap-1 text-[11px] text-zinc-400 hover:text-zinc-100 transition cursor-pointer"
+                        >
+                          {soundMuted ? (
+                            <>
+                              <VolumeX className="h-3 w-3" /> Muted
+                            </>
+                          ) : (
+                            <>
+                              <Volume2 className="h-3 w-3 text-emerald-300" /> Sound on
+                            </>
+                          )}
+                        </button>
+                      </div>
+                      <div className="grid grid-cols-3 gap-1.5">
+                        {SOUND_BEDS.map((bed) => {
+                          const Icon = bed.icon;
+                          const active = soundBed === bed.id && !soundMuted;
                           return (
                             <button
-                              key={d.label}
+                              key={bed.id}
                               type="button"
-                              onClick={() => handleSelectDuration(d.sec)}
-                              className={`rounded-full px-2 py-1 transition cursor-pointer ${
+                              onClick={() => {
+                                setSoundMuted(false);
+                                setSoundBed(bed.id);
+                                sfx.tick(510);
+                              }}
+                              className={`inline-flex items-center justify-center gap-1.5 rounded-full border px-2 py-1 text-[11px] transition cursor-pointer ${
                                 active
-                                  ? "bg-emerald-500/18 text-emerald-200 font-medium"
-                                  : "text-zinc-500 hover:text-zinc-200"
+                                  ? "border-emerald-400/35 bg-emerald-500/12 text-emerald-200"
+                                  : "border-[var(--border-subtle)] text-zinc-400 hover:text-zinc-200"
                               }`}
                             >
-                              {d.label}
+                              <Icon className="h-3 w-3 shrink-0" />
+                              <span className="truncate">{bed.label}</span>
                             </button>
                           );
                         })}
                       </div>
                     </div>
 
-                    {/* Multi-Layered Blooming Lotus Orb + Continuous SVG Phase Arc + Ripple */}
+                    {/* Voice, Dim Room, Numbers */}
+                    <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next = !voiceOn;
+                          setVoiceOn(next);
+                          voiceOnRef.current = next;
+                          if (!next) {
+                            audioSanctuary.stopSpeaking();
+                            breathAudio.setVoiceDuck(false);
+                          } else {
+                            prefetchVoiceCues();
+                          }
+                          sfx.tick(next ? 540 : 440);
+                        }}
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] transition cursor-pointer ${
+                          voiceOn && !soundMuted
+                            ? "border-emerald-400/35 bg-emerald-500/12 text-emerald-200"
+                            : "border-[var(--border-subtle)] text-zinc-400 hover:text-zinc-200"
+                        }`}
+                      >
+                        <AudioLines className="h-3 w-3" />
+                        Soft voice {voiceOn && !soundMuted ? "on" : "off"}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDimRoom((v) => !v);
+                          sfx.tick(500);
+                        }}
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] transition cursor-pointer ${
+                          dimRoom
+                            ? "border-emerald-400/35 bg-emerald-500/12 text-emerald-200"
+                            : "border-[var(--border-subtle)] text-zinc-400 hover:text-zinc-200"
+                        }`}
+                      >
+                        <MoonStar className="h-3 w-3" />
+                        Eyes-closed dim {dimRoom ? "on" : "off"}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setHideNumbers((v) => !v);
+                          sfx.tick(500);
+                        }}
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] transition cursor-pointer ${
+                          hideNumbers
+                            ? "border-emerald-400/35 bg-emerald-500/12 text-emerald-200"
+                            : "border-[var(--border-subtle)] text-zinc-400 hover:text-zinc-200"
+                        }`}
+                      >
+                        {hideNumbers ? "Numbers hidden" : "Hide numbers"}
+                      </button>
+                    </div>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            {/* Linear Single-Screen Body (Zero Tabs, Zero Scaling Animations) */}
+            <div className="relative z-10 pt-6 min-h-[380px] flex flex-col justify-between">
+              <AnimatePresence mode="wait">
+                {/* ==================== 1. GENTLE INVITATION ==================== */}
+                {stage === "invite" && (
+                  <motion.div
+                    key="stage-invite"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={PURE_FADE}
+                    className="flex flex-1 flex-col items-center justify-center text-center space-y-7 py-6"
+                  >
+                    {/* Fixed-size calm breathing glow emblem */}
+                    <div className="relative flex h-24 w-24 items-center justify-center">
+                      <span
+                        aria-hidden
+                        style={{
+                          background:
+                            "radial-gradient(circle, rgba(153,167,141,0.32) 0%, rgba(153,167,141,0.08) 52%, transparent 74%)",
+                        }}
+                        className="pointer-events-none absolute -inset-6 rounded-full mirror-breathe"
+                      />
+                      <span className="relative flex h-16 w-16 items-center justify-center rounded-full border border-emerald-300/25 bg-emerald-500/10 text-emerald-200">
+                        <Wind className="h-6 w-6" />
+                      </span>
+                    </div>
+
+                    <div className="space-y-2.5 max-w-sm">
+                      <h2 className="font-serif-soft text-2xl text-zinc-50 leading-snug">
+                        Would you like to spend{" "}
+                        {durationSec === 0
+                          ? "a quiet moment"
+                          : durationSec === 60
+                            ? "a minute"
+                            : `${Math.round(durationSec / 60)} minutes`}{" "}
+                        to relax?
+                      </h2>
+                      <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed">
+                        Just press begin and let your eyes rest. Soft voice and warm sound will guide you gently.
+                      </p>
+                    </div>
+
+                    <div className="flex flex-col items-center gap-3 pt-1">
+                      <button
+                        type="button"
+                        onClick={handleAcceptInvitation}
+                        className="inline-flex items-center gap-2 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-7 py-3 text-sm font-medium transition cursor-pointer"
+                      >
+                        Yes, let&apos;s relax
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          sfx.tick(500);
+                          setStage("words");
+                        }}
+                        className="text-xs text-zinc-500 hover:text-zinc-200 transition cursor-pointer py-1"
+                      >
+                        Skip breathing &middot; just show calm words
+                      </button>
+                    </div>
+                  </motion.div>
+                )}
+
+                {/* ==================== 2. UNHURRIED PREPARE / SETTLE PAUSE ==================== */}
+                {stage === "prepare" && (
+                  <motion.div
+                    key="stage-prepare"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={PURE_FADE}
+                    className="flex flex-1 flex-col items-center justify-center text-center space-y-6 py-8"
+                  >
+                    {/* Fixed-size warm luminous circle settling in */}
+                    <div className="relative flex h-28 w-28 items-center justify-center">
+                      <motion.span
+                        aria-hidden
+                        initial={{ opacity: 0.15 }}
+                        animate={{ opacity: 0.65 }}
+                        transition={{ duration: 3.8, ease: EASE_PEACE }}
+                        style={{
+                          background:
+                            "radial-gradient(circle, rgba(223,201,174,0.32) 0%, rgba(153,167,141,0.12) 52%, transparent 74%)",
+                        }}
+                        className="pointer-events-none absolute -inset-8 rounded-full"
+                      />
+                      <span className="relative h-20 w-20 rounded-full border border-emerald-300/25 bg-emerald-500/[0.07]" />
+                    </div>
+
+                    <div className="space-y-3 max-w-sm">
+                      <motion.p
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        transition={{ duration: 0.9, delay: 0.2, ease: EASE_PEACE }}
+                        className="font-serif-soft text-xl text-zinc-100 leading-relaxed"
+                      >
+                        Find a comfortable spot.
+                      </motion.p>
+                      <motion.p
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        transition={{ duration: 0.9, delay: 1.25, ease: EASE_PEACE }}
+                        className="text-sm text-zinc-400 leading-relaxed"
+                      >
+                        {dimRoom
+                          ? "Let your shoulders drop, and gently close your eyes."
+                          : "Let your shoulders drop, and let your gaze soften."}
+                      </motion.p>
+                    </div>
+
+                    <motion.button
+                      type="button"
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      transition={{ duration: 0.6, delay: 2.0 }}
+                      onClick={() => beginActiveBreathing(rhythm)}
+                      className="text-[11px] text-zinc-500 hover:text-zinc-300 transition cursor-pointer pt-2"
+                    >
+                      Begin now
+                    </motion.button>
+                  </motion.div>
+                )}
+
+                {/* ==================== 3. SERENE BREATHING SESSION (PURE FADES & GLOWS, ZERO SCALING) ==================== */}
+                {stage === "breathe" && (
+                  <motion.div
+                    key="stage-breathe"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={PURE_FADE}
+                    className="flex flex-1 flex-col items-center justify-between text-center space-y-6 py-2"
+                  >
+                    {/* Fixed-Size Sanctuary Orb: Pure Glow & Opacity Shifts (Zero Size Change) */}
                     <div className="relative flex h-56 w-56 items-center justify-center select-none">
-                      {/* Drifting calm ambient motes */}
+                      {/* Soft fading ambient motes */}
                       {FLOATING_MOTES.map((m, idx) => (
                         <span
                           key={idx}
                           aria-hidden
-                          className="breath-mote pointer-events-none absolute rounded-full bg-emerald-200/70"
+                          className="breath-mote pointer-events-none absolute rounded-full bg-emerald-200/65"
                           style={
                             {
                               left: m.left,
@@ -976,66 +1114,45 @@ export function PauseGroundModal({
                         />
                       ))}
 
-                      {/* Expanding still-water ripple on phase transitions */}
-                      <AnimatePresence>
-                        <motion.span
-                          key={`ripple-${rippleKey}`}
-                          aria-hidden
-                          initial={{ scale: 0.82, opacity: 0.34 }}
-                          animate={{ scale: 1.62, opacity: 0 }}
-                          transition={{ duration: 2.5, ease: EASE_PEACE }}
-                          className="pointer-events-none absolute h-36 w-36 rounded-full border border-emerald-300/35"
-                        />
-                      </AnimatePresence>
-
-                      {/* Warm radial aura behind lotus */}
+                      {/* Fixed-size outer radial breath glow (opacity only!) */}
                       <motion.div
                         aria-hidden
                         animate={{
-                          scale: paused ? 1 : currentPhase.lotusScale,
-                          opacity: paused ? 0.25 : currentPhase.glowOpacity,
+                          opacity: paused ? 0.16 : currentPhase.glowOpacity,
                         }}
                         transition={{
-                          duration: paused ? 0.45 : currentPhase.seconds,
+                          duration: paused ? 0.6 : currentPhase.seconds,
                           ease: "easeInOut",
                         }}
                         style={{
-                          background: `radial-gradient(circle, ${currentPhase.glowColor} 0%, rgba(153,167,141,0.10) 46%, transparent 72%)`,
+                          background: `radial-gradient(circle, ${currentPhase.glowColor} 0%, rgba(153,167,141,0.08) 48%, transparent 72%)`,
                         }}
-                        className="pointer-events-none absolute h-56 w-56 rounded-full"
+                        className="pointer-events-none absolute inset-0 rounded-full"
                       />
 
-                      {/* 6-Petal Overlapping Geometric Lotus */}
+                      {/* Fixed-size 6-petal lotus silhouette (soft opacity breathing only - zero scale/rotation jump!) */}
                       <motion.div
                         aria-hidden
                         animate={{
-                          scale: paused ? 0.96 : currentPhase.lotusScale,
-                          rotate: paused ? 0 : currentPhase.lotusRotate,
+                          opacity: paused ? 0.14 : currentPhase.ringOpacity,
                         }}
                         transition={{
-                          duration: paused ? 0.5 : currentPhase.seconds,
+                          duration: paused ? 0.6 : currentPhase.seconds,
                           ease: "easeInOut",
                         }}
-                        className="pointer-events-none absolute flex h-40 w-40 items-center justify-center"
+                        className="pointer-events-none absolute flex h-44 w-44 items-center justify-center"
                       >
                         {LOTUS_PETAL_ANGLES.map((deg) => (
                           <span
                             key={deg}
                             style={{ transform: `rotate(${deg}deg)` }}
-                            className="absolute h-36 w-20 rounded-full border border-emerald-300/18 bg-emerald-400/[0.045]"
+                            className="absolute h-40 w-24 rounded-full border border-emerald-300/30 bg-emerald-400/[0.04]"
                           />
                         ))}
                       </motion.div>
 
-                      {/* Inner Sanctuary Core + Smooth Continuous SVG Phase Progress Ring */}
-                      <motion.div
-                        animate={{ scale: paused ? 0.98 : currentPhase.orbScale }}
-                        transition={{
-                          duration: paused ? 0.45 : currentPhase.seconds,
-                          ease: "easeInOut",
-                        }}
-                        className="relative flex h-[148px] w-[148px] items-center justify-center rounded-full border border-emerald-300/25 bg-[var(--bg-surface)]/80 backdrop-blur-md shadow-[0_0_40px_-8px_rgba(153,167,141,0.28)]"
-                      >
+                      {/* Fixed-size Inner Sanctuary Circle + Smooth Continuous SVG Phase Progress Ring */}
+                      <div className="relative flex h-[164px] w-[164px] items-center justify-center rounded-full border border-emerald-300/20 bg-[var(--bg-surface)]/80 backdrop-blur-md">
                         <svg
                           width={ringSize}
                           height={ringSize}
@@ -1051,12 +1168,12 @@ export function PauseGroundModal({
                           />
                           {!paused && (
                             <motion.circle
-                              key={`arc-${rhythmId}-${phaseIdx}-${rippleKey}`}
+                              key={`arc-${rhythmId}-${phaseIdx}-${arcKey}`}
                               cx={ringSize / 2}
                               cy={ringSize / 2}
                               r={ringRadius}
                               fill="none"
-                              stroke="rgba(174, 186, 162, 0.85)"
+                              stroke="rgba(174, 186, 162, 0.8)"
                               strokeWidth={ringStroke}
                               strokeLinecap="round"
                               strokeDasharray={ringCircumference}
@@ -1070,34 +1187,28 @@ export function PauseGroundModal({
                           )}
                         </svg>
 
+                        {/* Consistent-size text (pure opacity crossfade, zero scaling!) */}
                         <div className="relative z-10 flex flex-col items-center justify-center px-3">
                           {paused ? (
-                            <>
-                              <span className="font-serif-soft text-lg text-zinc-200">
-                                Paused
-                              </span>
-                              <span className="text-[11px] text-zinc-500 mt-0.5">
-                                Take your time
-                              </span>
-                            </>
+                            <span className="font-serif-soft text-base text-zinc-300">
+                              Paused
+                            </span>
                           ) : (
                             <>
                               {!hideNumbers && (
-                                <span className="font-serif-soft text-3xl text-zinc-50 tabular-nums leading-none">
+                                <span className="font-serif-soft text-2xl text-zinc-100 tabular-nums leading-none">
                                   {secondsLeft}
                                 </span>
                               )}
                               <AnimatePresence mode="wait">
                                 <motion.span
                                   key={`${rhythmId}-${phaseIdx}`}
-                                  initial={{ opacity: 0, y: 3 }}
-                                  animate={{ opacity: 1, y: 0 }}
-                                  exit={{ opacity: 0, y: -3 }}
-                                  transition={{ duration: 0.34, ease: EASE_SILK }}
-                                  className={`font-medium text-emerald-200 ${
-                                    hideNumbers
-                                      ? "font-serif-soft text-lg"
-                                      : "text-xs mt-1.5"
+                                  initial={{ opacity: 0 }}
+                                  animate={{ opacity: 1 }}
+                                  exit={{ opacity: 0 }}
+                                  transition={{ duration: 0.45, ease: EASE_PEACE }}
+                                  className={`text-sm font-medium text-emerald-200/90 ${
+                                    hideNumbers ? "" : "mt-1.5"
                                   }`}
                                 >
                                   {currentPhase.label}
@@ -1106,20 +1217,20 @@ export function PauseGroundModal({
                             </>
                           )}
                         </div>
-                      </motion.div>
+                      </div>
                     </div>
 
-                    {/* Crossfading Calm Guidance Cue + Session Progress */}
-                    <div className="space-y-2.5 w-full max-w-md">
+                    {/* Consistent-size guidance line + quiet progress */}
+                    <div className="space-y-3 w-full max-w-sm">
                       <div className="min-h-[24px] flex items-center justify-center">
                         <AnimatePresence mode="wait">
                           <motion.p
                             key={`${rhythmId}-${phaseIdx}-${paused ? "p" : "r"}`}
-                            initial={{ opacity: 0, y: 4 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            exit={{ opacity: 0, y: -4 }}
-                            transition={{ duration: 0.38, ease: EASE_PEACE }}
-                            className="font-serif-soft text-base text-zinc-200"
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            exit={{ opacity: 0 }}
+                            transition={{ duration: 0.5, ease: EASE_PEACE }}
+                            className="font-serif-soft text-base text-zinc-200/90"
                           >
                             {paused
                               ? "Rest here as long as you need."
@@ -1129,149 +1240,87 @@ export function PauseGroundModal({
                       </div>
 
                       {durationSec > 0 && (
-                        <div className="mx-auto w-44 h-[3px] rounded-full bg-white/[0.06] overflow-hidden">
+                        <div className="mx-auto w-36 h-[2px] rounded-full bg-white/[0.06] overflow-hidden">
                           <div
                             style={{ width: `${sessionProgressPct}%` }}
-                            className="h-full rounded-full bg-emerald-400/75 transition-[width] duration-1000 ease-linear"
+                            className="h-full rounded-full bg-emerald-400/70 transition-[width] duration-1000 ease-linear"
                           />
                         </div>
                       )}
 
                       <div className="text-[11px] text-zinc-500 tabular-nums">
-                        {cyclesDone > 0
-                          ? `${cyclesDone} ${cyclesDone === 1 ? "breath" : "breaths"} completed`
-                          : "No rush - follow the light"}
                         {durationSec > 0
-                          ? ` · ${formatClock(Math.max(0, durationSec - elapsedSec))} left`
-                          : " · Open session"}
+                          ? `${formatClock(Math.max(0, durationSec - elapsedSec))} remaining`
+                          : cyclesDone > 0
+                            ? `${cyclesDone} ${cyclesDone === 1 ? "breath" : "breaths"}`
+                            : "No rush"}
                       </div>
                     </div>
 
-                    {/* Nature & Melody Soundbeds + Gentle Controls Footer */}
-                    <div className="w-full space-y-3 pt-2 border-t border-[var(--border-subtle)]">
-                      <div className="mx-auto grid max-w-md grid-cols-2 sm:grid-cols-3 gap-1.5">
-                        {SOUND_BEDS.map((bed) => {
-                          const Icon = bed.icon;
-                          const active = soundBed === bed.id && !soundMuted;
-                          return (
-                            <button
-                              key={bed.id}
-                              type="button"
-                              onClick={() => {
-                                setSoundMuted(false);
-                                setSoundBed(bed.id);
-                                sfx.tick(510);
-                              }}
-                              className={`inline-flex items-center justify-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] transition cursor-pointer ${
-                                active
-                                  ? "border-emerald-400/35 bg-emerald-500/12 text-emerald-200"
-                                  : "border-[var(--border-subtle)] bg-white/[0.02] text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.05]"
-                              }`}
-                            >
-                              <Icon className="h-3 w-3 shrink-0" />
-                              <span className="truncate">{bed.label}</span>
-                            </button>
-                          );
-                        })}
-                      </div>
+                    {/* Minimal Whisper-Quiet Footer (just Pause + Finish early) */}
+                    <div className="flex items-center justify-center gap-6 pt-2 text-xs">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          sfx.tick(paused ? 540 : 440);
+                          setPaused((p) => !p);
+                        }}
+                        className="inline-flex items-center gap-1.5 text-zinc-500 hover:text-zinc-200 transition cursor-pointer"
+                      >
+                        {paused ? (
+                          <>
+                            <Play className="h-3 w-3" /> Resume
+                          </>
+                        ) : (
+                          <>
+                            <Pause className="h-3 w-3" /> Pause
+                          </>
+                        )}
+                      </button>
 
-                      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={handleToggleEyesClosed}
-                            title="Dim the screen and follow soft audio cues with your eyes closed (E)"
-                            className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/25 bg-emerald-500/[0.08] hover:bg-emerald-500/[0.15] px-3 py-1.5 text-xs text-emerald-200 transition cursor-pointer"
-                          >
-                            <MoonStar className="h-3.5 w-3.5" />
-                            Eyes closed
-                          </button>
+                      <span aria-hidden className="text-zinc-700">
+                        &middot;
+                      </span>
 
-                          <button
-                            type="button"
-                            onClick={() => {
-                              sfx.tick(paused ? 540 : 440);
-                              setPaused((p) => !p);
-                            }}
-                            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.03] hover:bg-white/[0.07] px-3 py-1.5 text-xs text-zinc-300 transition cursor-pointer"
-                          >
-                            {paused ? (
-                              <>
-                                <Play className="h-3 w-3" /> Resume
-                              </>
-                            ) : (
-                              <>
-                                <Pause className="h-3 w-3" /> Pause
-                              </>
-                            )}
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => {
-                              sfx.tick(500);
-                              setHideNumbers((v) => !v);
-                            }}
-                            title={
-                              hideNumbers
-                                ? "Show breath countdown"
-                                : "Hide countdown for pure visual breathing"
-                            }
-                            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] hover:bg-white/[0.06] px-2.5 py-1.5 text-[11px] text-zinc-400 hover:text-zinc-200 transition cursor-pointer"
-                          >
-                            {hideNumbers ? (
-                              <>
-                                <Eye className="h-3 w-3" /> Numbers
-                              </>
-                            ) : (
-                              <>
-                                <EyeOff className="h-3 w-3" /> Quiet dial
-                              </>
-                            )}
-                          </button>
-                        </div>
-
-                        <button
-                          type="button"
-                          onClick={() => {
-                            sfx.tick(560);
-                            setStep(1);
-                          }}
-                          className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-4 py-2 text-xs font-medium transition cursor-pointer"
-                        >
-                          {cyclesDone >= 1 ? "I'm steadier · next" : "Body & words"}
-                          <ArrowRight className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          sfx.tick(520);
+                          setStage("body");
+                        }}
+                        className="inline-flex items-center gap-1 text-zinc-500 hover:text-zinc-200 transition cursor-pointer"
+                      >
+                        Continue <ArrowRight className="h-3 w-3" />
+                      </button>
                     </div>
                   </motion.div>
                 )}
 
-                {/* ==================== STAGE 0 COMPLETE: STILLNESS CELEBRATION ==================== */}
-                {step === 0 && sessionDone && (
+                {/* ==================== 4. QUIET COMPLETION ==================== */}
+                {stage === "complete" && (
                   <motion.div
-                    key="pause-complete"
-                    initial={{ opacity: 0, y: 10, scale: 0.98 }}
-                    animate={{ opacity: 1, y: 0, scale: 1 }}
-                    exit={{ opacity: 0, y: -6 }}
-                    transition={{ duration: 0.48, ease: EASE_PEACE }}
-                    className="flex flex-col items-center text-center justify-center space-y-6 py-8"
+                    key="stage-complete"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={PURE_FADE}
+                    className="flex flex-1 flex-col items-center justify-center text-center space-y-6 py-6"
                   >
-                    <div className="relative flex h-24 w-24 items-center justify-center">
+                    <div className="relative flex h-20 w-20 items-center justify-center">
                       <span
                         aria-hidden
                         style={{
                           background:
-                            "radial-gradient(circle, rgba(153,167,141,0.36) 0%, rgba(223,201,174,0.14) 50%, transparent 72%)",
+                            "radial-gradient(circle, rgba(153,167,141,0.34) 0%, rgba(223,201,174,0.12) 52%, transparent 74%)",
                         }}
-                        className="pointer-events-none absolute -inset-8 rounded-full"
+                        className="pointer-events-none absolute -inset-6 rounded-full"
                       />
-                      <span className="relative flex h-16 w-16 items-center justify-center rounded-full border border-emerald-400/35 bg-emerald-500/15 text-emerald-200">
-                        <Check className="h-7 w-7" />
+                      <span className="relative flex h-14 w-14 items-center justify-center rounded-full border border-emerald-400/35 bg-emerald-500/12 text-emerald-200">
+                        <Check className="h-6 w-6" />
                       </span>
                     </div>
 
-                    <div className="space-y-2 max-w-md">
+                    <div className="space-y-2 max-w-sm">
                       <h2 className="font-serif-soft text-2xl text-zinc-50">
                         Notice the quiet you just made.
                       </h2>
@@ -1280,23 +1329,31 @@ export function PauseGroundModal({
                         {durationSec >= 120
                           ? `${Math.round(durationSec / 60)} calm minutes`
                           : "a full minute"}{" "}
-                        of stillness
-                        {cyclesDone > 0
-                          ? ` across ${cyclesDone} slow ${cyclesDone === 1 ? "breath" : "breaths"}`
-                          : ""}
-                        . Good things grow from moments like this.
+                        of stillness. Good things grow from moments like this.
                       </p>
                     </div>
 
-                    <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
+                    <div className="flex flex-col items-center gap-3 pt-1 w-full max-w-xs">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          sfx.tick(540);
+                          setStage("body");
+                        }}
+                        className="inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-5 py-2.5 text-xs font-medium transition cursor-pointer"
+                      >
+                        Continue to body &amp; calm words{" "}
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      </button>
+
                       <button
                         type="button"
                         onClick={handleSaveAsWin}
                         disabled={savingWin || winSaved}
-                        className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-medium transition cursor-pointer ${
+                        className={`inline-flex w-full items-center justify-center gap-1.5 rounded-full border px-4 py-2 text-xs font-medium transition cursor-pointer ${
                           winSaved
-                            ? "border border-emerald-400/35 bg-emerald-500/12 text-emerald-200"
-                            : "bg-zinc-100 text-zinc-950 hover:bg-white"
+                            ? "border-emerald-400/35 bg-emerald-500/12 text-emerald-200"
+                            : "border-[var(--border-strong)] bg-white/[0.03] text-zinc-200 hover:bg-white/[0.07]"
                         }`}
                       >
                         {winSaved ? (
@@ -1306,47 +1363,48 @@ export function PauseGroundModal({
                           </>
                         ) : (
                           <>
-                            <Sparkles className="h-3.5 w-3.5" /> Save as a{" "}
+                            <Sparkles className="h-3.5 w-3.5 text-amber-300" /> Save as a{" "}
                             {space === "ourselves" ? "Win" : "Small Win"}
                           </>
                         )}
                       </button>
 
-                      <button
-                        type="button"
-                        onClick={handleContinueBreathing}
-                        className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-white/[0.03] hover:bg-white/[0.07] px-4 py-2 text-xs text-zinc-200 transition cursor-pointer"
-                      >
-                        <RotateCcw className="h-3.5 w-3.5" /> Keep breathing
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          sfx.tick(540);
-                          setStep(1);
-                        }}
-                        className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] px-4 py-2 text-xs text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.05] transition cursor-pointer"
-                      >
-                        Body &amp; words <ArrowRight className="h-3.5 w-3.5" />
-                      </button>
+                      <div className="flex items-center gap-5 pt-1 text-xs">
+                        <button
+                          type="button"
+                          onClick={handleContinueLonger}
+                          className="inline-flex items-center gap-1 text-zinc-500 hover:text-zinc-200 transition cursor-pointer"
+                        >
+                          <RotateCcw className="h-3 w-3" /> Breathe longer
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            sfx.tick(520);
+                            onClose();
+                          }}
+                          className="text-zinc-500 hover:text-zinc-200 transition cursor-pointer"
+                        >
+                          Done
+                        </button>
+                      </div>
                     </div>
                   </motion.div>
                 )}
 
-                {/* ==================== STAGE 1: BODY RELEASE & STATE PICKER ==================== */}
-                {step === 1 && (
+                {/* ==================== 5. GENTLE BODY RELEASE ==================== */}
+                {stage === "body" && (
                   <motion.div
-                    key="pause-body"
-                    initial={{ opacity: 0, y: 8 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -6 }}
-                    transition={TRANSITION_TAB}
+                    key="stage-body"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={PURE_FADE}
                     className="space-y-6"
                   >
                     <div className="space-y-2.5">
-                      <div className="text-xs text-zinc-500">
-                        Gentle body release (tap as you soften each area)
+                      <div className="text-xs text-zinc-400">
+                        Soften your body (tap as you release each area)
                       </div>
                       <div className="space-y-2">
                         {BODY_RELEASES.map((cue, idx) => {
@@ -1379,8 +1437,8 @@ export function PauseGroundModal({
                     </div>
 
                     <div className="space-y-2.5">
-                      <div className="text-xs text-zinc-500">
-                        What feels closest right now? (tailors calm words for you)
+                      <div className="text-xs text-zinc-400">
+                        What feels closest right now?
                       </div>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         {GROUND_STATES.map((st) => (
@@ -1390,7 +1448,7 @@ export function PauseGroundModal({
                             onClick={() => {
                               sfx.tick(580);
                               setSelectedState(st.id);
-                              setStep(2);
+                              setStage("words");
                             }}
                             className="rounded-2xl border border-[var(--border-subtle)] bg-white/[0.02] hover:bg-white/[0.06] hover:border-[var(--border-strong)] px-3.5 py-3 text-left transition cursor-pointer"
                           >
@@ -1410,17 +1468,17 @@ export function PauseGroundModal({
                         type="button"
                         onClick={() => {
                           sfx.tick(460);
-                          setStep(0);
+                          setStage("breathe");
                         }}
-                        className="inline-flex items-center gap-1 text-xs text-zinc-400 hover:text-zinc-100 transition cursor-pointer"
+                        className="inline-flex items-center gap-1 text-xs text-zinc-500 hover:text-zinc-200 transition cursor-pointer"
                       >
-                        <ArrowLeft className="h-3.5 w-3.5" /> Back to breath
+                        <ArrowLeft className="h-3.5 w-3.5" /> Back
                       </button>
                       <button
                         type="button"
                         onClick={() => {
                           sfx.tick(540);
-                          setStep(2);
+                          setStage("words");
                         }}
                         className="inline-flex items-center gap-1 text-xs text-zinc-300 hover:text-zinc-50 transition cursor-pointer"
                       >
@@ -1430,14 +1488,14 @@ export function PauseGroundModal({
                   </motion.div>
                 )}
 
-                {/* ==================== STAGE 2: CALM WORDS + SAVE WIN ==================== */}
-                {step === 2 && (
+                {/* ==================== 6. CALM WORDS ==================== */}
+                {stage === "words" && (
                   <motion.div
-                    key="pause-scripts"
-                    initial={{ opacity: 0, y: 8 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -6 }}
-                    transition={TRANSITION_TAB}
+                    key="stage-words"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={PURE_FADE}
                     className="space-y-4"
                   >
                     <div className="flex flex-wrap gap-1.5">
@@ -1546,76 +1604,6 @@ export function PauseGroundModal({
               </AnimatePresence>
             </div>
           </motion.div>
-
-          {/* ==================== EYES-CLOSED ULTRA-DIM SANCTUARY VEIL ==================== */}
-          <AnimatePresence>
-            {eyesClosed && step === 0 && !sessionDone && (
-              <motion.div
-                key="eyes-closed-veil"
-                role="button"
-                tabIndex={0}
-                aria-label="Eyes closed sanctuary - tap or press Escape to return"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.72, ease: EASE_PEACE }}
-                onClick={() => {
-                  setEyesClosed(false);
-                  sfx.tick(460);
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    setEyesClosed(false);
-                    sfx.tick(460);
-                  }
-                }}
-                className="fixed inset-0 z-[150] flex flex-col items-center justify-center bg-[#0c0b09]/95 backdrop-blur-2xl cursor-pointer select-none px-6"
-              >
-                {/* Ultra-soft candlelit breathing halo safe for closed eyes in a dark room */}
-                <div className="relative flex h-64 w-64 items-center justify-center">
-                  <motion.div
-                    aria-hidden
-                    animate={{
-                      scale: paused ? 0.96 : currentPhase.lotusScale * 1.08,
-                      opacity: paused ? 0.14 : currentPhase.glowOpacity * 0.48,
-                    }}
-                    transition={{
-                      duration: paused ? 0.6 : currentPhase.seconds,
-                      ease: "easeInOut",
-                    }}
-                    style={{
-                      background: `radial-gradient(circle, ${currentPhase.glowColor} 0%, rgba(153,167,141,0.06) 48%, transparent 72%)`,
-                    }}
-                    className="pointer-events-none absolute h-72 w-72 rounded-full"
-                  />
-                  <motion.div
-                    aria-hidden
-                    animate={{
-                      scale: paused ? 0.94 : currentPhase.orbScale,
-                      opacity: paused ? 0.2 : 0.45,
-                    }}
-                    transition={{
-                      duration: paused ? 0.6 : currentPhase.seconds,
-                      ease: "easeInOut",
-                    }}
-                    className="h-24 w-24 rounded-full border border-emerald-300/20 bg-emerald-400/[0.04]"
-                  />
-                </div>
-
-                <div className="mt-8 text-center space-y-2">
-                  <p className="font-serif-soft text-lg text-[#d8d0c4]/65">
-                    Rest your eyes. Just follow the sound.
-                  </p>
-                  <p className="text-[11px] text-[#998e82]/60 tabular-nums">
-                    {durationSec > 0
-                      ? `${formatClock(Math.max(0, durationSec - elapsedSec))} remaining · `
-                      : ""}
-                    Tap anywhere or press Esc to return
-                  </p>
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
         </div>
       )}
     </AnimatePresence>

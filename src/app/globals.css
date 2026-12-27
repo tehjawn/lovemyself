@@ -703,15 +703,15 @@ html[data-theme="light"] .recharts-legend-item-text {
   animation: mirror-breathe-slow 2.8s ease-in-out infinite;
 }
 
-/* Soft floating meditation motes for Take a Breath sanctuary (GPU-only transform + opacity) */
+/* Soft floating meditation motes for Take a Breath sanctuary (pure fade + gentle drift, zero scale) */
 @keyframes breath-mote-drift {
   0%, 100% {
-    transform: translate3d(0, 0, 0) scale(0.85);
-    opacity: 0.12;
+    transform: translate3d(0, 0, 0);
+    opacity: 0.1;
   }
   50% {
-    transform: translate3d(var(--mote-dx, 8px), var(--mote-dy, -16px), 0) scale(1.15);
-    opacity: 0.55;
+    transform: translate3d(var(--mote-dx, 8px), var(--mote-dy, -14px), 0);
+    opacity: 0.44;
   }
 }
 
