@@ -8,6 +8,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import {
   BarChart3,
+  Bookmark,
   BookMarked,
   BookOpen,
   ChevronDown,
@@ -18,6 +19,7 @@ import {
   Flower2,
   Footprints,
   HeartHandshake,
+  Home,
   LayoutGrid,
   ListChecks,
   Lock,
@@ -29,9 +31,11 @@ import {
   PlusCircle,
   Repeat,
   RotateCcw,
+  Route,
   Search,
   SlidersHorizontal,
   Sparkles,
+  Sprout,
   Sun,
   Wind,
   X,
@@ -152,7 +156,7 @@ const MYSELF_ROOMS: NavRoom[] = [
     id: "home",
     label: "Home",
     href: "/",
-    icon: LayoutGrid,
+    icon: Home,
     items: [
       { href: "/", label: "Summary", icon: LayoutGrid },
       { href: "/check-in", label: "Quick Check-in", icon: PlusCircle },
@@ -163,7 +167,7 @@ const MYSELF_ROOMS: NavRoom[] = [
     id: "practice",
     label: "Practice",
     href: "/talk",
-    icon: MessageCircleHeart,
+    icon: Sprout,
     items: [
       { href: "/talk", label: "Talk", icon: MessageCircleHeart },
       { href: "/practice", label: "Scenarios", icon: Dumbbell },
@@ -173,7 +177,7 @@ const MYSELF_ROOMS: NavRoom[] = [
     id: "keep",
     label: "Remember",
     href: "/patterns",
-    icon: BookOpen,
+    icon: Bookmark,
     items: [
       { href: "/patterns", label: "Patterns", icon: Feather },
       { href: "/wins", label: "Small Wins", icon: Flower2 },
@@ -214,7 +218,7 @@ const OURSELVES_ROOMS: NavRoom[] = [
     id: "home",
     label: "Home",
     href: "/us",
-    icon: LayoutGrid,
+    icon: Home,
     items: [
       { href: "/us", label: "Our Summary", icon: LayoutGrid },
       { href: "/us/today", label: "Quick Check-in", icon: PlusCircle },
@@ -225,7 +229,7 @@ const OURSELVES_ROOMS: NavRoom[] = [
     id: "practice",
     label: "Practice",
     href: "/us/talk",
-    icon: MessageCircleHeart,
+    icon: Sprout,
     items: [
       { href: "/us/talk", label: "Couples Talk", icon: MessageCircleHeart },
       { href: "/us/practice", label: "Scenarios", icon: HeartHandshake },
@@ -235,7 +239,7 @@ const OURSELVES_ROOMS: NavRoom[] = [
     id: "keep",
     label: "Remember",
     href: "/us/loops",
-    icon: Sparkles,
+    icon: Bookmark,
     items: [
       { href: "/us/loops", label: "Our Loops", icon: Repeat },
       { href: "/us/appreciations", label: "Appreciations", icon: Sparkles },
@@ -246,7 +250,7 @@ const OURSELVES_ROOMS: NavRoom[] = [
     label: "Journey",
     href: "/us/journey",
     icon: Footprints,
-    items: [{ href: "/us/journey", label: "Our Journey", icon: Footprints }],
+    items: [{ href: "/us/journey", label: "Our Journey", icon: Route }],
   },
 ];
 
