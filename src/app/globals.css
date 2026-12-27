@@ -703,9 +703,27 @@ html[data-theme="light"] .recharts-legend-item-text {
   animation: mirror-breathe-slow 2.8s ease-in-out infinite;
 }
 
+/* Soft floating meditation motes for Take a Breath sanctuary (GPU-only transform + opacity) */
+@keyframes breath-mote-drift {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(0.85);
+    opacity: 0.12;
+  }
+  50% {
+    transform: translate3d(var(--mote-dx, 8px), var(--mote-dy, -16px), 0) scale(1.15);
+    opacity: 0.55;
+  }
+}
+
+.breath-mote {
+  animation: breath-mote-drift var(--mote-dur, 9s) ease-in-out infinite;
+  animation-delay: var(--mote-delay, 0s);
+}
+
 /* Pause continuous keyframe animations while the tab or window is hidden to save battery & GPU */
 html[data-tab-hidden="1"] .mirror-shimmer,
 html[data-tab-hidden="1"] .mirror-breathe,
+html[data-tab-hidden="1"] .breath-mote,
 html[data-tab-hidden="1"] .pattern-frame,
 html[data-tab-hidden="1"] .pattern-wave,
 html[data-tab-hidden="1"] .pattern-steady-halo,
@@ -793,6 +811,7 @@ html[data-theme-fallback="true"] *::after {
   }
   .pattern-steady-halo,
   .pattern-steady-core,
+  .breath-mote,
   .launch-orbit-outer,
   .launch-orbit-inner,
   .launch-core-dot,
