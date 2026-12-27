@@ -370,6 +370,18 @@ interface HealthSummary {
   whisper: { ready: boolean };
 }
 
+interface RailHoverTarget {
+  key: string;
+  kind: "space" | "room" | "utility";
+  id: string;
+  label: string;
+  hint?: string;
+  shortcut?: string;
+  dotTone?: "myself" | "ourselves" | "emerald" | "amber" | "amber-pulse";
+  centerY: number;
+  left: number;
+}
+
 const RouteContentFrame = React.memo(function RouteContentFrame({
   pathname,
   isTalkRoute,
@@ -445,12 +457,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     sidebarCollapsed: false,
   });
   const [browsedRoomId, setBrowsedRoomId] = useState<RoomId>("home");
+  const [previewedRoomId, setPreviewedRoomId] = useState<RoomId | null>(null);
+  const [hoveredRailItem, setHoveredRailItem] = useState<RailHoverTarget | null>(null);
   const [roomDirection, setRoomDirection] = useState<1 | -1>(1);
   const [journeyTab, setJourneyTab] = useState<JourneyTabId>("trends");
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [sidebarPeekOpen, setSidebarPeekOpen] = useState(false);
   const peekOpenTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const peekCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const tooltipHideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const previewOpenTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const previewResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const displayedRoomIdRef = useRef<RoomId>("home");
   const peekSwitcherOpenRef = useRef(false);
   const peekHoveredRef = useRef(false);
   const [mounted, setMounted] = useState(false);
@@ -737,6 +755,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     setMobileDrawerOpen(false);
     if (peekOpenTimerRef.current) clearTimeout(peekOpenTimerRef.current);
     if (peekCloseTimerRef.current) clearTimeout(peekCloseTimerRef.current);
+    if (tooltipHideTimerRef.current) clearTimeout(tooltipHideTimerRef.current);
+    if (previewOpenTimerRef.current) clearTimeout(previewOpenTimerRef.current);
+    if (previewResetTimerRef.current) clearTimeout(previewResetTimerRef.current);
+    setHoveredRailItem(null);
+    setPreviewedRoomId(null);
     peekHoveredRef.current = false;
     setSidebarPeekOpen(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -792,6 +815,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return () => {
       if (peekOpenTimerRef.current) clearTimeout(peekOpenTimerRef.current);
       if (peekCloseTimerRef.current) clearTimeout(peekCloseTimerRef.current);
+      if (tooltipHideTimerRef.current) clearTimeout(tooltipHideTimerRef.current);
+      if (previewOpenTimerRef.current) clearTimeout(previewOpenTimerRef.current);
+      if (previewResetTimerRef.current) clearTimeout(previewResetTimerRef.current);
     };
   }, []);
 
@@ -900,8 +926,30 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const clearRailHoverTimers = () => {
+    if (tooltipHideTimerRef.current) {
+      clearTimeout(tooltipHideTimerRef.current);
+      tooltipHideTimerRef.current = null;
+    }
+    if (previewOpenTimerRef.current) {
+      clearTimeout(previewOpenTimerRef.current);
+      previewOpenTimerRef.current = null;
+    }
+    if (previewResetTimerRef.current) {
+      clearTimeout(previewResetTimerRef.current);
+      previewResetTimerRef.current = null;
+    }
+  };
+
+  const clearRailHoverImmediately = () => {
+    clearRailHoverTimers();
+    setHoveredRailItem(null);
+    setPreviewedRoomId(null);
+  };
+
   const closePeekImmediately = () => {
     clearPeekTimers();
+    clearRailHoverImmediately();
     peekSwitcherOpenRef.current = false;
     peekHoveredRef.current = false;
     setSidebarPeekOpen(false);
@@ -967,6 +1015,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const toggleSidebarCollapsed = () => {
     const next = !onboarding.sidebarCollapsed;
     clearPeekTimers();
+    clearRailHoverImmediately();
     peekHoveredRef.current = false;
     setSidebarPeekOpen(false);
     updateOnboardingState({ sidebarCollapsed: next });
@@ -1008,12 +1057,26 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   };
 
   const handleRoomIconClick = (room: NavRoom, isMobileDrawer = false) => {
-    const alreadyBrowsing = browsedRoomId === room.id;
-    if (!alreadyBrowsing) {
-      setRoomDirection(ROOM_ORDER[room.id] >= ROOM_ORDER[browsedRoomId] ? 1 : -1);
+    if (previewOpenTimerRef.current) {
+      clearTimeout(previewOpenTimerRef.current);
+      previewOpenTimerRef.current = null;
+    }
+    if (previewResetTimerRef.current) {
+      clearTimeout(previewResetTimerRef.current);
+      previewResetTimerRef.current = null;
+    }
+    const alreadyCommitted = browsedRoomId === room.id;
+    const alreadyVisible = displayedRoomIdRef.current === room.id;
+    if (!alreadyCommitted) {
+      if (!alreadyVisible) {
+        setRoomDirection(
+          ROOM_ORDER[room.id] >= ROOM_ORDER[displayedRoomIdRef.current] ? 1 : -1
+        );
+      }
       setBrowsedRoomId(room.id);
     }
-    if (room.items.length === 1 || (alreadyBrowsing && activeRoomId !== room.id)) {
+    setPreviewedRoomId(null);
+    if (room.items.length === 1 || (alreadyCommitted && activeRoomId !== room.id)) {
       sfx.tick(540);
       router.push(room.href);
       if (isMobileDrawer) setMobileDrawerOpen(false);
@@ -1026,10 +1089,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const handleRoomItemClick = (
     e: React.MouseEvent,
     item: RoomPageItem,
+    roomId: RoomId,
     isMobileDrawer = false
   ) => {
     const active = isRoomItemActive(pathname, journeyTab, item);
     sfx.tick(active ? 440 : 540);
+    setBrowsedRoomId(roomId);
+    clearRailHoverImmediately();
     if (item.journeyTab && pathname.startsWith("/insights")) {
       e.preventDefault();
       setJourneyTab(item.journeyTab);
@@ -1041,6 +1107,117 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     }
     if (isMobileDrawer) setMobileDrawerOpen(false);
     else closePeekImmediately();
+  };
+
+  const handleRailItemEnter = (
+    el: HTMLElement,
+    target: Omit<RailHoverTarget, "centerY" | "left">,
+    isMobile: boolean
+  ) => {
+    if (isMobile) return;
+    if (tooltipHideTimerRef.current) {
+      clearTimeout(tooltipHideTimerRef.current);
+      tooltipHideTimerRef.current = null;
+    }
+    if (previewResetTimerRef.current) {
+      clearTimeout(previewResetTimerRef.current);
+      previewResetTimerRef.current = null;
+    }
+
+    const rect = el.getBoundingClientRect();
+    setHoveredRailItem({
+      ...target,
+      centerY: rect.top + rect.height / 2,
+      left: rect.right + 12,
+    });
+
+    if (target.kind === "room") {
+      const targetRoom = target.id as RoomId;
+      if (previewOpenTimerRef.current) {
+        clearTimeout(previewOpenTimerRef.current);
+        previewOpenTimerRef.current = null;
+      }
+      if (targetRoom === displayedRoomIdRef.current) return;
+      const delay = previewedRoomId !== null ? 55 : 105;
+      previewOpenTimerRef.current = setTimeout(() => {
+        previewOpenTimerRef.current = null;
+        setRoomDirection(
+          ROOM_ORDER[targetRoom] >= ROOM_ORDER[displayedRoomIdRef.current] ? 1 : -1
+        );
+        setPreviewedRoomId(targetRoom);
+      }, delay);
+    } else {
+      if (previewOpenTimerRef.current) {
+        clearTimeout(previewOpenTimerRef.current);
+        previewOpenTimerRef.current = null;
+      }
+      if (previewedRoomId !== null) {
+        previewResetTimerRef.current = setTimeout(() => {
+          previewResetTimerRef.current = null;
+          setRoomDirection(
+            ROOM_ORDER[browsedRoomId] >= ROOM_ORDER[displayedRoomIdRef.current] ? 1 : -1
+          );
+          setPreviewedRoomId(null);
+        }, 220);
+      }
+    }
+  };
+
+  const handleRailItemLeave = (isMobile: boolean) => {
+    if (isMobile) return;
+    if (previewOpenTimerRef.current) {
+      clearTimeout(previewOpenTimerRef.current);
+      previewOpenTimerRef.current = null;
+    }
+    if (tooltipHideTimerRef.current) clearTimeout(tooltipHideTimerRef.current);
+    tooltipHideTimerRef.current = setTimeout(() => {
+      tooltipHideTimerRef.current = null;
+      setHoveredRailItem(null);
+    }, 90);
+  };
+
+  const handleDualRailEnter = (isMobile: boolean) => {
+    if (isMobile) return;
+    if (previewResetTimerRef.current) {
+      clearTimeout(previewResetTimerRef.current);
+      previewResetTimerRef.current = null;
+    }
+  };
+
+  const handleDualRailLeave = (isMobile: boolean) => {
+    if (isMobile) return;
+    if (previewOpenTimerRef.current) {
+      clearTimeout(previewOpenTimerRef.current);
+      previewOpenTimerRef.current = null;
+    }
+    if (tooltipHideTimerRef.current) clearTimeout(tooltipHideTimerRef.current);
+    tooltipHideTimerRef.current = setTimeout(() => {
+      tooltipHideTimerRef.current = null;
+      setHoveredRailItem(null);
+    }, 80);
+    if (previewedRoomId !== null) {
+      if (previewResetTimerRef.current) clearTimeout(previewResetTimerRef.current);
+      previewResetTimerRef.current = setTimeout(() => {
+        previewResetTimerRef.current = null;
+        setRoomDirection(
+          ROOM_ORDER[browsedRoomId] >= ROOM_ORDER[displayedRoomIdRef.current] ? 1 : -1
+        );
+        setPreviewedRoomId(null);
+      }, 240);
+    }
+  };
+
+  const handleRail2Enter = (isMobile: boolean) => {
+    if (isMobile) return;
+    if (previewResetTimerRef.current) {
+      clearTimeout(previewResetTimerRef.current);
+      previewResetTimerRef.current = null;
+    }
+    if (tooltipHideTimerRef.current) clearTimeout(tooltipHideTimerRef.current);
+    tooltipHideTimerRef.current = setTimeout(() => {
+      tooltipHideTimerRef.current = null;
+      setHoveredRailItem(null);
+    }, 65);
   };
 
   const serverOffline = !webMode && offlineState.status === "offline";
@@ -1072,19 +1249,44 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const isTalkRoute = pathname.startsWith("/talk") || pathname.startsWith("/us/talk");
   const rooms = space === "ourselves" ? OURSELVES_ROOMS : MYSELF_ROOMS;
   const activeRoomId = getActiveRoomId(pathname, space);
-  const browsedRoom = rooms.find((r) => r.id === browsedRoomId) ?? rooms[0];
+  const displayedRoomId = previewedRoomId ?? browsedRoomId;
+  displayedRoomIdRef.current = displayedRoomId;
+  const displayedRoom = rooms.find((r) => r.id === displayedRoomId) ?? rooms[0];
+  const isPreviewingRoom = Boolean(
+    previewedRoomId !== null && previewedRoomId !== browsedRoomId
+  );
+  const hoveredSpaceTarget: AppSpace | null =
+    hoveredRailItem?.kind === "space" ? (hoveredRailItem.id as AppSpace) : null;
+  const isHoveringUtility = hoveredRailItem?.kind === "utility";
   const isSettingsActive = pathname.startsWith("/vault");
   const sidebarCollapsed = onboarding.sidebarCollapsed;
   const sidebarShortcutLabel = isMac ? "⌘B" : "Ctrl+B";
   const mobilePageLabel = getMobilePageLabel(pathname, rooms, journeyTab);
+  const settingsTooltipHint = serverOffline
+    ? "Local server paused"
+    : hasUnseenStorageWarning
+      ? "Storage check suggested"
+      : hasUnseenUpdate
+        ? `${updateCount} update${updateCount === 1 ? "" : "s"} available`
+        : "Preferences & privacy";
 
   /** Shared Dual-Rail inner body used by Desktop Docked, Desktop Hover Peek, and Mobile Drawer */
   const renderDualRail = (mode: "desktop" | "peek" | "mobile") => {
     const isMobile = mode === "mobile";
     const isPeek = mode === "peek";
 
+    const hoverKey = !isMobile ? hoveredRailItem?.key ?? null : null;
+
     return (
-      <div className="flex h-full w-full min-h-0">
+      <div
+        className="flex h-full w-full min-h-0"
+        onPointerEnter={(e) => {
+          if (e.pointerType !== "touch") handleDualRailEnter(isMobile);
+        }}
+        onPointerLeave={(e) => {
+          if (e.pointerType !== "touch") handleDualRailLeave(isMobile);
+        }}
+      >
         {/* RAIL 1: Airy 68px Space + 4-Room Icon Strip (consistent 40px targets, aligned baselines) */}
         <div
           className={`flex w-[68px] shrink-0 flex-col items-center justify-between border-r border-[var(--border-subtle)] bg-[var(--bg-obsidian)]/65 py-6 ${
@@ -1097,40 +1299,140 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               {/* Personal Space: LoveMyself */}
               <button
                 type="button"
-                onClick={() => triggerSpaceSwitch("myself")}
-                title="LoveMyself (Personal space)"
+                onClick={() => {
+                  clearRailHoverImmediately();
+                  triggerSpaceSwitch("myself");
+                }}
+                onPointerEnter={(e) => {
+                  if (e.pointerType === "touch") return;
+                  handleRailItemEnter(
+                    e.currentTarget,
+                    {
+                      key: `${mode}-space-myself`,
+                      kind: "space",
+                      id: "myself",
+                      label: "LoveMyself",
+                      hint: space === "myself" ? "Personal space" : "Switch to personal space",
+                      dotTone: "myself",
+                    },
+                    isMobile
+                  );
+                }}
+                onPointerLeave={(e) => {
+                  if (e.pointerType !== "touch") handleRailItemLeave(isMobile);
+                }}
+                onFocus={(e) => {
+                  if (!isMobile && e.currentTarget.matches(":focus-visible")) {
+                    handleRailItemEnter(
+                      e.currentTarget,
+                      {
+                        key: `${mode}-space-myself`,
+                        kind: "space",
+                        id: "myself",
+                        label: "LoveMyself",
+                        hint: space === "myself" ? "Personal space" : "Switch to personal space",
+                        dotTone: "myself",
+                      },
+                      isMobile
+                    );
+                  }
+                }}
+                onBlur={() => handleRailItemLeave(isMobile)}
+                title={isMobile ? "LoveMyself (Personal space)" : undefined}
                 aria-label="LoveMyself personal space"
                 aria-current={space === "myself" ? "true" : undefined}
-                className={`relative flex h-10 w-10 items-center justify-center rounded-2xl transition cursor-pointer ${
+                className={`group relative flex h-10 w-10 items-center justify-center rounded-2xl transition-[color,background-color,transform,opacity,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:scale-[1.04] active:scale-[0.96] cursor-pointer ${
                   space === "myself"
                     ? "bg-white/[0.09] ring-1 ring-[var(--border-strong)]"
-                    : "opacity-60 hover:opacity-100 hover:bg-white/[0.04]"
+                    : "opacity-65 hover:opacity-100"
                 }`}
               >
-                {space === "myself" && (
-                  <span className="absolute -left-[14px] h-5 w-[3px] rounded-r-full bg-zinc-200" />
+                {hoverKey === `${mode}-space-myself` && space !== "myself" && (
+                  <motion.span
+                    layoutId={`rail1-hover-halo-${mode}`}
+                    transition={SPRING_PILL}
+                    className="pointer-events-none absolute inset-0 rounded-2xl bg-white/[0.07] ring-1 ring-[#dfc9ae]/30"
+                  />
                 )}
-                <MyselfLogoMark compact />
+                {space === "myself" && (
+                  <span className="absolute -left-[14px] h-5 w-[3px] rounded-r-full bg-zinc-200 transition-all duration-200" />
+                )}
+                <span className="relative z-10 flex items-center justify-center">
+                  <MyselfLogoMark compact />
+                </span>
               </button>
 
               {/* Shared Space: LoveOurselves (when not hidden) */}
               {!ourselvesHidden && (
                 <button
                   type="button"
-                  onClick={() => triggerSpaceSwitch("ourselves")}
-                  title="LoveOurselves (Shared space)"
+                  onClick={() => {
+                    clearRailHoverImmediately();
+                    triggerSpaceSwitch("ourselves");
+                  }}
+                  onPointerEnter={(e) => {
+                    if (e.pointerType === "touch") return;
+                    handleRailItemEnter(
+                      e.currentTarget,
+                      {
+                        key: `${mode}-space-ourselves`,
+                        kind: "space",
+                        id: "ourselves",
+                        label: "LoveOurselves",
+                        hint:
+                          space === "ourselves"
+                            ? "Shared space"
+                            : "Switch to couples space",
+                        dotTone: "ourselves",
+                      },
+                      isMobile
+                    );
+                  }}
+                  onPointerLeave={(e) => {
+                    if (e.pointerType !== "touch") handleRailItemLeave(isMobile);
+                  }}
+                  onFocus={(e) => {
+                    if (!isMobile && e.currentTarget.matches(":focus-visible")) {
+                      handleRailItemEnter(
+                        e.currentTarget,
+                        {
+                          key: `${mode}-space-ourselves`,
+                          kind: "space",
+                          id: "ourselves",
+                          label: "LoveOurselves",
+                          hint:
+                            space === "ourselves"
+                              ? "Shared space"
+                              : "Switch to couples space",
+                          dotTone: "ourselves",
+                        },
+                        isMobile
+                      );
+                    }
+                  }}
+                  onBlur={() => handleRailItemLeave(isMobile)}
+                  title={isMobile ? "LoveOurselves (Shared space)" : undefined}
                   aria-label="LoveOurselves shared space"
                   aria-current={space === "ourselves" ? "true" : undefined}
-                  className={`relative flex h-10 w-10 items-center justify-center rounded-2xl transition cursor-pointer ${
+                  className={`group relative flex h-10 w-10 items-center justify-center rounded-2xl transition-[color,background-color,transform,opacity,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:scale-[1.04] active:scale-[0.96] cursor-pointer ${
                     space === "ourselves"
                       ? "bg-white/[0.09] ring-1 ring-[var(--border-strong)]"
-                      : "opacity-65 hover:opacity-100 hover:bg-white/[0.04]"
+                      : "opacity-65 hover:opacity-100"
                   }`}
                 >
-                  {space === "ourselves" && (
-                    <span className="absolute -left-[14px] h-5 w-[3px] rounded-r-full bg-emerald-300" />
+                  {hoverKey === `${mode}-space-ourselves` && space !== "ourselves" && (
+                    <motion.span
+                      layoutId={`rail1-hover-halo-${mode}`}
+                      transition={SPRING_PILL}
+                      className="pointer-events-none absolute inset-0 rounded-2xl bg-[#cfa397]/[0.1] ring-1 ring-[#cfa397]/30"
+                    />
                   )}
-                  <OurselvesVennMark compact />
+                  {space === "ourselves" && (
+                    <span className="absolute -left-[14px] h-5 w-[3px] rounded-r-full bg-emerald-300 transition-all duration-200" />
+                  )}
+                  <span className="relative z-10 flex items-center justify-center">
+                    <OurselvesVennMark compact />
+                  </span>
                 </button>
               )}
             </div>
@@ -1141,43 +1443,87 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <nav aria-label={`${mode} room rail`} className="flex flex-col items-center gap-2">
               {rooms.map((room) => {
                 const Icon = room.icon;
-                const isBrowsed = browsedRoom.id === room.id;
+                const isDisplayed = displayedRoom.id === room.id;
                 const isActiveRoute = activeRoomId === room.id;
+                const roomKey = `${mode}-room-${space}-${room.id}`;
+                const isHovered = hoverKey === roomKey;
                 return (
                   <button
                     key={`${mode}-rail-${space}-${room.id}`}
                     type="button"
                     onClick={() => handleRoomIconClick(room, isMobile)}
-                    title={room.label}
+                    onPointerEnter={(e) => {
+                      if (e.pointerType === "touch") return;
+                      handleRailItemEnter(
+                        e.currentTarget,
+                        {
+                          key: roomKey,
+                          kind: "room",
+                          id: room.id,
+                          label: room.label,
+                        },
+                        isMobile
+                      );
+                    }}
+                    onPointerLeave={(e) => {
+                      if (e.pointerType !== "touch") handleRailItemLeave(isMobile);
+                    }}
+                    onFocus={(e) => {
+                      if (!isMobile && e.currentTarget.matches(":focus-visible")) {
+                        handleRailItemEnter(
+                          e.currentTarget,
+                          {
+                            key: roomKey,
+                            kind: "room",
+                            id: room.id,
+                            label: room.label,
+                          },
+                          isMobile
+                        );
+                      }
+                    }}
+                    onBlur={() => handleRailItemLeave(isMobile)}
+                    title={isMobile ? room.label : undefined}
                     aria-label={room.label}
-                    aria-pressed={isBrowsed}
-                    className={`relative flex h-10 w-10 items-center justify-center rounded-2xl transition-colors cursor-pointer ${
-                      isBrowsed
+                    aria-pressed={isDisplayed}
+                    className={`group relative flex h-10 w-10 items-center justify-center rounded-2xl transition-[color,background-color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:scale-[1.04] active:scale-[0.96] cursor-pointer ${
+                      isDisplayed
                         ? "text-zinc-50"
                         : isActiveRoute
-                          ? "bg-white/[0.04] text-zinc-200 hover:bg-white/[0.07]"
-                          : "text-zinc-500 hover:bg-white/[0.05] hover:text-zinc-200"
+                          ? "bg-white/[0.04] text-zinc-200 hover:text-zinc-50"
+                          : "text-zinc-500 hover:text-zinc-100"
                     }`}
                   >
-                    {isBrowsed && (
+                    {isHovered && !isDisplayed && (
+                      <motion.span
+                        layoutId={`rail1-hover-halo-${mode}`}
+                        transition={SPRING_PILL}
+                        className="pointer-events-none absolute inset-0 rounded-2xl bg-white/[0.06] ring-1 ring-white/[0.07]"
+                      />
+                    )}
+                    {isDisplayed && (
                       <motion.span
                         layoutId={`dual-rail-room-${mode}-bg`}
                         transition={SPRING_PILL}
-                        className="absolute inset-0 rounded-2xl bg-white/[0.1]"
+                        className={`pointer-events-none absolute inset-0 rounded-2xl transition-colors duration-200 ${
+                          isPreviewingRoom
+                            ? "bg-white/[0.08] ring-1 ring-white/[0.1]"
+                            : "bg-white/[0.1]"
+                        }`}
                       />
                     )}
                     {isActiveRoute && (
                       <motion.span
                         layoutId={`dual-rail-room-${mode}-bar`}
                         transition={SPRING_INDICATOR}
-                        className={`absolute -left-[14px] rounded-r-full ${
-                          isBrowsed
+                        className={`absolute -left-[14px] rounded-r-full transition-colors duration-200 ${
+                          isDisplayed && !isPreviewingRoom
                             ? "h-5 w-[3px] bg-emerald-300/90"
-                            : "h-2.5 w-[3px] bg-zinc-400/70"
+                            : "h-2.5 w-[3px] bg-zinc-400/75"
                         }`}
                       />
                     )}
-                    <Icon className="relative z-10 h-[18px] w-[18px]" />
+                    <Icon className="relative z-10 h-[18px] w-[18px] transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.05]" />
                   </button>
                 );
               })}
@@ -1190,32 +1536,140 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               type="button"
               onClick={() => {
                 sfx.tick(520);
+                clearRailHoverImmediately();
                 if (isMobile) setMobileDrawerOpen(false);
                 else closePeekImmediately();
                 setTimeout(() => setPaletteOpen(true), isMobile ? 80 : 0);
               }}
-              title={`Search (${isMac ? "⌘K" : "Ctrl+K"})`}
+              onPointerEnter={(e) => {
+                if (e.pointerType === "touch") return;
+                handleRailItemEnter(
+                  e.currentTarget,
+                  {
+                    key: `${mode}-util-search`,
+                    kind: "utility",
+                    id: "search",
+                    label: "Quick Search",
+                    hint: "Jump to any page or tool",
+                    shortcut: isMac ? "⌘K" : "Ctrl+K",
+                  },
+                  isMobile
+                );
+              }}
+              onPointerLeave={(e) => {
+                if (e.pointerType !== "touch") handleRailItemLeave(isMobile);
+              }}
+              onFocus={(e) => {
+                if (!isMobile && e.currentTarget.matches(":focus-visible")) {
+                  handleRailItemEnter(
+                    e.currentTarget,
+                    {
+                      key: `${mode}-util-search`,
+                      kind: "utility",
+                      id: "search",
+                      label: "Quick Search",
+                      hint: "Jump to any page or tool",
+                      shortcut: isMac ? "⌘K" : "Ctrl+K",
+                    },
+                    isMobile
+                  );
+                }
+              }}
+              onBlur={() => handleRailItemLeave(isMobile)}
+              title={isMobile ? `Search (${isMac ? "⌘K" : "Ctrl+K"})` : undefined}
               aria-label="Search"
-              className="flex h-10 w-10 items-center justify-center rounded-2xl text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] transition cursor-pointer"
+              className="group relative flex h-10 w-10 items-center justify-center rounded-2xl text-zinc-400 hover:text-zinc-100 transition-[color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:scale-[1.04] active:scale-[0.96] cursor-pointer"
             >
-              <Search className="h-[18px] w-[18px]" />
+              {hoverKey === `${mode}-util-search` && (
+                <motion.span
+                  layoutId={`rail1-hover-halo-${mode}`}
+                  transition={SPRING_PILL}
+                  className="pointer-events-none absolute inset-0 rounded-2xl bg-white/[0.07] ring-1 ring-white/[0.08]"
+                />
+              )}
+              <Search className="relative z-10 h-[18px] w-[18px] transition-transform duration-200 group-hover:scale-105" />
             </button>
 
             <button
               type="button"
-              onClick={toggleTheme}
+              onClick={() => {
+                toggleTheme();
+                if (!isMobile && hoveredRailItem?.id === "theme") {
+                  const nextTheme = theme === "dark" ? "light" : "dark";
+                  setHoveredRailItem((prev) =>
+                    prev
+                      ? {
+                          ...prev,
+                          label: nextTheme === "dark" ? "Warm Linen" : "Cozy Umber",
+                          hint:
+                            nextTheme === "dark"
+                              ? "Switch to light theme"
+                              : "Switch to dark theme",
+                        }
+                      : null
+                  );
+                }
+              }}
+              onPointerEnter={(e) => {
+                if (e.pointerType === "touch") return;
+                handleRailItemEnter(
+                  e.currentTarget,
+                  {
+                    key: `${mode}-util-theme`,
+                    kind: "utility",
+                    id: "theme",
+                    label: theme === "dark" ? "Warm Linen" : "Cozy Umber",
+                    hint:
+                      theme === "dark"
+                        ? "Switch to light theme"
+                        : "Switch to dark theme",
+                  },
+                  isMobile
+                );
+              }}
+              onPointerLeave={(e) => {
+                if (e.pointerType !== "touch") handleRailItemLeave(isMobile);
+              }}
+              onFocus={(e) => {
+                if (!isMobile && e.currentTarget.matches(":focus-visible")) {
+                  handleRailItemEnter(
+                    e.currentTarget,
+                    {
+                      key: `${mode}-util-theme`,
+                      kind: "utility",
+                      id: "theme",
+                      label: theme === "dark" ? "Warm Linen" : "Cozy Umber",
+                      hint:
+                        theme === "dark"
+                          ? "Switch to light theme"
+                          : "Switch to dark theme",
+                    },
+                    isMobile
+                  );
+                }
+              }}
+              onBlur={() => handleRailItemLeave(isMobile)}
               title={
-                theme === "dark"
-                  ? "Switch to Warm Linen (Light)"
-                  : "Switch to Cozy Umber (Dark)"
+                isMobile
+                  ? theme === "dark"
+                    ? "Switch to Warm Linen (Light)"
+                    : "Switch to Cozy Umber (Dark)"
+                  : undefined
               }
               aria-label="Toggle theme"
-              className="flex h-10 w-10 items-center justify-center rounded-2xl text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] transition cursor-pointer"
+              className="group relative flex h-10 w-10 items-center justify-center rounded-2xl text-zinc-400 hover:text-zinc-100 transition-[color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:scale-[1.04] active:scale-[0.96] cursor-pointer"
             >
+              {hoverKey === `${mode}-util-theme` && (
+                <motion.span
+                  layoutId={`rail1-hover-halo-${mode}`}
+                  transition={SPRING_PILL}
+                  className="pointer-events-none absolute inset-0 rounded-2xl bg-white/[0.07] ring-1 ring-white/[0.08]"
+                />
+              )}
               {theme === "dark" ? (
-                <Sun className="h-[18px] w-[18px]" />
+                <Sun className="relative z-10 h-[18px] w-[18px] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:rotate-12" />
               ) : (
-                <Moon className="h-[18px] w-[18px]" />
+                <Moon className="relative z-10 h-[18px] w-[18px] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-rotate-12" />
               )}
             </button>
 
@@ -1223,21 +1677,64 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               href="/vault"
               onClick={() => {
                 sfx.tick(500);
+                clearRailHoverImmediately();
                 if (isMobile) setMobileDrawerOpen(false);
                 else closePeekImmediately();
               }}
-              title={settingsTitle}
+              onPointerEnter={(e) => {
+                if (e.pointerType === "touch") return;
+                handleRailItemEnter(
+                  e.currentTarget,
+                  {
+                    key: `${mode}-util-settings`,
+                    kind: "utility",
+                    id: "settings",
+                    label: "Settings",
+                    hint: settingsTooltipHint,
+                    dotTone: settingsDotTone ?? undefined,
+                  },
+                  isMobile
+                );
+              }}
+              onPointerLeave={(e) => {
+                if (e.pointerType !== "touch") handleRailItemLeave(isMobile);
+              }}
+              onFocus={(e) => {
+                if (!isMobile && e.currentTarget.matches(":focus-visible")) {
+                  handleRailItemEnter(
+                    e.currentTarget,
+                    {
+                      key: `${mode}-util-settings`,
+                      kind: "utility",
+                      id: "settings",
+                      label: "Settings",
+                      hint: settingsTooltipHint,
+                      dotTone: settingsDotTone ?? undefined,
+                    },
+                    isMobile
+                  );
+                }
+              }}
+              onBlur={() => handleRailItemLeave(isMobile)}
+              title={isMobile ? settingsTitle : undefined}
               aria-label="Settings"
-              className={`relative flex h-10 w-10 items-center justify-center rounded-2xl transition ${
+              className={`group relative flex h-10 w-10 items-center justify-center rounded-2xl transition-[color,background-color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:scale-[1.04] active:scale-[0.96] ${
                 isSettingsActive
                   ? "bg-white/[0.1] text-zinc-50"
-                  : "text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06]"
+                  : "text-zinc-400 hover:text-zinc-100"
               }`}
             >
-              <SlidersHorizontal className="h-[18px] w-[18px]" />
+              {hoverKey === `${mode}-util-settings` && !isSettingsActive && (
+                <motion.span
+                  layoutId={`rail1-hover-halo-${mode}`}
+                  transition={SPRING_PILL}
+                  className="pointer-events-none absolute inset-0 rounded-2xl bg-white/[0.07] ring-1 ring-white/[0.08]"
+                />
+              )}
+              <SlidersHorizontal className="relative z-10 h-[18px] w-[18px] transition-transform duration-200 group-hover:scale-105" />
               {settingsDotTone && (
                 <span
-                  className={`absolute top-2 right-2 h-1.5 w-1.5 rounded-full ${
+                  className={`absolute z-10 top-2 right-2 h-1.5 w-1.5 rounded-full ${
                     settingsDotTone === "amber-pulse"
                       ? "bg-amber-400 animate-pulse"
                       : settingsDotTone === "amber"
@@ -1251,8 +1748,27 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
 
         {/* RAIL 2: Airy Contextual Room Panel (unified optical grid: 16px outer + 12px inner = 28px baseline) */}
-        <div className="flex flex-1 min-w-0 flex-col justify-between px-4 py-6">
-          <div className="space-y-6 overflow-y-auto -mx-1 px-1 flex-1 min-h-0">
+        <div
+          onPointerEnter={(e) => {
+            if (e.pointerType !== "touch") handleRail2Enter(isMobile);
+          }}
+          className="relative flex flex-1 min-w-0 flex-col justify-between px-4 py-6 overflow-hidden"
+        >
+          {/* Subtle atmospheric reaction wash when hovering Rail 1 space or room icons */}
+          <div
+            aria-hidden
+            className={`pointer-events-none absolute inset-x-0 top-0 h-32 transition-opacity duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+              hoveredSpaceTarget === "ourselves" && space !== "ourselves"
+                ? "opacity-100 bg-gradient-to-b from-[#cfa397]/[0.09] via-[#a8b19d]/[0.03] to-transparent"
+                : hoveredSpaceTarget === "myself" && space !== "myself"
+                  ? "opacity-100 bg-gradient-to-b from-[#dfc9ae]/[0.08] to-transparent"
+                  : isPreviewingRoom
+                    ? "opacity-100 bg-gradient-to-b from-white/[0.035] to-transparent"
+                    : "opacity-0"
+            }`}
+          />
+
+          <div className="relative z-10 space-y-6 overflow-y-auto -mx-1 px-1 flex-1 min-h-0">
             {/* Top Space Name + Collapse / Pin / Close (40px row locked to Rail 1 top dot) */}
             <div className="flex h-10 items-center justify-between gap-2">
               <div className="min-w-0 flex-1 overflow-hidden pl-0.5">
@@ -1308,27 +1824,40 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               )}
             </div>
 
-            {/* Active Room Title + Focused Items (directional glide + unified px-3 optical edge) */}
+            {/* Active / Previewed Room Title + Focused Items (directional glide + unified px-3 optical edge) */}
             <AnimatePresence mode="wait" initial={false}>
               <motion.div
-                key={`${space}-${browsedRoom.id}`}
+                key={`${space}-${displayedRoom.id}`}
                 initial={{ opacity: 0, y: roomDirection * 7 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: roomDirection * -5 }}
                 transition={{ duration: 0.17, ease: EASE_SILK }}
                 className="space-y-3"
               >
-                <div className="px-3">
+                <div className="flex items-center justify-between gap-2 px-3">
                   <div className="font-serif-soft text-lg text-zinc-100 leading-tight">
-                    {browsedRoom.label}
+                    {displayedRoom.label}
                   </div>
+                  <AnimatePresence>
+                    {isPreviewingRoom && (
+                      <motion.span
+                        initial={{ opacity: 0, scale: 0.94, x: 4 }}
+                        animate={{ opacity: 1, scale: 1, x: 0 }}
+                        exit={{ opacity: 0, scale: 0.94, x: 4 }}
+                        transition={{ duration: 0.16, ease: EASE_SILK }}
+                        className="rounded-full border border-[var(--border-subtle)] bg-white/[0.04] px-2 py-0.5 text-[10px] tracking-wide text-zinc-400"
+                      >
+                        Preview
+                      </motion.span>
+                    )}
+                  </AnimatePresence>
                 </div>
 
                 <nav
-                  aria-label={`${browsedRoom.label} pages`}
+                  aria-label={`${displayedRoom.label} pages`}
                   className="space-y-1.5"
                 >
-                  {browsedRoom.items.map((item) => {
+                  {displayedRoom.items.map((item) => {
                     const ItemIcon = item.icon;
                     const active = isRoomItemActive(pathname, journeyTab, item);
                     return (
@@ -1341,7 +1870,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         onFocus={() => {
                           if (!item.href.includes("?")) router.prefetch(item.href);
                         }}
-                        onClick={(e) => handleRoomItemClick(e, item, isMobile)}
+                        onClick={(e) =>
+                          handleRoomItemClick(e, item, displayedRoom.id, isMobile)
+                        }
                         className={`relative group flex items-start gap-3 rounded-2xl px-3 py-3 transition-colors ${
                           active
                             ? "text-zinc-50"
@@ -1350,7 +1881,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       >
                         {active && (
                           <motion.span
-                            layoutId={`dual-rail-item-${mode}-${browsedRoom.id}`}
+                            layoutId={`dual-rail-item-${mode}-${displayedRoom.id}`}
                             transition={SPRING_PILL}
                             className="absolute inset-0 rounded-2xl bg-white/[0.08]"
                           />
@@ -1379,7 +1910,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
 
           {/* Room Panel Bottom Footer: baseline-locked to Rail 1 bottom 40px Settings slot */}
-          <div className="space-y-2.5 border-t border-[var(--border-subtle)] pt-4 shrink-0">
+          <div
+            className={`relative z-10 space-y-2.5 border-t pt-4 shrink-0 transition-colors duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+              isHoveringUtility
+                ? "border-[var(--border-strong)]"
+                : "border-[var(--border-subtle)]"
+            }`}
+          >
             {serverOffline && (
               <button
                 type="button"
@@ -1775,6 +2312,105 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         )}
 
         {mounted && <StorageWarningToast />}
+
+        {mounted &&
+          createPortal(
+            <AnimatePresence>
+              {hoveredRailItem && (
+                <motion.div
+                  key="rail1-gliding-tooltip"
+                  initial={{
+                    opacity: 0,
+                    x: -6,
+                    y: hoveredRailItem.centerY,
+                    scale: 0.96,
+                  }}
+                  animate={{
+                    opacity: 1,
+                    x: 0,
+                    y: hoveredRailItem.centerY,
+                    scale: 1,
+                  }}
+                  exit={{
+                    opacity: 0,
+                    x: -5,
+                    scale: 0.97,
+                    transition: { duration: 0.14, ease: EASE_SILK },
+                  }}
+                  transition={{
+                    y: SPRING_INDICATOR,
+                    opacity: { duration: 0.16, ease: EASE_SILK },
+                    x: { duration: 0.18, ease: EASE_SILK },
+                    scale: { duration: 0.16, ease: EASE_SILK },
+                  }}
+                  style={{
+                    position: "fixed",
+                    top: 0,
+                    left: hoveredRailItem.left,
+                    transformOrigin: "left center",
+                  }}
+                  className="pointer-events-none z-[96] hidden lg:block"
+                >
+                  <div
+                    role="tooltip"
+                    className={`relative -translate-y-1/2 rounded-xl border border-[var(--tooltip-border)] bg-[var(--tooltip-bg)]/95 shadow-[0_12px_32px_-8px_rgba(0,0,0,0.48)] backdrop-blur-xl ${
+                      hoveredRailItem.hint ? "px-3 py-2" : "px-2.5 py-1.5"
+                    }`}
+                  >
+                    {/* Soft left directional caret */}
+                    <span
+                      aria-hidden
+                      className="absolute -left-[5px] top-1/2 h-2.5 w-2.5 -translate-y-1/2 rotate-45 rounded-[2px] border-b border-l border-[var(--tooltip-border)] bg-[var(--tooltip-bg)]"
+                    />
+                    <AnimatePresence mode="wait" initial={false}>
+                      <motion.div
+                        key={hoveredRailItem.key}
+                        initial={{ opacity: 0, y: 2 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -2 }}
+                        transition={{ duration: 0.11, ease: EASE_SILK }}
+                        className="relative z-10 flex items-center gap-2.5 whitespace-nowrap"
+                      >
+                        {hoveredRailItem.dotTone && (
+                          <span
+                            className={`h-2 w-2 shrink-0 rounded-full ${
+                              hoveredRailItem.dotTone === "myself"
+                                ? "bg-[#e7d6c0]"
+                                : hoveredRailItem.dotTone === "ourselves"
+                                  ? "bg-[#cfa397]"
+                                  : hoveredRailItem.dotTone === "amber-pulse"
+                                    ? "bg-amber-400 animate-pulse"
+                                    : hoveredRailItem.dotTone === "amber"
+                                      ? "bg-amber-400"
+                                      : "bg-emerald-400"
+                            }`}
+                          />
+                        )}
+                        <div className={hoveredRailItem.hint ? "space-y-0.5" : ""}>
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs font-medium text-zinc-100 leading-none">
+                              {hoveredRailItem.label}
+                            </span>
+                            {hoveredRailItem.shortcut && (
+                              <kbd className="rounded-md border border-[var(--border-subtle)] bg-white/[0.06] px-1.5 py-0.5 font-mono text-[10px] leading-none text-zinc-300">
+                                {hoveredRailItem.shortcut}
+                              </kbd>
+                            )}
+                          </div>
+                          {hoveredRailItem.hint && (
+                            <div className="text-[11px] text-zinc-400 leading-tight">
+                              {hoveredRailItem.hint}
+                            </div>
+                          )}
+                        </div>
+                      </motion.div>
+                    </AnimatePresence>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>,
+            document.body
+          )}
 
         {mounted &&
           pauseOpen &&
