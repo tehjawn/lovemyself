@@ -6,16 +6,20 @@ import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowLeft,
   ArrowRight,
+  AudioLines,
   Check,
   CloudRain,
   Copy,
   Eye,
   EyeOff,
   MessageCircleHeart,
+  MoonStar,
+  Music2,
   Pause,
   Play,
   RotateCcw,
   Sparkles,
+  Trees,
   Volume2,
   VolumeX,
   Waves,
@@ -23,6 +27,7 @@ import {
   X,
 } from "lucide-react";
 import type { AppSpace, PersonalNames } from "@/lib/appSpace";
+import { audioSanctuary } from "@/lib/audioController";
 import {
   breathAudio,
   type BreathPhaseKind,
@@ -48,6 +53,7 @@ type DurationSec = 60 | 120 | 180 | 0; // 0 = open-ended
 interface BreathPhase {
   kind: BreathPhaseKind;
   label: string;
+  spokenCue: string;
   cue: string;
   seconds: number;
   orbScale: number;
@@ -75,6 +81,7 @@ const RHYTHMS: BreathRhythm[] = [
       {
         kind: "inhale",
         label: "Breathe in",
+        spokenCue: "Breathe in.",
         cue: "Slowly through your nose, letting your belly soften",
         seconds: 4,
         orbScale: 1.18,
@@ -86,6 +93,7 @@ const RHYTHMS: BreathRhythm[] = [
       {
         kind: "hold",
         label: "Hold gently",
+        spokenCue: "Hold gently.",
         cue: "Float in the quiet top of the breath",
         seconds: 4,
         orbScale: 1.18,
@@ -97,6 +105,7 @@ const RHYTHMS: BreathRhythm[] = [
       {
         kind: "exhale",
         label: "Breathe out",
+        spokenCue: "Breathe out.",
         cue: "Long, unhurried exhale - let your shoulders drop",
         seconds: 6,
         orbScale: 0.9,
@@ -116,6 +125,7 @@ const RHYTHMS: BreathRhythm[] = [
       {
         kind: "inhale",
         label: "Breathe in",
+        spokenCue: "Breathe in.",
         cue: "Steady, unhurried breath in",
         seconds: 4,
         orbScale: 1.18,
@@ -127,6 +137,7 @@ const RHYTHMS: BreathRhythm[] = [
       {
         kind: "hold",
         label: "Hold softly",
+        spokenCue: "Hold gently.",
         cue: "Keep your jaw and hands relaxed",
         seconds: 4,
         orbScale: 1.18,
@@ -138,6 +149,7 @@ const RHYTHMS: BreathRhythm[] = [
       {
         kind: "exhale",
         label: "Breathe out",
+        spokenCue: "Breathe out.",
         cue: "Smooth, gentle release",
         seconds: 4,
         orbScale: 0.9,
@@ -149,6 +161,7 @@ const RHYTHMS: BreathRhythm[] = [
       {
         kind: "rest",
         label: "Rest empty",
+        spokenCue: "Rest softly.",
         cue: "Notice the calm stillness before the next breath",
         seconds: 4,
         orbScale: 0.88,
@@ -168,6 +181,7 @@ const RHYTHMS: BreathRhythm[] = [
       {
         kind: "inhale",
         label: "Breathe in",
+        spokenCue: "Breathe in.",
         cue: "Quietly through your nose",
         seconds: 4,
         orbScale: 1.18,
@@ -179,6 +193,7 @@ const RHYTHMS: BreathRhythm[] = [
       {
         kind: "hold",
         label: "Rest full",
+        spokenCue: "Hold gently.",
         cue: "No rush - let everything slow down",
         seconds: 7,
         orbScale: 1.2,
@@ -190,6 +205,7 @@ const RHYTHMS: BreathRhythm[] = [
       {
         kind: "exhale",
         label: "Slow exhale",
+        spokenCue: "Breathe out.",
         cue: "Soft sigh out, letting all tension melt",
         seconds: 8,
         orbScale: 0.88,
@@ -214,10 +230,26 @@ const SOUND_BEDS: {
   label: string;
   icon: React.ComponentType<{ className?: string }>;
 }[] = [
-  { id: "drone", label: "Warm Drone", icon: Sparkles },
+  { id: "rain_drum", label: "Rain Drum", icon: Music2 },
+  { id: "forest", label: "Forest", icon: Trees },
   { id: "rain", label: "Soft Rain", icon: CloudRain },
   { id: "ocean", label: "Ocean", icon: Waves },
+  { id: "drone", label: "Warm Drone", icon: Sparkles },
   { id: "quiet", label: "Bells Only", icon: Wind },
+];
+
+const PREFETCH_VOICE_CUES = [
+  "Breathe in.",
+  "Hold gently.",
+  "Breathe out.",
+  "Rest softly.",
+];
+
+const SPACIOUS_WHISPERS = [
+  "Soften your shoulders.",
+  "Unclench your jaw.",
+  "No rush. Just this breath.",
+  "You are safe right here.",
 ];
 
 const FLOATING_MOTES = [
@@ -343,8 +375,10 @@ export function PauseGroundModal({
   const [step, setStep] = useState<0 | 1 | 2>(0);
   const [rhythmId, setRhythmId] = useState<RhythmId>("calm");
   const [durationSec, setDurationSec] = useState<DurationSec>(60);
-  const [soundBed, setSoundBed] = useState<MeditationBedId>("drone");
+  const [soundBed, setSoundBed] = useState<MeditationBedId>("rain_drum");
   const [soundMuted, setSoundMuted] = useState(false);
+  const [voiceOn, setVoiceOn] = useState(false);
+  const [eyesClosed, setEyesClosed] = useState(false);
   const [paused, setPaused] = useState(false);
   const [hideNumbers, setHideNumbers] = useState(false);
 
@@ -362,12 +396,36 @@ export function PauseGroundModal({
   const [savingWin, setSavingWin] = useState(false);
 
   const phaseRef = useRef(0);
+  const cyclesRef = useRef(0);
+  const voiceOnRef = useRef(false);
+  const soundMutedRef = useRef(false);
+  voiceOnRef.current = voiceOn;
+  soundMutedRef.current = soundMuted;
+
   const rhythm = RHYTHMS.find((r) => r.id === rhythmId) ?? RHYTHMS[0];
   const currentPhase = rhythm.phases[phaseIdx] ?? rhythm.phases[0];
+
+  const speakSoftWhisper = useCallback((line: string) => {
+    if (!voiceOnRef.current || soundMutedRef.current) return;
+    void audioSanctuary.speakGentleCue(line, {
+      voice: "af_nicole",
+      speed: 0.86,
+      volume: 0.7,
+      onStart: () => breathAudio.setVoiceDuck(true),
+      onEnd: () => breathAudio.setVoiceDuck(false),
+    });
+  }, []);
+
+  const prefetchVoiceCues = useCallback(() => {
+    for (const cue of PREFETCH_VOICE_CUES) {
+      audioSanctuary.prefetchGentleCue(cue, "af_nicole", 0.86);
+    }
+  }, []);
 
   const resetBreathClock = useCallback(
     (nextRhythm: BreathRhythm, triggerSound = true) => {
       phaseRef.current = 0;
+      cyclesRef.current = 0;
       setPhaseIdx(0);
       setSecondsLeft(nextRhythm.phases[0].seconds);
       setElapsedSec(0);
@@ -385,10 +443,12 @@ export function PauseGroundModal({
     []
   );
 
-  // Start & clean up procedural meditation audio when modal opens/closes
+  // Start & clean up procedural meditation audio + suspend global felt-piano ambient
   useEffect(() => {
     if (!open) {
       breathAudio.stopSession();
+      audioSanctuary.stopSpeaking();
+      audioSanctuary.setAmbientSuspended(false);
       return;
     }
 
@@ -401,13 +461,16 @@ export function PauseGroundModal({
     setWinSaved(false);
     setSessionDone(false);
     setPaused(false);
+    setEyesClosed(false);
     phaseRef.current = 0;
+    cyclesRef.current = 0;
     setPhaseIdx(0);
     setSecondsLeft(defaultRhythm.phases[0].seconds);
     setElapsedSec(0);
     setCyclesDone(0);
     setRippleKey((k) => k + 1);
 
+    audioSanctuary.setAmbientSuspended(true);
     breathAudio.startSession(soundBed, soundMuted);
     const openTimer = window.setTimeout(() => {
       breathAudio.playBowl("open");
@@ -420,14 +483,23 @@ export function PauseGroundModal({
     return () => {
       window.clearTimeout(openTimer);
       breathAudio.stopSession();
+      audioSanctuary.stopSpeaking();
+      audioSanctuary.setAmbientSuspended(false);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
+
+  // Pre-synthesize meditation voice cues whenever Voice Guide is turned on
+  useEffect(() => {
+    if (!open || !voiceOn) return;
+    prefetchVoiceCues();
+  }, [open, voiceOn, prefetchVoiceCues]);
 
   // Sync mute & ambient bed changes smoothly
   useEffect(() => {
     if (!open) return;
     breathAudio.setMuted(soundMuted);
+    if (soundMuted) audioSanctuary.stopSpeaking();
   }, [open, soundMuted]);
 
   useEffect(() => {
@@ -435,31 +507,55 @@ export function PauseGroundModal({
     breathAudio.setBed(soundBed);
   }, [open, soundBed]);
 
-  // Escape to close, Space to pause/resume while breathing
+  // Escape (exits Eyes-Closed first, then closes modal), Space (pause/resume), E (Eyes-Closed)
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        onClose();
+        if (eyesClosed) {
+          setEyesClosed(false);
+          sfx.tick(460);
+        } else {
+          onClose();
+        }
+        return;
+      }
+      const inControl =
+        e.target instanceof HTMLButtonElement ||
+        e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLTextAreaElement;
+      if (e.code === "Space" && step === 0 && !sessionDone && !inControl) {
+        e.preventDefault();
+        setPaused((p) => !p);
         return;
       }
       if (
-        e.code === "Space" &&
+        e.key.toLowerCase() === "e" &&
+        !e.metaKey &&
+        !e.ctrlKey &&
+        !e.altKey &&
         step === 0 &&
         !sessionDone &&
-        !(e.target instanceof HTMLButtonElement) &&
-        !(e.target instanceof HTMLInputElement) &&
-        !(e.target instanceof HTMLTextAreaElement)
+        !inControl
       ) {
         e.preventDefault();
-        setPaused((p) => !p);
+        setEyesClosed((prev) => {
+          const next = !prev;
+          if (next && !soundMutedRef.current) {
+            setVoiceOn(true);
+            voiceOnRef.current = true;
+            prefetchVoiceCues();
+            speakSoftWhisper("Let your eyes soften and close. No rush. Just follow the sound.");
+          }
+          return next;
+        });
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [open, onClose, step, sessionDone]);
+  }, [open, onClose, step, sessionDone, eyesClosed, prefetchVoiceCues, speakSoftWhisper]);
 
-  // Main breath cadence & session timer on Step 0
+  // Main breath cadence, soft voice pacing, & session timer on Step 0
   useEffect(() => {
     if (!open || step !== 0 || paused || sessionDone) return;
 
@@ -468,7 +564,15 @@ export function PauseGroundModal({
         const nextElapsed = prevElapsed + 1;
         if (durationSec > 0 && nextElapsed >= durationSec) {
           setSessionDone(true);
+          setEyesClosed(false);
           breathAudio.playBowl("complete");
+          if (voiceOnRef.current && !soundMutedRef.current) {
+            window.setTimeout(() => {
+              speakSoftWhisper(
+                "Take one last quiet moment. Whenever you're ready, gently open your eyes."
+              );
+            }, 650);
+          }
         }
         return nextElapsed;
       });
@@ -479,18 +583,65 @@ export function PauseGroundModal({
         phaseRef.current = nextIdx;
         setPhaseIdx(nextIdx);
         setRippleKey((k) => k + 1);
-        const nextPhase = rhythm.phases[nextIdx];
+
+        let currentCycle = cyclesRef.current;
         if (nextIdx === 0) {
-          setCyclesDone((c) => c + 1);
+          currentCycle += 1;
+          cyclesRef.current = currentCycle;
+          setCyclesDone(currentCycle);
           breathAudio.playBowl("cycle");
         }
+
+        const nextPhase = rhythm.phases[nextIdx];
         breathAudio.playBreathPhase(nextPhase.kind, nextPhase.seconds);
+
+        // Thoughtful, non-repetitive voice pacing:
+        // Cycles 0-1: speak every phase cue to establish rhythm;
+        // Cycles 2+: fade into spacious stillness with occasional gentle grounding whispers.
+        if (voiceOnRef.current && !soundMutedRef.current) {
+          if (currentCycle < 2) {
+            speakSoftWhisper(nextPhase.spokenCue);
+          } else if (nextIdx === 0 && currentCycle % 2 === 0) {
+            const whisper =
+              SPACIOUS_WHISPERS[(Math.floor(currentCycle / 2) - 1) % SPACIOUS_WHISPERS.length];
+            speakSoftWhisper(whisper);
+          }
+        }
+
         return nextPhase.seconds;
       });
     }, 1000);
 
     return () => window.clearInterval(timer);
-  }, [open, step, paused, sessionDone, durationSec, rhythm]);
+  }, [open, step, paused, sessionDone, durationSec, rhythm, speakSoftWhisper]);
+
+  const handleToggleEyesClosed = () => {
+    const next = !eyesClosed;
+    setEyesClosed(next);
+    sfx.tick(next ? 460 : 540);
+    if (next && !soundMuted) {
+      setVoiceOn(true);
+      voiceOnRef.current = true;
+      prefetchVoiceCues();
+      speakSoftWhisper("Let your eyes soften and close. No rush. Just follow the sound.");
+    }
+  };
+
+  const handleToggleVoice = () => {
+    const next = !voiceOn;
+    setVoiceOn(next);
+    voiceOnRef.current = next;
+    sfx.tick(next ? 560 : 440);
+    if (next) {
+      setSoundMuted(false);
+      soundMutedRef.current = false;
+      prefetchVoiceCues();
+      speakSoftWhisper("Soft voice guidance is on. Breathe at your own pace.");
+    } else {
+      audioSanctuary.stopSpeaking();
+      breathAudio.setVoiceDuck(false);
+    }
+  };
 
   const handleSelectRhythm = (nextId: RhythmId) => {
     if (nextId === rhythmId) return;
@@ -611,7 +762,11 @@ export function PauseGroundModal({
 
           <motion.div
             initial={{ opacity: 0, y: 14, scale: 0.97 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
+            animate={{
+              opacity: eyesClosed ? 0.15 : 1,
+              y: 0,
+              scale: eyesClosed ? 0.985 : 1,
+            }}
             exit={{ opacity: 0, y: 10, scale: 0.98 }}
             transition={TRANSITION_MODAL}
             className="relative z-10 my-auto w-full max-w-xl rounded-[28px] border border-[var(--border-strong)] bg-[var(--bg-surface)] p-5 sm:p-7 shadow-[0_32px_90px_-20px_rgba(0,0,0,0.65)] overflow-hidden"
@@ -633,7 +788,7 @@ export function PauseGroundModal({
               className="pointer-events-none absolute inset-0"
             />
 
-            {/* Header: Title + 3-Room Pill Nav + Audio & Close */}
+            {/* Header: Title + Voice Guide + Audio Mute + Close */}
             <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[var(--border-subtle)]">
               <div className="flex items-center gap-2.5 min-w-0">
                 <span className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-500/12 text-emerald-300 shrink-0">
@@ -656,6 +811,27 @@ export function PauseGroundModal({
               </div>
 
               <div className="flex items-center gap-1.5 shrink-0">
+                {step === 0 && !sessionDone && (
+                  <button
+                    type="button"
+                    onClick={handleToggleVoice}
+                    aria-pressed={voiceOn && !soundMuted}
+                    title={
+                      voiceOn && !soundMuted
+                        ? "Soft voice guidance is on"
+                        : "Turn on soft spoken breath guidance"
+                    }
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] transition cursor-pointer ${
+                      voiceOn && !soundMuted
+                        ? "border-emerald-400/35 bg-emerald-500/14 text-emerald-200"
+                        : "border-[var(--border-subtle)] bg-white/[0.02] text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06]"
+                    }`}
+                  >
+                    <AudioLines className="h-3.5 w-3.5" />
+                    <span>{voiceOn && !soundMuted ? "Voice on" : "Voice"}</span>
+                  </button>
+                )}
+
                 <button
                   type="button"
                   onClick={() => {
@@ -721,7 +897,7 @@ export function PauseGroundModal({
             </div>
 
             {/* Main Sanctuary Stage */}
-            <div className="relative z-10 pt-5 min-h-[405px] flex flex-col justify-between">
+            <div className="relative z-10 pt-5 min-h-[415px] flex flex-col justify-between">
               <AnimatePresence mode="wait">
                 {/* ==================== STAGE 0: MINI-MEDITATION SANCTUARY ==================== */}
                 {step === 0 && !sessionDone && (
@@ -971,9 +1147,9 @@ export function PauseGroundModal({
                       </div>
                     </div>
 
-                    {/* Soundbed Selector + Gentle Controls Footer */}
+                    {/* Nature & Melody Soundbeds + Gentle Controls Footer */}
                     <div className="w-full space-y-3 pt-2 border-t border-[var(--border-subtle)]">
-                      <div className="flex flex-wrap items-center justify-center gap-1.5">
+                      <div className="mx-auto grid max-w-md grid-cols-2 sm:grid-cols-3 gap-1.5">
                         {SOUND_BEDS.map((bed) => {
                           const Icon = bed.icon;
                           const active = soundBed === bed.id && !soundMuted;
@@ -986,21 +1162,31 @@ export function PauseGroundModal({
                                 setSoundBed(bed.id);
                                 sfx.tick(510);
                               }}
-                              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] transition cursor-pointer ${
+                              className={`inline-flex items-center justify-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] transition cursor-pointer ${
                                 active
                                   ? "border-emerald-400/35 bg-emerald-500/12 text-emerald-200"
                                   : "border-[var(--border-subtle)] bg-white/[0.02] text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.05]"
                               }`}
                             >
-                              <Icon className="h-3 w-3" />
-                              {bed.label}
+                              <Icon className="h-3 w-3 shrink-0" />
+                              <span className="truncate">{bed.label}</span>
                             </button>
                           );
                         })}
                       </div>
 
                       <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={handleToggleEyesClosed}
+                            title="Dim the screen and follow soft audio cues with your eyes closed (E)"
+                            className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/25 bg-emerald-500/[0.08] hover:bg-emerald-500/[0.15] px-3 py-1.5 text-xs text-emerald-200 transition cursor-pointer"
+                          >
+                            <MoonStar className="h-3.5 w-3.5" />
+                            Eyes closed
+                          </button>
+
                           <button
                             type="button"
                             onClick={() => {
@@ -1039,7 +1225,7 @@ export function PauseGroundModal({
                               </>
                             ) : (
                               <>
-                                <EyeOff className="h-3 w-3" /> Hide numbers
+                                <EyeOff className="h-3 w-3" /> Quiet dial
                               </>
                             )}
                           </button>
@@ -1360,6 +1546,76 @@ export function PauseGroundModal({
               </AnimatePresence>
             </div>
           </motion.div>
+
+          {/* ==================== EYES-CLOSED ULTRA-DIM SANCTUARY VEIL ==================== */}
+          <AnimatePresence>
+            {eyesClosed && step === 0 && !sessionDone && (
+              <motion.div
+                key="eyes-closed-veil"
+                role="button"
+                tabIndex={0}
+                aria-label="Eyes closed sanctuary - tap or press Escape to return"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.72, ease: EASE_PEACE }}
+                onClick={() => {
+                  setEyesClosed(false);
+                  sfx.tick(460);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    setEyesClosed(false);
+                    sfx.tick(460);
+                  }
+                }}
+                className="fixed inset-0 z-[150] flex flex-col items-center justify-center bg-[#0c0b09]/95 backdrop-blur-2xl cursor-pointer select-none px-6"
+              >
+                {/* Ultra-soft candlelit breathing halo safe for closed eyes in a dark room */}
+                <div className="relative flex h-64 w-64 items-center justify-center">
+                  <motion.div
+                    aria-hidden
+                    animate={{
+                      scale: paused ? 0.96 : currentPhase.lotusScale * 1.08,
+                      opacity: paused ? 0.14 : currentPhase.glowOpacity * 0.48,
+                    }}
+                    transition={{
+                      duration: paused ? 0.6 : currentPhase.seconds,
+                      ease: "easeInOut",
+                    }}
+                    style={{
+                      background: `radial-gradient(circle, ${currentPhase.glowColor} 0%, rgba(153,167,141,0.06) 48%, transparent 72%)`,
+                    }}
+                    className="pointer-events-none absolute h-72 w-72 rounded-full"
+                  />
+                  <motion.div
+                    aria-hidden
+                    animate={{
+                      scale: paused ? 0.94 : currentPhase.orbScale,
+                      opacity: paused ? 0.2 : 0.45,
+                    }}
+                    transition={{
+                      duration: paused ? 0.6 : currentPhase.seconds,
+                      ease: "easeInOut",
+                    }}
+                    className="h-24 w-24 rounded-full border border-emerald-300/20 bg-emerald-400/[0.04]"
+                  />
+                </div>
+
+                <div className="mt-8 text-center space-y-2">
+                  <p className="font-serif-soft text-lg text-[#d8d0c4]/65">
+                    Rest your eyes. Just follow the sound.
+                  </p>
+                  <p className="text-[11px] text-[#998e82]/60 tabular-nums">
+                    {durationSec > 0
+                      ? `${formatClock(Math.max(0, durationSec - elapsedSec))} remaining · `
+                      : ""}
+                    Tap anywhere or press Esc to return
+                  </p>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
       )}
     </AnimatePresence>

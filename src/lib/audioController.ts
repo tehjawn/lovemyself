@@ -102,6 +102,7 @@ class MirrorAudioController {
   private lastNoteIdx = 2;
   private ambientRunning = false;
   private micMuted = false;
+  private ambientSuspended = false;
 
   // Voice Guide playback + client LRU cache + pipelined sentence queue
   private currentAudio: HTMLAudioElement | null = null;
@@ -239,7 +240,12 @@ class MirrorAudioController {
     return merged;
   }
 
-  private playBlob(blob: Blob, runId: number, baseSpeed: number): Promise<boolean> {
+  private playBlob(
+    blob: Blob,
+    runId: number,
+    baseSpeed: number,
+    opts?: { volume?: number; lockPlaybackRate?: boolean }
+  ): Promise<boolean> {
     return new Promise((resolve) => {
       if (this.speakRunId !== runId || this.micMuted) {
         resolve(false);
@@ -252,12 +258,17 @@ class MirrorAudioController {
       const url = URL.createObjectURL(blob);
       this.currentObjectUrl = url;
       const audio = new Audio(url);
+      if (typeof opts?.volume === "number") {
+        audio.volume = Math.min(1, Math.max(0.05, opts.volume));
+      }
       this.currentAudio = audio;
       this.currentAudioBaseSpeed = baseSpeed;
       // If user adjusted speed while this clip was downloading, match immediately
-      const desired = normalizeVoiceSpeed(this.prefs.voiceSpeed);
-      if (baseSpeed > 0 && Math.abs(desired - baseSpeed) > 0.01) {
-        audio.playbackRate = Math.min(2.5, Math.max(0.4, desired / baseSpeed));
+      if (!opts?.lockPlaybackRate) {
+        const desired = normalizeVoiceSpeed(this.prefs.voiceSpeed);
+        if (baseSpeed > 0 && Math.abs(desired - baseSpeed) > 0.01) {
+          audio.playbackRate = Math.min(2.5, Math.max(0.4, desired / baseSpeed));
+        }
       }
       let settled = false;
       const finish = (ok: boolean) => {
@@ -389,7 +400,8 @@ class MirrorAudioController {
     }
 
     if (partial.ambientVolume !== undefined && this.masterGain && this.ctx) {
-      const target = this.micMuted ? 0.0001 : this.prefs.ambientVolume;
+      const target =
+        this.micMuted || this.ambientSuspended ? 0.0001 : this.prefs.ambientVolume;
       this.masterGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.25);
     }
 
@@ -413,10 +425,23 @@ class MirrorAudioController {
   setRecordingActive(active: boolean) {
     this.micMuted = active;
     if (active) this.stopSpeaking();
-    if (this.masterGain && this.ctx) {
-      const target = active ? 0.0001 : this.prefs.ambientOn ? this.prefs.ambientVolume : 0.0001;
-      this.masterGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.15);
-    }
+    this.syncAmbientMasterGain(0.15);
+  }
+
+  /**
+   * Temporarily suspends the global felt-piano ambient (e.g. while Take a Breath
+   * plays its own Rain Drum / Forest / Ocean meditation soundscape) so sounds never clash.
+   */
+  setAmbientSuspended(suspended: boolean) {
+    this.ambientSuspended = suspended;
+    this.syncAmbientMasterGain(0.28);
+  }
+
+  private syncAmbientMasterGain(timeConstant: number) {
+    if (!this.masterGain || !this.ctx) return;
+    const silent = this.micMuted || this.ambientSuspended || !this.prefs.ambientOn;
+    const target = silent ? 0.0001 : this.prefs.ambientVolume;
+    this.masterGain.gain.setTargetAtTime(target, this.ctx.currentTime, timeConstant);
   }
 
   private createStereoReverbImpulse(ctx: AudioContext, seconds = 4.2): AudioBuffer {
@@ -451,7 +476,7 @@ class MirrorAudioController {
     this.masterGain = ctx.createGain();
     this.masterGain.gain.setValueAtTime(0.0001, ctx.currentTime);
     this.masterGain.gain.linearRampToValueAtTime(
-      this.micMuted ? 0.0001 : this.prefs.ambientVolume,
+      this.micMuted || this.ambientSuspended ? 0.0001 : this.prefs.ambientVolume,
       ctx.currentTime + 1.8
     );
 
@@ -923,6 +948,86 @@ class MirrorAudioController {
         } else {
           this.stopSpeaking();
         }
+      }
+    }
+  }
+  /** Pre-synthesizes a soft meditation cue into RAM cache so eyes-closed guidance has 0ms lag */
+  prefetchGentleCue(text: string, voice: VoiceId = "af_nicole", speed = 0.86) {
+    if (typeof window === "undefined" || isWebMode()) return;
+    void this.fetchClip(text, voice, speed);
+  }
+
+  /**
+   * Speaks a whisper-soft, unhurried meditation cue (used in Take a Breath).
+   * Uses local Kokoro-82M (`af_nicole` at slow 0.86x pace, soft volume) with
+   * graceful Web Speech API fallback in hosted web mode so eyes-closed guidance
+   * works everywhere 100% offline.
+   */
+  async speakGentleCue(
+    text: string,
+    options?: {
+      voice?: VoiceId;
+      speed?: number;
+      volume?: number;
+      onStart?: () => void;
+      onEnd?: () => void;
+    }
+  ) {
+    if (typeof window === "undefined" || this.micMuted) return;
+    const cleaned = text.replace(/\s+/g, " ").trim();
+    if (!cleaned) return;
+
+    this.stopSpeaking();
+    const runId = this.speakRunId;
+    const voice = options?.voice || "af_nicole";
+    const speed = normalizeVoiceSpeed(options?.speed ?? 0.86);
+    const volume = options?.volume ?? 0.72;
+
+    const finishWebSpeech = () => {
+      if (typeof window === "undefined" || !("speechSynthesis" in window)) {
+        options?.onEnd?.();
+        return;
+      }
+      try {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(cleaned);
+        utter.rate = 0.8;
+        utter.pitch = 0.95;
+        utter.volume = Math.min(1, volume * 0.85);
+        // Prefer a calm natural English voice when available
+        const voices = window.speechSynthesis.getVoices();
+        const preferred =
+          voices.find((v) => /samantha|karen|serena|moira|aria|jenny/i.test(v.name)) ||
+          voices.find((v) => /^en/i.test(v.lang));
+        if (preferred) utter.voice = preferred;
+        utter.onstart = () => options?.onStart?.();
+        utter.onend = () => options?.onEnd?.();
+        utter.onerror = () => options?.onEnd?.();
+        window.speechSynthesis.speak(utter);
+      } catch {
+        options?.onEnd?.();
+      }
+    };
+
+    if (isWebMode()) {
+      finishWebSpeech();
+      return;
+    }
+
+    const controller = new AbortController();
+    this.abortController = controller;
+    try {
+      const blob = await this.fetchClip(cleaned, voice, speed, controller.signal);
+      if (this.speakRunId !== runId || controller.signal.aborted) return;
+      if (!blob) {
+        finishWebSpeech();
+        return;
+      }
+      options?.onStart?.();
+      await this.playBlob(blob, runId, speed, { volume, lockPlaybackRate: true });
+    } finally {
+      if (this.speakRunId === runId) {
+        options?.onEnd?.();
       }
     }
   }

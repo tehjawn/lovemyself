@@ -3,18 +3,43 @@
 /**
  * 100% Offline Procedural Web Audio Meditation Engine for "Take a Breath".
  * Synthesizes warm Tibetan singing bowls, breath-synced filtered air & harmonic swells,
- * and optional serene ambient soundbeds (Warm Drone, Soft Rain, Ocean Tide) with zero external files.
+ * and 6 serene ambient soundscapes (Looping Rain Drum Melody, Evening Forest, Soft Rain
+ * with droplets, Ocean Tide, Warm Drone, and Bells Only) through a warm stereo reverb.
  */
 
-export type MeditationBedId = "drone" | "rain" | "ocean" | "quiet";
+export type MeditationBedId =
+  | "rain_drum"
+  | "forest"
+  | "rain"
+  | "ocean"
+  | "drone"
+  | "quiet";
+
 export type BreathPhaseKind = "inhale" | "hold" | "exhale" | "rest";
+
+// Meditative D-minor / Dorian pentatonic tongue-drum melody (Hz) - serene, looping, zero harshness
+const RAIN_DRUM_MELODY: { freq: number; beatMs: number; pan: number; amp: number }[] = [
+  { freq: 293.66, beatMs: 1850, pan: -0.22, amp: 0.085 }, // D4 (grounded root)
+  { freq: 440.0, beatMs: 1550, pan: 0.18, amp: 0.072 }, // A4
+  { freq: 392.0, beatMs: 2100, pan: -0.1, amp: 0.075 }, // G4
+  { freq: 349.23, beatMs: 1650, pan: 0.25, amp: 0.07 }, // F4
+  { freq: 523.25, beatMs: 2250, pan: -0.24, amp: 0.068 }, // C5 (gentle lift)
+  { freq: 440.0, beatMs: 1700, pan: 0.14, amp: 0.072 }, // A4
+  { freq: 392.0, beatMs: 1600, pan: -0.16, amp: 0.068 }, // G4
+  { freq: 293.66, beatMs: 2650, pan: 0.05, amp: 0.082 }, // D4 (warm resolution)
+];
+
+const DROPLET_FREQS = [587.33, 659.25, 783.99, 880.0, 1046.5];
 
 class BreathMeditationAudioEngine {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
+  private voiceDuckGain: GainNode | null = null;
+  private reverb: ConvolverNode | null = null;
+  private reverbSend: GainNode | null = null;
   private bedGain: GainNode | null = null;
   private bedCleanup: (() => void) | null = null;
-  private activeBed: MeditationBedId = "drone";
+  private activeBed: MeditationBedId = "rain_drum";
   private muted = false;
   private active = false;
   private noiseBuffer: AudioBuffer | null = null;
@@ -37,13 +62,46 @@ class BreathMeditationAudioEngine {
         this.masterGain.gain.value = this.muted ? 0.0001 : 1;
         this.masterGain.connect(this.ctx.destination);
       }
+      if (!this.voiceDuckGain) {
+        this.voiceDuckGain = this.ctx.createGain();
+        this.voiceDuckGain.gain.value = 1;
+        this.voiceDuckGain.connect(this.masterGain);
+      }
+      if (!this.reverb || !this.reverbSend) {
+        this.reverb = this.ctx.createConvolver();
+        this.reverb.buffer = this.createStereoReverb(this.ctx, 3.6);
+        this.reverbSend = this.ctx.createGain();
+        this.reverbSend.gain.value = 0.52;
+
+        const reverbTone = this.ctx.createBiquadFilter();
+        reverbTone.type = "lowpass";
+        reverbTone.frequency.value = 1900;
+
+        this.reverbSend.connect(this.reverb);
+        this.reverb.connect(reverbTone);
+        reverbTone.connect(this.voiceDuckGain);
+      }
       return this.ctx;
     } catch {
       return null;
     }
   }
 
-  /** Lazily synthesize a 4-second seamless pink-tinted noise buffer for breath air, rain, & ocean */
+  private createStereoReverb(ctx: AudioContext, seconds = 3.6): AudioBuffer {
+    const rate = ctx.sampleRate;
+    const len = Math.floor(rate * seconds);
+    const impulse = ctx.createBuffer(2, len, rate);
+    for (let ch = 0; ch < 2; ch++) {
+      const data = impulse.getChannelData(ch);
+      for (let i = 0; i < len; i++) {
+        const decay = Math.pow(1 - i / len, 2.8);
+        data[i] = (Math.random() * 2 - 1) * decay * 0.42;
+      }
+    }
+    return impulse;
+  }
+
+  /** Lazily synthesize a 4-second seamless pink-tinted noise buffer for breath air, rain, forest, & ocean */
   private getNoiseBuffer(ctx: AudioContext): AudioBuffer {
     if (this.noiseBuffer && this.noiseBuffer.sampleRate === ctx.sampleRate) {
       return this.noiseBuffer;
@@ -69,7 +127,6 @@ class BreathMeditationAudioEngine {
       data[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.055;
       b6 = white * 0.115926;
     }
-    // Gentle crossfade at loop seam so looping is completely seamless
     const seam = Math.min(2048, Math.floor(length / 8));
     for (let i = 0; i < seam; i++) {
       const t = i / seam;
@@ -79,7 +136,7 @@ class BreathMeditationAudioEngine {
     return buffer;
   }
 
-  startSession(bed: MeditationBedId = "drone", muted = false) {
+  startSession(bed: MeditationBedId = "rain_drum", muted = false) {
     this.active = true;
     this.muted = muted;
     this.activeBed = bed;
@@ -87,7 +144,8 @@ class BreathMeditationAudioEngine {
     if (!ctx || !this.masterGain) return;
     const now = ctx.currentTime;
     this.masterGain.gain.cancelScheduledValues(now);
-    this.masterGain.gain.setTargetAtTime(muted ? 0.0001 : 1, now, 0.12);
+    this.masterGain.gain.setTargetAtTime(muted ? 0.0001 : 1, now, 0.14);
+    this.setVoiceDuck(false);
     this.startBed(bed);
   }
 
@@ -98,6 +156,14 @@ class BreathMeditationAudioEngine {
     const now = ctx.currentTime;
     this.masterGain.gain.cancelScheduledValues(now);
     this.masterGain.gain.setTargetAtTime(muted ? 0.0001 : 1, now, 0.08);
+  }
+
+  /** Gently lowers ambient/melody volume while soft TTS cues speak */
+  setVoiceDuck(ducked: boolean) {
+    if (!this.ctx || !this.voiceDuckGain) return;
+    const now = this.ctx.currentTime;
+    this.voiceDuckGain.gain.cancelScheduledValues(now);
+    this.voiceDuckGain.gain.setTargetAtTime(ducked ? 0.42 : 1.0, now, 0.18);
   }
 
   setBed(bed: MeditationBedId) {
@@ -121,23 +187,305 @@ class BreathMeditationAudioEngine {
     }
   }
 
+  /** Synthesize one warm steel-tongue / rain-drum note through stereo reverb */
+  private playRainDrumNote(
+    ctx: AudioContext,
+    dest: AudioNode,
+    freq: number,
+    pan: number,
+    amp: number
+  ) {
+    const now = ctx.currentTime;
+    const panner = ctx.createStereoPanner();
+    panner.pan.setValueAtTime(pan, now);
+    panner.connect(dest);
+    if (this.reverbSend) panner.connect(this.reverbSend);
+
+    // Warm hollow fundamental + soft octave/overtone mallet ring
+    const partials = [
+      { mult: 1.0, gain: amp, decay: 2.9 },
+      { mult: 2.0, gain: amp * 0.28, decay: 1.45 },
+      { mult: 2.98, gain: amp * 0.08, decay: 0.65 },
+    ];
+
+    for (const p of partials) {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq * p.mult, now);
+      // Tiny warm downward pitch settle (characteristic of a steel tongue drum strike)
+      osc.frequency.exponentialRampToValueAtTime(freq * p.mult * 0.997, now + 0.18);
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(p.gain, now + 0.018);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + p.decay);
+      osc.connect(g);
+      g.connect(panner);
+      osc.start(now);
+      osc.stop(now + p.decay + 0.06);
+    }
+  }
+
+  /** Synthesize a single organic water droplet plink */
+  private playRainDroplet(ctx: AudioContext, dest: AudioNode) {
+    const now = ctx.currentTime;
+    const base = DROPLET_FREQS[Math.floor(Math.random() * DROPLET_FREQS.length)];
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    const panner = ctx.createStereoPanner();
+    panner.pan.setValueAtTime((Math.random() * 2 - 1) * 0.72, now);
+
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(base, now);
+    osc.frequency.exponentialRampToValueAtTime(base * 1.42, now + 0.055);
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(0.012 + Math.random() * 0.009, now + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
+
+    osc.connect(g);
+    g.connect(panner);
+    panner.connect(dest);
+    if (this.reverbSend) panner.connect(this.reverbSend);
+    osc.start(now);
+    osc.stop(now + 0.16);
+  }
+
+  /** Synthesize a distant, gentle twilight woodland bird/flute trill */
+  private playWoodlandCall(ctx: AudioContext, dest: AudioNode) {
+    const now = ctx.currentTime;
+    const baseNotes = [1174.66, 1318.51, 1567.98]; // D6, E6, G6 (distant, quiet)
+    const startFreq = baseNotes[Math.floor(Math.random() * baseNotes.length)];
+    const panner = ctx.createStereoPanner();
+    panner.pan.setValueAtTime((Math.random() * 2 - 1) * 0.65, now);
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.frequency.setValueAtTime(1900, now);
+    panner.connect(filter);
+    filter.connect(dest);
+    if (this.reverbSend) filter.connect(this.reverbSend);
+
+    // Soft two-note woodland call
+    [0, 0.24].forEach((offset, idx) => {
+      const t = now + offset;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = "sine";
+      const f = idx === 0 ? startFreq : startFreq * 0.89;
+      osc.frequency.setValueAtTime(f, t);
+      osc.frequency.exponentialRampToValueAtTime(f * (idx === 0 ? 1.06 : 0.96), t + 0.19);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.0085, t + 0.04);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.28);
+      osc.connect(g);
+      g.connect(panner);
+      osc.start(t);
+      osc.stop(t + 0.32);
+    });
+  }
+
   private startBed(bed: MeditationBedId) {
-    this.stopBedImmediate(0.22);
+    this.stopBedImmediate(0.24);
     if (bed === "quiet" || !this.active) return;
 
     const ctx = this.ensureContext();
-    if (!ctx || !this.masterGain) return;
+    if (!ctx || !this.voiceDuckGain) return;
 
     const bedGain = ctx.createGain();
     bedGain.gain.setValueAtTime(0.0001, ctx.currentTime);
-    bedGain.connect(this.masterGain);
+    bedGain.connect(this.voiceDuckGain);
     this.bedGain = bedGain;
 
+    let bedAlive = true;
     const nodesToStop: AudioScheduledSourceNode[] = [];
     const nodesToDisconnect: AudioNode[] = [bedGain];
+    const timers: number[] = [];
 
-    if (bed === "drone") {
-      // Warm grounded D-major-9 meditative harmonic bed (D3, A3, E4) with ultra-slow breathing LFO
+    const scheduleTimer = (fn: () => void, ms: number) => {
+      const id = window.setTimeout(() => {
+        if (bedAlive && this.active) fn();
+      }, ms);
+      timers.push(id);
+    };
+
+    const attachSoftRainLayer = (targetGain: number) => {
+      const src = ctx.createBufferSource();
+      src.buffer = this.getNoiseBuffer(ctx);
+      src.loop = true;
+
+      const lowpass = ctx.createBiquadFilter();
+      lowpass.type = "lowpass";
+      lowpass.frequency.setValueAtTime(1180, ctx.currentTime);
+      lowpass.Q.setValueAtTime(0.55, ctx.currentTime);
+
+      const highpass = ctx.createBiquadFilter();
+      highpass.type = "highpass";
+      highpass.frequency.setValueAtTime(240, ctx.currentTime);
+
+      const layerGain = ctx.createGain();
+      layerGain.gain.setValueAtTime(targetGain, ctx.currentTime);
+
+      src.connect(highpass);
+      highpass.connect(lowpass);
+      lowpass.connect(layerGain);
+      layerGain.connect(bedGain);
+      src.start();
+      nodesToStop.push(src);
+      nodesToDisconnect.push(highpass, lowpass, layerGain);
+    };
+
+    if (bed === "rain_drum") {
+      // Soft rain backdrop + looping meditative pentatonic rain-drum melody
+      attachSoftRainLayer(0.085);
+
+      let stepIdx = 0;
+      const playNextDrum = () => {
+        if (!bedAlive || !this.active) return;
+        const step = RAIN_DRUM_MELODY[stepIdx % RAIN_DRUM_MELODY.length];
+        stepIdx += 1;
+        // Subtle organic variation on repeats so the loop feels alive and unhurried
+        const freq =
+          stepIdx > RAIN_DRUM_MELODY.length && Math.random() < 0.22
+            ? step.freq * 1.5
+            : step.freq;
+        this.playRainDrumNote(ctx, bedGain, freq, step.pan, step.amp);
+        const jitter = (Math.random() - 0.5) * 260;
+        scheduleTimer(playNextDrum, Math.max(1200, step.beatMs + jitter));
+      };
+      scheduleTimer(playNextDrum, 650);
+
+      bedGain.gain.linearRampToValueAtTime(1.0, ctx.currentTime + 1.1);
+    } else if (bed === "forest") {
+      // Swaying stereo pine canopy breeze + distant evening woodland ambience
+      const src = ctx.createBufferSource();
+      src.buffer = this.getNoiseBuffer(ctx);
+      src.loop = true;
+
+      const breezeFilter = ctx.createBiquadFilter();
+      breezeFilter.type = "bandpass";
+      breezeFilter.frequency.setValueAtTime(480, ctx.currentTime);
+      breezeFilter.Q.setValueAtTime(0.9, ctx.currentTime);
+
+      const panner = ctx.createStereoPanner();
+      panner.pan.setValueAtTime(0, ctx.currentTime);
+
+      const breezeGain = ctx.createGain();
+      breezeGain.gain.setValueAtTime(0.12, ctx.currentTime);
+
+      // Slow 14-second canopy wind sway
+      const windLfo = ctx.createOscillator();
+      const windFreqDepth = ctx.createGain();
+      const windPanDepth = ctx.createGain();
+      windLfo.type = "sine";
+      windLfo.frequency.setValueAtTime(0.072, ctx.currentTime);
+      windFreqDepth.gain.setValueAtTime(210, ctx.currentTime);
+      windPanDepth.gain.setValueAtTime(0.45, ctx.currentTime);
+
+      windLfo.connect(windFreqDepth);
+      windFreqDepth.connect(breezeFilter.frequency);
+      windLfo.connect(windPanDepth);
+      windPanDepth.connect(panner.pan);
+
+      src.connect(breezeFilter);
+      breezeFilter.connect(breezeGain);
+      breezeGain.connect(panner);
+      panner.connect(bedGain);
+
+      // Subtle warm low woodland earth drone (A2)
+      const earth = ctx.createOscillator();
+      const earthGain = ctx.createGain();
+      earth.type = "sine";
+      earth.frequency.setValueAtTime(110.0, ctx.currentTime);
+      earthGain.gain.setValueAtTime(0.012, ctx.currentTime);
+      earth.connect(earthGain);
+      earthGain.connect(bedGain);
+
+      src.start();
+      windLfo.start();
+      earth.start();
+      nodesToStop.push(src, windLfo, earth);
+      nodesToDisconnect.push(
+        breezeFilter,
+        breezeGain,
+        panner,
+        windFreqDepth,
+        windPanDepth,
+        earthGain
+      );
+
+      // Occasional distant twilight bird/woodland call every 6.5 - 12s
+      const scheduleBird = () => {
+        if (!bedAlive || !this.active) return;
+        this.playWoodlandCall(ctx, bedGain);
+        scheduleTimer(scheduleBird, 6500 + Math.random() * 5500);
+      };
+      scheduleTimer(scheduleBird, 2400);
+
+      bedGain.gain.linearRampToValueAtTime(1.0, ctx.currentTime + 1.2);
+    } else if (bed === "rain") {
+      attachSoftRainLayer(0.115);
+
+      // Gentle random rain droplets every 1.1 - 2.9s
+      const scheduleDrop = () => {
+        if (!bedAlive || !this.active) return;
+        this.playRainDroplet(ctx, bedGain);
+        scheduleTimer(scheduleDrop, 1100 + Math.random() * 1800);
+      };
+      scheduleTimer(scheduleDrop, 1200);
+
+      bedGain.gain.linearRampToValueAtTime(1.0, ctx.currentTime + 1.0);
+    } else if (bed === "ocean") {
+      // Slow 9.5-second rolling stereo surf
+      const src = ctx.createBufferSource();
+      src.buffer = this.getNoiseBuffer(ctx);
+      src.loop = true;
+
+      const filter = ctx.createBiquadFilter();
+      filter.type = "lowpass";
+      filter.frequency.setValueAtTime(420, ctx.currentTime);
+      filter.Q.setValueAtTime(0.8, ctx.currentTime);
+
+      const swellGain = ctx.createGain();
+      swellGain.gain.setValueAtTime(0.1, ctx.currentTime);
+
+      const panner = ctx.createStereoPanner();
+      panner.pan.setValueAtTime(0, ctx.currentTime);
+
+      const lfo = ctx.createOscillator();
+      const lfoAmp = ctx.createGain();
+      const lfoFilter = ctx.createGain();
+      const lfoPan = ctx.createGain();
+      lfo.type = "sine";
+      lfo.frequency.setValueAtTime(0.105, ctx.currentTime);
+      lfoAmp.gain.setValueAtTime(0.058, ctx.currentTime);
+      lfoFilter.gain.setValueAtTime(220, ctx.currentTime);
+      lfoPan.gain.setValueAtTime(0.28, ctx.currentTime);
+
+      lfo.connect(lfoAmp);
+      lfoAmp.connect(swellGain.gain);
+      lfo.connect(lfoFilter);
+      lfoFilter.connect(filter.frequency);
+      lfo.connect(lfoPan);
+      lfoPan.connect(panner.pan);
+
+      src.connect(filter);
+      filter.connect(swellGain);
+      swellGain.connect(panner);
+      panner.connect(bedGain);
+      src.start();
+      lfo.start();
+      nodesToStop.push(src, lfo);
+      nodesToDisconnect.push(
+        filter,
+        swellGain,
+        panner,
+        lfoAmp,
+        lfoFilter,
+        lfoPan
+      );
+
+      bedGain.gain.linearRampToValueAtTime(0.85, ctx.currentTime + 1.2);
+    } else if (bed === "drone") {
+      // Warm grounded D-major-9 meditative harmonic bed (D3, A3, E4) with slow breathing LFO
       const filter = ctx.createBiquadFilter();
       filter.type = "lowpass";
       filter.frequency.setValueAtTime(520, ctx.currentTime);
@@ -145,10 +493,10 @@ class BreathMeditationAudioEngine {
       nodesToDisconnect.push(filter);
 
       const freqs = [
-        { f: 146.83, detune: -3, g: 0.24 }, // D3
-        { f: 146.83, detune: 3, g: 0.22 }, // D3 gentle chorus
-        { f: 220.0, detune: -2, g: 0.16 }, // A3 fifth
-        { f: 329.63, detune: 2, g: 0.08 }, // E4 airy ninth
+        { f: 146.83, detune: -3, g: 0.24 },
+        { f: 146.83, detune: 3, g: 0.22 },
+        { f: 220.0, detune: -2, g: 0.16 },
+        { f: 329.63, detune: 2, g: 0.08 },
       ];
       for (const spec of freqs) {
         const osc = ctx.createOscillator();
@@ -164,7 +512,6 @@ class BreathMeditationAudioEngine {
         nodesToDisconnect.push(g);
       }
 
-      // Gentle 11-second filter shimmer
       const lfo = ctx.createOscillator();
       const lfoGain = ctx.createGain();
       lfo.type = "sine";
@@ -177,68 +524,11 @@ class BreathMeditationAudioEngine {
       nodesToDisconnect.push(lfoGain);
 
       bedGain.gain.linearRampToValueAtTime(0.042, ctx.currentTime + 1.1);
-    } else if (bed === "rain") {
-      // Warm soft rain wash through dual gentle filters
-      const src = ctx.createBufferSource();
-      src.buffer = this.getNoiseBuffer(ctx);
-      src.loop = true;
-
-      const lowpass = ctx.createBiquadFilter();
-      lowpass.type = "lowpass";
-      lowpass.frequency.setValueAtTime(1250, ctx.currentTime);
-      lowpass.Q.setValueAtTime(0.6, ctx.currentTime);
-
-      const highpass = ctx.createBiquadFilter();
-      highpass.type = "highpass";
-      highpass.frequency.setValueAtTime(240, ctx.currentTime);
-
-      src.connect(highpass);
-      highpass.connect(lowpass);
-      lowpass.connect(bedGain);
-      src.start();
-      nodesToStop.push(src);
-      nodesToDisconnect.push(highpass, lowpass);
-
-      bedGain.gain.linearRampToValueAtTime(0.11, ctx.currentTime + 1.0);
-    } else if (bed === "ocean") {
-      // Slow 9.5-second tidal swells
-      const src = ctx.createBufferSource();
-      src.buffer = this.getNoiseBuffer(ctx);
-      src.loop = true;
-
-      const filter = ctx.createBiquadFilter();
-      filter.type = "lowpass";
-      filter.frequency.setValueAtTime(420, ctx.currentTime);
-      filter.Q.setValueAtTime(0.8, ctx.currentTime);
-
-      const swellGain = ctx.createGain();
-      swellGain.gain.setValueAtTime(0.1, ctx.currentTime);
-
-      const lfo = ctx.createOscillator();
-      const lfoAmp = ctx.createGain();
-      const lfoFilter = ctx.createGain();
-      lfo.type = "sine";
-      lfo.frequency.setValueAtTime(0.105, ctx.currentTime);
-      lfoAmp.gain.setValueAtTime(0.055, ctx.currentTime);
-      lfoFilter.gain.setValueAtTime(210, ctx.currentTime);
-
-      lfo.connect(lfoAmp);
-      lfoAmp.connect(swellGain.gain);
-      lfo.connect(lfoFilter);
-      lfoFilter.connect(filter.frequency);
-
-      src.connect(filter);
-      filter.connect(swellGain);
-      swellGain.connect(bedGain);
-      src.start();
-      lfo.start();
-      nodesToStop.push(src, lfo);
-      nodesToDisconnect.push(filter, swellGain, lfoAmp, lfoFilter);
-
-      bedGain.gain.linearRampToValueAtTime(0.85, ctx.currentTime + 1.2);
     }
 
     this.bedCleanup = () => {
+      bedAlive = false;
+      for (const id of timers) window.clearTimeout(id);
       for (const node of nodesToStop) {
         try {
           node.stop();
@@ -262,14 +552,14 @@ class BreathMeditationAudioEngine {
   playBowl(variant: "open" | "cycle" | "complete" = "open") {
     if (this.muted || !this.active) return;
     const ctx = this.ensureContext();
-    if (!ctx || !this.masterGain) return;
+    if (!ctx || !this.voiceDuckGain) return;
     const now = ctx.currentTime;
 
-    const base = variant === "complete" ? 293.66 : variant === "open" ? 261.63 : 329.63; // D4 / C4 / E4
+    const base =
+      variant === "complete" ? 293.66 : variant === "open" ? 261.63 : 329.63;
     const dur = variant === "complete" ? 3.8 : variant === "open" ? 3.0 : 2.1;
     const volScale = variant === "cycle" ? 0.55 : 1.0;
 
-    // Singing bowl partials: fundamental + detuned twin for warm shimmer + ~2.76x bell partial
     const partials = [
       { freq: base, amp: 0.045 * volScale, decay: dur },
       { freq: base + 0.65, amp: 0.032 * volScale, decay: dur * 0.94 },
@@ -286,23 +576,24 @@ class BreathMeditationAudioEngine {
       gain.gain.linearRampToValueAtTime(p.amp, now + 0.045);
       gain.gain.exponentialRampToValueAtTime(0.0001, now + p.decay);
       osc.connect(gain);
-      gain.connect(this.masterGain);
+      gain.connect(this.voiceDuckGain);
+      if (this.reverbSend) gain.connect(this.reverbSend);
       osc.start(now);
       osc.stop(now + p.decay + 0.06);
     }
 
-    // Complete variant adds a gentle rising fifth bloom 280ms later
     if (variant === "complete") {
       const bloomStart = now + 0.28;
       const fifthOsc = ctx.createOscillator();
       const fifthGain = ctx.createGain();
       fifthOsc.type = "sine";
-      fifthOsc.frequency.setValueAtTime(440.0, bloomStart); // A4
+      fifthOsc.frequency.setValueAtTime(440.0, bloomStart);
       fifthGain.gain.setValueAtTime(0.0001, bloomStart);
       fifthGain.gain.linearRampToValueAtTime(0.028, bloomStart + 0.08);
       fifthGain.gain.exponentialRampToValueAtTime(0.0001, bloomStart + 3.1);
       fifthOsc.connect(fifthGain);
-      fifthGain.connect(this.masterGain);
+      fifthGain.connect(this.voiceDuckGain);
+      if (this.reverbSend) fifthGain.connect(this.reverbSend);
       fifthOsc.start(bloomStart);
       fifthOsc.stop(bloomStart + 3.2);
     }
@@ -314,12 +605,11 @@ class BreathMeditationAudioEngine {
   playBreathPhase(kind: BreathPhaseKind, durationSec: number) {
     if (this.muted || !this.active) return;
     const ctx = this.ensureContext();
-    if (!ctx || !this.masterGain) return;
+    if (!ctx || !this.voiceDuckGain) return;
     const now = ctx.currentTime;
     const dur = Math.max(1.2, durationSec);
 
     if (kind === "inhale") {
-      // Soft rising filtered breeze + warm ascending tone
       const air = ctx.createBufferSource();
       air.buffer = this.getNoiseBuffer(ctx);
       air.loop = true;
@@ -332,42 +622,40 @@ class BreathMeditationAudioEngine {
 
       const airGain = ctx.createGain();
       airGain.gain.setValueAtTime(0.0001, now);
-      airGain.gain.linearRampToValueAtTime(0.048, now + dur * 0.55);
+      airGain.gain.linearRampToValueAtTime(0.044, now + dur * 0.55);
       airGain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
 
       air.connect(filter);
       filter.connect(airGain);
-      airGain.connect(this.masterGain);
+      airGain.connect(this.voiceDuckGain);
       air.start(now);
       air.stop(now + dur + 0.05);
 
       const tone = ctx.createOscillator();
       const toneGain = ctx.createGain();
       tone.type = "sine";
-      tone.frequency.setValueAtTime(220.0, now); // A3 -> D4 gentle rise
+      tone.frequency.setValueAtTime(220.0, now);
       tone.frequency.exponentialRampToValueAtTime(293.66, now + dur * 0.92);
       toneGain.gain.setValueAtTime(0.0001, now);
-      toneGain.gain.linearRampToValueAtTime(0.018, now + dur * 0.45);
+      toneGain.gain.linearRampToValueAtTime(0.016, now + dur * 0.45);
       toneGain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
       tone.connect(toneGain);
-      toneGain.connect(this.masterGain);
+      toneGain.connect(this.voiceDuckGain);
       tone.start(now);
       tone.stop(now + dur + 0.05);
     } else if (kind === "hold") {
-      // Weightless, serene crystal shimmer at peak stillness
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = "sine";
       osc.frequency.setValueAtTime(440.0, now);
       gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.linearRampToValueAtTime(0.014, now + 0.25);
+      gain.gain.linearRampToValueAtTime(0.013, now + 0.25);
       gain.gain.exponentialRampToValueAtTime(0.0001, now + Math.min(dur, 2.4));
       osc.connect(gain);
-      gain.connect(this.masterGain);
+      gain.connect(this.voiceDuckGain);
       osc.start(now);
       osc.stop(now + Math.min(dur, 2.5));
     } else if (kind === "exhale") {
-      // Long, releasing downward breeze + grounding descent
       const air = ctx.createBufferSource();
       air.buffer = this.getNoiseBuffer(ctx);
       air.loop = true;
@@ -380,38 +668,37 @@ class BreathMeditationAudioEngine {
 
       const airGain = ctx.createGain();
       airGain.gain.setValueAtTime(0.0001, now);
-      airGain.gain.linearRampToValueAtTime(0.052, now + 0.45);
+      airGain.gain.linearRampToValueAtTime(0.048, now + 0.45);
       airGain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
 
       air.connect(filter);
       filter.connect(airGain);
-      airGain.connect(this.masterGain);
+      airGain.connect(this.voiceDuckGain);
       air.start(now);
       air.stop(now + dur + 0.05);
 
       const tone = ctx.createOscillator();
       const toneGain = ctx.createGain();
       tone.type = "sine";
-      tone.frequency.setValueAtTime(293.66, now); // D4 -> A3 soft release
+      tone.frequency.setValueAtTime(293.66, now);
       tone.frequency.exponentialRampToValueAtTime(196.0, now + dur * 0.92);
       toneGain.gain.setValueAtTime(0.0001, now);
-      toneGain.gain.linearRampToValueAtTime(0.017, now + 0.35);
+      toneGain.gain.linearRampToValueAtTime(0.016, now + 0.35);
       toneGain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
       tone.connect(toneGain);
-      toneGain.connect(this.masterGain);
+      toneGain.connect(this.voiceDuckGain);
       tone.start(now);
       tone.stop(now + dur + 0.05);
     } else {
-      // Rest phase (empty hold): whisper-soft low grounded tap
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = "sine";
       osc.frequency.setValueAtTime(196.0, now);
       gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.linearRampToValueAtTime(0.012, now + 0.18);
+      gain.gain.linearRampToValueAtTime(0.011, now + 0.18);
       gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.3);
       osc.connect(gain);
-      gain.connect(this.masterGain);
+      gain.connect(this.voiceDuckGain);
       osc.start(now);
       osc.stop(now + 1.4);
     }
