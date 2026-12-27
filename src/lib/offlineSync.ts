@@ -1,6 +1,7 @@
 "use client";
 
 import { isWebMode } from "@/lib/webStore";
+import { emitLocalMutation, recordSyncTombstone, type SyncTombstoneCollection } from "@/lib/syncEvents";
 
 export type ServerStatus = "online" | "checking" | "offline";
 
@@ -1090,6 +1091,41 @@ export function installOfflineResilience() {
               .then((data) => saveCachedGet(cacheKey, data))
               .catch(() => {});
           }
+        }
+
+        // Notify Private Cloud Sync after successful local mutations (excluding sync endpoints)
+        if (
+          res.ok &&
+          (method === "POST" || method === "PATCH" || method === "PUT" || method === "DELETE") &&
+          !parsedUrl.pathname.startsWith("/api/sync/") &&
+          !parsedUrl.pathname.startsWith("/api/sovereignty/sync")
+        ) {
+          if (method === "DELETE") {
+            const path = parsedUrl.pathname;
+            const idParam = parsedUrl.searchParams.get("id");
+            const entityParam = parsedUrl.searchParams.get("entity");
+            let col: SyncTombstoneCollection | null = null;
+            let delId: string | null = idParam;
+            if (path.startsWith("/api/check-ins/")) {
+              col = "checkIns";
+              delId = path.split("/").pop() || null;
+            } else if (path.startsWith("/api/wins/")) {
+              col = "wins";
+              delId = path.split("/").pop() || null;
+            } else if (path.startsWith("/api/epiphanies/")) {
+              col = "epiphanies";
+              delId = path.split("/").pop() || null;
+            } else if (path.startsWith("/api/soft-spots/")) {
+              col = "patterns";
+              delId = path.split("/").pop() || null;
+            } else if (path === "/api/connections" && idParam) {
+              col = entityParam === "bookmark" ? "bookmarks" : "connections";
+            }
+            if (col && delId) {
+              recordSyncTombstone(col, delId);
+            }
+          }
+          emitLocalMutation();
         }
 
         return res;

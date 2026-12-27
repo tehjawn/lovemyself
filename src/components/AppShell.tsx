@@ -112,6 +112,14 @@ import {
 } from "@/lib/appSpace";
 import { loadCouplesSpacesState, selectCouplesSpace } from "@/lib/couplesStore";
 import {
+  getCloudSyncState,
+  startCloudSyncLifecycle,
+  subscribeCloudSyncState,
+  type CloudSyncState,
+} from "@/lib/cloudSync";
+import { CLOUD_SYNCED_EVENT } from "@/lib/syncEvents";
+import { showCalmToast } from "@/lib/toastStore";
+import {
   getOfflineState,
   installOfflineResilience,
   subscribeOfflineState,
@@ -428,6 +436,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [theme, setTheme] = useState<"dark" | "light">("dark");
   const [health, setHealth] = useState<HealthSummary | null>(null);
   const [offlineState, setOfflineState] = useState<OfflineSyncState>(getOfflineState);
+  const [cloudSyncState, setCloudSyncState] = useState<CloudSyncState>(getCloudSyncState);
   const [troubleshootOpen, setTroubleshootOpen] = useState(false);
   const [pauseOpen, setPauseOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -456,6 +465,27 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [mounted, setMounted] = useState(false);
 
   const webMode = isWebMode();
+
+  useEffect(() => {
+    const unsubCloud = subscribeCloudSyncState(setCloudSyncState);
+    const stopCloudLifecycle = startCloudSyncLifecycle();
+    const onCloudSynced = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ addedTotal?: number }>).detail;
+      const count = Number(detail?.addedTotal || 0);
+      if (count > 0) {
+        showCalmToast({
+          message: `Synced ${count} new update${count === 1 ? "" : "s"} from your other device`,
+          tone: "sage",
+        });
+      }
+    };
+    window.addEventListener(CLOUD_SYNCED_EVENT, onCloudSynced);
+    return () => {
+      unsubCloud();
+      stopCloudLifecycle();
+      window.removeEventListener(CLOUD_SYNCED_EVENT, onCloudSynced);
+    };
+  }, []);
 
   useEffect(() => {
     installOfflineResilience();
@@ -521,7 +551,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     }
 
     let welcomeTimer: ReturnType<typeof setTimeout> | null = null;
-    const needsOnboardingCheck = !initialOnboarding.introSeen;
+    const needsOnboardingCheck = !initialOnboarding.introSeen && !pathname.startsWith("/pair");
 
     const applyActivityCheck = (hasActivity: boolean) => {
       if (hasActivity) {
@@ -1446,18 +1476,51 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
           {/* Quiet Status + Compact Controls Row */}
           <div className="flex items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-2.5 pl-2.5 pr-1">
-            <span className="flex items-center gap-1.5 text-[11px] text-zinc-500 truncate">
+            <Link
+              href="/vault#sync"
+              onClick={() => {
+                sfx.tick(520);
+                if (isMobile) setMobileDrawerOpen(false);
+                else closePeekImmediately();
+              }}
+              title={
+                cloudSyncState.enabled
+                  ? cloudSyncState.status === "syncing"
+                    ? "Private Sync is updating..."
+                    : cloudSyncState.status === "offline"
+                      ? "Offline - changes saved on this device"
+                      : "Private Device Sync is active"
+                  : "Set up Private Device Sync"
+              }
+              className="flex items-center gap-1.5 text-[11px] text-zinc-500 hover:text-zinc-200 transition truncate"
+            >
               <span
                 className={`h-1.5 w-1.5 rounded-full shrink-0 ${
                   serverOffline
                     ? "bg-amber-400"
-                    : webMode || allLocalReady
-                      ? "bg-emerald-400/90"
-                      : "bg-zinc-500"
+                    : cloudSyncState.enabled
+                      ? cloudSyncState.status === "syncing"
+                        ? "bg-emerald-300 mirror-breathe"
+                        : cloudSyncState.status === "offline" || cloudSyncState.status === "error"
+                          ? "bg-amber-400"
+                          : "bg-emerald-400/90"
+                      : webMode || allLocalReady
+                        ? "bg-emerald-400/90"
+                        : "bg-zinc-500"
                 }`}
               />
-              {webMode ? "On-device" : serverOffline ? "Paused" : "Local"}
-            </span>
+              {serverOffline
+                ? "Paused"
+                : cloudSyncState.enabled
+                  ? cloudSyncState.status === "syncing"
+                    ? "Syncing"
+                    : cloudSyncState.status === "offline"
+                      ? "Offline"
+                      : "Synced"
+                  : webMode
+                    ? "On-device"
+                    : "Local"}
+            </Link>
 
             <div className="flex items-center gap-0.5 shrink-0">
               <button
@@ -1533,7 +1596,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <InitialLaunchSplash />
       <div
         className={`relative bg-[var(--bg-obsidian)] text-[var(--text-primary)] overflow-x-clip transition-colors duration-200 ${
-          isTalkRoute ? "h-[100dvh] overflow-hidden" : "min-h-screen"
+          isTalkRoute ? "h-[100dvh] overflow-hidden" : "min-h-[100dvh]"
         }`}
       >
         {/* Subtle warm atmospheric wash */}
@@ -1563,7 +1626,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         <div
           className={`relative z-10 flex w-full ${
-            isTalkRoute ? "h-[100dvh]" : "min-h-screen"
+            isTalkRoute ? "h-[100dvh]" : "min-h-[100dvh]"
           }`}
         >
           {/* ==================== DESKTOP 4-ACCORDION-ROOM SIDEBAR (lg+) ==================== */}
@@ -1637,7 +1700,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {/* ==================== MAIN CONTENT COLUMN (Zero Top Tabs, Zero Bottom Bar) ==================== */}
           <div
             className={`relative z-10 flex-1 min-w-0 flex flex-col ${
-              isTalkRoute ? "h-[100dvh] overflow-hidden" : "min-h-screen"
+              isTalkRoute ? "h-[100dvh] overflow-hidden" : "min-h-[100dvh]"
             }`}
           >
             {/* Mobile & Narrow Window Minimal Header (< lg) */}

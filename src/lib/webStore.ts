@@ -3,6 +3,7 @@
 import { DEFAULT_MATURITY_MARKERS } from "@/db/seed-markers";
 import { clearDeepArchive } from "@/lib/storageArchive";
 import { safeSetLocalStorage } from "@/lib/storageHealth";
+import { emitLocalMutation, recordSyncTombstone } from "@/lib/syncEvents";
 import {
   parseOuraCsv,
   parseOuraJson,
@@ -79,6 +80,7 @@ function readJson<T>(key: string, fallback: T): T {
 function writeJson(key: string, value: unknown) {
   if (typeof window === "undefined") return;
   safeSetLocalStorage(key, JSON.stringify(value));
+  emitLocalMutation();
 }
 
 function uid(prefix: string): string {
@@ -329,6 +331,7 @@ export function webSaveCheckIn(input: {
 }
 
 export function webDeleteCheckIn(id: string) {
+  recordSyncTombstone("checkIns", id);
   const next = webListCheckIns(300).filter((c) => c.id !== id);
   writeJson(KEYS.checkIns, next);
 }
@@ -825,6 +828,7 @@ export function webTogglePinWin(id: string): SmallWinRecord[] {
 }
 
 export function webDeleteWin(id: string): SmallWinRecord[] {
+  recordSyncTombstone("wins", id);
   const updated = readJson<SmallWinRecord[]>(KEYS.wins, []).filter((w) => w.id !== id);
   writeJson(KEYS.wins, updated);
   return webListWins();
@@ -922,6 +926,7 @@ export function webTendEpiphany(id: string): EpiphanyRecord[] {
 }
 
 export function webDeleteEpiphany(id: string): EpiphanyRecord[] {
+  recordSyncTombstone("epiphanies", id);
   const updated = readJson<EpiphanyRecord[]>(KEYS.epiphanies, []).filter((e) => e.id !== id);
   writeJson(KEYS.epiphanies, updated);
   return webListEpiphanies();
@@ -1070,6 +1075,7 @@ export function webTouchSoftSpot(
 }
 
 export function webDeleteSoftSpot(id: string): SoftSpotRecord[] {
+  recordSyncTombstone("patterns", id);
   const updated = readJson<SoftSpotRecord[]>(KEYS.softSpots, []).filter(
     (s) => s.id !== id
   );
@@ -1193,6 +1199,7 @@ export function webUpdateConnection(
 }
 
 export function webDeleteConnection(id: string): CareConnectionRecord[] {
+  recordSyncTombstone("connections", id);
   const updated = readJson<CareConnectionRecord[]>(KEYS.connections, []).filter(
     (c) => c.id !== id
   );
@@ -1266,6 +1273,7 @@ export function webUpdateBookmark(
 }
 
 export function webDeleteBookmark(id: string): ResourceBookmarkRecord[] {
+  recordSyncTombstone("bookmarks", id);
   const updated = readJson<ResourceBookmarkRecord[]>(KEYS.bookmarks, []).filter(
     (b) => b.id !== id
   );

@@ -1,5 +1,7 @@
 "use client";
 
+import { emitLocalMutation } from "@/lib/syncEvents";
+
 import type { CouplesSpaceSummary } from "@/modules/couples/types";
 
 export type AppSpace = "myself" | "ourselves";
@@ -83,6 +85,7 @@ export function savePersonalNames(next: PersonalNames) {
     }
   }
   for (const fn of namesListeners) fn(cleaned);
+  emitLocalMutation();
 }
 
 export function subscribePersonalNames(fn: NamesListener): () => void {

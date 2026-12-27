@@ -3,6 +3,9 @@ import "./globals.css";
 import { AppShell } from "@/components/AppShell";
 
 export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
   themeColor: [
     { media: "(prefers-color-scheme: dark)", color: "#181614" },
     { media: "(prefers-color-scheme: light)", color: "#f5f1ea" },
@@ -78,7 +81,7 @@ export default function RootLayout({
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
-      <body className="min-h-screen bg-[var(--bg-obsidian)] text-[var(--text-primary)] antialiased selection:bg-[#a8b19d]/30">
+      <body className="min-h-[100dvh] bg-[var(--bg-obsidian)] text-[var(--text-primary)] antialiased selection:bg-[#a8b19d]/30">
         <AppShell>{children}</AppShell>
       </body>
     </html>

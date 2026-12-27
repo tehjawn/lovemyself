@@ -274,6 +274,15 @@ export function CommandPaletteModal({
         run: () => navigate("/connections"),
       },
       {
+        id: "nav-private-sync",
+        group: "Go to",
+        title: "Private Device Sync (Phone & Mac)",
+        subtitle: "Pair devices with a QR code - zero-knowledge encrypted sync",
+        keywords: "sync pair phone qr code backup recovery key cloud devices mobile",
+        icon: Compass,
+        run: () => navigate("/vault#sync"),
+      },
+      {
         id: "nav-emotional-age",
         group: "Go to",
         title: "Emotional Maturity Age Guide",
@@ -561,7 +570,7 @@ export function CommandPaletteModal({
           exit={{ opacity: 0 }}
           transition={TRANSITION_BACKDROP}
           onClick={onClose}
-          className="fixed inset-0 z-[118] flex items-start justify-center bg-black/55 backdrop-blur-sm px-4 pt-[7vh] sm:pt-[9vh]"
+          className="fixed inset-0 z-[118] flex items-start justify-center bg-black/55 backdrop-blur-sm px-3 sm:px-4 pt-[max(1rem,6dvh)] sm:pt-[9dvh] pb-[max(1rem,env(safe-area-inset-bottom))]"
         >
           <motion.div
             role="dialog"
@@ -604,7 +613,7 @@ export function CommandPaletteModal({
             {/* Quiet Scrollable Results */}
             <div
               ref={listRef}
-              className="max-h-[min(74vh,600px)] overflow-y-auto px-2.5 pt-2 pb-3 space-y-2"
+              className="max-h-[min(70dvh,580px)] overflow-y-auto overscroll-contain px-2.5 pt-2 pb-3 space-y-2"
             >
               {grouped.length === 0 ? (
                 <div className="py-10 text-center text-xs text-zinc-500 space-y-1">

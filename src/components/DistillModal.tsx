@@ -172,7 +172,7 @@ export function DistillModal({
   return createPortal(
     <AnimatePresence>
       {open && (
-        <div className="fixed inset-0 z-[96] flex items-center justify-center p-4 sm:p-6">
+        <div className="fixed inset-0 z-[96] flex items-center justify-center p-3 sm:p-6">
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -187,7 +187,7 @@ export function DistillModal({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 8, scale: 0.98 }}
             transition={TRANSITION_MODAL}
-            className="relative z-10 w-full max-w-2xl max-h-[86vh] flex flex-col rounded-3xl border border-[var(--border-strong)] bg-[var(--bg-surface)] shadow-2xl overflow-hidden"
+            className="relative z-10 w-full max-w-2xl max-h-[calc(100dvh-1.5rem)] sm:max-h-[86dvh] flex flex-col rounded-3xl border border-[var(--border-strong)] bg-[var(--bg-surface)] shadow-2xl overflow-hidden"
           >
             {/* Header */}
             <div className="flex items-start justify-between gap-4 border-b border-[var(--border-subtle)] px-6 py-5">

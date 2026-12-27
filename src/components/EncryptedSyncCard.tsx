@@ -100,6 +100,9 @@ export function EncryptedSyncCard({ onMerged }: { onMerged?: () => void }) {
     if (added.epiphanies) parts.push(`${added.epiphanies} epiphany(ies)`);
     if (added.patterns) parts.push(`${added.patterns} pattern(s)`);
     if (added.practiceSessions) parts.push(`${added.practiceSessions} practice rep(s)`);
+    if (added.connections) parts.push(`${added.connections} connection(s)`);
+    if (added.bookmarks) parts.push(`${added.bookmarks} bookmark(s)`);
+    if (added.mindCanvasUpdated) parts.push("Mind Canvas");
     const couplesTotal =
       added.couplesPulses +
       added.couplesAssessments +
@@ -150,12 +153,12 @@ export function EncryptedSyncCard({ onMerged }: { onMerged?: () => void }) {
         </div>
         <div className="space-y-1">
           <h2 className="font-serif-soft text-lg text-zinc-100">
-            Phone &amp; Mac Encrypted Sync
+            Offline Encrypted File Backup
           </h2>
           <p className="text-xs text-zinc-400 leading-relaxed max-w-2xl">
-            Move entries between your phone and your Mac with zero cloud servers. Creates a
-            passphrase-locked <span className="font-mono text-zinc-300">.lovemyself</span> file
-            encrypted locally with AES-256-GCM that merges safely without overwriting existing data.
+            Prefer zero internet at all? Export a passphrase-locked{" "}
+            <span className="font-mono text-zinc-300">.lovemyself</span> file encrypted locally
+            with AES-256-GCM to AirDrop or save in iCloud Drive.
           </p>
         </div>
       </div>
@@ -280,8 +283,10 @@ export function EncryptedSyncCard({ onMerged }: { onMerged?: () => void }) {
                 {preview.myself.checkIns.length} pulse(s) · {preview.myself.assessments.length}{" "}
                 weekly check-in(s) · {preview.myself.wins.length} small win(s) ·{" "}
                 {preview.myself.epiphanies?.length || 0} epiphany(ies) ·{" "}
-                {preview.myself.patterns.length} pattern(s) · {previewCouplesCount} LoveOurselves
-                item(s)
+                {preview.myself.patterns.length} pattern(s) ·{" "}
+                {preview.myself.connections?.length || 0} connection(s) ·{" "}
+                {preview.myself.bookmarks?.length || 0} bookmark(s) · {previewCouplesCount}{" "}
+                LoveOurselves item(s)
               </div>
               <div className="flex flex-wrap items-center gap-2 pt-1">
                 <button

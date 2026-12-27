@@ -138,7 +138,7 @@ export function WelcomeIntroModal({
           exit={{ opacity: 0 }}
           transition={{ duration: 0.4, ease: EASE_CALM }}
           onClick={() => finishIntro()}
-          className="fixed inset-0 z-[115] flex items-center justify-center bg-black/68 backdrop-blur-lg p-4 sm:p-6"
+          className="fixed inset-0 z-[115] flex items-center justify-center bg-black/68 backdrop-blur-lg p-3 sm:p-6 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]"
         >
           <motion.div
             role="dialog"
@@ -149,10 +149,10 @@ export function WelcomeIntroModal({
             exit={{ opacity: 0, y: 10, scale: 0.98 }}
             transition={{ duration: 0.48, ease: EASE_CALM }}
             onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-lg rounded-3xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-7 sm:p-9 shadow-2xl overflow-hidden"
+            className="relative w-full max-w-lg max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100dvh-3rem)] flex flex-col rounded-3xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-5 py-5 sm:p-9 shadow-2xl overflow-hidden"
           >
             {/* Whisper-quiet top bar: subtle progress dots; Skip is deferred until after Step 0 */}
-            <div className="flex items-center justify-between gap-4 pb-6">
+            <div className="shrink-0 flex items-center justify-between gap-4 pb-4 sm:pb-6">
               <div
                 className="flex items-center gap-1.5"
                 aria-label={`Step ${step + 1} of ${TOTAL_STEPS}`}
@@ -193,7 +193,8 @@ export function WelcomeIntroModal({
             </div>
 
             {/* Narrative Stage */}
-            <div className="min-h-[340px] flex flex-col justify-center">
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain -mx-1 px-1 flex flex-col sm:min-h-[340px]">
+              <div className="my-auto py-1">
               <AnimatePresence mode="wait">
                 {/* STEP 0: DELIBERATE WARM GREETING & NAME FIRST */}
                 {step === 0 && (
@@ -322,7 +323,7 @@ export function WelcomeIntroModal({
                           : "Glad you're here."}
                       </SpokenLine>
                       <SpokenLine delay={0.7}>
-                        <h2 className="font-serif-soft text-3xl text-zinc-50 leading-snug">
+                        <h2 className="font-serif-soft text-2xl sm:text-3xl text-zinc-50 leading-snug">
                           Two gentle habits are all you need.
                         </h2>
                       </SpokenLine>
@@ -336,7 +337,7 @@ export function WelcomeIntroModal({
                         initial={{ opacity: 0, y: 14, scale: 0.98 }}
                         animate={{ opacity: 1, y: 0, scale: 1 }}
                         transition={{ duration: 0.65, delay: 1.65, ease: EASE_CALM }}
-                        className="rounded-3xl border border-[var(--border-subtle)] bg-white/[0.025] p-5 space-y-3.5"
+                        className="rounded-3xl border border-[var(--border-subtle)] bg-white/[0.025] p-4 sm:p-5 space-y-2.5 sm:space-y-3.5"
                       >
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-amber-400/12 text-amber-200">
@@ -360,7 +361,7 @@ export function WelcomeIntroModal({
                         initial={{ opacity: 0, y: 14, scale: 0.98 }}
                         animate={{ opacity: 1, y: 0, scale: 1 }}
                         transition={{ duration: 0.65, delay: 2.0, ease: EASE_CALM }}
-                        className="rounded-3xl border border-[var(--border-subtle)] bg-white/[0.025] p-5 space-y-3.5"
+                        className="rounded-3xl border border-[var(--border-subtle)] bg-white/[0.025] p-4 sm:p-5 space-y-2.5 sm:space-y-3.5"
                       >
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-400/12 text-emerald-300">
@@ -540,6 +541,7 @@ export function WelcomeIntroModal({
                   </motion.div>
                 )}
               </AnimatePresence>
+              </div>
             </div>
 
             {/* Bottom Back / Next controls on steps 1 & 2 (Step 0 has its own inviting Continue) */}
@@ -549,7 +551,7 @@ export function WelcomeIntroModal({
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 transition={{ duration: 0.55, delay: step === 1 ? 2.15 : 2.35, ease: EASE_CALM }}
-                className="flex items-center justify-between border-t border-[var(--border-subtle)] pt-5 mt-5"
+                className="shrink-0 flex items-center justify-between border-t border-[var(--border-subtle)] pt-4 mt-4 sm:pt-5 sm:mt-5"
               >
                 <button
                   type="button"

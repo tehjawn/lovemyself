@@ -179,7 +179,7 @@ export function PrivacyLockScreen({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={TRANSITION_BACKDROP}
-          className="fixed inset-0 z-[130] flex flex-col items-center justify-center bg-[var(--bg-obsidian)]/96 backdrop-blur-2xl px-5 py-8 overflow-y-auto"
+          className="fixed inset-0 z-[130] flex flex-col items-center justify-start bg-[var(--bg-obsidian)]/96 backdrop-blur-2xl px-5 py-6 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] overflow-y-auto overscroll-contain"
         >
           <motion.div
             initial={{ opacity: 0, y: 12, scale: 0.98 }}

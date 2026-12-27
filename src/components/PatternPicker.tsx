@@ -196,7 +196,7 @@ export function PatternPicker({
                 exit={{ opacity: 0 }}
                 transition={TRANSITION_BACKDROP}
                 onClick={() => setOpen(false)}
-                className="fixed inset-0 z-[95] flex items-center justify-center bg-black/55 backdrop-blur-sm p-4 sm:p-6"
+                className="fixed inset-0 z-[95] flex items-start justify-center bg-black/55 backdrop-blur-sm p-3 sm:p-6 overflow-y-auto overscroll-contain"
               >
                 <motion.div
                   role="dialog"
@@ -207,7 +207,7 @@ export function PatternPicker({
                   exit={{ opacity: 0, y: 8, scale: 0.98 }}
                   transition={TRANSITION_MODAL}
                   onClick={(e) => e.stopPropagation()}
-                  className="w-full max-w-lg rounded-3xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-5 sm:p-6 shadow-2xl space-y-4"
+                  className="w-full max-w-lg my-auto max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100dvh-3rem)] overflow-y-auto overscroll-contain rounded-3xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-5 sm:p-6 shadow-2xl space-y-4"
                 >
                   {/* Header */}
                   <div className="flex items-start justify-between gap-3">

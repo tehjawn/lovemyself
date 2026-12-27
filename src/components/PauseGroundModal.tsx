@@ -847,7 +847,7 @@ export function PauseGroundModal({
     <AnimatePresence>
       {open && (
         <div
-          className="fixed inset-0 z-[140] flex items-center justify-center p-4 sm:p-6 overflow-y-auto"
+          className="fixed inset-0 z-[140] flex items-start justify-center p-3 sm:p-6 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] overflow-y-auto overscroll-contain"
           role="dialog"
           aria-modal="true"
           aria-label="Take a Breath"

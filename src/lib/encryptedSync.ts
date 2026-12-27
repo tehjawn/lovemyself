@@ -6,24 +6,32 @@ import {
   loadCouplesData,
   mergeWebCouplesSpacesFromSync,
 } from "@/lib/couplesStore";
+import { mergeSyncTombstones, readSyncTombstones } from "@/lib/syncEvents";
 import {
   isWebMode,
   webListAssessments,
+  webListBookmarks,
   webListCheckIns,
+  webListConnections,
   webListEpiphanies,
   webListPractice,
   webListSoftSpots,
   webListWins,
 } from "@/lib/webStore";
 import type { AssessmentAttempt } from "@/modules/assessment/types";
+import type { CanvasDocument } from "@/modules/canvas/types";
 import type { CouplesDataBundle, CouplesSpaceSyncBundle } from "@/modules/couples/types";
 import type { PracticeSessionRecord } from "@/modules/practice/types";
 import type {
+  CareConnectionRecord,
   CheckInRecord,
   EpiphanyRecord,
+  ResourceBookmarkRecord,
   SmallWinRecord,
   SoftSpotRecord,
 } from "@/types/mirror";
+
+const CANVAS_LOCAL_STORAGE_KEY = "lovemyself_mind_canvas_v1";
 
 export interface SyncPayload {
   version: 1;
@@ -37,10 +45,14 @@ export interface SyncPayload {
     epiphanies?: EpiphanyRecord[];
     patterns: SoftSpotRecord[];
     practiceSessions: PracticeSessionRecord[];
+    connections?: CareConnectionRecord[];
+    bookmarks?: ResourceBookmarkRecord[];
+    mindCanvas?: CanvasDocument | null;
   };
   ourselves: CouplesDataBundle;
   ourselvesSpaces?: CouplesSpaceSyncBundle[];
   ourselvesHidden?: boolean;
+  tombstones?: Record<string, string>;
 }
 
 export interface SyncMergeCounts {
@@ -50,6 +62,9 @@ export interface SyncMergeCounts {
   epiphanies: number;
   patterns: number;
   practiceSessions: number;
+  connections?: number;
+  bookmarks?: number;
+  mindCanvasUpdated?: boolean;
   couplesPulses: number;
   couplesAssessments: number;
   couplesAppreciations: number;
@@ -201,13 +216,43 @@ export async function decryptSyncPayload(
   }
 }
 
+function readLocalCanvasForSync(): CanvasDocument | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(CANVAS_LOCAL_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<CanvasDocument>;
+    if (!parsed || !Array.isArray(parsed.nodes) || !Array.isArray(parsed.edges)) {
+      return null;
+    }
+    return {
+      version: 1,
+      nodes: parsed.nodes,
+      edges: parsed.edges,
+      viewport: parsed.viewport || { x: 0, y: 0, zoom: 1 },
+      updatedAt: parsed.updatedAt || new Date().toISOString(),
+    };
+  } catch {
+    return null;
+  }
+}
+
 export async function collectSyncPayloadForCurrentRuntime(): Promise<SyncPayload> {
+  const tombstones = readSyncTombstones();
+
   if (!isWebMode()) {
-    const res = await fetch("/api/sovereignty/sync", { cache: "no-store" });
+    const res = await fetch("/api/sovereignty/sync", {
+      cache: "no-store",
+      headers: { "x-lovemyself-bypass-offline": "1" },
+    });
     if (!res.ok) {
       throw new Error("Could not read local vault for encrypted sync.");
     }
-    return (await res.json()) as SyncPayload;
+    const payload = (await res.json()) as SyncPayload;
+    return {
+      ...payload,
+      tombstones: { ...(payload.tombstones || {}), ...tombstones },
+    };
   }
 
   const ourselves = await loadCouplesData();
@@ -225,28 +270,82 @@ export async function collectSyncPayloadForCurrentRuntime(): Promise<SyncPayload
       epiphanies: webListEpiphanies(),
       patterns: webListSoftSpots(),
       practiceSessions: webListPractice(),
+      connections: webListConnections(),
+      bookmarks: webListBookmarks(),
+      mindCanvas: readLocalCanvasForSync(),
     },
     ourselves,
     ourselvesSpaces,
     ourselvesHidden,
+    tombstones,
   };
+}
+
+function isDeletedByTombstone(
+  tombstones: Record<string, string>,
+  collection: string,
+  id: string,
+  itemTimestamp?: string
+): boolean {
+  const deletedAt = tombstones[`${collection}:${id}`];
+  if (!deletedAt) return false;
+  if (!itemTimestamp) return true;
+  return deletedAt >= itemTimestamp;
 }
 
 function mergeById<T extends { id: string }>(
   existing: T[],
-  incoming: T[]
+  incoming: T[],
+  tombstones: Record<string, string>,
+  collection: string,
+  pickWinner?: (curr: T, next: T) => T
 ): { merged: T[]; added: number } {
-  const seen = new Set(existing.map((item) => item.id));
-  const toAdd = incoming.filter((item) => item && item.id && !seen.has(item.id));
+  const map = new Map<string, T>();
+  for (const item of existing) {
+    if (!item?.id) continue;
+    const ts =
+      (item as { updatedAt?: string; createdAt?: string }).updatedAt ||
+      (item as { createdAt?: string }).createdAt;
+    if (isDeletedByTombstone(tombstones, collection, item.id, ts)) continue;
+    map.set(item.id, item);
+  }
+
+  let added = 0;
+  for (const item of incoming) {
+    if (!item?.id) continue;
+    const ts =
+      (item as { updatedAt?: string; createdAt?: string }).updatedAt ||
+      (item as { createdAt?: string }).createdAt;
+    if (isDeletedByTombstone(tombstones, collection, item.id, ts)) continue;
+    const curr = map.get(item.id);
+    if (!curr) {
+      map.set(item.id, item);
+      added++;
+    } else if (pickWinner) {
+      map.set(item.id, pickWinner(curr, item));
+    }
+  }
+
   return {
-    merged: [...toAdd, ...existing],
-    added: toAdd.length,
+    merged: Array.from(map.values()),
+    added,
   };
+}
+
+function pickFresherByUpdatedAt<T extends { updatedAt?: string; createdAt?: string }>(
+  curr: T,
+  next: T
+): T {
+  const currTs = curr.updatedAt || curr.createdAt || "";
+  const nextTs = next.updatedAt || next.createdAt || "";
+  return nextTs > currTs ? next : curr;
 }
 
 export async function mergeSyncPayloadIntoCurrentRuntime(
   payload: SyncPayload
 ): Promise<SyncMergeCounts> {
+  const mergedTombstones = mergeSyncTombstones(payload.tombstones);
+
   if (payload.personalNames && (payload.personalNames.myName || payload.personalNames.partnerName)) {
     const curr = getPersonalNames();
     savePersonalNames({
@@ -258,42 +357,139 @@ export async function mergeSyncPayloadIntoCurrentRuntime(
   if (!isWebMode()) {
     const res = await fetch("/api/sovereignty/sync", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
+      headers: {
+        "Content-Type": "application/json",
+        "x-lovemyself-bypass-offline": "1",
+      },
+      body: JSON.stringify({
+        ...payload,
+        tombstones: mergedTombstones,
+      }),
     });
     const data = await res.json();
     if (!res.ok) {
-      throw new Error(data.error || "Could not merge encrypted file into local vault.");
+      throw new Error(data.error || "Could not merge encrypted snapshot into local vault.");
+    }
+    if (data.mindCanvas && typeof window !== "undefined") {
+      try {
+        window.localStorage.setItem(CANVAS_LOCAL_STORAGE_KEY, JSON.stringify(data.mindCanvas));
+      } catch {
+        // ignore
+      }
     }
     return data.added as SyncMergeCounts;
   }
 
-  // Hosted web localStorage non-destructive merge by ID
-  const ci = mergeById(webListCheckIns(500), payload.myself.checkIns || []);
+  // Hosted web localStorage merge by ID + freshness + soft-delete tombstones
+  const ci = mergeById(
+    webListCheckIns(500),
+    payload.myself.checkIns || [],
+    mergedTombstones,
+    "checkIns",
+    pickFresherByUpdatedAt
+  );
   ci.merged.sort(
     (a, b) => b.entryDate.localeCompare(a.entryDate) || b.createdAt.localeCompare(a.createdAt)
   );
   window.localStorage.setItem("lovemyself_checkins_v1", JSON.stringify(ci.merged));
 
-  const as = mergeById(webListAssessments(), payload.myself.assessments || []);
+  const as = mergeById(
+    webListAssessments(),
+    payload.myself.assessments || [],
+    mergedTombstones,
+    "assessments"
+  );
   as.merged.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   window.localStorage.setItem("lovemyself_assessments_v1", JSON.stringify(as.merged));
 
-  const wn = mergeById(webListWins(), payload.myself.wins || []);
+  const wn = mergeById(
+    webListWins(),
+    payload.myself.wins || [],
+    mergedTombstones,
+    "wins"
+  );
   wn.merged.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   window.localStorage.setItem("lovemyself_wins_v1", JSON.stringify(wn.merged));
 
-  const ep = mergeById(webListEpiphanies(), payload.myself.epiphanies || []);
+  const ep = mergeById(
+    webListEpiphanies(),
+    payload.myself.epiphanies || [],
+    mergedTombstones,
+    "epiphanies",
+    (curr, next) => ({
+      ...curr,
+      ...next,
+      tendedCount: Math.max(curr.tendedCount ?? 0, next.tendedCount ?? 0),
+      lastTendedAt:
+        (next.lastTendedAt || "") > (curr.lastTendedAt || "")
+          ? next.lastTendedAt
+          : curr.lastTendedAt,
+      pinned: Boolean(curr.pinned || next.pinned),
+      archived: Boolean(curr.archived || next.archived),
+    })
+  );
   ep.merged.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   window.localStorage.setItem("lovemyself_epiphanies_v1", JSON.stringify(ep.merged));
 
-  const pt = mergeById(webListSoftSpots(), payload.myself.patterns || []);
+  const pt = mergeById(
+    webListSoftSpots(),
+    payload.myself.patterns || [],
+    mergedTombstones,
+    "patterns",
+    (curr, next) => {
+      const winner = pickFresherByUpdatedAt(curr, next);
+      return {
+        ...winner,
+        visitedCount: Math.max(curr.visitedCount || 0, next.visitedCount || 0),
+        handledCount: Math.max(curr.handledCount || 0, next.handledCount || 0),
+      };
+    }
+  );
   pt.merged.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   window.localStorage.setItem("lovemyself_soft_spots_v1", JSON.stringify(pt.merged));
 
-  const pr = mergeById(webListPractice(), payload.myself.practiceSessions || []);
+  const pr = mergeById(
+    webListPractice(),
+    payload.myself.practiceSessions || [],
+    mergedTombstones,
+    "practiceSessions"
+  );
   pr.merged.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   window.localStorage.setItem("lovemyself_practice_v1", JSON.stringify(pr.merged));
+
+  const cn = mergeById(
+    webListConnections(),
+    payload.myself.connections || [],
+    mergedTombstones,
+    "connections",
+    pickFresherByUpdatedAt
+  );
+  cn.merged.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  window.localStorage.setItem("lovemyself_connections_v1", JSON.stringify(cn.merged));
+
+  const bm = mergeById(
+    webListBookmarks(),
+    payload.myself.bookmarks || [],
+    mergedTombstones,
+    "bookmarks",
+    pickFresherByUpdatedAt
+  );
+  bm.merged.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  window.localStorage.setItem("lovemyself_bookmarks_v1", JSON.stringify(bm.merged));
+
+  let mindCanvasUpdated = false;
+  if (payload.myself.mindCanvas && Array.isArray(payload.myself.mindCanvas.nodes)) {
+    const localCanvas = readLocalCanvasForSync();
+    const localTs = localCanvas?.updatedAt || "";
+    const incomingTs = payload.myself.mindCanvas.updatedAt || "";
+    if (!localCanvas || incomingTs > localTs) {
+      window.localStorage.setItem(
+        CANVAS_LOCAL_STORAGE_KEY,
+        JSON.stringify(payload.myself.mindCanvas)
+      );
+      mindCanvasUpdated = true;
+    }
+  }
 
   let cCounts = {
     couplesPulses: 0,
@@ -337,6 +533,9 @@ export async function mergeSyncPayloadIntoCurrentRuntime(
     epiphanies: ep.added,
     patterns: pt.added,
     practiceSessions: pr.added,
+    connections: cn.added,
+    bookmarks: bm.added,
+    mindCanvasUpdated,
     ...cCounts,
   };
 }

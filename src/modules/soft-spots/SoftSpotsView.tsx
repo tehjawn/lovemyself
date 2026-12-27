@@ -1721,7 +1721,7 @@ export function SoftSpotsView() {
                   exit={{ opacity: 0 }}
                   transition={TRANSITION_BACKDROP}
                   onClick={() => setSelectedSpotId(null)}
-                  className="fixed inset-0 z-[95] flex items-center justify-center bg-black/55 backdrop-blur-sm p-4 sm:p-6 overflow-y-auto"
+                  className="fixed inset-0 z-[95] flex items-start justify-center bg-black/55 backdrop-blur-sm p-3 sm:p-6 overflow-y-auto overscroll-contain"
                 >
                   <motion.div
                     key={spot.id}

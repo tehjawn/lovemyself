@@ -12,8 +12,18 @@ import { listCheckIns } from "@/lib/repo";
 import { listSoftSpots } from "@/lib/softSpotsDb";
 import type { SyncMergeCounts, SyncPayload } from "@/lib/encryptedSync";
 import type { AssessmentAttempt, DimensionId, LikertValue } from "@/modules/assessment/types";
+import type { CanvasDocument } from "@/modules/canvas/types";
 import type { PracticeFeeling, PracticeSessionRecord } from "@/modules/practice/types";
-import type { EpiphanyRecord, EpiphanyThemeId, SmallWinRecord } from "@/types/mirror";
+import type {
+  CareConnectionGroup,
+  CareConnectionRecord,
+  EpiphanyRecord,
+  EpiphanyThemeId,
+  ResourceBookmarkKind,
+  ResourceBookmarkRecord,
+  ResourceBookmarkStatus,
+  SmallWinRecord,
+} from "@/types/mirror";
 
 export const dynamic = "force-dynamic";
 
@@ -78,8 +88,68 @@ export async function GET() {
       sourceLibraryId: r.source_library_id ? String(r.source_library_id) : null,
       entryDate: String(r.entry_date),
       pinned: Number(r.pinned) === 1,
+      tendedCount: Number(r.tended_count) || 0,
+      lastTendedAt: r.last_tended_at ? String(r.last_tended_at) : null,
+      archived: Number(r.archived) === 1,
       createdAt: String(r.created_at),
     }));
+
+    const connectionRows = sqlite
+      .prepare(
+        "SELECT * FROM care_connections ORDER BY pinned DESC, updated_at DESC, created_at DESC LIMIT 200"
+      )
+      .all() as Record<string, unknown>[];
+    const connections: CareConnectionRecord[] = connectionRows.map((r) => ({
+      id: String(r.id),
+      groupType: (String(r.group_type) === "support_circle"
+        ? "support_circle"
+        : "care_team") as CareConnectionGroup,
+      name: String(r.name),
+      role: String(r.role || ""),
+      cadence: String(r.cadence || ""),
+      contactNote: String(r.contact_note || ""),
+      url: String(r.url || ""),
+      notes: String(r.notes || ""),
+      nextSessionNotes: String(r.next_session_notes || ""),
+      lastReachedOutAt: r.last_reached_out_at ? String(r.last_reached_out_at) : null,
+      pinned: Number(r.pinned) === 1,
+      createdAt: String(r.created_at),
+      updatedAt: String(r.updated_at),
+    }));
+
+    const bookmarkRows = sqlite
+      .prepare(
+        "SELECT * FROM resource_bookmarks ORDER BY pinned DESC, updated_at DESC, created_at DESC LIMIT 300"
+      )
+      .all() as Record<string, unknown>[];
+    const bookmarks: ResourceBookmarkRecord[] = bookmarkRows.map((r) => ({
+      id: String(r.id),
+      kind: (["book", "article", "video", "podcast"].includes(String(r.kind))
+        ? String(r.kind)
+        : "article") as ResourceBookmarkKind,
+      title: String(r.title),
+      author: String(r.author || ""),
+      url: String(r.url || ""),
+      note: String(r.note || ""),
+      status: (["saved", "in_progress", "finished"].includes(String(r.status))
+        ? String(r.status)
+        : "saved") as ResourceBookmarkStatus,
+      pinned: Number(r.pinned) === 1,
+      createdAt: String(r.created_at),
+      updatedAt: String(r.updated_at),
+    }));
+
+    const canvasRow = sqlite
+      .prepare("SELECT value FROM app_settings WHERE key = 'mind_canvas_v1'")
+      .get() as { value?: string } | undefined;
+    const mindCanvas = canvasRow?.value ? safeParse<CanvasDocument | null>(canvasRow.value, null) : null;
+
+    const tombstonesRow = sqlite
+      .prepare("SELECT value FROM app_settings WHERE key = 'sync_tombstones_v1'")
+      .get() as { value?: string } | undefined;
+    const tombstones = tombstonesRow?.value
+      ? safeParse<Record<string, string>>(tombstonesRow.value, {})
+      : {};
 
     const practiceRows = sqlite
       .prepare("SELECT * FROM practice_sessions ORDER BY created_at DESC LIMIT 120")
@@ -113,10 +183,14 @@ export async function GET() {
         epiphanies,
         patterns,
         practiceSessions,
+        connections,
+        bookmarks,
+        mindCanvas,
       },
       ourselves,
       ourselvesSpaces,
       ourselvesHidden: settings.ourselvesHidden,
+      tombstones,
     };
 
     return NextResponse.json(payload);
@@ -172,6 +246,9 @@ export async function POST(request: Request) {
       epiphanies: 0,
       patterns: 0,
       practiceSessions: 0,
+      connections: 0,
+      bookmarks: 0,
+      mindCanvasUpdated: false,
       couplesPulses: 0,
       couplesAssessments: 0,
       couplesAppreciations: 0,
@@ -179,6 +256,29 @@ export async function POST(request: Request) {
       couplesPassReveals: 0,
       couplesPractice: 0,
     };
+
+    // Merge soft-delete tombstones
+    const existingTombstonesRow = sqlite
+      .prepare("SELECT value FROM app_settings WHERE key = 'sync_tombstones_v1'")
+      .get() as { value?: string } | undefined;
+    const tombstones: Record<string, string> = existingTombstonesRow?.value
+      ? safeParse<Record<string, string>>(existingTombstonesRow.value, {})
+      : {};
+    if (payload.tombstones && typeof payload.tombstones === "object") {
+      for (const [k, ts] of Object.entries(payload.tombstones)) {
+        if (typeof k === "string" && typeof ts === "string") {
+          if (!tombstones[k] || ts > tombstones[k]) {
+            tombstones[k] = ts;
+          }
+        }
+      }
+    }
+    const isTombstoned = (col: string, id: string, itemTs?: string) => {
+      const deletedAt = tombstones[`${col}:${id}`];
+      if (!deletedAt) return false;
+      return !itemTs || deletedAt >= itemTs;
+    };
+    let latestMindCanvas: CanvasDocument | null = null;
 
     const tx = sqlite.transaction(() => {
       // Fill missing personal names without overwriting existing local ones
@@ -294,11 +394,19 @@ export async function POST(request: Request) {
 
       const insertEpiphany = sqlite.prepare(`
         INSERT OR IGNORE INTO epiphanies (
-          id, insight, context, theme, source_author, source_library_id, entry_date, pinned, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+          id, insight, context, theme, source_author, source_library_id, entry_date, pinned, tended_count, last_tended_at, archived, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `);
+      const updateEpiphanyTending = sqlite.prepare(`
+        UPDATE epiphanies
+        SET tended_count = MAX(tended_count, ?),
+            last_tended_at = CASE WHEN ? IS NOT NULL AND (last_tended_at IS NULL OR ? > last_tended_at) THEN ? ELSE last_tended_at END,
+            pinned = CASE WHEN ? = 1 THEN 1 ELSE pinned END,
+            archived = CASE WHEN ? = 1 THEN 1 ELSE archived END
+        WHERE id = ?
       `);
       for (const e of capArray(payload.myself.epiphanies)) {
-        if (!e?.id) continue;
+        if (!e?.id || isTombstoned("epiphanies", e.id, e.createdAt)) continue;
         const r = insertEpiphany.run(
           capStr(e.id, 128),
           capStr(e.insight, 420),
@@ -308,20 +416,47 @@ export async function POST(request: Request) {
           e.sourceLibraryId ? capStr(e.sourceLibraryId, 64) : null,
           capStr(e.entryDate || new Date().toISOString().slice(0, 10), 32),
           e.pinned ? 1 : 0,
+          Number(e.tendedCount || 0),
+          e.lastTendedAt ? capStr(e.lastTendedAt, 64) : null,
+          e.archived ? 1 : 0,
           capStr(e.createdAt || new Date().toISOString(), 64)
         );
-        if (r.changes > 0) added.epiphanies++;
+        if (r.changes > 0) {
+          added.epiphanies++;
+        } else {
+          updateEpiphanyTending.run(
+            Number(e.tendedCount || 0),
+            e.lastTendedAt || null,
+            e.lastTendedAt || null,
+            e.lastTendedAt || null,
+            e.pinned ? 1 : 0,
+            e.archived ? 1 : 0,
+            capStr(e.id, 128)
+          );
+        }
       }
 
       const insertPattern = sqlite.prepare(`
         INSERT OR IGNORE INTO soft_spots (
           id, title, emblem, stage, gentle_anchor, protecting, body_cues_json,
           old_reflexes_json, dimension, visited_count, handled_count,
-          last_visited_at, last_handled_at, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          last_visited_at, last_handled_at, archived, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `);
+      const updatePatternIfFresher = sqlite.prepare(`
+        UPDATE soft_spots
+        SET title = ?, emblem = ?, stage = ?, gentle_anchor = ?, protecting = ?,
+            body_cues_json = ?, old_reflexes_json = ?, dimension = ?,
+            visited_count = MAX(visited_count, ?),
+            handled_count = MAX(handled_count, ?),
+            last_visited_at = COALESCE(?, last_visited_at),
+            last_handled_at = COALESCE(?, last_handled_at),
+            archived = ?, updated_at = ?
+        WHERE id = ? AND updated_at < ?
       `);
       for (const p of capArray(payload.myself.patterns)) {
-        if (!p?.id) continue;
+        if (!p?.id || isTombstoned("patterns", p.id, p.updatedAt || p.createdAt)) continue;
+        const updatedAt = p.updatedAt || p.createdAt || new Date().toISOString();
         const r = insertPattern.run(
           p.id,
           p.title || "",
@@ -336,10 +471,32 @@ export async function POST(request: Request) {
           Number(p.handledCount || 0),
           p.lastVisitedAt || null,
           p.lastHandledAt || null,
-          p.createdAt || new Date().toISOString(),
-          p.updatedAt || new Date().toISOString()
+          p.archived ? 1 : 0,
+          p.createdAt || updatedAt,
+          updatedAt
         );
-        if (r.changes > 0) added.patterns++;
+        if (r.changes > 0) {
+          added.patterns++;
+        } else {
+          updatePatternIfFresher.run(
+            p.title || "",
+            p.emblem || "pebble",
+            p.stage || "tender",
+            p.gentleAnchor || "",
+            p.protecting || "",
+            JSON.stringify(p.bodyCues || []),
+            JSON.stringify(p.oldReflexes || []),
+            p.dimension || null,
+            Number(p.visitedCount || 0),
+            Number(p.handledCount || 0),
+            p.lastVisitedAt || null,
+            p.lastHandledAt || null,
+            p.archived ? 1 : 0,
+            updatedAt,
+            p.id,
+            updatedAt
+          );
+        }
       }
 
       const insertPractice = sqlite.prepare(`
@@ -361,6 +518,159 @@ export async function POST(request: Request) {
         );
         if (r.changes > 0) added.practiceSessions++;
       }
+
+      // Care Connections & Support Circle
+      const insertConnection = sqlite.prepare(`
+        INSERT OR IGNORE INTO care_connections (
+          id, group_type, name, role, cadence, contact_note, url, notes,
+          next_session_notes, last_reached_out_at, pinned, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `);
+      const updateConnectionIfFresher = sqlite.prepare(`
+        UPDATE care_connections
+        SET group_type = ?, name = ?, role = ?, cadence = ?, contact_note = ?, url = ?,
+            notes = ?, next_session_notes = ?, last_reached_out_at = ?, pinned = ?, updated_at = ?
+        WHERE id = ? AND updated_at < ?
+      `);
+      for (const c of capArray(payload.myself.connections)) {
+        if (!c?.id || isTombstoned("connections", c.id, c.updatedAt || c.createdAt)) continue;
+        const updatedAt = capStr(c.updatedAt || c.createdAt || new Date().toISOString(), 64);
+        const groupType = c.groupType === "support_circle" ? "support_circle" : "care_team";
+        const r = insertConnection.run(
+          capStr(c.id, 128),
+          groupType,
+          capStr(c.name, 140),
+          capStr(c.role, 140),
+          capStr(c.cadence, 120),
+          capStr(c.contactNote, 240),
+          capStr(c.url, 600),
+          capStr(c.notes, 2000),
+          capStr(c.nextSessionNotes, 4000),
+          c.lastReachedOutAt ? capStr(c.lastReachedOutAt, 64) : null,
+          c.pinned ? 1 : 0,
+          capStr(c.createdAt || updatedAt, 64),
+          updatedAt
+        );
+        if (r.changes > 0) {
+          added.connections = (added.connections || 0) + 1;
+        } else {
+          updateConnectionIfFresher.run(
+            groupType,
+            capStr(c.name, 140),
+            capStr(c.role, 140),
+            capStr(c.cadence, 120),
+            capStr(c.contactNote, 240),
+            capStr(c.url, 600),
+            capStr(c.notes, 2000),
+            capStr(c.nextSessionNotes, 4000),
+            c.lastReachedOutAt ? capStr(c.lastReachedOutAt, 64) : null,
+            c.pinned ? 1 : 0,
+            updatedAt,
+            capStr(c.id, 128),
+            updatedAt
+          );
+        }
+      }
+
+      // Resource Bookmarks
+      const insertBookmark = sqlite.prepare(`
+        INSERT OR IGNORE INTO resource_bookmarks (
+          id, kind, title, author, url, note, status, pinned, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `);
+      const updateBookmarkIfFresher = sqlite.prepare(`
+        UPDATE resource_bookmarks
+        SET kind = ?, title = ?, author = ?, url = ?, note = ?, status = ?, pinned = ?, updated_at = ?
+        WHERE id = ? AND updated_at < ?
+      `);
+      for (const b of capArray(payload.myself.bookmarks)) {
+        if (!b?.id || isTombstoned("bookmarks", b.id, b.updatedAt || b.createdAt)) continue;
+        const updatedAt = capStr(b.updatedAt || b.createdAt || new Date().toISOString(), 64);
+        const kind = ["book", "article", "video", "podcast"].includes(b.kind) ? b.kind : "article";
+        const status = ["saved", "in_progress", "finished"].includes(b.status) ? b.status : "saved";
+        const r = insertBookmark.run(
+          capStr(b.id, 128),
+          kind,
+          capStr(b.title, 220),
+          capStr(b.author, 140),
+          capStr(b.url, 600),
+          capStr(b.note, 2000),
+          status,
+          b.pinned ? 1 : 0,
+          capStr(b.createdAt || updatedAt, 64),
+          updatedAt
+        );
+        if (r.changes > 0) {
+          added.bookmarks = (added.bookmarks || 0) + 1;
+        } else {
+          updateBookmarkIfFresher.run(
+            kind,
+            capStr(b.title, 220),
+            capStr(b.author, 140),
+            capStr(b.url, 600),
+            capStr(b.note, 2000),
+            status,
+            b.pinned ? 1 : 0,
+            updatedAt,
+            capStr(b.id, 128),
+            updatedAt
+          );
+        }
+      }
+
+      // Mind Canvas (newest updatedAt wins)
+      if (payload.myself.mindCanvas && Array.isArray(payload.myself.mindCanvas.nodes)) {
+        const currCanvasRow = sqlite
+          .prepare("SELECT value FROM app_settings WHERE key = 'mind_canvas_v1'")
+          .get() as { value?: string } | undefined;
+        const currCanvas = currCanvasRow?.value
+          ? safeParse<CanvasDocument | null>(currCanvasRow.value, null)
+          : null;
+        const currTs = currCanvas?.updatedAt || "";
+        const nextTs = payload.myself.mindCanvas.updatedAt || "";
+        const serialized = JSON.stringify(payload.myself.mindCanvas);
+        if ((!currCanvas || nextTs > currTs) && serialized.length <= 500_000) {
+          sqlite
+            .prepare("INSERT OR REPLACE INTO app_settings (key, value, updated_at) VALUES (?, ?, ?)")
+            .run("mind_canvas_v1", serialized, nextTs || new Date().toISOString());
+          added.mindCanvasUpdated = true;
+          latestMindCanvas = payload.myself.mindCanvas;
+        }
+      }
+
+      // Apply soft-delete tombstones locally so deleted records stay deleted
+      const tombstoneTables: Record<string, { table: string; tsCol: string }> = {
+        checkIns: { table: "check_ins", tsCol: "updated_at" },
+        assessments: { table: "maturity_assessments", tsCol: "created_at" },
+        wins: { table: "small_wins", tsCol: "created_at" },
+        epiphanies: { table: "epiphanies", tsCol: "created_at" },
+        patterns: { table: "soft_spots", tsCol: "updated_at" },
+        connections: { table: "care_connections", tsCol: "updated_at" },
+        bookmarks: { table: "resource_bookmarks", tsCol: "updated_at" },
+      };
+      for (const [key, deletedAt] of Object.entries(tombstones)) {
+        const sepIdx = key.indexOf(":");
+        if (sepIdx <= 0) continue;
+        const col = key.slice(0, sepIdx);
+        const recId = key.slice(sepIdx + 1);
+        const spec = tombstoneTables[col];
+        if (!spec || !recId) continue;
+        sqlite
+          .prepare(`DELETE FROM ${spec.table} WHERE id = ? AND ${spec.tsCol} <= ?`)
+          .run(recId, deletedAt);
+      }
+
+      // Persist merged tombstones
+      const tombstoneEntries = Object.entries(tombstones)
+        .sort((a, b) => b[1].localeCompare(a[1]))
+        .slice(0, 1000);
+      sqlite
+        .prepare("INSERT OR REPLACE INTO app_settings (key, value, updated_at) VALUES (?, ?, ?)")
+        .run(
+          "sync_tombstones_v1",
+          JSON.stringify(Object.fromEntries(tombstoneEntries)),
+          new Date().toISOString()
+        );
 
       // LoveOurselves non-destructive merge (supports both multi-space and legacy v1 payloads)
       const insSpace = sqlite.prepare(`
@@ -537,7 +847,7 @@ export async function POST(request: Request) {
     });
 
     tx();
-    return NextResponse.json({ merged: true, added });
+    return NextResponse.json({ merged: true, added, mindCanvas: latestMindCanvas });
   } catch (err) {
     return NextResponse.json(
       { error: err instanceof Error ? err.message : "Merge failed" },

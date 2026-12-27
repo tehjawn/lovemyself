@@ -1,6 +1,7 @@
 "use client";
 
 import { safeSetLocalStorage } from "@/lib/storageHealth";
+import { emitLocalMutation } from "@/lib/syncEvents";
 import {
   isWebMode,
   webListCheckIns,
@@ -751,6 +752,7 @@ export async function loadCanvasDocument(): Promise<CanvasDocument | null> {
 export function saveCanvasDocument(doc: CanvasDocument): void {
   const stamped: CanvasDocument = { ...doc, updatedAt: new Date().toISOString() };
   safeSetLocalStorage(LOCAL_STORAGE_KEY, JSON.stringify(stamped));
+  emitLocalMutation();
   if (!isWebMode()) {
     void fetch("/api/canvas", {
       method: "PUT",

@@ -29,6 +29,13 @@ import {
 } from "lucide-react";
 import type { BiometricRecord, LocalSettings } from "@/types/mirror";
 
+const CloudSyncCard = dynamic(
+  () => import("@/components/CloudSyncCard").then((m) => m.CloudSyncCard),
+  {
+    ssr: false,
+    loading: () => <div className="h-56 rounded-3xl mirror-shimmer" />,
+  }
+);
 const EncryptedSyncCard = dynamic(
   () => import("@/components/EncryptedSyncCard").then((m) => m.EncryptedSyncCard),
   {
@@ -977,13 +984,14 @@ export default function VaultPage() {
               {/* 2. SPACES: LoveOurselves & Chapters */}
               {activeSection === "spaces" && <CouplesSpacesCard onStatus={flash} />}
 
-              {/* 3. PRIVACY & SYNC: On-Device Lock + Encrypted Device Sync */}
+              {/* 3. PRIVACY & SYNC: Automatic Private Sync + On-Device Lock + Offline File Backup */}
               {activeSection === "privacy" && (
                 <>
-                  <PrivacyLockCard />
                   <div id="sync" className="scroll-mt-8">
-                    <EncryptedSyncCard onMerged={loadAll} />
+                    <CloudSyncCard onSynced={loadAll} />
                   </div>
+                  <PrivacyLockCard />
+                  <EncryptedSyncCard onMerged={loadAll} />
                 </>
               )}
 

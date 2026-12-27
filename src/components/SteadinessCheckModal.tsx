@@ -143,7 +143,7 @@ export function SteadinessCheckModal({
           exit={{ opacity: 0 }}
           transition={TRANSITION_BACKDROP}
           onClick={onClose}
-          className="fixed inset-0 z-[95] flex items-center justify-center bg-black/55 backdrop-blur-sm p-4 sm:p-6"
+          className="fixed inset-0 z-[95] flex items-start justify-center bg-black/55 backdrop-blur-sm p-3 sm:p-6 overflow-y-auto overscroll-contain"
         >
           <motion.div
             role="dialog"
@@ -154,7 +154,7 @@ export function SteadinessCheckModal({
             exit={{ opacity: 0, y: 8, scale: 0.98 }}
             transition={TRANSITION_MODAL}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-3xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-6 sm:p-7 shadow-2xl space-y-6"
+            className="w-full max-w-md my-auto rounded-3xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-5 sm:p-7 shadow-2xl space-y-6"
           >
             <AnimatePresence mode="wait">
               {step === "check" ? (
