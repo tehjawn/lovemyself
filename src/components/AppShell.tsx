@@ -377,7 +377,11 @@ const RouteContentFrame = React.memo(function RouteContentFrame({
           initial={{ opacity: 0, y: 6 }}
           animate={{ opacity: 1, y: 0 }}
           transition={TRANSITION_PAGE}
-          className="flex-1 min-h-0 flex flex-col mx-auto w-full max-w-4xl px-4 sm:px-6 md:px-10"
+          className={
+            pathname.startsWith("/us/talk")
+              ? "flex-1 min-h-0 flex flex-col mx-auto w-full max-w-4xl px-4 sm:px-6 md:px-10"
+              : "flex-1 min-h-0 flex flex-col w-full"
+          }
         >
           {children}
         </motion.div>
