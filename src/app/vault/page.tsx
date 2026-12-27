@@ -931,8 +931,9 @@ export default function VaultPage() {
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
                       {[
+                        { keys: `${modKey}B`, label: "Toggle Sidebar", desc: "Hide sidebar (hover left edge to peek)" },
                         { keys: `${modKey}K`, label: "Quick Search", desc: "Jump to any room, lens, or pattern" },
                         { keys: `${modKey}⇧G`, label: "Pause & Ground", desc: "Open 60-second breathing reset" },
                         { keys: `${modKey}⇧L`, label: "Privacy Lock", desc: "Lock your space immediately" },

@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { MotionConfig, motion } from "framer-motion";
+import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import {
   BarChart3,
   BookOpen,
@@ -13,6 +13,8 @@ import {
   Lock,
   MessageCircleHeart,
   Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
   RotateCcw,
   Search,
   SlidersHorizontal,
@@ -90,6 +92,7 @@ import {
 } from "@/lib/offlineSync";
 import {
   getOnboardingState,
+  subscribeOnboarding,
   updateOnboardingState,
   type OnboardingState,
 } from "@/lib/onboarding";
@@ -275,11 +278,13 @@ const RouteContentFrame = React.memo(function RouteContentFrame({
   pathname,
   isTalkRoute,
   hasSubTabs,
+  sidebarCollapsed,
   children,
 }: {
   pathname: string;
   isTalkRoute: boolean;
   hasSubTabs: boolean;
+  sidebarCollapsed: boolean;
   children: React.ReactNode;
 }) {
   return (
@@ -300,9 +305,9 @@ const RouteContentFrame = React.memo(function RouteContentFrame({
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
-          className={`mx-auto w-full max-w-6xl px-5 sm:px-6 md:px-10 ${
+          className={`mx-auto w-full max-w-6xl px-5 sm:px-6 md:px-10 lg:px-12 transition-[padding] duration-200 ${
             hasSubTabs ? "pt-5 pb-8 md:pt-7 md:pb-12" : "py-7 sm:py-8 md:py-10"
-          }`}
+          } ${sidebarCollapsed ? "lg:pl-16" : ""}`}
         >
           {children}
         </motion.div>
@@ -335,6 +340,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [updateCount, setUpdateCount] = useState(0);
   const [isMac, setIsMac] = useState(true);
   const [welcomeOpen, setWelcomeOpen] = useState(false);
+  const [onboarding, setOnboarding] = useState<OnboardingState>({
+    introSeen: true,
+    sidebarMode: "full",
+    sidebarModeManual: false,
+    sidebarCollapsed: false,
+  });
+  const [sidebarPeekOpen, setSidebarPeekOpen] = useState(false);
+  const peekOpenTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const peekCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const peekSwitcherOpenRef = useRef(false);
+  const peekHoveredRef = useRef(false);
   const [mounted, setMounted] = useState(false);
 
   const webMode = isWebMode();
@@ -344,6 +360,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     const unsubOffline = subscribeOfflineState(setOfflineState);
     const unsubSpace = subscribeActiveSpace(setSpace);
     const unsubNames = subscribePersonalNames(setNames);
+    const unsubOnboarding = subscribeOnboarding(setOnboarding);
     const syncLock = () => {
       const cfg = getPrivacyLockConfig();
       setLockConfig(cfg);
@@ -382,6 +399,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     );
     setNames(getPersonalNames());
     const initialOnboarding = getOnboardingState();
+    setOnboarding(initialOnboarding);
     const initialSpace = pathname.startsWith("/us") ? "ourselves" : getActiveSpace();
     setSpace(initialSpace);
     document.documentElement.setAttribute("data-space", initialSpace);
@@ -396,8 +414,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
     const applyActivityCheck = (hasActivity: boolean) => {
       if (hasActivity) {
-        const patch: Partial<OnboardingState> = { introSeen: true };
-        updateOnboardingState(patch);
+        updateOnboardingState({ introSeen: true });
       } else if (!initialOnboarding.introSeen) {
         welcomeTimer = setTimeout(() => setWelcomeOpen(true), 980);
       }
@@ -423,6 +440,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         unsubOffline();
         unsubSpace();
         unsubNames();
+        unsubOnboarding();
         unsubLock();
         document.removeEventListener("visibilitychange", onVisChange);
         window.removeEventListener("lovemyself:open-welcome", onOpenWelcome);
@@ -451,7 +469,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         .catch(() => {});
     };
 
-    // Hydrate saved names, active chapter & hidden preference from local SQLite if present
     fetch("/api/couples/profile")
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
@@ -474,7 +491,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     const onSynced = () => fetchHealth();
     window.addEventListener("lovemyself:synced", onSynced);
 
-    // Quietly check GitHub once per 10-minute session window in Local Mac mode
     let updateCheckTimer: ReturnType<typeof setTimeout> | null = null;
     const onUpdateInfo = (ev: Event) => {
       const detail = (ev as CustomEvent<{ behindCount?: number }>).detail;
@@ -525,6 +541,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       unsubOffline();
       unsubSpace();
       unsubNames();
+      unsubOnboarding();
       unsubLock();
       document.removeEventListener("visibilitychange", onVisChange);
       window.removeEventListener("lovemyself:open-welcome", onOpenWelcome);
@@ -545,6 +562,38 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       setActiveSpace("myself");
     }
   }, [pathname]);
+
+  // Dismiss hover peek on route change
+  useEffect(() => {
+    if (peekOpenTimerRef.current) clearTimeout(peekOpenTimerRef.current);
+    if (peekCloseTimerRef.current) clearTimeout(peekCloseTimerRef.current);
+    peekHoveredRef.current = false;
+    setSidebarPeekOpen(false);
+  }, [pathname]);
+
+  // Dismiss hover peek when docked sidebar expands or Escape is pressed
+  useEffect(() => {
+    if (!onboarding.sidebarCollapsed) {
+      if (peekOpenTimerRef.current) clearTimeout(peekOpenTimerRef.current);
+      if (peekCloseTimerRef.current) clearTimeout(peekCloseTimerRef.current);
+      peekHoveredRef.current = false;
+      setSidebarPeekOpen(false);
+      return;
+    }
+    if (!sidebarPeekOpen) return;
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setSidebarPeekOpen(false);
+    };
+    window.addEventListener("keydown", onEsc);
+    return () => window.removeEventListener("keydown", onEsc);
+  }, [onboarding.sidebarCollapsed, sidebarPeekOpen]);
+
+  useEffect(() => {
+    return () => {
+      if (peekOpenTimerRef.current) clearTimeout(peekOpenTimerRef.current);
+      if (peekCloseTimerRef.current) clearTimeout(peekCloseTimerRef.current);
+    };
+  }, []);
 
   // Choreographed full-screen transition between LoveMyself and LoveOurselves
   useEffect(() => {
@@ -585,9 +634,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     };
   }, [router]);
 
-  // Global shortcuts: Cmd/Ctrl + K (Search), Cmd/Ctrl + Shift + G (Pause & Ground), Cmd/Ctrl + Shift + L (Lock)
+  // Global shortcuts: Cmd/Ctrl + B (Toggle desktop sidebar), Cmd/Ctrl + K (Search), Cmd/Ctrl + Shift + G (Pause), Cmd/Ctrl + Shift + L (Lock)
   useEffect(() => {
     const onShortcut = (e: KeyboardEvent) => {
+      if (
+        (e.metaKey || e.ctrlKey) &&
+        !e.shiftKey &&
+        !e.altKey &&
+        e.key.toLowerCase() === "b"
+      ) {
+        if (window.innerWidth >= 1024) {
+          e.preventDefault();
+          const next = !getOnboardingState().sidebarCollapsed;
+          updateOnboardingState({ sidebarCollapsed: next });
+          sfx.tick(next ? 440 : 560);
+        }
+        return;
+      }
       if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setPaletteOpen((prev) => !prev);
@@ -621,6 +684,91 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
+  const clearPeekTimers = () => {
+    if (peekOpenTimerRef.current) {
+      clearTimeout(peekOpenTimerRef.current);
+      peekOpenTimerRef.current = null;
+    }
+    if (peekCloseTimerRef.current) {
+      clearTimeout(peekCloseTimerRef.current);
+      peekCloseTimerRef.current = null;
+    }
+  };
+
+  const closePeekImmediately = () => {
+    clearPeekTimers();
+    peekSwitcherOpenRef.current = false;
+    peekHoveredRef.current = false;
+    setSidebarPeekOpen(false);
+  };
+
+  const schedulePeekOpen = (e?: React.PointerEvent | React.MouseEvent) => {
+    if (!onboarding.sidebarCollapsed) return;
+    // Never pop out while dragging/panning (e.g. Mind Canvas) or selecting text
+    if (e && "buttons" in e && e.buttons !== 0) return;
+    peekHoveredRef.current = true;
+    if (peekCloseTimerRef.current) {
+      clearTimeout(peekCloseTimerRef.current);
+      peekCloseTimerRef.current = null;
+    }
+    if (sidebarPeekOpen || peekOpenTimerRef.current) return;
+    peekOpenTimerRef.current = setTimeout(() => {
+      peekOpenTimerRef.current = null;
+      setSidebarPeekOpen(true);
+    }, 240);
+  };
+
+  const keepPeekAlive = () => {
+    peekHoveredRef.current = true;
+    if (peekCloseTimerRef.current) {
+      clearTimeout(peekCloseTimerRef.current);
+      peekCloseTimerRef.current = null;
+    }
+  };
+
+  const schedulePeekClose = () => {
+    peekHoveredRef.current = false;
+    if (peekOpenTimerRef.current) {
+      clearTimeout(peekOpenTimerRef.current);
+      peekOpenTimerRef.current = null;
+    }
+    if (peekSwitcherOpenRef.current) return;
+    if (peekCloseTimerRef.current) clearTimeout(peekCloseTimerRef.current);
+    peekCloseTimerRef.current = setTimeout(() => {
+      peekCloseTimerRef.current = null;
+      if (!peekSwitcherOpenRef.current && !peekHoveredRef.current) {
+        setSidebarPeekOpen(false);
+      }
+    }, 280);
+  };
+
+  const handlePeekSwitcherOpenChange = React.useCallback((isOpen: boolean) => {
+    peekSwitcherOpenRef.current = isOpen;
+    if (isOpen) {
+      if (peekCloseTimerRef.current) {
+        clearTimeout(peekCloseTimerRef.current);
+        peekCloseTimerRef.current = null;
+      }
+    } else if (!peekHoveredRef.current) {
+      if (peekCloseTimerRef.current) clearTimeout(peekCloseTimerRef.current);
+      peekCloseTimerRef.current = setTimeout(() => {
+        peekCloseTimerRef.current = null;
+        if (!peekSwitcherOpenRef.current && !peekHoveredRef.current) {
+          setSidebarPeekOpen(false);
+        }
+      }, 280);
+    }
+  }, []);
+
+  const toggleSidebarCollapsed = () => {
+    const next = !onboarding.sidebarCollapsed;
+    clearPeekTimers();
+    peekHoveredRef.current = false;
+    setSidebarPeekOpen(false);
+    updateOnboardingState({ sidebarCollapsed: next });
+    sfx.tick(next ? 440 : 560);
+  };
+
   const toggleTheme = () => {
     const next = theme === "dark" ? "light" : "dark";
     setTheme(next);
@@ -649,12 +797,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const subTabs = activeRoom?.subTabs ?? [];
   const hasSubTabs = subTabs.length > 0;
   const isSettingsActive = pathname.startsWith("/vault");
+  const sidebarCollapsed = onboarding.sidebarCollapsed;
+  const sidebarShortcutLabel = isMac ? "⌘B" : "Ctrl+B";
 
   return (
     <MotionConfig reducedMotion="user">
       <InitialLaunchSplash />
       <div
-        className={`relative bg-[var(--bg-obsidian)] text-[var(--text-primary)] overflow-x-clip transition-colors duration-200 flex flex-col ${
+        className={`relative bg-[var(--bg-obsidian)] text-[var(--text-primary)] overflow-x-clip transition-colors duration-200 ${
           isTalkRoute ? "h-[100dvh] overflow-hidden" : "min-h-screen"
         }`}
       >
@@ -683,311 +833,550 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           />
         </div>
 
-        {/* ==================== DESKTOP AIRY TOP BAR (md+) ==================== */}
-        <header className="hidden md:block sticky top-0 z-40 shrink-0 border-b border-[var(--border-subtle)] bg-[var(--bg-obsidian)]/85 backdrop-blur-xl transition-colors duration-200">
-          <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-4 px-6 lg:px-10">
-            {/* Left: Quiet Brand Space Switcher */}
-            <div className="flex items-center gap-2 shrink-0 min-w-[140px]">
-              <BrandSpaceSwitcher space={space} names={names} compact />
-            </div>
-
-            {/* Center: 4 Calm Rooms Floating Pill Bar */}
-            <nav
-              aria-label="Main navigation"
-              className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)]/85 p-1"
+        <div
+          className={`relative z-10 flex w-full ${
+            isTalkRoute ? "h-[100dvh]" : "min-h-screen"
+          }`}
+        >
+          {/* ==================== DESKTOP QUIET 4-ROOM SIDEBAR (lg+) ==================== */}
+          <div
+            className={`hidden lg:block sticky top-0 h-screen shrink-0 z-40 overflow-hidden transition-[width] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+              sidebarCollapsed ? "lg:w-0" : "lg:w-[236px]"
+            }`}
+          >
+            <aside
+              aria-hidden={sidebarCollapsed}
+              className={`flex h-full w-[236px] flex-col justify-between border-r border-[var(--border-subtle)] bg-[var(--bg-sidebar)] px-4 py-6 transition-[transform,opacity,visibility,background-color,border-color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                sidebarCollapsed
+                  ? "-translate-x-3 opacity-0 invisible pointer-events-none"
+                  : "translate-x-0 opacity-100 visible"
+              }`}
             >
-              {rooms.map((room) => {
-                const active = activeRoomId === room.id;
-                return (
+              {/* Top: Space Switcher + Collapse + 4 Calm Rooms */}
+              <div className="space-y-8">
+                <div className="flex items-center justify-between gap-1">
+                  <div className="min-w-0 flex-1">
+                    <BrandSpaceSwitcher space={space} names={names} compact />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={toggleSidebarCollapsed}
+                    aria-label={`Hide sidebar (${sidebarShortcutLabel})`}
+                    title={`Hide sidebar (${sidebarShortcutLabel})`}
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-zinc-500/75 hover:text-zinc-100 hover:bg-white/[0.06] transition cursor-pointer"
+                  >
+                    <PanelLeftClose className="h-4 w-4" />
+                  </button>
+                </div>
+
+                {/* 4 Quiet Rooms - No Uppercase Section Headers */}
+                <nav aria-label="Main navigation" className="space-y-1.5">
+                  {rooms.map((room) => {
+                    const Icon = room.icon;
+                    const active = activeRoomId === room.id;
+                    return (
+                      <Link
+                        key={`${space}-${room.id}`}
+                        href={room.href}
+                        onClick={() => sfx.tick(active ? 440 : 540)}
+                        className={`relative group flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors duration-200 ${
+                          active
+                            ? "text-zinc-50"
+                            : "text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100"
+                        }`}
+                      >
+                        {active && (
+                          <motion.span
+                            layoutId="desktop-sidebar-room-active"
+                            transition={{
+                              type: "spring",
+                              stiffness: 380,
+                              damping: 34,
+                              mass: 0.7,
+                            }}
+                            className="absolute inset-0 rounded-xl bg-white/[0.08]"
+                          />
+                        )}
+                        <Icon
+                          className={`relative z-10 h-[18px] w-[18px] transition-colors ${
+                            active
+                              ? "text-zinc-100"
+                              : "text-zinc-500 group-hover:text-zinc-200"
+                          }`}
+                        />
+                        <span className="relative z-10">{room.label}</span>
+                      </Link>
+                    );
+                  })}
+                </nav>
+              </div>
+
+              {/* Clean 2-Row Footer: Pause Pill + Compact Utility Icon Bar */}
+              <div className="space-y-2.5 border-t border-[var(--border-subtle)] pt-4">
+                {serverOffline && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      sfx.tick(520);
+                      setTroubleshootOpen(true);
+                    }}
+                    title="Local server paused - click to troubleshoot"
+                    className="w-full flex items-center justify-between rounded-xl border border-amber-400/25 bg-amber-500/10 px-3 py-1.5 text-xs text-amber-200 hover:bg-amber-500/15 transition cursor-pointer"
+                  >
+                    <span className="flex items-center gap-2 font-medium">
+                      <span className="h-1.5 w-1.5 rounded-full bg-amber-400 animate-pulse" />
+                      Local · Paused
+                    </span>
+                    {offlineState.pendingCount > 0 && (
+                      <span className="font-mono text-[10px]">
+                        {offlineState.pendingCount}
+                      </span>
+                    )}
+                  </button>
+                )}
+
+                {!webMode && !serverOffline && updateCount > 0 && (
                   <Link
-                    key={`${space}-${room.id}`}
-                    href={room.href}
-                    onClick={() => sfx.tick(active ? 440 : 540)}
-                    className={`relative rounded-full px-4 py-1.5 text-xs font-medium transition-colors duration-200 ${
-                      active
-                        ? "text-zinc-950"
-                        : "text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04]"
+                    href="/vault#updates"
+                    onClick={() => sfx.tick(560)}
+                    title="A newer version is ready on GitHub - open Settings to restart and update"
+                    className="flex items-center justify-between rounded-xl border border-emerald-400/25 bg-emerald-500/[0.08] hover:bg-emerald-500/[0.14] px-3 py-1.5 text-xs text-emerald-200 transition"
+                  >
+                    <span className="flex items-center gap-2 font-medium">
+                      <RotateCcw className="h-3.5 w-3.5 text-emerald-300" />
+                      Restart to update
+                    </span>
+                    <span className="font-mono text-[10px] text-emerald-300/90">
+                      {updateCount} new
+                    </span>
+                  </Link>
+                )}
+
+                {/* Row 1: Pause & Ground */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    sfx.tick(480);
+                    setPauseOpen(true);
+                  }}
+                  title="60-second breathing reset & calm scripts (Cmd+Shift+G)"
+                  className="w-full flex items-center justify-between rounded-xl border border-emerald-400/20 bg-emerald-500/[0.08] hover:bg-emerald-500/[0.14] px-3 py-2 text-xs text-emerald-200 transition cursor-pointer"
+                >
+                  <span className="flex items-center gap-2 font-medium">
+                    <Wind className="h-3.5 w-3.5 text-emerald-300" />
+                    Pause &amp; Ground
+                  </span>
+                  <span className="text-[11px] text-emerald-300/75">60s</span>
+                </button>
+
+                {/* Row 2: Compact 5-Icon Utility Dock (fixed 32px targets so it never wraps at XL text) */}
+                <div className="flex items-center justify-between gap-0.5 pt-0.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      sfx.tick(520);
+                      setPaletteOpen(true);
+                    }}
+                    title={`Quick search & actions (${isMac ? "⌘K" : "Ctrl+K"})`}
+                    aria-label="Search"
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] transition cursor-pointer"
+                  >
+                    <Search className="h-4 w-4" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={toggleTheme}
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] transition cursor-pointer"
+                    aria-label={
+                      theme === "dark"
+                        ? "Switch to warm light theme"
+                        : "Switch to warm dark theme"
+                    }
+                    title={
+                      theme === "dark"
+                        ? "Switch to Warm Linen (Light)"
+                        : "Switch to Cozy Umber (Dark)"
+                    }
+                  >
+                    {theme === "dark" ? (
+                      <Sun className="h-4 w-4" />
+                    ) : (
+                      <Moon className="h-4 w-4" />
+                    )}
+                  </button>
+
+                  <RemindersControl align="left" />
+                  <AudioSanctuaryControl align="left" />
+
+                  {lockConfig?.enabled && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        sfx.tick(440);
+                        lockSessionNow();
+                      }}
+                      title="Lock space now (Cmd+Shift+L)"
+                      aria-label="Lock space now"
+                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] transition cursor-pointer"
+                    >
+                      <Lock className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+
+                  <Link
+                    href="/vault"
+                    onClick={() => sfx.tick(500)}
+                    aria-label="Settings"
+                    title={
+                      allLocalReady
+                        ? "Settings (100% Offline: SQLite, Ollama, and whisper.cpp ready)"
+                        : "Settings & Privacy"
+                    }
+                    className={`relative flex h-8 w-8 shrink-0 items-center justify-center rounded-xl transition ${
+                      isSettingsActive
+                        ? "bg-white/[0.09] text-zinc-100"
+                        : "text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06]"
                     }`}
                   >
-                    {active && (
-                      <motion.span
-                        layoutId="desktop-top-room-active"
-                        transition={{
-                          type: "spring",
-                          stiffness: 380,
-                          damping: 34,
-                          mass: 0.7,
-                        }}
-                        className="absolute inset-0 rounded-full bg-zinc-100"
+                    <SlidersHorizontal className="h-4 w-4" />
+                    {!webMode && (
+                      <span
+                        className={`absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full ${
+                          serverOffline
+                            ? "bg-amber-400"
+                            : allLocalReady
+                              ? "bg-emerald-400"
+                              : health
+                                ? "bg-amber-400/80"
+                                : "bg-zinc-600"
+                        }`}
                       />
                     )}
-                    <span className="relative z-10">{room.label}</span>
                   </Link>
-                );
-              })}
-            </nav>
+                </div>
+              </div>
+            </aside>
+          </div>
 
-            {/* Right: Compact Calm Utility Cluster */}
-            <div className="flex items-center justify-end gap-1 shrink-0 min-w-[140px]">
-              {serverOffline && (
+          {/* Invisible Left-Edge Hover Hotspot when Desktop Sidebar is Hidden */}
+          {sidebarCollapsed && (
+            <div
+              aria-hidden
+              onPointerEnter={schedulePeekOpen}
+              onPointerLeave={schedulePeekClose}
+              className="hidden lg:block fixed inset-y-0 left-0 w-4 z-40"
+            />
+          )}
+
+          {/* Whisper-Subtle Floating Expand Button when Desktop Sidebar is Hidden */}
+          <AnimatePresence>
+            {sidebarCollapsed && !sidebarPeekOpen && (
+              <motion.button
+                type="button"
+                initial={{ opacity: 0, x: -8 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -8 }}
+                transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                onClick={toggleSidebarCollapsed}
+                onPointerEnter={schedulePeekOpen}
+                onPointerLeave={schedulePeekClose}
+                aria-label={`Show sidebar (${sidebarShortcutLabel})`}
+                title={`Show sidebar (${sidebarShortcutLabel}) - or hover left edge to peek`}
+                className="hidden lg:inline-flex fixed top-4 left-3.5 z-40 h-9 w-9 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-sidebar)]/85 backdrop-blur-md text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.08] hover:border-[var(--border-strong)] shadow-sm transition-colors cursor-pointer"
+              >
+                <PanelLeftOpen className="h-4 w-4" />
+              </motion.button>
+            )}
+          </AnimatePresence>
+
+          {/* Compact Floating Hover-Reveal Sidebar (Figma/Arc-style edge peek) */}
+          <AnimatePresence>
+            {sidebarCollapsed && sidebarPeekOpen && (
+              <motion.aside
+                aria-label="Quick navigation sidebar"
+                initial={{ opacity: 0, x: -16, scale: 0.985 }}
+                animate={{ opacity: 1, x: 0, scale: 1 }}
+                exit={{ opacity: 0, x: -14, scale: 0.985 }}
+                transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                onPointerEnter={keepPeekAlive}
+                onPointerLeave={schedulePeekClose}
+                className="hidden lg:flex fixed top-3.5 bottom-3.5 left-3 z-50 w-[224px] max-h-[calc(100vh-1.75rem)] flex-col justify-between rounded-3xl border border-[var(--border-strong)] bg-[var(--bg-sidebar)]/95 backdrop-blur-2xl px-3.5 py-4 shadow-[0_22px_56px_-14px_rgba(0,0,0,0.48)]"
+              >
+                <div className="space-y-6">
+                  <div className="flex items-center justify-between gap-1">
+                    <div className="min-w-0 flex-1">
+                      <BrandSpaceSwitcher
+                        space={space}
+                        names={names}
+                        compact
+                        onOpenChange={handlePeekSwitcherOpenChange}
+                        onSelectComplete={closePeekImmediately}
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={toggleSidebarCollapsed}
+                      aria-label={`Pin sidebar open (${sidebarShortcutLabel})`}
+                      title={`Pin sidebar open (${sidebarShortcutLabel})`}
+                      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.07] transition cursor-pointer"
+                    >
+                      <PanelLeftOpen className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+
+                  <nav aria-label="Floating navigation" className="space-y-1">
+                    {rooms.map((room) => {
+                      const Icon = room.icon;
+                      const active = activeRoomId === room.id;
+                      return (
+                        <Link
+                          key={`peek-${space}-${room.id}`}
+                          href={room.href}
+                          onClick={() => {
+                            sfx.tick(active ? 440 : 540);
+                            closePeekImmediately();
+                          }}
+                          className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium transition-colors ${
+                            active
+                              ? "bg-white/[0.08] text-zinc-50"
+                              : "text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100"
+                          }`}
+                        >
+                          <Icon
+                            className={`h-4 w-4 shrink-0 ${
+                              active ? "text-zinc-100" : "text-zinc-500"
+                            }`}
+                          />
+                          <span className="truncate">{room.label}</span>
+                        </Link>
+                      );
+                    })}
+                  </nav>
+                </div>
+
+                <div className="space-y-2 border-t border-[var(--border-subtle)] pt-3">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      sfx.tick(480);
+                      closePeekImmediately();
+                      setPauseOpen(true);
+                    }}
+                    title="60-second breathing reset & calm scripts (Cmd+Shift+G)"
+                    className="w-full flex items-center justify-between rounded-xl border border-emerald-400/20 bg-emerald-500/[0.08] hover:bg-emerald-500/[0.14] px-2.5 py-1.5 text-xs text-emerald-200 transition cursor-pointer"
+                  >
+                    <span className="flex items-center gap-2 font-medium">
+                      <Wind className="h-3.5 w-3.5 text-emerald-300" />
+                      Pause &amp; Ground
+                    </span>
+                    <span className="text-[10px] text-emerald-300/75">60s</span>
+                  </button>
+
+                  <div className="flex items-center justify-between gap-0.5 px-0.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        sfx.tick(520);
+                        closePeekImmediately();
+                        setPaletteOpen(true);
+                      }}
+                      title={`Search (${isMac ? "⌘K" : "Ctrl+K"})`}
+                      aria-label="Open quick search"
+                      className="flex h-8 w-8 items-center justify-center rounded-xl text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] transition cursor-pointer"
+                    >
+                      <Search className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={toggleTheme}
+                      title={
+                        theme === "dark"
+                          ? "Switch to Warm Linen (Light)"
+                          : "Switch to Cozy Umber (Dark)"
+                      }
+                      aria-label="Toggle theme"
+                      className="flex h-8 w-8 items-center justify-center rounded-xl text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] transition cursor-pointer"
+                    >
+                      {theme === "dark" ? (
+                        <Sun className="h-3.5 w-3.5" />
+                      ) : (
+                        <Moon className="h-3.5 w-3.5" />
+                      )}
+                    </button>
+                    {lockConfig?.enabled && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          sfx.tick(440);
+                          closePeekImmediately();
+                          lockSessionNow();
+                        }}
+                        title="Lock space now (Cmd+Shift+L)"
+                        aria-label="Lock space now"
+                        className="flex h-8 w-8 items-center justify-center rounded-xl text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] transition cursor-pointer"
+                      >
+                        <Lock className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                    <Link
+                      href="/vault"
+                      onClick={() => {
+                        sfx.tick(500);
+                        closePeekImmediately();
+                      }}
+                      title="Settings & privacy"
+                      aria-label="Open Settings"
+                      className={`relative flex h-8 w-8 items-center justify-center rounded-xl transition ${
+                        isSettingsActive
+                          ? "bg-white/[0.09] text-zinc-100"
+                          : "text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06]"
+                      }`}
+                    >
+                      <SlidersHorizontal className="h-3.5 w-3.5" />
+                      {!webMode && updateCount > 0 && (
+                        <span className="absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                      )}
+                    </Link>
+                  </div>
+                </div>
+              </motion.aside>
+            )}
+          </AnimatePresence>
+
+          {/* ==================== MAIN CONTENT COLUMN ==================== */}
+          <div
+            className={`relative z-10 flex-1 min-w-0 flex flex-col ${
+              isTalkRoute ? "h-[100dvh] overflow-hidden" : "min-h-screen"
+            }`}
+          >
+            {/* Mobile & Narrow Window Minimal Top Header (< lg) */}
+            <header className="flex lg:hidden sticky top-0 z-40 shrink-0 h-14 items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-obsidian)]/92 backdrop-blur-xl px-3.5">
+              <div className="min-w-0 flex-1">
+                <BrandSpaceSwitcher space={space} names={names} compact />
+              </div>
+
+              <div className="flex items-center gap-0.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    sfx.tick(480);
+                    setPauseOpen(true);
+                  }}
+                  className="flex h-8 w-8 items-center justify-center rounded-xl text-emerald-300 hover:bg-emerald-500/12 transition cursor-pointer"
+                  aria-label="Open Pause and Ground"
+                  title="Pause & Ground (60s reset)"
+                >
+                  <Wind className="h-4 w-4" />
+                </button>
                 <button
                   type="button"
                   onClick={() => {
                     sfx.tick(520);
-                    setTroubleshootOpen(true);
+                    setPaletteOpen(true);
                   }}
-                  title="Local server paused - click to troubleshoot"
-                  className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/25 bg-amber-500/10 px-2.5 py-1 text-[11px] font-medium text-amber-200 hover:bg-amber-500/15 transition cursor-pointer mr-1"
-                >
-                  <span className="h-1.5 w-1.5 rounded-full bg-amber-400 animate-pulse" />
-                  {offlineState.pendingCount > 0
-                    ? `Offline · ${offlineState.pendingCount}`
-                    : "Offline"}
-                </button>
-              )}
-
-              {!webMode && !serverOffline && updateCount > 0 && (
-                <Link
-                  href="/vault#updates"
-                  onClick={() => sfx.tick(560)}
-                  title="New version ready on GitHub - open Settings to update"
-                  className="inline-flex items-center gap-1 rounded-full border border-emerald-400/25 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-200 hover:bg-emerald-500/15 transition mr-1"
-                >
-                  <RotateCcw className="h-3 w-3 text-emerald-300" />
-                  <span className="hidden lg:inline">Update</span>
-                </Link>
-              )}
-
-              <button
-                type="button"
-                onClick={() => {
-                  sfx.tick(480);
-                  setPauseOpen(true);
-                }}
-                title="Pause & Ground - 60s breathing reset (Cmd+Shift+G)"
-                aria-label="Open Pause and Ground"
-                className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/20 bg-emerald-500/[0.08] hover:bg-emerald-500/[0.15] px-2.5 lg:px-3 py-1.5 text-xs font-medium text-emerald-200 transition cursor-pointer"
-              >
-                <Wind className="h-3.5 w-3.5 text-emerald-300" />
-                <span className="hidden lg:inline text-[11px]">Pause</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  sfx.tick(520);
-                  setPaletteOpen(true);
-                }}
-                title={`Quick search & actions (${isMac ? "⌘K" : "Ctrl+K"})`}
-                aria-label="Search"
-                className="inline-flex items-center gap-1.5 rounded-xl px-2 py-1.5 text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] transition cursor-pointer"
-              >
-                <Search className="h-4 w-4" />
-                <kbd className="hidden xl:inline font-mono text-[10px] text-zinc-500">
-                  {isMac ? "⌘K" : "Ctrl K"}
-                </kbd>
-              </button>
-
-              <button
-                type="button"
-                onClick={toggleTheme}
-                className="flex h-8 w-8 items-center justify-center rounded-xl text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] transition cursor-pointer"
-                aria-label={
-                  theme === "dark"
-                    ? "Switch to warm light theme"
-                    : "Switch to warm dark theme"
-                }
-                title={
-                  theme === "dark"
-                    ? "Switch to Warm Linen (Light)"
-                    : "Switch to Cozy Umber (Dark)"
-                }
-              >
-                {theme === "dark" ? (
-                  <Sun className="h-4 w-4" />
-                ) : (
-                  <Moon className="h-4 w-4" />
-                )}
-              </button>
-
-              <RemindersControl align="right" />
-              <AudioSanctuaryControl align="right" />
-
-              {lockConfig?.enabled && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    sfx.tick(440);
-                    lockSessionNow();
-                  }}
-                  title="Lock space now (Cmd+Shift+L)"
-                  aria-label="Lock space now"
                   className="flex h-8 w-8 items-center justify-center rounded-xl text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] transition cursor-pointer"
+                  aria-label="Open quick search"
+                  title="Search"
                 >
-                  <Lock className="h-3.5 w-3.5" />
+                  <Search className="h-4 w-4" />
                 </button>
-              )}
+                <AudioSanctuaryControl align="right" />
+                <Link
+                  href="/vault"
+                  onClick={() => sfx.tick(500)}
+                  aria-label="Settings"
+                  className={`relative flex h-8 w-8 items-center justify-center rounded-xl transition ${
+                    isSettingsActive
+                      ? "bg-white/[0.09] text-zinc-100"
+                      : "text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06]"
+                  }`}
+                >
+                  <SlidersHorizontal className="h-4 w-4" />
+                  {!webMode && (serverOffline || updateCount > 0) && (
+                    <span
+                      className={`absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full ${
+                        serverOffline ? "bg-amber-400 animate-pulse" : "bg-emerald-400"
+                      }`}
+                    />
+                  )}
+                </Link>
+              </div>
+            </header>
 
-              <Link
-                href="/vault"
-                onClick={() => sfx.tick(500)}
-                aria-label="Settings"
-                title={
-                  allLocalReady
-                    ? "Settings (100% Offline: SQLite, Ollama, and whisper.cpp ready)"
-                    : "Settings & Privacy"
-                }
-                className={`relative flex h-8 w-8 items-center justify-center rounded-xl transition ${
-                  isSettingsActive
-                    ? "bg-white/[0.09] text-zinc-100"
-                    : "text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06]"
+            <OfflineBanner
+              troubleshootOpen={troubleshootOpen}
+              onCloseTroubleshoot={() => setTroubleshootOpen(false)}
+              onOpenTroubleshoot={() => setTroubleshootOpen(true)}
+            />
+
+            {/* Airy Centered Room Sub-Tabs (Desktop & Mobile) */}
+            {hasSubTabs && (
+              <div
+                className={`relative z-20 shrink-0 flex justify-center px-4 ${
+                  isTalkRoute ? "pt-3 pb-1 lg:pt-4" : "pt-4 pb-0.5 lg:pt-6"
                 }`}
               >
-                <SlidersHorizontal className="h-4 w-4" />
-                {!webMode && (
-                  <span
-                    className={`absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full ${
-                      serverOffline
-                        ? "bg-amber-400"
-                        : allLocalReady
-                          ? "bg-emerald-400"
-                          : health
-                            ? "bg-amber-400/80"
-                            : "bg-zinc-600"
-                    }`}
-                  />
-                )}
-              </Link>
-            </div>
-          </div>
-        </header>
+                <nav
+                  aria-label={`${activeRoom?.label || "Section"} views`}
+                  className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)]/80 p-1 max-w-full overflow-x-auto"
+                >
+                  {subTabs.map((tab) => {
+                    const active = isSubTabActive(pathname, tab.href);
+                    return (
+                      <Link
+                        key={tab.href}
+                        href={tab.href}
+                        onClick={() => sfx.tick(active ? 440 : 540)}
+                        className={`relative shrink-0 rounded-full px-3.5 py-1 text-xs font-medium transition-colors duration-200 ${
+                          active
+                            ? "text-zinc-950"
+                            : "text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04]"
+                        }`}
+                      >
+                        {active && (
+                          <motion.span
+                            layoutId={`room-subtab-${space}-${activeRoomId}`}
+                            transition={{
+                              type: "spring",
+                              stiffness: 400,
+                              damping: 34,
+                              mass: 0.65,
+                            }}
+                            className="absolute inset-0 rounded-full bg-zinc-100"
+                          />
+                        )}
+                        <span className="relative z-10">{tab.label}</span>
+                      </Link>
+                    );
+                  })}
+                </nav>
+              </div>
+            )}
 
-        {/* ==================== MOBILE MINIMAL TOP HEADER (< md) ==================== */}
-        <header className="flex md:hidden sticky top-0 z-40 shrink-0 h-14 items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-obsidian)]/92 backdrop-blur-xl px-3.5">
-          <div className="min-w-0 flex-1">
-            <BrandSpaceSwitcher space={space} names={names} compact />
-          </div>
-
-          <div className="flex items-center gap-0.5 shrink-0">
-            <button
-              type="button"
-              onClick={() => {
-                sfx.tick(480);
-                setPauseOpen(true);
-              }}
-              className="flex h-8 w-8 items-center justify-center rounded-xl text-emerald-300 hover:bg-emerald-500/12 transition cursor-pointer"
-              aria-label="Open Pause and Ground"
-              title="Pause & Ground (60s reset)"
-            >
-              <Wind className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                sfx.tick(520);
-                setPaletteOpen(true);
-              }}
-              className="flex h-8 w-8 items-center justify-center rounded-xl text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] transition cursor-pointer"
-              aria-label="Open quick search"
-              title="Search"
-            >
-              <Search className="h-4 w-4" />
-            </button>
-            <AudioSanctuaryControl align="right" />
-            <Link
-              href="/vault"
-              onClick={() => sfx.tick(500)}
-              aria-label="Settings"
-              className={`relative flex h-8 w-8 items-center justify-center rounded-xl transition ${
-                isSettingsActive
-                  ? "bg-white/[0.09] text-zinc-100"
-                  : "text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06]"
+            <main
+              className={`relative z-10 flex-1 min-w-0 ${
+                isTalkRoute
+                  ? "min-h-0 flex flex-col overflow-hidden pb-16 lg:pb-0"
+                  : "pb-24 lg:pb-12"
               }`}
             >
-              <SlidersHorizontal className="h-4 w-4" />
-              {!webMode && (serverOffline || updateCount > 0) && (
-                <span
-                  className={`absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full ${
-                    serverOffline ? "bg-amber-400 animate-pulse" : "bg-emerald-400"
-                  }`}
-                />
-              )}
-            </Link>
+              <RouteContentFrame
+                pathname={pathname}
+                isTalkRoute={isTalkRoute}
+                hasSubTabs={hasSubTabs}
+                sidebarCollapsed={sidebarCollapsed}
+              >
+                {children}
+              </RouteContentFrame>
+            </main>
           </div>
-        </header>
+        </div>
 
-        {/* Offline Banner (when local server is unavailable) */}
-        <OfflineBanner
-          troubleshootOpen={troubleshootOpen}
-          onCloseTroubleshoot={() => setTroubleshootOpen(false)}
-          onOpenTroubleshoot={() => setTroubleshootOpen(true)}
-        />
-
-        {/* ==================== CALM ROOM SUB-TABS (Desktop & Mobile) ==================== */}
-        {hasSubTabs && (
-          <div
-            className={`relative z-20 shrink-0 flex justify-center px-4 ${
-              isTalkRoute ? "pt-2.5 pb-1" : "pt-4 pb-0.5 md:pt-5"
-            }`}
-          >
-            <nav
-              aria-label={`${activeRoom?.label || "Section"} views`}
-              className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)]/80 p-1 max-w-full overflow-x-auto"
-            >
-              {subTabs.map((tab) => {
-                const active = isSubTabActive(pathname, tab.href);
-                return (
-                  <Link
-                    key={tab.href}
-                    href={tab.href}
-                    onClick={() => sfx.tick(active ? 440 : 540)}
-                    className={`relative shrink-0 rounded-full px-3.5 py-1 text-xs font-medium transition-colors duration-200 ${
-                      active
-                        ? "text-zinc-950"
-                        : "text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04]"
-                    }`}
-                  >
-                    {active && (
-                      <motion.span
-                        layoutId={`room-subtab-${space}-${activeRoomId}`}
-                        transition={{
-                          type: "spring",
-                          stiffness: 400,
-                          damping: 34,
-                          mass: 0.65,
-                        }}
-                        className="absolute inset-0 rounded-full bg-zinc-100"
-                      />
-                    )}
-                    <span className="relative z-10">{tab.label}</span>
-                  </Link>
-                );
-              })}
-            </nav>
-          </div>
-        )}
-
-        {/* ==================== MAIN CONTENT CANVAS ==================== */}
-        <main
-          className={`relative z-10 flex-1 min-w-0 ${
-            isTalkRoute
-              ? "min-h-0 flex flex-col overflow-hidden pb-16 md:pb-0"
-              : "pb-24 md:pb-12"
-          }`}
-        >
-          <RouteContentFrame
-            pathname={pathname}
-            isTalkRoute={isTalkRoute}
-            hasSubTabs={hasSubTabs}
-          >
-            {children}
-          </RouteContentFrame>
-        </main>
-
-        {/* ==================== NATIVE MOBILE 4-TAB BOTTOM BAR (< md) ==================== */}
+        {/* ==================== NATIVE 4-TAB MOBILE BOTTOM BAR (< lg) ==================== */}
         <nav
           aria-label="Mobile navigation"
-          className="md:hidden fixed bottom-0 inset-x-0 z-40 border-t border-[var(--border-subtle)] bg-[var(--bg-sidebar)]/92 backdrop-blur-2xl pb-[env(safe-area-inset-bottom)]"
+          className="lg:hidden fixed bottom-0 inset-x-0 z-40 border-t border-[var(--border-subtle)] bg-[var(--bg-sidebar)]/92 backdrop-blur-2xl pb-[env(safe-area-inset-bottom)]"
         >
           <div className="mx-auto grid h-16 max-w-lg grid-cols-4 items-center px-2">
             {rooms.map((room) => {
@@ -1034,6 +1423,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             theme={theme}
             onToggleTheme={toggleTheme}
             onOpenPause={() => setPauseOpen(true)}
+            sidebarCollapsed={sidebarCollapsed}
+            onToggleSidebar={toggleSidebarCollapsed}
+            isMac={isMac}
           />
         )}
 
