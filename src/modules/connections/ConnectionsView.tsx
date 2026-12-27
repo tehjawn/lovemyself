@@ -4,7 +4,6 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowUpRight,
-  Bookmark,
   BookOpen,
   Calendar,
   Check,
@@ -21,14 +20,12 @@ import {
   Plus,
   Search,
   Sparkles,
-  Stethoscope,
   Trash2,
   Users,
   X,
 } from "lucide-react";
 import {
   EASE_PEACE,
-  SPRING_PILL,
   TRANSITION_PAGE,
   TRANSITION_TAB,
 } from "@/lib/motion";
@@ -160,6 +157,49 @@ export function ConnectionsView() {
 
   const [tab, setTab] = useState<ConnectionsTab>("care");
   const [loading, setLoading] = useState(true);
+
+  // Sync active sub-section with URL (?tab=care|circle|library) & sidebar events
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const readFromUrl = () => {
+      const sp = new URLSearchParams(window.location.search);
+      const t = sp.get("tab");
+      const next: ConnectionsTab =
+        t === "circle" || t === "library" ? t : "care";
+      setTab(next);
+      window.dispatchEvent(
+        new CustomEvent("lovemyself:connections-tab-changed", {
+          detail: { tab: next },
+        })
+      );
+    };
+    readFromUrl();
+
+    const onTabEvent = (ev: Event) => {
+      const next = (ev as CustomEvent<{ tab?: ConnectionsTab }>).detail?.tab;
+      if (next === "care" || next === "circle" || next === "library") {
+        setTab(next);
+        const nextUrl = next === "care" ? "/connections" : `/connections?tab=${next}`;
+        try {
+          window.history.replaceState(null, "", nextUrl);
+        } catch {
+          // ignore
+        }
+        window.dispatchEvent(
+          new CustomEvent("lovemyself:connections-tab-changed", {
+            detail: { tab: next },
+          })
+        );
+      }
+    };
+
+    window.addEventListener("lovemyself:connections-tab", onTabEvent);
+    window.addEventListener("popstate", readFromUrl);
+    return () => {
+      window.removeEventListener("lovemyself:connections-tab", onTabEvent);
+      window.removeEventListener("popstate", readFromUrl);
+    };
+  }, []);
   const [connections, setConnections] = useState<CareConnectionRecord[]>([]);
   const [bookmarks, setBookmarks] = useState<ResourceBookmarkRecord[]>([]);
 
@@ -821,87 +861,7 @@ export function ConnectionsView() {
       transition={TRANSITION_PAGE}
       className="max-w-4xl mx-auto space-y-9"
     >
-      {/* ==================== HEADER & CALM 3-PILLAR SWITCHER ==================== */}
-      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-5 border-b border-[var(--border-subtle)] pb-6">
-        <div className="space-y-2">
-          <h1 className="font-serif-soft text-3xl sm:text-4xl text-zinc-50 leading-tight">
-            Connections
-          </h1>
-          <p className="text-sm sm:text-base text-zinc-400 leading-relaxed max-w-xl">
-            Keep your care team, trusted people, and helpful books or videos in one quiet place.
-          </p>
-        </div>
-
-        <div
-          role="tablist"
-          aria-label="Connections sections"
-          className="inline-flex max-w-full overflow-x-auto no-scrollbar items-center rounded-full border border-[var(--border-subtle)] bg-white/[0.025] p-1 self-start sm:self-auto"
-        >
-          {(
-            [
-              {
-                id: "care" as const,
-                label: "Care & Therapy",
-                icon: Stethoscope,
-                count: careTeam.length,
-              },
-              {
-                id: "circle" as const,
-                label: "Support Circle",
-                icon: Users,
-                count: supportCircle.length,
-              },
-              {
-                id: "library" as const,
-                label: "Library",
-                icon: Bookmark,
-                count: bookmarks.length,
-              },
-            ] as const
-          ).map((item) => {
-            const Icon = item.icon;
-            const active = tab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => {
-                  setTab(item.id);
-                  sfx.tick(520);
-                }}
-                className={`relative shrink-0 inline-flex items-center gap-1.5 rounded-full px-3 sm:px-3.5 py-2 text-xs sm:text-sm transition-colors cursor-pointer ${
-                  active
-                    ? "text-zinc-950 font-medium"
-                    : "text-zinc-400 hover:text-zinc-100"
-                }`}
-              >
-                {active && (
-                  <motion.span
-                    layoutId="connectionsTabPill"
-                    transition={SPRING_PILL}
-                    className="absolute inset-0 rounded-full bg-zinc-100"
-                  />
-                )}
-                <Icon className="relative z-10 h-3.5 w-3.5 shrink-0" />
-                <span className="relative z-10 whitespace-nowrap">{item.label}</span>
-                {item.count > 0 && (
-                  <span
-                    className={`relative z-10 text-xs tabular-nums ${
-                      active ? "text-zinc-600" : "text-zinc-500"
-                    }`}
-                  >
-                    {item.count}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
-      </header>
-
-      {/* ==================== TAB CONTENT ==================== */}
+      {/* ==================== ACTIVE SUB-SECTION (switched via sidebar / mobile sheet) ==================== */}
       <AnimatePresence mode="wait">
         {/* ==================== 1. CARE & THERAPY ==================== */}
         {tab === "care" && (
@@ -914,12 +874,15 @@ export function ConnectionsView() {
             className="space-y-8"
           >
             {/* My Care Team Header */}
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="space-y-0.5">
-                <h2 className="font-serif-soft text-2xl text-zinc-100">
-                  My Care Team
-                </h2>
-                <p className="text-sm text-zinc-400">
+            <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[var(--border-subtle)] pb-6">
+              <div className="space-y-1.5">
+                <div className="text-[11px] uppercase tracking-[0.15em] text-zinc-500">
+                  Connections
+                </div>
+                <h1 className="font-serif-soft text-3xl sm:text-4xl text-zinc-50 leading-tight">
+                  Care &amp; Therapy
+                </h1>
+                <p className="text-sm sm:text-base text-zinc-400 leading-relaxed max-w-xl">
                   Keep session times, portal links, and notes you want to bring up next.
                 </p>
               </div>
@@ -931,12 +894,12 @@ export function ConnectionsView() {
                     ? resetConnComposer()
                     : openNewConnection("care_team")
                 }
-                className="inline-flex items-center gap-2 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-5 py-2.5 text-sm font-medium transition cursor-pointer shrink-0"
+                className="inline-flex items-center gap-2 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-5 py-2.5 text-sm font-medium transition cursor-pointer self-start sm:self-auto shrink-0"
               >
                 <Plus className="h-4 w-4" />
                 Add therapist or coach
               </button>
-            </div>
+            </header>
 
             {/* Inline Add / Edit Care Team Form */}
             <AnimatePresence>
@@ -1328,12 +1291,15 @@ export function ConnectionsView() {
             transition={TRANSITION_TAB}
             className="space-y-7"
           >
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="space-y-0.5">
-                <h2 className="font-serif-soft text-2xl text-zinc-100">
-                  Your Support Circle
-                </h2>
-                <p className="text-sm text-zinc-400">
+            <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[var(--border-subtle)] pb-6">
+              <div className="space-y-1.5">
+                <div className="text-[11px] uppercase tracking-[0.15em] text-zinc-500">
+                  Connections
+                </div>
+                <h1 className="font-serif-soft text-3xl sm:text-4xl text-zinc-50 leading-tight">
+                  Support Circle
+                </h1>
+                <p className="text-sm sm:text-base text-zinc-400 leading-relaxed max-w-xl">
                   Friends, family, mentors, or support groups you feel safe leaning on.
                 </p>
               </div>
@@ -1345,12 +1311,12 @@ export function ConnectionsView() {
                     ? resetConnComposer()
                     : openNewConnection("support_circle")
                 }
-                className="inline-flex items-center gap-2 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-5 py-2.5 text-sm font-medium transition cursor-pointer shrink-0"
+                className="inline-flex items-center gap-2 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-5 py-2.5 text-sm font-medium transition cursor-pointer self-start sm:self-auto shrink-0"
               >
                 <Plus className="h-4 w-4" />
                 Add person or group
               </button>
-            </div>
+            </header>
 
             {/* Inline Add / Edit Support Circle Form */}
             <AnimatePresence>
@@ -1583,12 +1549,15 @@ export function ConnectionsView() {
             transition={TRANSITION_TAB}
             className="space-y-7"
           >
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="space-y-0.5">
-                <h2 className="font-serif-soft text-2xl text-zinc-100">
-                  Saved Library
-                </h2>
-                <p className="text-sm text-zinc-400">
+            <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[var(--border-subtle)] pb-6">
+              <div className="space-y-1.5">
+                <div className="text-[11px] uppercase tracking-[0.15em] text-zinc-500">
+                  Connections
+                </div>
+                <h1 className="font-serif-soft text-3xl sm:text-4xl text-zinc-50 leading-tight">
+                  Library
+                </h1>
+                <p className="text-sm sm:text-base text-zinc-400 leading-relaxed max-w-xl">
                   Bookmark books, articles, videos, and podcasts that help you stay grounded.
                 </p>
               </div>
@@ -1602,12 +1571,12 @@ export function ConnectionsView() {
                     setBmComposerOpen(true);
                   }
                 }}
-                className="inline-flex items-center gap-2 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-5 py-2.5 text-sm font-medium transition cursor-pointer shrink-0"
+                className="inline-flex items-center gap-2 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-5 py-2.5 text-sm font-medium transition cursor-pointer self-start sm:self-auto shrink-0"
               >
                 <Plus className="h-4 w-4" />
                 Add bookmark
               </button>
-            </div>
+            </header>
 
             {/* Inline Add / Edit Bookmark Composer */}
             <AnimatePresence>

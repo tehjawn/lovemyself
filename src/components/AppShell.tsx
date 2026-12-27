@@ -22,6 +22,7 @@ import {
   Home,
   Layers,
   LayoutGrid,
+  Library,
   ListChecks,
   Lock,
   MessageCircleHeart,
@@ -37,6 +38,7 @@ import {
   SlidersHorizontal,
   Sparkles,
   Sprout,
+  Stethoscope,
   Sun,
   Users,
   Wind,
@@ -151,12 +153,14 @@ import {
 
 type RoomId = "home" | "practice" | "keep" | "journey" | "connections";
 type JourneyTabId = "trends" | "canvas" | "markers" | "reviews";
+type ConnectionsTabId = "care" | "circle" | "library";
 
 interface RoomPageItem {
   href: string;
   label: string;
   icon: React.ComponentType<{ className?: string }>;
   journeyTab?: JourneyTabId;
+  connectionsTab?: ConnectionsTabId;
 }
 
 interface NavRoom {
@@ -233,7 +237,26 @@ const MYSELF_ROOMS: NavRoom[] = [
     label: "Connections",
     href: "/connections",
     icon: HeartHandshake,
-    items: [{ href: "/connections", label: "Connections", icon: Users }],
+    items: [
+      {
+        href: "/connections",
+        label: "Care & Therapy",
+        icon: Stethoscope,
+        connectionsTab: "care",
+      },
+      {
+        href: "/connections?tab=circle",
+        label: "Support Circle",
+        icon: Users,
+        connectionsTab: "circle",
+      },
+      {
+        href: "/connections?tab=library",
+        label: "Library",
+        icon: Library,
+        connectionsTab: "library",
+      },
+    ],
   },
 ];
 
@@ -342,6 +365,7 @@ function getActiveRoomId(pathname: string, space: AppSpace): RoomId | null {
 function isRoomItemActive(
   pathname: string,
   journeyTab: JourneyTabId,
+  connectionsTab: ConnectionsTabId,
   item: RoomPageItem
 ): boolean {
   if (item.journeyTab) {
@@ -350,6 +374,9 @@ function isRoomItemActive(
     if (item.journeyTab === "markers" && pathname.startsWith("/markers")) return true;
     if (item.journeyTab === "reviews" && pathname.startsWith("/reviews")) return true;
     return false;
+  }
+  if (item.connectionsTab) {
+    return pathname.startsWith("/connections") && connectionsTab === item.connectionsTab;
   }
   if (item.href === "/") return pathname === "/";
   if (item.href === "/us") return pathname === "/us";
@@ -365,7 +392,8 @@ function isRoomItemActive(
 function getMobilePageLabel(
   pathname: string,
   rooms: NavRoom[],
-  journeyTab: JourneyTabId
+  journeyTab: JourneyTabId,
+  connectionsTab: ConnectionsTabId
 ): string {
   if (pathname.startsWith("/vault")) return "Settings";
   if (pathname.startsWith("/appendix")) return "Appendix";
@@ -374,7 +402,7 @@ function getMobilePageLabel(
   if (pathname.startsWith("/check-in") || pathname.startsWith("/live")) return "Check-in";
   for (const room of rooms) {
     for (const item of room.items) {
-      if (isRoomItemActive(pathname, journeyTab, item)) return item.label;
+      if (isRoomItemActive(pathname, journeyTab, connectionsTab, item)) return item.label;
     }
   }
   return rooms[0]?.label || "Home";
@@ -464,6 +492,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   });
   const [expandedRoomId, setExpandedRoomId] = useState<RoomId | null>("home");
   const [journeyTab, setJourneyTab] = useState<JourneyTabId>("trends");
+  const [connectionsTab, setConnectionsTab] = useState<ConnectionsTabId>("care");
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [mobileRoomSheetId, setMobileRoomSheetId] = useState<RoomId | null>(null);
   const [sidebarPeekOpen, setSidebarPeekOpen] = useState(false);
@@ -607,6 +636,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     };
     window.addEventListener("lovemyself:journey-tab-changed", onJourneyTabChanged);
 
+    const onConnectionsTabChanged = (ev: Event) => {
+      const next = (ev as CustomEvent<{ tab?: ConnectionsTabId }>).detail?.tab;
+      if (next === "care" || next === "circle" || next === "library") {
+        setConnectionsTab(next);
+      }
+    };
+    window.addEventListener("lovemyself:connections-tab-changed", onConnectionsTabChanged);
+
     if (webMode) {
       void loadCouplesSpacesState();
       if (needsOnboardingCheck) {
@@ -627,6 +664,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         document.removeEventListener("visibilitychange", onVisChange);
         window.removeEventListener("lovemyself:open-welcome", onOpenWelcome);
         window.removeEventListener("lovemyself:journey-tab-changed", onJourneyTabChanged);
+        window.removeEventListener("lovemyself:connections-tab-changed", onConnectionsTabChanged);
       };
     }
 
@@ -751,6 +789,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       document.removeEventListener("visibilitychange", onVisChange);
       window.removeEventListener("lovemyself:open-welcome", onOpenWelcome);
       window.removeEventListener("lovemyself:journey-tab-changed", onJourneyTabChanged);
+      window.removeEventListener("lovemyself:connections-tab-changed", onConnectionsTabChanged);
       window.removeEventListener("lovemyself:synced", onSynced);
       window.removeEventListener("lovemyself:update-info", onUpdateInfo);
       if (updateCheckTimer) clearTimeout(updateCheckTimer);
@@ -784,6 +823,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         setJourneyTab(t);
       } else {
         setJourneyTab("trends");
+      }
+    }
+
+    if (typeof window !== "undefined" && pathname.startsWith("/connections")) {
+      const sp = new URLSearchParams(window.location.search);
+      const t = sp.get("tab");
+      if (t === "circle" || t === "library") {
+        setConnectionsTab(t);
+      } else {
+        setConnectionsTab("care");
       }
     }
 
@@ -1109,7 +1158,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     roomId: RoomId,
     isMobileDrawer = false
   ) => {
-    const active = isRoomItemActive(pathname, journeyTab, item);
+    const active = isRoomItemActive(pathname, journeyTab, connectionsTab, item);
     sfx.tick(active ? 440 : 540);
     setExpandedRoomId(roomId);
     if (item.journeyTab && pathname.startsWith("/insights")) {
@@ -1118,6 +1167,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       window.dispatchEvent(
         new CustomEvent("lovemyself:journey-tab", {
           detail: { tab: item.journeyTab },
+        })
+      );
+    } else if (item.connectionsTab && pathname.startsWith("/connections")) {
+      e.preventDefault();
+      setConnectionsTab(item.connectionsTab);
+      window.dispatchEvent(
+        new CustomEvent("lovemyself:connections-tab", {
+          detail: { tab: item.connectionsTab },
         })
       );
     }
@@ -1135,6 +1192,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         );
       } else {
         router.prefetch("/insights");
+      }
+      return;
+    }
+    if (item.connectionsTab) {
+      if (!pathname.startsWith("/connections")) {
+        router.prefetch("/connections");
       }
       return;
     }
@@ -1248,7 +1311,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const activeRoomId = getActiveRoomId(pathname, space);
   const activeRoom = rooms.find((r) => r.id === activeRoomId) || null;
   const navigateMobileRoomItem = (item: RoomPageItem, roomId: RoomId) => {
-    const active = isRoomItemActive(pathname, journeyTab, item);
+    const active = isRoomItemActive(pathname, journeyTab, connectionsTab, item);
     sfx.tick(active ? 440 : 540);
     setExpandedRoomId(roomId);
     if (item.journeyTab && pathname.startsWith("/insights")) {
@@ -1260,13 +1323,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       );
       return;
     }
+    if (item.connectionsTab && pathname.startsWith("/connections")) {
+      setConnectionsTab(item.connectionsTab);
+      window.dispatchEvent(
+        new CustomEvent("lovemyself:connections-tab", {
+          detail: { tab: item.connectionsTab },
+        })
+      );
+      return;
+    }
     router.push(item.href);
   };
   const isSettingsActive = pathname.startsWith("/vault");
   const isAppendixActive = pathname.startsWith("/appendix");
   const sidebarCollapsed = onboarding.sidebarCollapsed;
   const sidebarShortcutLabel = isMac ? "⌘B" : "Ctrl+B";
-  const mobilePageLabel = getMobilePageLabel(pathname, rooms, journeyTab);
+  const mobilePageLabel = getMobilePageLabel(pathname, rooms, journeyTab, connectionsTab);
 
   /** Single serene 4-Accordion-Room Sidebar shared by Desktop Docked, Hover Peek, and Mobile Drawer */
   const renderAccordionSidebar = (mode: "desktop" | "peek" | "mobile") => {
@@ -1411,6 +1483,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                               const active = isRoomItemActive(
                                 pathname,
                                 journeyTab,
+                                connectionsTab,
                                 item
                               );
                               return (
@@ -2073,7 +2146,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       <div className="space-y-1">
                         {sheetRoom.items.map((item) => {
                           const ItemIcon = item.icon;
-                          const active = isRoomItemActive(pathname, journeyTab, item);
+                          const active = isRoomItemActive(pathname, journeyTab, connectionsTab, item);
                           return (
                             <button
                               key={item.href}
