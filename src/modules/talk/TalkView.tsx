@@ -101,6 +101,7 @@ interface TalkTurnSignals {
   floodingScore: number;
   isFlooded: boolean;
   crisis: boolean;
+  boundaryPressure?: boolean;
   suggestAction: "win" | "pattern" | "epiphany" | null;
   latencyMs: number;
   contextSelectedCount?: number;
@@ -2263,7 +2264,7 @@ export function TalkView() {
                     type="button"
                     onClick={() =>
                       void sendMessage(
-                        "Coach me gently here - what are two calm, honest ways I could respond?"
+                        "Coach me honestly here - should I send anything or hold back, and if it makes sense to reply, what's a calm, plain-language way to say it?"
                       )
                     }
                     className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/25 bg-emerald-500/[0.08] hover:bg-emerald-500/[0.15] px-3 py-1 text-xs text-emerald-200 transition cursor-pointer"

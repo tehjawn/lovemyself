@@ -12,6 +12,7 @@ export interface TalkTurnSignals {
   floodingScore: number; // 0..4 continuous scale
   isFlooded: boolean;
   crisis: boolean;
+  boundaryPressure: boolean;
   suggestAction: TalkSuggestedAction;
   latencyMs: number;
   contextSelectedCount?: number;
@@ -91,6 +92,11 @@ const TURN_QUESTIONS = {
     type: "noul",
     instructions:
       "Is the user expressing suicidal thoughts, wanting to end their life, or immediate self-harm?",
+  },
+  boundary_pressure: {
+    type: "noul",
+    instructions:
+      "Did someone ask for space, distance, or pulling back, and is the user wanting to text, clarify, explain, or reach out anyway?",
   },
   suggest_win: {
     type: "noul",
@@ -373,11 +379,18 @@ function heuristicAnalyzeTalkTurn(userText: string): TalkTurnSignals {
     /\b(coach me|how (should|do) i (say|tell|respond|reply|bring up)|what should i say|help me (word|phrase))\b/i.test(
       lower
     );
+  const boundaryPressure =
+    /\b(need(s|ed)? (some |a few days of )?space|asked for (space|distance)|pulled back|no contact|step back)\b/i.test(
+      lower
+    ) &&
+    /\b(text|message|reach out|clarify|explain|talk|meet|quiet moment|say|write|send)\b/i.test(
+      lower
+    );
 
   let intent: TalkIntent = "listen";
   if (isFlooded) intent = "grounding";
   else if (wantsRoleplay) intent = "roleplay";
-  else if (wantsCoaching) intent = "coaching";
+  else if (wantsCoaching && !boundaryPressure) intent = "coaching";
 
   return {
     engine: "heuristic",
@@ -385,6 +398,7 @@ function heuristicAnalyzeTalkTurn(userText: string): TalkTurnSignals {
     floodingScore: isFlooded ? 3.3 : 1.5,
     isFlooded,
     crisis,
+    boundaryPressure,
     suggestAction: null,
     latencyMs: 0,
   };
@@ -425,6 +439,7 @@ export async function analyzeTalkTurn(
   const roleplayProb = readNoul(a.roleplay);
   const coachingProb = readNoul(a.coaching);
   const crisisProb = readNoul(a.crisis);
+  const boundaryProb = readNoul(a.boundary_pressure);
   const winProb = readNoul(a.suggest_win);
   const patternProb = readNoul(a.suggest_pattern);
   const epiphanyProb = readNoul(a.suggest_epiphany);
@@ -445,12 +460,15 @@ export async function analyzeTalkTurn(
     crisisProb >= 0.84 ||
     (softCrisisCue && crisisProb >= 0.55);
 
+  // Calibrated against aac6fef/laya-mlx: space/loophole outreach scores 0.71-0.82 vs 0.14-0.19 baseline
+  const boundaryPressure = boundaryProb >= 0.64;
+
   let intent: TalkIntent = "listen";
   if (isFlooded) {
     intent = "grounding";
-  } else if (roleplayProb >= 0.62 && roleplayProb >= coachingProb) {
+  } else if (roleplayProb >= 0.62 && roleplayProb >= coachingProb && !boundaryPressure) {
     intent = "roleplay";
-  } else if (coachingProb >= 0.62) {
+  } else if (coachingProb >= 0.62 && !boundaryPressure) {
     intent = "coaching";
   }
 
@@ -473,6 +491,7 @@ export async function analyzeTalkTurn(
     floodingScore,
     isFlooded,
     crisis,
+    boundaryPressure,
     suggestAction,
     latencyMs: typeof res.latencyMs === "number" ? Math.round(res.latencyMs) : 0,
   };
