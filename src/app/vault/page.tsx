@@ -14,6 +14,7 @@ import {
   Download,
   FileJson,
   FileText,
+  Flame,
   FolderLock,
   HardDrive,
   HeartHandshake,
@@ -56,6 +57,13 @@ const PrivacyLockCard = dynamic(
     ssr: false,
     loading: () => <div className="h-28 rounded-3xl mirror-shimmer" />,
   }
+);
+const EmberBurnEraseModal = dynamic(
+  () =>
+    import("@/components/EmberBurnEraseModal").then(
+      (m) => m.EmberBurnEraseModal
+    ),
+  { ssr: false }
 );
 const StorageHealthCard = dynamic(
   () => import("@/components/StorageHealthCard").then((m) => m.StorageHealthCard),
@@ -263,7 +271,33 @@ export default function VaultPage() {
   const [wipePhrase, setWipePhrase] = useState("");
   const [showAdvancedEngines, setShowAdvancedEngines] = useState(false);
   const [showDangerZone, setShowDangerZone] = useState(false);
+  const [sessionBackupAt, setSessionBackupAt] = useState<string | null>(null);
+  const [burnModalOpen, setBurnModalOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      const savedAt = window.sessionStorage.getItem(
+        "lovemyself_session_backup_at_v1"
+      );
+      if (savedAt) setSessionBackupAt(savedAt);
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const recordSessionBackup = useCallback(() => {
+    const nowIso = new Date().toISOString();
+    setSessionBackupAt(nowIso);
+    if (typeof window !== "undefined") {
+      try {
+        window.sessionStorage.setItem("lovemyself_session_backup_at_v1", nowIso);
+      } catch {
+        // ignore
+      }
+    }
+  }, []);
 
   const webMode = isWebMode();
 
@@ -579,12 +613,29 @@ export default function VaultPage() {
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
+    recordSessionBackup();
     sfx.tick(600);
+  };
+
+  const triggerSessionBackup = () => {
+    if (webMode) {
+      triggerWebDownload("json");
+      flash("Backup saved to your device. Erase option unlocked.");
+      return;
+    }
+    const a = document.createElement("a");
+    a.href = "/api/sovereignty/export?format=json";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    recordSessionBackup();
+    sfx.tick(600);
+    flash("Backup saved to your device. Erase option unlocked.");
   };
 
   const runManage = async (
     action: "clear_demo" | "seed_demo" | "secure_wipe"
-  ) => {
+  ): Promise<boolean> => {
     setBusy(true);
     setErrorMsg(null);
     try {
@@ -596,7 +647,7 @@ export default function VaultPage() {
         setWipePhrase("");
         flash("All data stored in this browser has been erased.");
         void loadAll();
-        return;
+        return true;
       }
       const res = await fetch("/api/sovereignty/manage", {
         method: "POST",
@@ -615,8 +666,10 @@ export default function VaultPage() {
       setWipePhrase("");
       flash(data.message);
       void loadAll();
+      return true;
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Action failed");
+      return false;
     } finally {
       setBusy(false);
     }
@@ -1090,7 +1143,10 @@ export default function VaultPage() {
                         <>
                           <a
                             href="/api/sovereignty/export?format=json"
-                            onClick={() => sfx.tick(600)}
+                            onClick={() => {
+                              recordSessionBackup();
+                              sfx.tick(600);
+                            }}
                             className="inline-flex items-center gap-2 rounded-full bg-zinc-100 text-zinc-950 px-5 py-2.5 text-xs font-medium hover:bg-white transition"
                           >
                             <FileJson className="h-3.5 w-3.5" />
@@ -1098,7 +1154,10 @@ export default function VaultPage() {
                           </a>
                           <a
                             href="/api/sovereignty/export?format=markdown"
-                            onClick={() => sfx.tick(600)}
+                            onClick={() => {
+                              recordSessionBackup();
+                              sfx.tick(600);
+                            }}
                             className="inline-flex items-center gap-2 rounded-full border border-[var(--border-strong)] bg-white/[0.03] px-5 py-2.5 text-xs font-medium text-zinc-200 hover:bg-white/[0.07] transition"
                           >
                             <FileText className="h-3.5 w-3.5" />
@@ -1150,26 +1209,91 @@ export default function VaultPage() {
                       </button>
 
                       {showDangerZone && (
-                        <div className="mt-3 rounded-2xl border border-rose-500/25 bg-rose-500/[0.05] p-4 space-y-3">
+                        <div className="mt-3 rounded-2xl border border-rose-500/25 bg-rose-500/[0.05] p-4 sm:p-5 space-y-4">
                           <p className="text-xs text-zinc-300 leading-relaxed">
-                            Permanently deletes all local check-ins, audio/video recordings, wins,
-                            patterns, and reviews from this device. This cannot be undone.
+                            Permanently clears all local check-ins, audio/video recordings, wins,
+                            patterns, and reviews from this device. Once started, you&apos;ll still
+                            have a 5-second burning pause to stop and undo.
                           </p>
-                          <div className="flex flex-wrap items-center gap-2.5">
+
+                          {/* Step 1: Required Session Backup */}
+                          <div
+                            className={`rounded-xl border px-3.5 py-3 flex flex-wrap items-center justify-between gap-3 ${
+                              sessionBackupAt
+                                ? "border-emerald-400/25 bg-emerald-500/[0.07]"
+                                : "border-amber-400/30 bg-amber-500/[0.08]"
+                            }`}
+                          >
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <CheckCircle2
+                                className={`h-4 w-4 shrink-0 ${
+                                  sessionBackupAt
+                                    ? "text-emerald-300"
+                                    : "text-amber-300/75"
+                                }`}
+                              />
+                              <div className="text-xs min-w-0">
+                                {sessionBackupAt ? (
+                                  <span className="text-emerald-200">
+                                    Step 1 complete · Backup downloaded this session (
+                                    {new Date(sessionBackupAt).toLocaleTimeString([], {
+                                      hour: "numeric",
+                                      minute: "2-digit",
+                                    })}
+                                    )
+                                  </span>
+                                ) : (
+                                  <span className="text-amber-100">
+                                    Step 1 required · Download a private backup first so you never lose your notes by accident.
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                            {!sessionBackupAt && (
+                              <button
+                                type="button"
+                                onClick={triggerSessionBackup}
+                                className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-3.5 py-1.5 text-xs font-medium transition cursor-pointer shrink-0"
+                              >
+                                <Download className="h-3.5 w-3.5" />
+                                Download JSON Backup
+                              </button>
+                            )}
+                          </div>
+
+                          {/* Step 2: Confirm phrase + 5s Burn Ritual */}
+                          <div
+                            className={`flex flex-wrap items-center gap-2.5 transition-opacity ${
+                              sessionBackupAt ? "opacity-100" : "opacity-45"
+                            }`}
+                          >
                             <input
                               type="text"
                               value={wipePhrase}
+                              disabled={!sessionBackupAt}
                               onChange={(e) => setWipePhrase(e.target.value)}
-                              placeholder='Type "WIPE MIRROR" to confirm'
-                              className="mirror-input rounded-full px-4 py-2 text-xs font-mono text-rose-100 placeholder:text-zinc-500 w-60"
+                              placeholder={
+                                sessionBackupAt
+                                  ? 'Step 2: Type "WIPE MIRROR"'
+                                  : "Download a backup above to unlock"
+                              }
+                              className="mirror-input rounded-full px-4 py-2 text-xs font-mono text-rose-100 placeholder:text-zinc-500 w-64 disabled:cursor-not-allowed"
                             />
                             <button
                               type="button"
-                              disabled={wipePhrase !== "WIPE MIRROR" || busy}
-                              onClick={() => runManage("secure_wipe")}
-                              className="rounded-full bg-rose-500 text-white px-5 py-2 text-xs font-medium hover:bg-rose-400 transition cursor-pointer disabled:opacity-35"
+                              disabled={
+                                !sessionBackupAt ||
+                                wipePhrase !== "WIPE MIRROR" ||
+                                busy
+                              }
+                              onClick={() => {
+                                sfx.tick(420);
+                                setBurnModalOpen(true);
+                              }}
+                              className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-amber-500 to-rose-500 text-white px-5 py-2 text-xs font-medium hover:from-amber-400 hover:to-rose-400 transition cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
                             >
-                              Erase All Data
+                              <Flame className="h-3.5 w-3.5" />
+                              Burn &amp; Erase All Data
                             </button>
                           </div>
                         </div>
@@ -1672,6 +1796,21 @@ export default function VaultPage() {
           </AnimatePresence>
         </div>
       </div>
+
+      {/* Moderately Slow 5.5-Second Burning Erase Ritual (with instant Undo) */}
+      <EmberBurnEraseModal
+        open={burnModalOpen}
+        onCancel={() => {
+          setBurnModalOpen(false);
+          setWipePhrase("");
+          flash("Stopped - all your local data is completely intact.");
+        }}
+        onCommitErase={() => runManage("secure_wipe")}
+        onCompleteClose={() => {
+          setBurnModalOpen(false);
+          setShowDangerZone(false);
+        }}
+      />
     </div>
   );
 }

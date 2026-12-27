@@ -160,6 +160,85 @@ class MirrorSfxEngine {
     osc.stop(settleAt + 0.12);
   }
 
+  /** Soft warm hearth-like paper-burn rustle with a stop() handle for instant Undo */
+  startEmberBurn(durationSec = 5.5): () => void {
+    const ctx = this.ensureContext();
+    if (!ctx) return () => {};
+    const now = ctx.currentTime;
+
+    const sampleRate = ctx.sampleRate;
+    const totalSamples = Math.floor(sampleRate * (durationSec + 0.4));
+    const noiseBuf = ctx.createBuffer(1, totalSamples, sampleRate);
+    const data = noiseBuf.getChannelData(0);
+
+    // Warm filtered paper crackle + soft ember bed
+    let last = 0;
+    for (let i = 0; i < totalSamples; i++) {
+      const white = Math.random() * 2 - 1;
+      // Low-pass brownian rustle
+      last = (last + 0.04 * white) / 1.04;
+      // Occasional tiny crisp paper spark
+      const spark = Math.random() > 0.9988 ? (Math.random() * 2 - 1) * 0.45 : 0;
+      data[i] = last * 2.2 + spark;
+    }
+
+    const src = ctx.createBufferSource();
+    src.buffer = noiseBuf;
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = "bandpass";
+    filter.frequency.setValueAtTime(620, now);
+    filter.frequency.linearRampToValueAtTime(920, now + durationSec);
+    filter.Q.setValueAtTime(0.85, now);
+
+    const masterGain = ctx.createGain();
+    masterGain.gain.setValueAtTime(0.0001, now);
+    masterGain.gain.linearRampToValueAtTime(0.042, now + 0.55);
+    masterGain.gain.setValueAtTime(0.042, now + Math.max(0.6, durationSec - 0.5));
+    masterGain.gain.exponentialRampToValueAtTime(0.0001, now + durationSec + 0.15);
+
+    // Subtle warm low hearth tone underneath
+    const hum = ctx.createOscillator();
+    const humGain = ctx.createGain();
+    hum.type = "sine";
+    hum.frequency.setValueAtTime(118, now);
+    hum.frequency.exponentialRampToValueAtTime(84, now + durationSec);
+    humGain.gain.setValueAtTime(0.0001, now);
+    humGain.gain.linearRampToValueAtTime(0.014, now + 0.5);
+    humGain.gain.exponentialRampToValueAtTime(0.0001, now + durationSec + 0.1);
+
+    src.connect(filter);
+    filter.connect(masterGain);
+    masterGain.connect(ctx.destination);
+
+    hum.connect(humGain);
+    humGain.connect(ctx.destination);
+
+    src.start(now);
+    src.stop(now + durationSec + 0.25);
+    hum.start(now);
+    hum.stop(now + durationSec + 0.2);
+
+    let stopped = false;
+    return () => {
+      if (stopped) return;
+      stopped = true;
+      try {
+        const t = ctx.currentTime;
+        masterGain.gain.cancelScheduledValues(t);
+        masterGain.gain.setValueAtTime(Math.max(0.0001, masterGain.gain.value), t);
+        masterGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
+        humGain.gain.cancelScheduledValues(t);
+        humGain.gain.setValueAtTime(Math.max(0.0001, humGain.gain.value), t);
+        humGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
+        src.stop(t + 0.16);
+        hum.stop(t + 0.16);
+      } catch {
+        // already stopped
+      }
+    };
+  }
+
   /** Warm harmonic bloom for transitioning between LoveMyself and LoveOurselves */
   spaceShift(to: "myself" | "ourselves") {
     const ctx = this.ensureContext();
