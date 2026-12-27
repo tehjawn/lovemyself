@@ -247,6 +247,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   });
   const [moreToolsOpen, setMoreToolsOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [sidebarPeekOpen, setSidebarPeekOpen] = useState(false);
+  const peekOpenTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const peekCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const peekSwitcherOpenRef = useRef(false);
+  const peekHoveredRef = useRef(false);
   const [mounted, setMounted] = useState(false);
 
   const webMode = isWebMode();
@@ -566,10 +571,38 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  // Close mobile drawer automatically on route change
+  // Close mobile drawer & floating sidebar peek automatically on route change
   useEffect(() => {
     setMobileMenuOpen(false);
+    if (peekOpenTimerRef.current) clearTimeout(peekOpenTimerRef.current);
+    if (peekCloseTimerRef.current) clearTimeout(peekCloseTimerRef.current);
+    setSidebarPeekOpen(false);
   }, [pathname]);
+
+  // Reset floating peek whenever the docked sidebar is expanded again, and allow Escape to dismiss peek
+  useEffect(() => {
+    if (!onboarding.sidebarCollapsed) {
+      if (peekOpenTimerRef.current) clearTimeout(peekOpenTimerRef.current);
+      if (peekCloseTimerRef.current) clearTimeout(peekCloseTimerRef.current);
+      setSidebarPeekOpen(false);
+      return;
+    }
+    if (!sidebarPeekOpen) return;
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setSidebarPeekOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onEsc);
+    return () => window.removeEventListener("keydown", onEsc);
+  }, [onboarding.sidebarCollapsed, sidebarPeekOpen]);
+
+  useEffect(() => {
+    return () => {
+      if (peekOpenTimerRef.current) clearTimeout(peekOpenTimerRef.current);
+      if (peekCloseTimerRef.current) clearTimeout(peekCloseTimerRef.current);
+    };
+  }, []);
 
   // Lock background scroll & allow Escape to close drawer
   useEffect(() => {
@@ -586,8 +619,86 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     };
   }, [mobileMenuOpen]);
 
+  const clearPeekTimers = () => {
+    if (peekOpenTimerRef.current) {
+      clearTimeout(peekOpenTimerRef.current);
+      peekOpenTimerRef.current = null;
+    }
+    if (peekCloseTimerRef.current) {
+      clearTimeout(peekCloseTimerRef.current);
+      peekCloseTimerRef.current = null;
+    }
+  };
+
+  const closePeekImmediately = () => {
+    clearPeekTimers();
+    peekSwitcherOpenRef.current = false;
+    peekHoveredRef.current = false;
+    setSidebarPeekOpen(false);
+  };
+
+  const schedulePeekOpen = (e?: React.PointerEvent | React.MouseEvent) => {
+    if (!onboarding.sidebarCollapsed) return;
+    // Do not pop open while dragging/panning (e.g. Mind Canvas) or selecting text
+    if (e && "buttons" in e && e.buttons !== 0) return;
+    peekHoveredRef.current = true;
+    if (peekCloseTimerRef.current) {
+      clearTimeout(peekCloseTimerRef.current);
+      peekCloseTimerRef.current = null;
+    }
+    if (sidebarPeekOpen || peekOpenTimerRef.current) return;
+    peekOpenTimerRef.current = setTimeout(() => {
+      peekOpenTimerRef.current = null;
+      setSidebarPeekOpen(true);
+    }, 240);
+  };
+
+  const keepPeekAlive = () => {
+    peekHoveredRef.current = true;
+    if (peekCloseTimerRef.current) {
+      clearTimeout(peekCloseTimerRef.current);
+      peekCloseTimerRef.current = null;
+    }
+  };
+
+  const schedulePeekClose = () => {
+    peekHoveredRef.current = false;
+    if (peekOpenTimerRef.current) {
+      clearTimeout(peekOpenTimerRef.current);
+      peekOpenTimerRef.current = null;
+    }
+    if (peekSwitcherOpenRef.current) return;
+    if (peekCloseTimerRef.current) clearTimeout(peekCloseTimerRef.current);
+    peekCloseTimerRef.current = setTimeout(() => {
+      peekCloseTimerRef.current = null;
+      if (!peekSwitcherOpenRef.current && !peekHoveredRef.current) {
+        setSidebarPeekOpen(false);
+      }
+    }, 280);
+  };
+
+  const handlePeekSwitcherOpenChange = React.useCallback((isOpen: boolean) => {
+    peekSwitcherOpenRef.current = isOpen;
+    if (isOpen) {
+      if (peekCloseTimerRef.current) {
+        clearTimeout(peekCloseTimerRef.current);
+        peekCloseTimerRef.current = null;
+      }
+    } else if (!peekHoveredRef.current) {
+      if (peekCloseTimerRef.current) clearTimeout(peekCloseTimerRef.current);
+      peekCloseTimerRef.current = setTimeout(() => {
+        peekCloseTimerRef.current = null;
+        if (!peekSwitcherOpenRef.current && !peekHoveredRef.current) {
+          setSidebarPeekOpen(false);
+        }
+      }, 280);
+    }
+  }, []);
+
   const toggleSidebarCollapsed = () => {
     const next = !onboarding.sidebarCollapsed;
+    clearPeekTimers();
+    setSidebarPeekOpen(false);
     updateOnboardingState({ sidebarCollapsed: next });
     sfx.tick(next ? 440 : 560);
   };
@@ -1055,9 +1166,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </aside>
         </div>
 
+        {/* Invisible Left-Edge Hover Hotspot when Desktop Sidebar is Hidden */}
+        {sidebarCollapsed && (
+          <div
+            aria-hidden
+            onPointerEnter={schedulePeekOpen}
+            onPointerLeave={schedulePeekClose}
+            className="hidden lg:block fixed inset-y-0 left-0 w-4 z-40"
+          />
+        )}
+
         {/* Whisper-subtle Floating Expand Button when Desktop Sidebar is Hidden */}
         <AnimatePresence>
-          {sidebarCollapsed && (
+          {sidebarCollapsed && !sidebarPeekOpen && (
             <motion.button
               type="button"
               initial={{ opacity: 0, x: -8 }}
@@ -1065,12 +1186,254 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               exit={{ opacity: 0, x: -8 }}
               transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
               onClick={toggleSidebarCollapsed}
+              onPointerEnter={schedulePeekOpen}
+              onPointerLeave={schedulePeekClose}
               aria-label={`Show sidebar (${sidebarShortcutLabel})`}
-              title={`Show sidebar (${sidebarShortcutLabel})`}
+              title={`Show sidebar (${sidebarShortcutLabel}) - or hover left edge to peek`}
               className="hidden lg:inline-flex fixed top-4 left-3.5 z-40 h-9 w-9 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-sidebar)]/85 backdrop-blur-md text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.08] hover:border-[var(--border-strong)] shadow-sm transition-colors cursor-pointer"
             >
               <PanelLeftOpen className="h-4 w-4" />
             </motion.button>
+          )}
+        </AnimatePresence>
+
+        {/* Compact Floating Hover-Reveal Sidebar (Figma/Arc-style gentle edge peek) */}
+        <AnimatePresence>
+          {sidebarCollapsed && sidebarPeekOpen && (
+            <motion.aside
+              aria-label="Quick navigation sidebar"
+              initial={{ opacity: 0, x: -16, scale: 0.985 }}
+              animate={{ opacity: 1, x: 0, scale: 1 }}
+              exit={{ opacity: 0, x: -14, scale: 0.985 }}
+              transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+              onPointerEnter={keepPeekAlive}
+              onPointerLeave={schedulePeekClose}
+              className="hidden lg:flex fixed top-3.5 bottom-3.5 left-3 z-50 w-[228px] max-h-[calc(100vh-1.75rem)] flex-col justify-between rounded-3xl border border-[var(--border-strong)] bg-[var(--bg-sidebar)]/95 backdrop-blur-2xl px-3.5 py-4 shadow-[0_22px_56px_-14px_rgba(0,0,0,0.48)]"
+            >
+              <div className="space-y-4 overflow-y-auto -mx-1 px-1 py-0.5 flex-1 min-h-0">
+                {/* Compact Header: Space Switcher + Pin Open */}
+                <div className="flex items-center justify-between gap-1">
+                  <div className="min-w-0 flex-1">
+                    <BrandSpaceSwitcher
+                      space={space}
+                      names={names}
+                      compact
+                      onOpenChange={handlePeekSwitcherOpenChange}
+                      onSelectComplete={closePeekImmediately}
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={toggleSidebarCollapsed}
+                    aria-label={`Pin sidebar open (${sidebarShortcutLabel})`}
+                    title={`Pin sidebar open (${sidebarShortcutLabel})`}
+                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.07] transition cursor-pointer"
+                  >
+                    <PanelLeftOpen className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+
+                {/* Compact Navigation Links */}
+                <nav aria-label="Floating navigation" className="space-y-3.5">
+                  <div className="space-y-0.5">
+                    <div className="px-2.5 pb-0.5 text-[10px] font-medium tracking-[0.06em] uppercase text-zinc-500">
+                      {primaryNavGroup.label}
+                    </div>
+                    {primaryNavGroup.items.map((item) => {
+                      const Icon = item.icon;
+                      const active = isNavItemActive(item.href);
+                      return (
+                        <Link
+                          key={`peek-${item.href}`}
+                          href={item.href}
+                          onClick={() => {
+                            sfx.tick(active ? 440 : 540);
+                            closePeekImmediately();
+                          }}
+                          className={`flex items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                            active
+                              ? "bg-white/[0.08] text-zinc-50"
+                              : "text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100"
+                          }`}
+                        >
+                          <Icon
+                            className={`h-4 w-4 shrink-0 ${
+                              active ? "text-zinc-100" : "text-zinc-500"
+                            }`}
+                          />
+                          <span className="truncate">{item.label}</span>
+                        </Link>
+                      );
+                    })}
+                  </div>
+
+                  {isQuietSidebar && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        sfx.tick(520);
+                        setMoreToolsOpen((v) => !v);
+                      }}
+                      aria-expanded={showSecondaryNav}
+                      className="w-full flex items-center justify-between rounded-xl px-2.5 py-1.5 text-[11px] text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.04] transition cursor-pointer"
+                    >
+                      <span className="inline-flex items-center gap-1.5">
+                        <Sparkles className="h-3 w-3 text-zinc-500" />
+                        <span>More tools</span>
+                      </span>
+                      <ChevronDown
+                        className={`h-3 w-3 transition-transform duration-200 ${
+                          showSecondaryNav ? "rotate-180" : ""
+                        }`}
+                      />
+                    </button>
+                  )}
+
+                  {showSecondaryNav &&
+                    secondaryNavGroups.map((group) => (
+                      <div key={`peek-${space}-${group.label}`} className="space-y-0.5">
+                        <div className="px-2.5 pb-0.5 text-[10px] font-medium tracking-[0.06em] uppercase text-zinc-500">
+                          {group.label}
+                        </div>
+                        {group.items.map((item) => {
+                          const Icon = item.icon;
+                          const active = isNavItemActive(item.href);
+                          return (
+                            <Link
+                              key={`peek-${item.href}`}
+                              href={item.href}
+                              onClick={() => {
+                                sfx.tick(active ? 440 : 540);
+                                closePeekImmediately();
+                              }}
+                              className={`flex items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                                active
+                                  ? "bg-white/[0.08] text-zinc-50"
+                                  : "text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100"
+                              }`}
+                            >
+                              <Icon
+                                className={`h-4 w-4 shrink-0 ${
+                                  active ? "text-zinc-100" : "text-zinc-500"
+                                }`}
+                              />
+                              <span className="truncate">{item.label}</span>
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    ))}
+                </nav>
+              </div>
+
+              {/* Compact Utility Footer */}
+              <div className="space-y-2 border-t border-[var(--border-subtle)] pt-2.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    sfx.tick(480);
+                    closePeekImmediately();
+                    setPauseOpen(true);
+                  }}
+                  title="60-second breathing reset & calm scripts (Cmd+Shift+G)"
+                  className="w-full flex items-center justify-between rounded-xl border border-emerald-400/20 bg-emerald-500/[0.07] hover:bg-emerald-500/[0.13] px-2.5 py-1.5 text-xs text-emerald-200 transition cursor-pointer"
+                >
+                  <span className="flex items-center gap-2 font-medium">
+                    <Wind className="h-3.5 w-3.5 text-emerald-300" />
+                    Pause &amp; Ground
+                  </span>
+                  <span className="text-[10px] text-emerald-300/75">60s</span>
+                </button>
+
+                <div className="flex items-center justify-between gap-1 px-0.5">
+                  <div className="flex items-center gap-0.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        sfx.tick(520);
+                        closePeekImmediately();
+                        setPaletteOpen(true);
+                      }}
+                      title={`Search (${isMac ? "⌘K" : "Ctrl+K"})`}
+                      aria-label="Open quick search"
+                      className="flex h-8 w-8 items-center justify-center rounded-xl text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] transition cursor-pointer"
+                    >
+                      <Search className="h-3.5 w-3.5" />
+                    </button>
+                    <Link
+                      href="/appendix"
+                      onClick={() => {
+                        sfx.tick(500);
+                        closePeekImmediately();
+                      }}
+                      title="Appendix & glossary"
+                      aria-label="Open Appendix"
+                      className={`flex h-8 w-8 items-center justify-center rounded-xl transition ${
+                        pathname.startsWith("/appendix")
+                          ? "bg-white/[0.08] text-zinc-100"
+                          : "text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06]"
+                      }`}
+                    >
+                      <BookMarked className="h-3.5 w-3.5" />
+                    </Link>
+                    <Link
+                      href="/vault"
+                      onClick={() => {
+                        sfx.tick(500);
+                        closePeekImmediately();
+                      }}
+                      title="Settings & privacy"
+                      aria-label="Open Settings"
+                      className={`relative flex h-8 w-8 items-center justify-center rounded-xl transition ${
+                        pathname.startsWith("/vault")
+                          ? "bg-white/[0.08] text-zinc-100"
+                          : "text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06]"
+                      }`}
+                    >
+                      <SlidersHorizontal className="h-3.5 w-3.5" />
+                      {!webMode && updateCount > 0 && (
+                        <span className="absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                      )}
+                    </Link>
+                  </div>
+
+                  <div className="flex items-center gap-0.5">
+                    {lockConfig?.enabled && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          sfx.tick(440);
+                          closePeekImmediately();
+                          lockSessionNow();
+                        }}
+                        title="Lock space now (Cmd+Shift+L)"
+                        aria-label="Lock space now"
+                        className="flex h-8 w-8 items-center justify-center rounded-xl text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] transition cursor-pointer"
+                      >
+                        <Lock className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={toggleTheme}
+                      title={
+                        theme === "dark"
+                          ? "Switch to Warm Linen (Light)"
+                          : "Switch to Cozy Umber (Dark)"
+                      }
+                      aria-label="Toggle theme"
+                      className="flex h-8 w-8 items-center justify-center rounded-xl text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] transition cursor-pointer"
+                    >
+                      {theme === "dark" ? (
+                        <Sun className="h-3.5 w-3.5" />
+                      ) : (
+                        <Moon className="h-3.5 w-3.5" />
+                      )}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </motion.aside>
           )}
         </AnimatePresence>
 

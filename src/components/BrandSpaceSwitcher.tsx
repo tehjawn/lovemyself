@@ -83,11 +83,13 @@ export function BrandSpaceSwitcher({
   names,
   compact = false,
   onSelectComplete,
+  onOpenChange,
 }: {
   space: AppSpace;
   names: PersonalNames;
   compact?: boolean;
   onSelectComplete?: () => void;
+  onOpenChange?: (open: boolean) => void;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -126,6 +128,10 @@ export function BrandSpaceSwitcher({
     const left = Math.max(margin, Math.min(window.innerWidth - width - margin, rect.left));
     setPos({ top: rect.bottom + 8, left });
   }, []);
+
+  useEffect(() => {
+    onOpenChange?.(open);
+  }, [open, onOpenChange]);
 
   useEffect(() => {
     if (!open) return;
