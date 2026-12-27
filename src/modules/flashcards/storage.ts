@@ -3,12 +3,11 @@
 import { safeSetLocalStorage } from "@/lib/storageHealth";
 
 export type FlashcardReviewStatus = "got_it" | "review_later";
-export type FlashcardFilter = "all" | "review_later" | "got_it";
 
 export interface FlashcardsState {
   statuses: Record<string, FlashcardReviewStatus>;
   shuffled: boolean;
-  filter: FlashcardFilter;
+  reviewLaterOnly: boolean;
 }
 
 const STORAGE_KEY = "lovemyself_em_flashcards_v1";
@@ -16,7 +15,7 @@ const STORAGE_KEY = "lovemyself_em_flashcards_v1";
 const DEFAULT_STATE: FlashcardsState = {
   statuses: {},
   shuffled: false,
-  filter: "all",
+  reviewLaterOnly: false,
 };
 
 export function loadFlashcardsState(): FlashcardsState {
@@ -24,7 +23,9 @@ export function loadFlashcardsState(): FlashcardsState {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return { ...DEFAULT_STATE };
-    const parsed = JSON.parse(raw) as Partial<FlashcardsState>;
+    const parsed = JSON.parse(raw) as Partial<FlashcardsState> & {
+      filter?: string;
+    };
     const statuses: Record<string, FlashcardReviewStatus> = {};
     if (parsed.statuses && typeof parsed.statuses === "object") {
       for (const [k, v] of Object.entries(parsed.statuses)) {
@@ -33,14 +34,14 @@ export function loadFlashcardsState(): FlashcardsState {
         }
       }
     }
-    const filter: FlashcardFilter =
-      parsed.filter === "review_later" || parsed.filter === "got_it"
-        ? parsed.filter
-        : "all";
+    const reviewLaterOnly =
+      typeof parsed.reviewLaterOnly === "boolean"
+        ? parsed.reviewLaterOnly
+        : parsed.filter === "review_later";
     return {
       statuses,
       shuffled: Boolean(parsed.shuffled),
-      filter,
+      reviewLaterOnly,
     };
   } catch {
     return { ...DEFAULT_STATE };

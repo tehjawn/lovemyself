@@ -2,7 +2,13 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import {
+  AnimatePresence,
+  motion,
+  useMotionValue,
+  useReducedMotion,
+  useSpring,
+} from "framer-motion";
 import {
   ArrowLeft,
   ArrowRight,
@@ -13,9 +19,8 @@ import {
   Layers,
   RotateCcw,
   Shuffle,
-  Sparkles,
 } from "lucide-react";
-import { EASE_PEACE, SPRING_PILL, TRANSITION_PAGE } from "@/lib/motion";
+import { EASE_PEACE, TRANSITION_PAGE } from "@/lib/motion";
 import { sfx } from "@/lib/sfx";
 import { showCalmToast } from "@/lib/toastStore";
 import {
@@ -26,7 +31,6 @@ import {
 import {
   loadFlashcardsState,
   saveFlashcardsState,
-  type FlashcardFilter,
   type FlashcardReviewStatus,
 } from "./storage";
 
@@ -44,24 +48,44 @@ const CARD_BY_ID = new Map<string, EmotionalMaturityCard>(
 );
 const DEFAULT_ORDER = EMOTIONAL_MATURITY_DECK.map((c) => c.id);
 
+const FLIP_SPRING = {
+  type: "spring" as const,
+  stiffness: 185,
+  damping: 25,
+  mass: 0.92,
+};
+
+const TILT_SPRING = {
+  stiffness: 210,
+  damping: 26,
+  mass: 0.6,
+};
+
 export function FlashcardsView() {
   const prefersReducedMotion = useReducedMotion();
 
   const [mounted, setMounted] = useState(false);
   const [statuses, setStatuses] = useState<Record<string, FlashcardReviewStatus>>({});
-  const [filter, setFilter] = useState<FlashcardFilter>("all");
+  const [reviewLaterOnly, setReviewLaterOnly] = useState(false);
   const [shuffled, setShuffled] = useState(false);
   const [order, setOrder] = useState<string[]>(DEFAULT_ORDER);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [flipped, setFlipped] = useState(false);
+  const [flipCount, setFlipCount] = useState(0);
   const [slideDir, setSlideDir] = useState<1 | -1>(1);
 
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
 
+  // Subtle physical 3D tilt on desktop hover (zero React re-renders via motion values)
+  const rawTiltX = useMotionValue(0);
+  const rawTiltY = useMotionValue(0);
+  const tiltX = useSpring(rawTiltX, TILT_SPRING);
+  const tiltY = useSpring(rawTiltY, TILT_SPRING);
+
   useEffect(() => {
     const saved = loadFlashcardsState();
     setStatuses(saved.statuses);
-    setFilter(saved.filter);
+    setReviewLaterOnly(saved.reviewLaterOnly);
     setShuffled(saved.shuffled);
     if (saved.shuffled) {
       setOrder(shuffleIds(DEFAULT_ORDER));
@@ -69,11 +93,10 @@ export function FlashcardsView() {
     setMounted(true);
   }, []);
 
-  // Persist quietly whenever review state, filter, or shuffle preference changes
   useEffect(() => {
     if (!mounted) return;
-    saveFlashcardsState({ statuses, shuffled, filter });
-  }, [mounted, statuses, shuffled, filter]);
+    saveFlashcardsState({ statuses, shuffled, reviewLaterOnly });
+  }, [mounted, statuses, shuffled, reviewLaterOnly]);
 
   const counts = useMemo(() => {
     let gotIt = 0;
@@ -90,21 +113,26 @@ export function FlashcardsView() {
     };
   }, [statuses]);
 
+  // If the last "Review later" card gets unmarked, gently return to full deck
+  useEffect(() => {
+    if (reviewLaterOnly && counts.reviewLater === 0) {
+      setReviewLaterOnly(false);
+      setCurrentIndex(0);
+    }
+  }, [reviewLaterOnly, counts.reviewLater]);
+
   const visibleCards = useMemo(() => {
     const list: EmotionalMaturityCard[] = [];
     for (const id of order) {
       const card = CARD_BY_ID.get(id);
       if (!card) continue;
-      if (filter === "all") {
-        list.push(card);
-      } else if (statuses[id] === filter) {
+      if (!reviewLaterOnly || statuses[id] === "review_later") {
         list.push(card);
       }
     }
     return list;
-  }, [order, filter, statuses]);
+  }, [order, reviewLaterOnly, statuses]);
 
-  // Keep index cleanly bounded when filter list shrinks
   const safeIndex =
     visibleCards.length === 0
       ? 0
@@ -112,87 +140,112 @@ export function FlashcardsView() {
   const activeCard = visibleCards[safeIndex] ?? null;
   const activeStatus = activeCard ? statuses[activeCard.id] ?? null : null;
 
+  const resetTilt = useCallback(() => {
+    rawTiltX.set(0);
+    rawTiltY.set(0);
+  }, [rawTiltX, rawTiltY]);
+
+  const handleCardPointerMove = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      if (prefersReducedMotion || e.pointerType !== "mouse") return;
+      const rect = e.currentTarget.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const nx = (e.clientX - rect.left) / rect.width - 0.5; // -0.5..0.5
+      const ny = (e.clientY - rect.top) / rect.height - 0.5;
+      rawTiltX.set(-ny * 6.5);
+      rawTiltY.set(nx * 7.5);
+    },
+    [prefersReducedMotion, rawTiltX, rawTiltY]
+  );
+
   const goPrev = useCallback(() => {
     if (visibleCards.length <= 1) return;
+    resetTilt();
     setSlideDir(-1);
     setFlipped(false);
+    setFlipCount(0);
     setCurrentIndex((prev) =>
       prev <= 0 ? visibleCards.length - 1 : prev - 1
     );
     sfx.tick(470);
-  }, [visibleCards.length]);
+  }, [visibleCards.length, resetTilt]);
 
   const goNext = useCallback(() => {
     if (visibleCards.length <= 1) return;
+    resetTilt();
     setSlideDir(1);
     setFlipped(false);
+    setFlipCount(0);
     setCurrentIndex((prev) =>
       prev >= visibleCards.length - 1 ? 0 : prev + 1
     );
     sfx.tick(540);
-  }, [visibleCards.length]);
+  }, [visibleCards.length, resetTilt]);
 
   const toggleFlip = useCallback(() => {
     if (!activeCard) return;
+    resetTilt();
+    setFlipCount((c) => c + 1);
     setFlipped((prev) => {
       sfx.tick(prev ? 490 : 590);
       return !prev;
     });
-  }, [activeCard]);
+  }, [activeCard, resetTilt]);
 
   const handleToggleShuffle = () => {
     const nextShuffled = !shuffled;
     setShuffled(nextShuffled);
     setFlipped(false);
+    setFlipCount(0);
     setCurrentIndex(0);
     setOrder(nextShuffled ? shuffleIds(DEFAULT_ORDER) : DEFAULT_ORDER);
     sfx.tick(nextShuffled ? 580 : 480);
   };
 
-  const handleFilterChange = (next: FlashcardFilter) => {
-    if (next === filter) return;
-    setFilter(next);
-    setFlipped(false);
-    setCurrentIndex(0);
-    sfx.tick(520);
-  };
-
-  const handleSetStatus = (target: FlashcardReviewStatus) => {
+  // Single quiet on-card cycle: Unmarked -> Got it -> Review later -> Unmarked
+  const handleCycleCardStatus = (e: React.MouseEvent | React.KeyboardEvent) => {
+    e.stopPropagation();
     if (!activeCard) return;
     const cardId = activeCard.id;
-    const prevStatus = statuses[cardId];
-    const nextStatus = prevStatus === target ? undefined : target;
+    const curr = statuses[cardId];
+    const next: FlashcardReviewStatus | undefined =
+      curr === undefined
+        ? "got_it"
+        : curr === "got_it"
+          ? "review_later"
+          : undefined;
 
-    setStatuses((curr) => {
-      const copy = { ...curr };
-      if (!nextStatus) delete copy[cardId];
-      else copy[cardId] = nextStatus;
+    setStatuses((prev) => {
+      const copy = { ...prev };
+      if (!next) delete copy[cardId];
+      else copy[cardId] = next;
       return copy;
     });
 
-    if (nextStatus === "got_it") {
+    if (next === "got_it") {
       sfx.chime();
-    } else if (nextStatus === "review_later") {
+    } else if (next === "review_later") {
       sfx.tick(560);
     } else {
       sfx.tick(450);
     }
 
-    // If user is currently inside a filtered view and moves a card out of it, reset flip cleanly
-    if (filter !== "all" && nextStatus !== filter) {
+    if (reviewLaterOnly && next !== "review_later") {
       setFlipped(false);
+      setFlipCount(0);
     }
   };
 
   const handleResetMarks = () => {
     const previous = { ...statuses };
     setStatuses({});
-    setFilter("all");
+    setReviewLaterOnly(false);
     setFlipped(false);
+    setFlipCount(0);
     setCurrentIndex(0);
     sfx.tick(450);
     showCalmToast({
-      message: "Cleared card review marks",
+      message: "Cleared card marks",
       tone: "calm",
       undo: {
         onUndo: () => {
@@ -202,7 +255,7 @@ export function FlashcardsView() {
     });
   };
 
-  // Gentle desktop keyboard navigation (Space/Enter flip, Left/Right arrows)
+  // Gentle desktop keyboard navigation (Space flip, Left/Right arrows)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -235,90 +288,102 @@ export function FlashcardsView() {
 
   const hasAnyMarks = counts.gotIt > 0 || counts.reviewLater > 0;
 
+  const renderStatusButton = () => {
+    const label =
+      activeStatus === "got_it"
+        ? "Got it (tap to mark review later)"
+        : activeStatus === "review_later"
+          ? "Review later (tap to clear)"
+          : "Mark as got it";
+
+    return (
+      <button
+        type="button"
+        onClick={handleCycleCardStatus}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            handleCycleCardStatus(e);
+          }
+        }}
+        title={label}
+        aria-label={label}
+        className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] transition-colors cursor-pointer ${
+          activeStatus === "got_it"
+            ? "border-emerald-400/35 bg-emerald-500/14 text-emerald-200 font-medium"
+            : activeStatus === "review_later"
+              ? "border-amber-400/35 bg-amber-500/14 text-amber-200 font-medium"
+              : "border-[var(--border-subtle)] bg-white/[0.02] text-zinc-500 hover:text-zinc-200 hover:border-[var(--border-strong)] hover:bg-white/[0.06]"
+        }`}
+      >
+        {activeStatus === "review_later" ? (
+          <>
+            <Bookmark className="h-3 w-3" />
+            <span>Later</span>
+          </>
+        ) : activeStatus === "got_it" ? (
+          <>
+            <Check className="h-3 w-3" />
+            <span>Got it</span>
+          </>
+        ) : (
+          <Check className="h-3.5 w-3.5 opacity-70" />
+        )}
+      </button>
+    );
+  };
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={TRANSITION_PAGE}
-      className="max-w-2xl mx-auto space-y-6 sm:space-y-8"
+      className="max-w-2xl mx-auto space-y-7 sm:space-y-8"
     >
-      {/* ==================== HEADER ==================== */}
-      <header className="space-y-2 border-b border-[var(--border-subtle)] pb-5 sm:pb-6">
-        <div className="inline-flex items-center gap-1.5 text-[11px] uppercase tracking-[0.15em] text-zinc-500">
-          <Layers className="h-3.5 w-3.5 text-emerald-300/85" />
-          Practice Deck
-        </div>
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div className="space-y-1">
-            <h1 className="font-serif-soft text-3xl sm:text-4xl text-zinc-50 leading-tight">
-              Emotional Maturity
-            </h1>
-            <p className="text-sm text-zinc-400 leading-relaxed max-w-lg">
-              Tap a card to turn it over. Move at your own pace - no streaks, no timer.
-            </p>
+      {/* ==================== SERENE HEADER WITH COMPACT CONTROLS ==================== */}
+      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[var(--border-subtle)] pb-5 sm:pb-6">
+        <div className="space-y-1.5">
+          <div className="inline-flex items-center gap-1.5 text-[11px] uppercase tracking-[0.15em] text-zinc-500">
+            <Layers className="h-3.5 w-3.5 text-emerald-300/85" />
+            Practice Deck
           </div>
-        </div>
-      </header>
-
-      {/* ==================== FILTER & SHUFFLE CONTROLS ==================== */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <div
-          role="tablist"
-          aria-label="Filter cards"
-          className="inline-flex max-w-full overflow-x-auto no-scrollbar items-center rounded-full border border-[var(--border-subtle)] bg-white/[0.025] p-1"
-        >
-          {(
-            [
-              { id: "all" as const, label: "All", count: counts.all },
-              {
-                id: "review_later" as const,
-                label: "Review later",
-                count: counts.reviewLater,
-              },
-              { id: "got_it" as const, label: "Got it", count: counts.gotIt },
-            ] as const
-          ).map((item) => {
-            const active = filter === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => handleFilterChange(item.id)}
-                className={`relative shrink-0 inline-flex items-center gap-1.5 rounded-full px-3 sm:px-3.5 py-1.5 text-xs transition-colors cursor-pointer ${
-                  active
-                    ? "text-zinc-950 font-medium"
-                    : "text-zinc-400 hover:text-zinc-100"
-                }`}
-              >
-                {active && (
-                  <motion.span
-                    layoutId="flashcardFilterPill"
-                    transition={SPRING_PILL}
-                    className="absolute inset-0 rounded-full bg-zinc-100"
-                  />
-                )}
-                <span className="relative z-10 whitespace-nowrap">{item.label}</span>
-                <span
-                  className={`relative z-10 text-[11px] tabular-nums ${
-                    active ? "text-zinc-600" : "text-zinc-500"
-                  }`}
-                >
-                  {item.count}
-                </span>
-              </button>
-            );
-          })}
+          <h1 className="font-serif-soft text-3xl sm:text-4xl text-zinc-50 leading-tight">
+            Emotional Maturity
+          </h1>
+          <p className="text-sm text-zinc-400 leading-relaxed max-w-md">
+            Tap a card to turn it over. Move at your own pace - no streaks, no timer.
+          </p>
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5 self-start sm:self-auto shrink-0">
+          {counts.reviewLater > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                setReviewLaterOnly((v) => !v);
+                setFlipped(false);
+                setFlipCount(0);
+                setCurrentIndex(0);
+                sfx.tick(520);
+              }}
+              aria-pressed={reviewLaterOnly}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs transition-colors cursor-pointer ${
+                reviewLaterOnly
+                  ? "border-amber-400/40 bg-amber-500/14 text-amber-200 font-medium"
+                  : "border-[var(--border-subtle)] bg-white/[0.02] text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.05]"
+              }`}
+            >
+              <Bookmark className="h-3 w-3" />
+              <span>Later ({counts.reviewLater})</span>
+            </button>
+          )}
+
           <button
             type="button"
             onClick={handleToggleShuffle}
             aria-pressed={shuffled}
             title={shuffled ? "Shuffle is on (click for original order)" : "Shuffle deck"}
-            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs transition cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs transition-colors cursor-pointer ${
               shuffled
                 ? "border-emerald-400/35 bg-emerald-500/12 text-emerald-200 font-medium"
                 : "border-[var(--border-subtle)] bg-white/[0.02] text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.05]"
@@ -332,48 +397,22 @@ export function FlashcardsView() {
             <button
               type="button"
               onClick={handleResetMarks}
-              title="Clear all review marks"
-              aria-label="Clear all review marks"
-              className="inline-flex items-center justify-center rounded-full border border-[var(--border-subtle)] bg-white/[0.02] hover:bg-white/[0.06] p-1.5 text-zinc-500 hover:text-zinc-200 transition cursor-pointer"
+              title="Clear all card marks"
+              aria-label="Clear all card marks"
+              className="inline-flex items-center justify-center rounded-full border border-[var(--border-subtle)] bg-white/[0.02] hover:bg-white/[0.06] p-1.5 text-zinc-500 hover:text-zinc-200 transition-colors cursor-pointer"
             >
               <RotateCcw className="h-3.5 w-3.5" />
             </button>
           )}
         </div>
-      </div>
+      </header>
 
-      {/* ==================== CARD STAGE ==================== */}
-      {!activeCard ? (
-        <div className="mirror-card rounded-3xl p-8 sm:p-10 text-center space-y-4">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-white/[0.04] text-zinc-400">
-            <Sparkles className="h-5 w-5" />
-          </div>
-          <div className="space-y-1.5">
-            <h2 className="font-serif-soft text-xl text-zinc-100">
-              {filter === "review_later"
-                ? "Nothing set aside for later right now."
-                : "No cards marked 'Got it' yet."}
-            </h2>
-            <p className="text-xs sm:text-sm text-zinc-400 max-w-sm mx-auto leading-relaxed">
-              {filter === "review_later"
-                ? "Whenever a card feels worth revisiting, tap 'Review later' and it will wait quietly here."
-                : "Flip through the deck at your own pace and mark any takeaways that feel steady."}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => handleFilterChange("all")}
-            className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-5 py-2 text-xs font-medium transition cursor-pointer"
-          >
-            Show all {counts.all} cards
-          </button>
-        </div>
-      ) : (
-        <div className="space-y-5">
-          {/* Interactive Flip Card */}
+      {/* ==================== TACTILE 3D CARD DECK STAGE ==================== */}
+      {activeCard && (
+        <div className="space-y-7">
           <div
-            className="relative"
-            style={{ perspective: "1200px" }}
+            className="relative pb-4"
+            style={{ perspective: "1400px" }}
             onTouchStart={(e) => {
               const t = e.touches[0];
               if (t) touchStartRef.current = { x: t.clientX, y: t.clientY };
@@ -391,26 +430,43 @@ export function FlashcardsView() {
               }
             }}
           >
+            {/* Subtle Physical Deck Stack Layers Underneath */}
+            {visibleCards.length > 2 && (
+              <div
+                aria-hidden
+                className="pointer-events-none absolute inset-x-7 top-4 bottom-0 rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]/45 opacity-45"
+              />
+            )}
+            {visibleCards.length > 1 && (
+              <div
+                aria-hidden
+                className="pointer-events-none absolute inset-x-3.5 top-2 bottom-2 rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]/75 shadow-lg opacity-75"
+              />
+            )}
+
             <AnimatePresence mode="wait" initial={false}>
               <motion.div
                 key={activeCard.id}
                 initial={
                   prefersReducedMotion
                     ? { opacity: 0 }
-                    : { opacity: 0, x: slideDir * 18 }
+                    : { opacity: 0, x: slideDir * 24, rotateZ: slideDir * 1.2 }
                 }
-                animate={{ opacity: 1, x: 0 }}
+                animate={{ opacity: 1, x: 0, rotateZ: 0 }}
                 exit={
                   prefersReducedMotion
                     ? { opacity: 0 }
-                    : { opacity: 0, x: slideDir * -18 }
+                    : { opacity: 0, x: slideDir * -24, rotateZ: slideDir * -1.2 }
                 }
-                transition={{ duration: 0.3, ease: EASE_PEACE }}
+                transition={{ duration: 0.32, ease: EASE_PEACE }}
+                style={{ transformStyle: "preserve-3d" }}
               >
-                <div
+                <motion.div
                   role="button"
                   tabIndex={0}
                   onClick={toggleFlip}
+                  onPointerMove={handleCardPointerMove}
+                  onPointerLeave={resetTilt}
                   onKeyDown={(e) => {
                     if (e.key === "Enter" || e.key === " ") {
                       e.preventDefault();
@@ -423,14 +479,22 @@ export function FlashcardsView() {
                       ? `Back of card: ${activeCard.back}. Activate to flip to front.`
                       : `Front of card: ${activeCard.front}. Activate to flip to takeaway.`
                   }
-                  className="relative w-full min-h-[300px] sm:min-h-[340px] cursor-pointer select-none focus:outline-none group"
+                  style={
+                    prefersReducedMotion
+                      ? undefined
+                      : {
+                          rotateX: tiltX,
+                          rotateY: tiltY,
+                          transformStyle: "preserve-3d",
+                        }
+                  }
+                  className="relative w-full min-h-[320px] sm:min-h-[360px] cursor-pointer select-none focus:outline-none group"
                 >
                   {prefersReducedMotion ? (
-                    /* Reduced-motion gentle opacity card */
                     <div
-                      className={`mirror-card rounded-3xl p-6 sm:p-9 min-h-[300px] sm:min-h-[340px] flex flex-col justify-between gap-6 transition-colors duration-300 ${
+                      className={`mirror-card rounded-3xl p-6 sm:p-9 min-h-[320px] sm:min-h-[360px] flex flex-col justify-between gap-6 transition-colors duration-300 shadow-[0_22px_50px_-18px_rgba(0,0,0,0.62)] ${
                         flipped
-                          ? "border-emerald-400/30 bg-emerald-500/[0.04]"
+                          ? "border-emerald-400/35 bg-emerald-500/[0.04]"
                           : "hover:border-[var(--border-strong)]"
                       }`}
                     >
@@ -442,65 +506,57 @@ export function FlashcardsView() {
                         >
                           {activeCard.tag}
                         </span>
-                        <span className="text-[11px] uppercase tracking-[0.14em] text-zinc-500">
-                          {flipped ? "Grounded takeaway" : "Prompt"}
-                        </span>
+                        <div className="flex items-center gap-2">
+                          <span className="text-[10px] uppercase tracking-[0.14em] text-zinc-500">
+                            {flipped ? "Takeaway" : "Prompt"}
+                          </span>
+                          {renderStatusButton()}
+                        </div>
                       </div>
                       <p className="font-serif-soft text-xl sm:text-[1.65rem] leading-relaxed text-zinc-50 text-center px-1 sm:px-4">
                         {flipped ? activeCard.back : activeCard.front}
                       </p>
                       <div className="flex items-center justify-center text-xs text-zinc-500">
-                        {flipped ? "Tap to see prompt again" : "Tap to reveal takeaway"}
+                        {flipped ? "Tap to see prompt again" : "Tap to turn over"}
                       </div>
                     </div>
                   ) : (
-                    /* Calm 3D Linen Card Flip */
+                    /* Physical 3D Linen Card with Smooth Lift & Turn */
                     <motion.div
-                      animate={{ rotateY: flipped ? 180 : 0 }}
-                      transition={{ duration: 0.56, ease: EASE_PEACE }}
+                      initial={false}
+                      animate={{
+                        rotateY: flipped ? 180 : 0,
+                        y:
+                          flipCount === 0
+                            ? 0
+                            : flipped
+                              ? [0, -10, -0.01]
+                              : [0, -10, 0],
+                      }}
+                      transition={{
+                        rotateY: FLIP_SPRING,
+                        y: { duration: 0.46, ease: EASE_PEACE },
+                      }}
                       style={{ transformStyle: "preserve-3d" }}
-                      className="relative w-full min-h-[300px] sm:min-h-[340px]"
+                      className="relative w-full min-h-[320px] sm:min-h-[360px]"
                     >
                       {/* FRONT FACE */}
                       <div
-                        style={{ backfaceVisibility: "hidden" }}
-                        className="absolute inset-0 mirror-card rounded-3xl p-6 sm:p-9 flex flex-col justify-between gap-6 group-hover:border-[var(--border-strong)] transition-colors"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span
-                            className={`inline-flex items-center rounded-full border px-3 py-1 text-[11px] font-medium ${getTagToneClass(
-                              activeCard.tag
-                            )}`}
-                          >
-                            {activeCard.tag}
-                          </span>
-                          <span className="text-[11px] uppercase tracking-[0.14em] text-zinc-500">
-                            Prompt
-                          </span>
-                        </div>
-
-                        <p className="font-serif-soft text-xl sm:text-[1.65rem] leading-relaxed text-zinc-50 text-center px-1 sm:px-4">
-                          {activeCard.front}
-                        </p>
-
-                        <div className="flex items-center justify-center gap-1.5 text-xs text-zinc-500">
-                          <span>Tap to turn over</span>
-                        </div>
-                      </div>
-
-                      {/* BACK FACE */}
-                      <div
                         style={{
                           backfaceVisibility: "hidden",
-                          transform: "rotateY(180deg)",
+                          WebkitBackfaceVisibility: "hidden",
+                          transform: "translateZ(1px)",
+                          boxShadow:
+                            "inset 0 1px 0 rgba(255,255,255,0.08), inset 0 -1px 0 rgba(0,0,0,0.16), 0 20px 44px -18px rgba(0,0,0,0.46), 0 3px 10px -3px rgba(0,0,0,0.22)",
                         }}
-                        className="absolute inset-0 mirror-card rounded-3xl border-emerald-400/30 p-6 sm:p-9 flex flex-col justify-between gap-6 overflow-hidden"
+                        className="absolute inset-0 rounded-3xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-6 sm:p-9 flex flex-col justify-between gap-6 overflow-hidden group-hover:border-white/20 transition-colors"
                       >
+                        {/* Subtle physical paper sheen */}
                         <div
                           aria-hidden
                           style={{
                             background:
-                              "radial-gradient(circle at 50% 0%, rgba(153,167,141,0.14) 0%, rgba(153,167,141,0) 68%)",
+                              "linear-gradient(155deg, rgba(255,255,255,0.045) 0%, rgba(255,255,255,0) 48%, rgba(0,0,0,0.12) 100%)",
                           }}
                           className="pointer-events-none absolute inset-0"
                         />
@@ -513,65 +569,82 @@ export function FlashcardsView() {
                           >
                             {activeCard.tag}
                           </span>
-                          <span className="text-[11px] uppercase tracking-[0.14em] text-emerald-300/85">
-                            Grounded takeaway
-                          </span>
+                          <div className="flex items-center gap-2.5">
+                            <span className="hidden sm:inline text-[10px] uppercase tracking-[0.14em] text-zinc-500">
+                              Prompt
+                            </span>
+                            {renderStatusButton()}
+                          </div>
                         </div>
 
-                        <p className="relative z-10 font-serif-soft text-xl sm:text-[1.6rem] leading-relaxed text-zinc-50 text-center px-1 sm:px-4">
+                        <p className="relative z-10 font-serif-soft text-xl sm:text-[1.68rem] leading-relaxed text-zinc-50 text-center px-1 sm:px-5">
+                          {activeCard.front}
+                        </p>
+
+                        <div className="relative z-10 flex items-center justify-center text-xs text-zinc-500">
+                          Tap to turn over
+                        </div>
+                      </div>
+
+                      {/* BACK FACE */}
+                      <div
+                        style={{
+                          backfaceVisibility: "hidden",
+                          WebkitBackfaceVisibility: "hidden",
+                          transform: "rotateY(180deg) translateZ(1px)",
+                          boxShadow:
+                            "inset 0 1px 0 rgba(168,177,157,0.22), inset 0 -1px 0 rgba(0,0,0,0.18), 0 20px 44px -18px rgba(0,0,0,0.46), 0 3px 10px -3px rgba(0,0,0,0.22)",
+                        }}
+                        className="absolute inset-0 rounded-3xl border border-emerald-400/35 bg-[var(--bg-surface)] p-6 sm:p-9 flex flex-col justify-between gap-6 overflow-hidden"
+                      >
+                        <div
+                          aria-hidden
+                          style={{
+                            background:
+                              "radial-gradient(ellipse at 50% 0%, rgba(153,167,141,0.16) 0%, rgba(153,167,141,0.04) 45%, rgba(0,0,0,0.12) 100%)",
+                          }}
+                          className="pointer-events-none absolute inset-0"
+                        />
+
+                        <div className="relative z-10 flex items-center justify-between gap-2">
+                          <span
+                            className={`inline-flex items-center rounded-full border px-3 py-1 text-[11px] font-medium ${getTagToneClass(
+                              activeCard.tag
+                            )}`}
+                          >
+                            {activeCard.tag}
+                          </span>
+                          <div className="flex items-center gap-2.5">
+                            <span className="hidden sm:inline text-[10px] uppercase tracking-[0.14em] text-emerald-300/85">
+                              Takeaway
+                            </span>
+                            {renderStatusButton()}
+                          </div>
+                        </div>
+
+                        <p className="relative z-10 font-serif-soft text-xl sm:text-[1.62rem] leading-relaxed text-zinc-50 text-center px-1 sm:px-5">
                           {activeCard.back}
                         </p>
 
-                        <div className="relative z-10 flex items-center justify-center gap-1.5 text-xs text-zinc-500">
-                          <span>Tap to see prompt again</span>
+                        <div className="relative z-10 flex items-center justify-center text-xs text-zinc-500">
+                          Tap to see prompt again
                         </div>
                       </div>
                     </motion.div>
                   )}
-                </div>
+                </motion.div>
               </motion.div>
             </AnimatePresence>
           </div>
 
-          {/* Gentle "Review later" / "Got it" Self-Mark Pills */}
-          <div className="flex items-center justify-center gap-3">
-            <button
-              type="button"
-              onClick={() => handleSetStatus("review_later")}
-              aria-pressed={activeStatus === "review_later"}
-              className={`inline-flex flex-1 sm:flex-initial sm:min-w-[148px] items-center justify-center gap-2 rounded-full border px-4 py-2.5 text-xs sm:text-sm font-medium transition cursor-pointer ${
-                activeStatus === "review_later"
-                  ? "border-amber-400/45 bg-amber-500/14 text-amber-100"
-                  : "border-[var(--border-subtle)] bg-white/[0.025] text-zinc-300 hover:border-[var(--border-strong)] hover:bg-white/[0.06]"
-              }`}
-            >
-              <Bookmark className="h-3.5 w-3.5" />
-              <span>Review later</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleSetStatus("got_it")}
-              aria-pressed={activeStatus === "got_it"}
-              className={`inline-flex flex-1 sm:flex-initial sm:min-w-[148px] items-center justify-center gap-2 rounded-full border px-4 py-2.5 text-xs sm:text-sm font-medium transition cursor-pointer ${
-                activeStatus === "got_it"
-                  ? "border-emerald-400/45 bg-emerald-500/14 text-emerald-100"
-                  : "border-[var(--border-subtle)] bg-white/[0.025] text-zinc-300 hover:border-[var(--border-strong)] hover:bg-white/[0.06]"
-              }`}
-            >
-              <Check className="h-3.5 w-3.5" />
-              <span>Got it</span>
-            </button>
-          </div>
-
           {/* Previous / Counter / Next Bar */}
-          <div className="space-y-3 pt-1">
+          <div className="space-y-3">
             <div className="flex items-center justify-between gap-3">
               <button
                 type="button"
                 onClick={goPrev}
                 disabled={visibleCards.length <= 1}
-                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-white/[0.03] hover:bg-white/[0.08] px-4 py-2 text-xs sm:text-sm text-zinc-200 transition cursor-pointer disabled:opacity-35"
+                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-white/[0.03] hover:bg-white/[0.08] px-4 py-2 text-xs sm:text-sm text-zinc-200 transition-colors cursor-pointer disabled:opacity-35"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
                 <span>Previous</span>
@@ -590,7 +663,7 @@ export function FlashcardsView() {
                 type="button"
                 onClick={goNext}
                 disabled={visibleCards.length <= 1}
-                className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-4 py-2 text-xs sm:text-sm font-medium transition cursor-pointer disabled:opacity-35"
+                className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-4 py-2 text-xs sm:text-sm font-medium transition-colors cursor-pointer disabled:opacity-35"
               >
                 <span>Next</span>
                 <ArrowRight className="h-3.5 w-3.5" />
@@ -610,12 +683,16 @@ export function FlashcardsView() {
 
       {/* ==================== QUIET DELIBERATE PRACTICE LINKS ==================== */}
       <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)] pt-5 text-xs text-zinc-500">
-        <span>Saved privately on this device.</span>
+        <span>
+          {counts.gotIt > 0
+            ? `${counts.gotIt} of ${counts.all} marked settled · Saved privately on this device.`
+            : "Saved privately on this device."}
+        </span>
         <div className="flex flex-wrap items-center gap-3">
           <Link
             href="/practice"
             onClick={() => sfx.tick(500)}
-            className="inline-flex items-center gap-1.5 text-zinc-400 hover:text-zinc-100 transition"
+            className="inline-flex items-center gap-1.5 text-zinc-400 hover:text-zinc-100 transition-colors"
           >
             <Dumbbell className="h-3.5 w-3.5" />
             Try Scenarios
@@ -624,7 +701,7 @@ export function FlashcardsView() {
           <Link
             href="/patterns"
             onClick={() => sfx.tick(500)}
-            className="inline-flex items-center gap-1.5 text-zinc-400 hover:text-zinc-100 transition"
+            className="inline-flex items-center gap-1.5 text-zinc-400 hover:text-zinc-100 transition-colors"
           >
             <Feather className="h-3.5 w-3.5" />
             Your Patterns
