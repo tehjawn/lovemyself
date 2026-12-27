@@ -18,6 +18,7 @@ import {
   Check,
   Feather,
   Heart,
+  Layers,
   MessageCircleHeart,
   RotateCcw,
   Shuffle,
@@ -788,6 +789,15 @@ export function PracticeStudio() {
             <Shuffle className="h-3.5 w-3.5" />
             Choose for me
           </button>
+
+          <Link
+            href="/flashcards"
+            onClick={() => sfx.tick(540)}
+            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-white/[0.03] hover:bg-white/[0.08] px-4 py-2 text-xs text-zinc-200 transition shrink-0"
+          >
+            <Layers className="h-3.5 w-3.5 text-emerald-300/90" />
+            Practice Deck
+          </Link>
 
           {isWebMode() ? (
             <a

@@ -1021,6 +1021,16 @@ export function SoftSpotsView() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <Link
+            href="/flashcards"
+            onClick={() => sfx.tick(520)}
+            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] px-3.5 py-2 text-xs text-zinc-300 hover:text-zinc-100 hover:border-[var(--border-strong)] transition"
+            title="Practice Deck: Emotional Maturity"
+          >
+            <Layers className="h-3.5 w-3.5 text-emerald-300/85" />
+            Practice Deck
+          </Link>
+
           <button
             type="button"
             onClick={toggleVeil}

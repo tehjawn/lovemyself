@@ -20,6 +20,7 @@ import {
   Footprints,
   HeartHandshake,
   Home,
+  Layers,
   LayoutGrid,
   ListChecks,
   Lock,
@@ -186,6 +187,7 @@ const MYSELF_ROOMS: NavRoom[] = [
     items: [
       { href: "/talk", label: "Talk", icon: MessageCircleHeart },
       { href: "/practice", label: "Scenarios", icon: Dumbbell },
+      { href: "/flashcards", label: "Practice Deck", icon: Layers },
     ],
   },
   {
@@ -308,7 +310,11 @@ function getActiveRoomId(pathname: string, space: AppSpace): RoomId | null {
   ) {
     return "home";
   }
-  if (pathname.startsWith("/talk") || pathname.startsWith("/practice")) {
+  if (
+    pathname.startsWith("/talk") ||
+    pathname.startsWith("/practice") ||
+    pathname.startsWith("/flashcards")
+  ) {
     return "practice";
   }
   if (
@@ -1231,6 +1237,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             href: "/practice",
             items: [
               { href: "/practice", label: "Scenarios", icon: Dumbbell },
+              { href: "/flashcards", label: "Practice Deck", icon: Layers },
               { href: "/talk", label: "Talk", icon: MessageCircleHeart },
             ],
           }

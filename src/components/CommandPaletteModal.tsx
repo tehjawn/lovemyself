@@ -17,6 +17,7 @@ import {
   Flower2,
   HardDrive,
   HeartHandshake,
+  Layers,
   LayoutGrid,
   Lock,
   MessageCircleHeart,
@@ -199,6 +200,15 @@ export function CommandPaletteModal({
         icon: isUs ? HeartHandshake : Dumbbell,
         defaultVisible: true,
         run: () => navigate(isUs ? "/us/practice" : "/practice"),
+      },
+      {
+        id: "action-flashcards",
+        group: "Quick start",
+        title: "Practice Deck: Emotional Maturity",
+        subtitle: "10 calm flip-cards for boundaries, regulation, and repair",
+        keywords: "flashcards practice deck cards boundaries regulation accountability repair differentiation",
+        icon: Layers,
+        run: () => navigate("/flashcards"),
       },
       // Full navigation items
       {
