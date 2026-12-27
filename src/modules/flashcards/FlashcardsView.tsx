@@ -148,6 +148,10 @@ export function FlashcardsView() {
   const handleCardPointerMove = useCallback(
     (e: React.PointerEvent<HTMLDivElement>) => {
       if (prefersReducedMotion || e.pointerType !== "mouse") return;
+      // Hold tilt steady while targeting on-card controls so the button never shifts under the cursor
+      if ((e.target as Element | null)?.closest?.("[data-card-action]")) {
+        return;
+      }
       const rect = e.currentTarget.getBoundingClientRect();
       if (!rect.width || !rect.height) return;
       const nx = (e.clientX - rect.left) / rect.width - 0.5; // -0.5..0.5
@@ -288,7 +292,7 @@ export function FlashcardsView() {
 
   const hasAnyMarks = counts.gotIt > 0 || counts.reviewLater > 0;
 
-  const renderStatusButton = () => {
+  const renderStatusButton = (isInteractive = true) => {
     const label =
       activeStatus === "got_it"
         ? "Got it (tap to mark review later)"
@@ -299,6 +303,15 @@ export function FlashcardsView() {
     return (
       <button
         type="button"
+        data-card-action="status"
+        tabIndex={isInteractive ? 0 : -1}
+        aria-hidden={!isInteractive || undefined}
+        onPointerDown={(e) => {
+          e.stopPropagation();
+        }}
+        onTouchStart={(e) => {
+          e.stopPropagation();
+        }}
         onClick={handleCycleCardStatus}
         onKeyDown={(e) => {
           if (e.key === "Enter" || e.key === " ") {
@@ -308,7 +321,9 @@ export function FlashcardsView() {
         }}
         title={label}
         aria-label={label}
-        className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] transition-colors cursor-pointer ${
+        className={`relative z-20 inline-flex items-center justify-center gap-1.5 min-h-[30px] min-w-[30px] rounded-full border px-2.5 py-1 text-[11px] transition-colors cursor-pointer ${
+          !isInteractive ? "pointer-events-none" : "pointer-events-auto"
+        } ${
           activeStatus === "got_it"
             ? "border-emerald-400/35 bg-emerald-500/14 text-emerald-200 font-medium"
             : activeStatus === "review_later"
@@ -464,7 +479,12 @@ export function FlashcardsView() {
                 <motion.div
                   role="button"
                   tabIndex={0}
-                  onClick={toggleFlip}
+                  onClick={(e) => {
+                    if ((e.target as Element | null)?.closest?.("[data-card-action]")) {
+                      return;
+                    }
+                    toggleFlip();
+                  }}
                   onPointerMove={handleCardPointerMove}
                   onPointerLeave={resetTilt}
                   onKeyDown={(e) => {
@@ -542,24 +562,31 @@ export function FlashcardsView() {
                     >
                       {/* FRONT FACE */}
                       <div
+                        aria-hidden={flipped}
                         style={{
                           backfaceVisibility: "hidden",
                           WebkitBackfaceVisibility: "hidden",
-                          transform: "translateZ(1px)",
+                          transform: "rotateY(0deg) translateZ(2px)",
                           boxShadow:
                             "inset 0 1px 0 rgba(255,255,255,0.08), inset 0 -1px 0 rgba(0,0,0,0.16), 0 20px 44px -18px rgba(0,0,0,0.46), 0 3px 10px -3px rgba(0,0,0,0.22)",
                         }}
-                        className="absolute inset-0 rounded-3xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-6 sm:p-9 flex flex-col justify-between gap-6 overflow-hidden group-hover:border-white/20 transition-colors"
+                        className={`absolute inset-0 rounded-3xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-6 sm:p-9 flex flex-col justify-between gap-6 group-hover:border-white/20 transition-colors ${
+                          flipped ? "pointer-events-none z-0" : "pointer-events-auto z-10"
+                        }`}
                       >
-                        {/* Subtle physical paper sheen */}
+                        {/* Subtle physical paper sheen (isolated overflow wrapper so 3D hit-testing stays crisp) */}
                         <div
                           aria-hidden
-                          style={{
-                            background:
-                              "linear-gradient(155deg, rgba(255,255,255,0.045) 0%, rgba(255,255,255,0) 48%, rgba(0,0,0,0.12) 100%)",
-                          }}
-                          className="pointer-events-none absolute inset-0"
-                        />
+                          className="pointer-events-none absolute inset-0 rounded-3xl overflow-hidden"
+                        >
+                          <div
+                            style={{
+                              background:
+                                "linear-gradient(155deg, rgba(255,255,255,0.045) 0%, rgba(255,255,255,0) 48%, rgba(0,0,0,0.12) 100%)",
+                            }}
+                            className="h-full w-full"
+                          />
+                        </div>
 
                         <div className="relative z-10 flex items-center justify-between gap-2">
                           <span
@@ -573,7 +600,7 @@ export function FlashcardsView() {
                             <span className="hidden sm:inline text-[10px] uppercase tracking-[0.14em] text-zinc-500">
                               Prompt
                             </span>
-                            {renderStatusButton()}
+                            {renderStatusButton(!flipped)}
                           </div>
                         </div>
 
@@ -588,23 +615,30 @@ export function FlashcardsView() {
 
                       {/* BACK FACE */}
                       <div
+                        aria-hidden={!flipped}
                         style={{
                           backfaceVisibility: "hidden",
                           WebkitBackfaceVisibility: "hidden",
-                          transform: "rotateY(180deg) translateZ(1px)",
+                          transform: "rotateY(180deg) translateZ(2px)",
                           boxShadow:
                             "inset 0 1px 0 rgba(168,177,157,0.22), inset 0 -1px 0 rgba(0,0,0,0.18), 0 20px 44px -18px rgba(0,0,0,0.46), 0 3px 10px -3px rgba(0,0,0,0.22)",
                         }}
-                        className="absolute inset-0 rounded-3xl border border-emerald-400/35 bg-[var(--bg-surface)] p-6 sm:p-9 flex flex-col justify-between gap-6 overflow-hidden"
+                        className={`absolute inset-0 rounded-3xl border border-emerald-400/35 bg-[var(--bg-surface)] p-6 sm:p-9 flex flex-col justify-between gap-6 ${
+                          flipped ? "pointer-events-auto z-10" : "pointer-events-none z-0"
+                        }`}
                       >
                         <div
                           aria-hidden
-                          style={{
-                            background:
-                              "radial-gradient(ellipse at 50% 0%, rgba(153,167,141,0.16) 0%, rgba(153,167,141,0.04) 45%, rgba(0,0,0,0.12) 100%)",
-                          }}
-                          className="pointer-events-none absolute inset-0"
-                        />
+                          className="pointer-events-none absolute inset-0 rounded-3xl overflow-hidden"
+                        >
+                          <div
+                            style={{
+                              background:
+                                "radial-gradient(ellipse at 50% 0%, rgba(153,167,141,0.16) 0%, rgba(153,167,141,0.04) 45%, rgba(0,0,0,0.12) 100%)",
+                            }}
+                            className="h-full w-full"
+                          />
+                        </div>
 
                         <div className="relative z-10 flex items-center justify-between gap-2">
                           <span
@@ -618,7 +652,7 @@ export function FlashcardsView() {
                             <span className="hidden sm:inline text-[10px] uppercase tracking-[0.14em] text-emerald-300/85">
                               Takeaway
                             </span>
-                            {renderStatusButton()}
+                            {renderStatusButton(flipped)}
                           </div>
                         </div>
 
