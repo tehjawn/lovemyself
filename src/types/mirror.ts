@@ -290,6 +290,7 @@ export interface CareConnectionRecord {
   url: string;
   notes: string;
   nextSessionNotes: string;
+  tags: string[];
   lastReachedOutAt: string | null;
   pinned: boolean;
   createdAt: string;

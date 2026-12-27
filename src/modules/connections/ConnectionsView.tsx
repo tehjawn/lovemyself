@@ -20,6 +20,7 @@ import {
   Plus,
   Search,
   Sparkles,
+  Tag,
   Trash2,
   Users,
   X,
@@ -126,6 +127,32 @@ const SUPPORT_ROLE_PRESETS = [
   "Support group",
   "Mentor",
 ];
+
+const SUPPORT_GROUP_SUGGESTIONS = [
+  "Close circle",
+  "College",
+  "Work",
+  "Family",
+  "Local",
+];
+
+const CIRCLE_TAG_TONES = [
+  "border-sky-400/25 bg-sky-500/10 text-sky-200",
+  "border-emerald-400/25 bg-emerald-500/10 text-emerald-200",
+  "border-violet-400/25 bg-violet-500/10 text-violet-200",
+  "border-rose-300/25 bg-rose-400/10 text-rose-200",
+  "border-teal-400/25 bg-teal-500/10 text-teal-200",
+  "border-indigo-400/25 bg-indigo-500/10 text-indigo-200",
+] as const;
+
+function getCircleTagTone(tag: string): string {
+  const key = tag.trim().toLowerCase();
+  let hash = 0;
+  for (let i = 0; i < key.length; i++) {
+    hash = (hash * 31 + key.charCodeAt(i)) >>> 0;
+  }
+  return CIRCLE_TAG_TONES[hash % CIRCLE_TAG_TONES.length];
+}
 
 const CARE_ROLE_PRESETS = [
   "Therapist",
@@ -359,7 +386,13 @@ export function ConnectionsView() {
   const [connUrl, setConnUrl] = useState("");
   const [connNotes, setConnNotes] = useState("");
   const [connNextNotes, setConnNextNotes] = useState("");
+  const [connTags, setConnTags] = useState<string[]>([]);
+  const [connTagInput, setConnTagInput] = useState("");
   const [savingConn, setSavingConn] = useState(false);
+
+  // Support Circle filtering & member detail modal
+  const [circleGroupFilter, setCircleGroupFilter] = useState<string>("all");
+  const [detailConnId, setDetailConnId] = useState<string | null>(null);
 
   // Inline "Bring to next session" drafts keyed by connection ID
   const [sessionDrafts, setSessionDrafts] = useState<Record<string, string>>({});
@@ -429,6 +462,97 @@ export function ConnectionsView() {
     [connections]
   );
 
+  // Unique friend groups & member counts across Support Circle
+  const circleGroups = useMemo(() => {
+    const counts = new Map<string, { label: string; count: number }>();
+    let untaggedCount = 0;
+    for (const c of supportCircle) {
+      const list = c.tags || [];
+      if (list.length === 0) {
+        untaggedCount++;
+        continue;
+      }
+      for (const rawTag of list) {
+        const key = rawTag.trim().toLowerCase();
+        if (!key) continue;
+        const curr = counts.get(key);
+        if (curr) curr.count++;
+        else counts.set(key, { label: rawTag.trim(), count: 1 });
+      }
+    }
+    const sorted = Array.from(counts.values()).sort(
+      (a, b) => b.count - a.count || a.label.localeCompare(b.label)
+    );
+    return { groups: sorted, untaggedCount };
+  }, [supportCircle]);
+
+  // Reset group filter if selected group no longer exists
+  useEffect(() => {
+    if (circleGroupFilter === "all") return;
+    if (circleGroupFilter === "__untagged__") {
+      if (circleGroups.untaggedCount === 0) setCircleGroupFilter("all");
+      return;
+    }
+    const exists = circleGroups.groups.some(
+      (g) => g.label.toLowerCase() === circleGroupFilter.toLowerCase()
+    );
+    if (!exists) setCircleGroupFilter("all");
+  }, [circleGroupFilter, circleGroups]);
+
+  const filteredSupportCircle = useMemo(() => {
+    if (circleGroupFilter === "all") return supportCircle;
+    if (circleGroupFilter === "__untagged__") {
+      return supportCircle.filter((c) => !c.tags || c.tags.length === 0);
+    }
+    const target = circleGroupFilter.toLowerCase();
+    return supportCircle.filter((c) =>
+      (c.tags || []).some((t) => t.trim().toLowerCase() === target)
+    );
+  }, [supportCircle, circleGroupFilter]);
+
+  const detailConn = useMemo(
+    () => (detailConnId ? supportCircle.find((c) => c.id === detailConnId) ?? null : null),
+    [detailConnId, supportCircle]
+  );
+
+  // Close Support Circle detail modal on Escape
+  useEffect(() => {
+    if (!detailConnId) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setDetailConnId(null);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [detailConnId]);
+
+  const tagSuggestions = useMemo(() => {
+    const existingLabels = circleGroups.groups.map((g) => g.label);
+    const merged = existingLabels.length > 0 ? existingLabels : [...SUPPORT_GROUP_SUGGESTIONS];
+    const selectedSet = new Set(connTags.map((t) => t.toLowerCase()));
+    return merged.filter((t) => !selectedSet.has(t.toLowerCase())).slice(0, 8);
+  }, [circleGroups.groups, connTags]);
+
+  const addDraftTag = (raw: string) => {
+    const clean = raw.trim().replace(/\s+/g, " ").slice(0, 32);
+    if (!clean) return;
+    setConnTags((prev) => {
+      if (prev.length >= 8) return prev;
+      if (prev.some((t) => t.toLowerCase() === clean.toLowerCase())) return prev;
+      return [...prev, clean];
+    });
+    setConnTagInput("");
+    sfx.tick(520);
+  };
+
+  const removeDraftTag = (tagToRemove: string) => {
+    setConnTags((prev) =>
+      prev.filter((t) => t.toLowerCase() !== tagToRemove.toLowerCase())
+    );
+    sfx.tick(450);
+  };
+
   const filteredBookmarks = useMemo(() => {
     const q = bmQuery.trim().toLowerCase();
     return bookmarks.filter((b) => {
@@ -458,6 +582,8 @@ export function ConnectionsView() {
     setConnUrl("");
     setConnNotes("");
     setConnNextNotes("");
+    setConnTags([]);
+    setConnTagInput("");
   };
 
   const openNewConnection = (group: CareConnectionGroup) => {
@@ -470,11 +596,20 @@ export function ConnectionsView() {
     setConnUrl("");
     setConnNotes("");
     setConnNextNotes("");
+    setConnTags(
+      group === "support_circle" &&
+        circleGroupFilter !== "all" &&
+        circleGroupFilter !== "__untagged__"
+        ? [circleGroupFilter]
+        : []
+    );
+    setConnTagInput("");
     setComposerGroup(group);
   };
 
   const openEditConnection = (c: CareConnectionRecord) => {
     sfx.tick(520);
+    setDetailConnId(null);
     setEditingConnId(c.id);
     setComposerGroup(c.groupType);
     setConnName(c.name);
@@ -484,12 +619,23 @@ export function ConnectionsView() {
     setConnUrl(c.url);
     setConnNotes(c.notes);
     setConnNextNotes(c.nextSessionNotes);
+    setConnTags(c.tags || []);
+    setConnTagInput("");
   };
 
   const handleSaveConnection = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!composerGroup || !connName.trim() || savingConn) return;
     setSavingConn(true);
+
+    // Include any pending typed tag so users don't lose it on submit
+    const pendingTag = connTagInput.trim().replace(/\s+/g, " ").slice(0, 32);
+    const finalTags =
+      pendingTag &&
+      connTags.length < 8 &&
+      !connTags.some((t) => t.toLowerCase() === pendingTag.toLowerCase())
+        ? [...connTags, pendingTag]
+        : connTags;
 
     const payload = {
       entity: "connection" as const,
@@ -501,6 +647,7 @@ export function ConnectionsView() {
       url: connUrl.trim(),
       notes: connNotes.trim(),
       nextSessionNotes: connNextNotes.trim(),
+      tags: finalTags,
     };
 
     try {
@@ -637,6 +784,7 @@ export function ConnectionsView() {
   const handleDeleteConnection = async (conn: CareConnectionRecord) => {
     const prev = connections;
     setConnections((list) => list.filter((c) => c.id !== conn.id));
+    if (detailConnId === conn.id) setDetailConnId(null);
     sfx.tick(380);
 
     if (webMode) {
@@ -663,6 +811,8 @@ export function ConnectionsView() {
             url: conn.url,
             notes: conn.notes,
             nextSessionNotes: conn.nextSessionNotes,
+            tags: conn.tags || [],
+            lastReachedOutAt: conn.lastReachedOutAt,
           };
           if (webMode) {
             setConnections(webAddConnection(restorePayload).connections);
@@ -1565,12 +1715,82 @@ export function ConnectionsView() {
                       </label>
                     </div>
 
+                    {/* Friend groups / tags */}
+                    <div className="space-y-2">
+                      <span className="text-xs text-zinc-400 block">
+                        Friend groups or circles (optional)
+                      </span>
+
+                      {connTags.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {connTags.map((tag) => (
+                            <span
+                              key={tag}
+                              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs ${getCircleTagTone(
+                                tag
+                              )}`}
+                            >
+                              <span>{tag}</span>
+                              <button
+                                type="button"
+                                onClick={() => removeDraftTag(tag)}
+                                aria-label={`Remove group ${tag}`}
+                                className="rounded-full p-0.5 hover:bg-white/10 transition cursor-pointer"
+                              >
+                                <X className="h-3 w-3" />
+                              </button>
+                            </span>
+                          ))}
+                        </div>
+                      )}
+
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="text"
+                          maxLength={32}
+                          value={connTagInput}
+                          onChange={(e) => setConnTagInput(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" || e.key === ",") {
+                              e.preventDefault();
+                              addDraftTag(connTagInput);
+                            }
+                          }}
+                          placeholder="e.g., College friends, Climbing crew, Work..."
+                          className="flex-1 rounded-2xl border border-[var(--border-subtle)] bg-white/[0.03] px-4 py-2 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-[var(--border-strong)] focus:outline-none"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => addDraftTag(connTagInput)}
+                          disabled={!connTagInput.trim() || connTags.length >= 8}
+                          className="rounded-full border border-[var(--border-subtle)] bg-white/[0.04] hover:bg-white/[0.08] px-3.5 py-2 text-xs text-zinc-200 transition cursor-pointer disabled:opacity-40 shrink-0"
+                        >
+                          + Add group
+                        </button>
+                      </div>
+
+                      {tagSuggestions.length > 0 && connTags.length < 8 && (
+                        <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                          {tagSuggestions.map((sug) => (
+                            <button
+                              key={sug}
+                              type="button"
+                              onClick={() => addDraftTag(sug)}
+                              className="rounded-full border border-[var(--border-subtle)] px-2.5 py-0.5 text-xs text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.05] transition cursor-pointer"
+                            >
+                              + {sug}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
                     <label className="space-y-1.5 block">
                       <span className="text-xs text-zinc-400">
                         How they help or what feels grounding together
                       </span>
                       <textarea
-                        rows={2}
+                        rows={3}
                         value={connNotes}
                         onChange={(e) => setConnNotes(e.target.value)}
                         placeholder="e.g., Great listener who helps me laugh and zoom out without trying to fix everything."
@@ -1613,177 +1833,289 @@ export function ConnectionsView() {
                 </p>
               </div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {supportCircle.map((conn) => {
-                  const isPickerOpen = datePickerConnId === conn.id;
-                  const currentDateVal = toLocalDateInputValue(conn.lastReachedOutAt);
-                  const todayDateVal = toLocalDateInputValue(new Date().toISOString());
-
-                  return (
-                    <div
-                      key={conn.id}
-                      className="mirror-card rounded-3xl p-6 flex flex-col justify-between gap-5"
+              <div className="space-y-4">
+                {/* Quiet friend-group filter pills (only shown once groups exist) */}
+                {circleGroups.groups.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCircleGroupFilter("all");
+                        sfx.tick(480);
+                      }}
+                      className={`rounded-full border px-3 py-1 text-xs transition cursor-pointer ${
+                        circleGroupFilter === "all"
+                          ? "border-[var(--border-strong)] bg-white/[0.1] text-zinc-100 font-medium"
+                          : "border-[var(--border-subtle)] bg-white/[0.02] text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.05]"
+                      }`}
                     >
-                      <div className="space-y-3">
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="space-y-1 min-w-0">
-                            <h3 className="font-serif-soft text-2xl text-zinc-50 truncate">
-                              {conn.name}
-                            </h3>
-                            <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-400">
-                              {conn.role && (
-                                <span className="rounded-full border border-amber-400/25 bg-amber-500/10 px-2.5 py-0.5 text-amber-200">
-                                  {conn.role}
-                                </span>
-                              )}
-                              {conn.cadence && <span>{conn.cadence}</span>}
-                            </div>
-                          </div>
+                      All ({supportCircle.length})
+                    </button>
 
-                          <div className="flex items-center gap-1 shrink-0">
-                            <button
-                              type="button"
-                              onClick={() => openEditConnection(conn)}
-                              aria-label={`Edit ${conn.name}`}
-                              className="flex h-8 w-8 items-center justify-center rounded-full text-zinc-500 hover:text-zinc-100 hover:bg-white/[0.06] transition cursor-pointer"
-                            >
-                              <Pencil className="h-3.5 w-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => void handleDeleteConnection(conn)}
-                              aria-label={`Remove ${conn.name}`}
-                              className="flex h-8 w-8 items-center justify-center rounded-full text-zinc-500 hover:text-rose-300 hover:bg-rose-500/10 transition cursor-pointer"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
-                          </div>
-                        </div>
+                    {circleGroups.groups.map((grp) => {
+                      const active =
+                        circleGroupFilter.toLowerCase() === grp.label.toLowerCase();
+                      return (
+                        <button
+                          key={grp.label}
+                          type="button"
+                          onClick={() => {
+                            setCircleGroupFilter(active ? "all" : grp.label);
+                            sfx.tick(500);
+                          }}
+                          className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs transition cursor-pointer ${
+                            active
+                              ? getCircleTagTone(grp.label) + " font-medium"
+                              : "border-[var(--border-subtle)] bg-white/[0.02] text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.05]"
+                          }`}
+                        >
+                          <span>{grp.label}</span>
+                          <span className="opacity-65">{grp.count}</span>
+                        </button>
+                      );
+                    })}
 
-                        {conn.notes && (
-                          <p className="text-sm text-zinc-300 leading-relaxed">
-                            {conn.notes}
-                          </p>
-                        )}
-                      </div>
+                    {circleGroups.untaggedCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCircleGroupFilter(
+                            circleGroupFilter === "__untagged__" ? "all" : "__untagged__"
+                          );
+                          sfx.tick(480);
+                        }}
+                        className={`rounded-full border px-3 py-1 text-xs transition cursor-pointer ${
+                          circleGroupFilter === "__untagged__"
+                            ? "border-[var(--border-strong)] bg-white/[0.1] text-zinc-100 font-medium"
+                            : "border-[var(--border-subtle)] bg-white/[0.02] text-zinc-500 hover:text-zinc-200"
+                        }`}
+                      >
+                        Ungrouped ({circleGroups.untaggedCount})
+                      </button>
+                    )}
+                  </div>
+                )}
 
-                      <div className="space-y-3 pt-3 border-t border-[var(--border-subtle)] text-xs">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <ConnectionFreshnessDots iso={conn.lastReachedOutAt} />
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {filteredSupportCircle.map((conn) => {
+                    const isPickerOpen = datePickerConnId === conn.id;
+                    const currentDateVal = toLocalDateInputValue(conn.lastReachedOutAt);
+                    const todayDateVal = toLocalDateInputValue(new Date().toISOString());
+                    const hasLongNotes =
+                      conn.notes.length > 105 || conn.notes.includes("\n");
 
-                          <div className="flex items-center gap-2">
-                            {conn.url && (
-                              <a
-                                href={conn.url}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] px-3 py-1 text-zinc-300 hover:text-zinc-50 hover:bg-white/[0.05] transition"
-                              >
-                                Open <ArrowUpRight className="h-3 w-3" />
-                              </a>
-                            )}
+                    return (
+                      <div
+                        key={conn.id}
+                        className="mirror-card rounded-3xl p-6 flex flex-col justify-between gap-5 hover:border-[var(--border-strong)] transition-colors"
+                      >
+                        <div className="space-y-3">
+                          <div className="flex items-start justify-between gap-3">
                             <button
                               type="button"
                               onClick={() => {
-                                sfx.tick(500);
-                                setDatePickerConnId((curr) =>
-                                  curr === conn.id ? null : conn.id
-                                );
+                                sfx.tick(520);
+                                setDetailConnId(conn.id);
                               }}
-                              aria-expanded={isPickerOpen}
-                              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 transition cursor-pointer ${
-                                isPickerOpen
-                                  ? "border-emerald-400/40 bg-emerald-500/16 text-emerald-100"
-                                  : "border-[var(--border-subtle)] bg-white/[0.03] hover:border-emerald-400/30 hover:bg-emerald-500/10 text-zinc-300 hover:text-emerald-200"
-                              }`}
+                              className="space-y-1.5 min-w-0 text-left group flex-1 cursor-pointer focus:outline-none"
                             >
-                              <Calendar className="h-3 w-3" />
-                              <span>Last connected</span>
+                              <h3 className="font-serif-soft text-2xl text-zinc-50 group-hover:text-white truncate transition-colors">
+                                {conn.name}
+                              </h3>
+                              <div className="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400">
+                                {conn.role && (
+                                  <span className="rounded-full border border-amber-400/25 bg-amber-500/10 px-2.5 py-0.5 text-amber-200">
+                                    {conn.role}
+                                  </span>
+                                )}
+                                {conn.cadence && <span>{conn.cadence}</span>}
+                              </div>
                             </button>
+
+                            <div className="flex items-center gap-1 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => openEditConnection(conn)}
+                                aria-label={`Edit ${conn.name}`}
+                                className="flex h-8 w-8 items-center justify-center rounded-full text-zinc-500 hover:text-zinc-100 hover:bg-white/[0.06] transition cursor-pointer"
+                              >
+                                <Pencil className="h-3.5 w-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => void handleDeleteConnection(conn)}
+                                aria-label={`Remove ${conn.name}`}
+                                className="flex h-8 w-8 items-center justify-center rounded-full text-zinc-500 hover:text-rose-300 hover:bg-rose-500/10 transition cursor-pointer"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
                           </div>
+
+                          {/* Friend-group tags */}
+                          {conn.tags && conn.tags.length > 0 && (
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {conn.tags.map((tag) => (
+                                <button
+                                  key={tag}
+                                  type="button"
+                                  onClick={() => {
+                                    setCircleGroupFilter((curr) =>
+                                      curr.toLowerCase() === tag.toLowerCase() ? "all" : tag
+                                    );
+                                    sfx.tick(500);
+                                  }}
+                                  className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] transition cursor-pointer ${getCircleTagTone(
+                                    tag
+                                  )}`}
+                                >
+                                  <Tag className="h-2.5 w-2.5 opacity-75" />
+                                  <span>{tag}</span>
+                                </button>
+                              ))}
+                            </div>
+                          )}
+
+                          {/* Clamped description preview - click to open full detail modal */}
+                          {conn.notes && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                sfx.tick(520);
+                                setDetailConnId(conn.id);
+                              }}
+                              className="block w-full text-left space-y-1 group cursor-pointer focus:outline-none"
+                            >
+                              <p className="text-sm text-zinc-300 leading-relaxed line-clamp-2">
+                                {conn.notes}
+                              </p>
+                              {hasLongNotes && (
+                                <span className="inline-block text-xs text-emerald-300/80 group-hover:text-emerald-200 transition-colors">
+                                  Read full note
+                                </span>
+                              )}
+                            </button>
+                          )}
                         </div>
 
-                        <AnimatePresence initial={false}>
-                          {isPickerOpen && (
-                            <motion.div
-                              key={`last-connected-${conn.id}`}
-                              initial={{ opacity: 0, height: 0 }}
-                              animate={{ opacity: 1, height: "auto" }}
-                              exit={{ opacity: 0, height: 0 }}
-                              transition={{ duration: 0.22, ease: EASE_PEACE }}
-                              className="overflow-hidden"
-                            >
-                              <div className="rounded-2xl border border-[var(--border-subtle)] bg-white/[0.025] p-3 space-y-2.5">
-                                <div className="flex flex-wrap items-center gap-1.5">
-                                  {[
-                                    { label: "Today", days: 0 },
-                                    { label: "Yesterday", days: 1 },
-                                    { label: "1 week ago", days: 7 },
-                                    { label: "1 month ago", days: 30 },
-                                  ].map((preset) => (
-                                    <button
-                                      key={preset.label}
-                                      type="button"
-                                      onClick={() =>
-                                        void handleSetLastConnected(
-                                          conn,
-                                          localOffsetDaysToIso(preset.days),
-                                          `Logged ${preset.label.toLowerCase()} with ${conn.name}`
-                                        )
-                                      }
-                                      className="rounded-full border border-[var(--border-subtle)] bg-white/[0.03] hover:border-emerald-400/35 hover:bg-emerald-500/12 px-2.5 py-1 text-[11px] text-zinc-200 hover:text-emerald-100 transition cursor-pointer"
-                                    >
-                                      {preset.label}
-                                    </button>
-                                  ))}
-                                </div>
+                        <div className="space-y-3 pt-3 border-t border-[var(--border-subtle)] text-xs">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <ConnectionFreshnessDots iso={conn.lastReachedOutAt} />
 
-                                <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[var(--border-subtle)]/70">
-                                  <label className="inline-flex items-center gap-2 text-[11px] text-zinc-400">
-                                    <span>Pick date</span>
-                                    <input
-                                      type="date"
-                                      max={todayDateVal}
-                                      value={currentDateVal}
-                                      onChange={(e) => {
-                                        const val = e.target.value;
-                                        if (!val) return;
-                                        const iso = new Date(`${val}T12:00:00`).toISOString();
-                                        void handleSetLastConnected(conn, iso);
-                                      }}
-                                      className="rounded-xl border border-[var(--border-subtle)] bg-white/[0.04] px-2.5 py-1 text-xs text-zinc-100 focus:border-[var(--border-strong)] focus:outline-none"
-                                    />
-                                  </label>
+                            <div className="flex items-center gap-2">
+                              {conn.url && (
+                                <a
+                                  href={conn.url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] px-3 py-1 text-zinc-300 hover:text-zinc-50 hover:bg-white/[0.05] transition"
+                                >
+                                  Open <ArrowUpRight className="h-3 w-3" />
+                                </a>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  sfx.tick(500);
+                                  setDatePickerConnId((curr) =>
+                                    curr === conn.id ? null : conn.id
+                                  );
+                                }}
+                                aria-expanded={isPickerOpen}
+                                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 transition cursor-pointer ${
+                                  isPickerOpen
+                                    ? "border-emerald-400/40 bg-emerald-500/16 text-emerald-100"
+                                    : "border-[var(--border-subtle)] bg-white/[0.03] hover:border-emerald-400/30 hover:bg-emerald-500/10 text-zinc-300 hover:text-emerald-200"
+                                }`}
+                              >
+                                <Calendar className="h-3 w-3" />
+                                <span>Last connected</span>
+                              </button>
+                            </div>
+                          </div>
 
-                                  <div className="flex items-center gap-2 ml-auto">
-                                    {conn.lastReachedOutAt && (
+                          <AnimatePresence initial={false}>
+                            {isPickerOpen && (
+                              <motion.div
+                                key={`last-connected-${conn.id}`}
+                                initial={{ opacity: 0, height: 0 }}
+                                animate={{ opacity: 1, height: "auto" }}
+                                exit={{ opacity: 0, height: 0 }}
+                                transition={{ duration: 0.22, ease: EASE_PEACE }}
+                                className="overflow-hidden"
+                              >
+                                <div className="rounded-2xl border border-[var(--border-subtle)] bg-white/[0.025] p-3 space-y-2.5">
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    {[
+                                      { label: "Today", days: 0 },
+                                      { label: "Yesterday", days: 1 },
+                                      { label: "1 week ago", days: 7 },
+                                      { label: "1 month ago", days: 30 },
+                                    ].map((preset) => (
                                       <button
+                                        key={preset.label}
                                         type="button"
                                         onClick={() =>
-                                          void handleSetLastConnected(conn, null)
+                                          void handleSetLastConnected(
+                                            conn,
+                                            localOffsetDaysToIso(preset.days),
+                                            `Logged ${preset.label.toLowerCase()} with ${conn.name}`
+                                          )
                                         }
-                                        className="text-[11px] text-zinc-500 hover:text-rose-300 transition cursor-pointer"
+                                        className="rounded-full border border-[var(--border-subtle)] bg-white/[0.03] hover:border-emerald-400/35 hover:bg-emerald-500/12 px-2.5 py-1 text-[11px] text-zinc-200 hover:text-emerald-100 transition cursor-pointer"
                                       >
-                                        Clear
+                                        {preset.label}
                                       </button>
-                                    )}
-                                    <button
-                                      type="button"
-                                      onClick={() => setDatePickerConnId(null)}
-                                      className="text-[11px] text-zinc-400 hover:text-zinc-100 transition cursor-pointer"
-                                    >
-                                      Done
-                                    </button>
+                                    ))}
+                                  </div>
+
+                                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[var(--border-subtle)]/70">
+                                    <label className="inline-flex items-center gap-2 text-[11px] text-zinc-400">
+                                      <span>Pick date</span>
+                                      <input
+                                        type="date"
+                                        max={todayDateVal}
+                                        value={currentDateVal}
+                                        onChange={(e) => {
+                                          const val = e.target.value;
+                                          if (!val) return;
+                                          const iso = new Date(`${val}T12:00:00`).toISOString();
+                                          void handleSetLastConnected(conn, iso);
+                                        }}
+                                        className="rounded-xl border border-[var(--border-subtle)] bg-white/[0.04] px-2.5 py-1 text-xs text-zinc-100 focus:border-[var(--border-strong)] focus:outline-none"
+                                      />
+                                    </label>
+
+                                    <div className="flex items-center gap-2 ml-auto">
+                                      {conn.lastReachedOutAt && (
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            void handleSetLastConnected(conn, null)
+                                          }
+                                          className="text-[11px] text-zinc-500 hover:text-rose-300 transition cursor-pointer"
+                                        >
+                                          Clear
+                                        </button>
+                                      )}
+                                      <button
+                                        type="button"
+                                        onClick={() => setDatePickerConnId(null)}
+                                        className="text-[11px] text-zinc-400 hover:text-zinc-100 transition cursor-pointer"
+                                      >
+                                        Done
+                                      </button>
+                                    </div>
                                   </div>
                                 </div>
-                              </div>
-                            </motion.div>
-                          )}
-                        </AnimatePresence>
+                              </motion.div>
+                            )}
+                          </AnimatePresence>
+                        </div>
                       </div>
-                    </div>
-                  );
-                })}
+                    );
+                  })}
+                </div>
               </div>
             )}
           </motion.div>
@@ -2211,6 +2543,192 @@ export function ConnectionsView() {
                 )}
               </AnimatePresence>
             </section>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* ==================== SUPPORT CIRCLE MEMBER DETAIL MODAL ==================== */}
+      <AnimatePresence>
+        {detailConn && (
+          <motion.div
+            key="circle-detail-backdrop"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.22, ease: EASE_PEACE }}
+            onClick={() => setDetailConnId(null)}
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm"
+          >
+            <motion.div
+              role="dialog"
+              aria-modal="true"
+              aria-label={detailConn.name}
+              initial={{ opacity: 0, y: 12, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 10, scale: 0.98 }}
+              transition={{ duration: 0.28, ease: EASE_PEACE }}
+              onClick={(e) => e.stopPropagation()}
+              className="mirror-card w-full max-w-lg max-h-[88dvh] overflow-y-auto rounded-3xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-6 sm:p-7 space-y-5 shadow-2xl"
+            >
+              {/* Modal Header */}
+              <div className="flex items-start justify-between gap-3">
+                <div className="space-y-2 min-w-0">
+                  <h2 className="font-serif-soft text-2xl sm:text-3xl text-zinc-50 leading-tight">
+                    {detailConn.name}
+                  </h2>
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-400">
+                    {detailConn.role && (
+                      <span className="rounded-full border border-amber-400/25 bg-amber-500/10 px-2.5 py-0.5 text-amber-200">
+                        {detailConn.role}
+                      </span>
+                    )}
+                    {detailConn.cadence && <span>{detailConn.cadence}</span>}
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setDetailConnId(null)}
+                  aria-label="Close detail view"
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] transition cursor-pointer"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              {/* Friend-group tags */}
+              {detailConn.tags && detailConn.tags.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {detailConn.tags.map((tag) => (
+                    <button
+                      key={tag}
+                      type="button"
+                      onClick={() => {
+                        setCircleGroupFilter(tag);
+                        setDetailConnId(null);
+                        sfx.tick(500);
+                      }}
+                      className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs transition cursor-pointer ${getCircleTagTone(
+                        tag
+                      )}`}
+                    >
+                      <Tag className="h-3 w-3 opacity-75" />
+                      <span>{tag}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {/* Full Notes / Description */}
+              {detailConn.notes ? (
+                <div className="rounded-2xl border border-[var(--border-subtle)] bg-white/[0.02] p-4 sm:p-5">
+                  <p className="text-sm sm:text-[15px] text-zinc-200 leading-relaxed whitespace-pre-wrap">
+                    {detailConn.notes}
+                  </p>
+                </div>
+              ) : (
+                <p className="text-sm text-zinc-500 italic">
+                  No notes added yet.
+                </p>
+              )}
+
+              {detailConn.url && (
+                <div>
+                  <a
+                    href={detailConn.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.03] hover:bg-white/[0.07] px-3.5 py-1.5 text-xs text-zinc-200 transition"
+                  >
+                    <span>Open link</span>
+                    <ArrowUpRight className="h-3.5 w-3.5" />
+                  </a>
+                </div>
+              )}
+
+              {/* Connection Recency + Quick Set Controls */}
+              <div className="rounded-2xl border border-[var(--border-subtle)] bg-white/[0.02] p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[11px] uppercase tracking-[0.12em] text-zinc-500">
+                    Last connected
+                  </span>
+                  <ConnectionFreshnessDots iso={detailConn.lastReachedOutAt} />
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {[
+                    { label: "Today", days: 0 },
+                    { label: "Yesterday", days: 1 },
+                    { label: "1 week ago", days: 7 },
+                    { label: "1 month ago", days: 30 },
+                  ].map((preset) => (
+                    <button
+                      key={preset.label}
+                      type="button"
+                      onClick={() =>
+                        void handleSetLastConnected(
+                          detailConn,
+                          localOffsetDaysToIso(preset.days),
+                          `Logged ${preset.label.toLowerCase()} with ${detailConn.name}`
+                        )
+                      }
+                      className="rounded-full border border-[var(--border-subtle)] bg-white/[0.03] hover:border-emerald-400/35 hover:bg-emerald-500/12 px-2.5 py-1 text-xs text-zinc-200 hover:text-emerald-100 transition cursor-pointer"
+                    >
+                      {preset.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--border-subtle)]/70">
+                  <label className="inline-flex items-center gap-2 text-xs text-zinc-400">
+                    <span>Pick date</span>
+                    <input
+                      type="date"
+                      max={toLocalDateInputValue(new Date().toISOString())}
+                      value={toLocalDateInputValue(detailConn.lastReachedOutAt)}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        if (!val) return;
+                        const iso = new Date(`${val}T12:00:00`).toISOString();
+                        void handleSetLastConnected(detailConn, iso);
+                      }}
+                      className="rounded-xl border border-[var(--border-subtle)] bg-white/[0.04] px-2.5 py-1 text-xs text-zinc-100 focus:border-[var(--border-strong)] focus:outline-none"
+                    />
+                  </label>
+
+                  {detailConn.lastReachedOutAt && (
+                    <button
+                      type="button"
+                      onClick={() => void handleSetLastConnected(detailConn, null)}
+                      className="text-xs text-zinc-500 hover:text-rose-300 transition cursor-pointer"
+                    >
+                      Clear date
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Modal Footer Actions */}
+              <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--border-subtle)]">
+                <button
+                  type="button"
+                  onClick={() => void handleDeleteConnection(detailConn)}
+                  className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs text-zinc-400 hover:text-rose-300 hover:bg-rose-500/10 transition cursor-pointer"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  <span>Remove</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => openEditConnection(detailConn)}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-4 py-1.5 text-xs font-medium transition cursor-pointer"
+                >
+                  <Pencil className="h-3.5 w-3.5" />
+                  <span>Edit details</span>
+                </button>
+              </div>
+            </motion.div>
           </motion.div>
         )}
       </AnimatePresence>

@@ -271,6 +271,7 @@ CREATE TABLE IF NOT EXISTS care_connections (
   url TEXT NOT NULL DEFAULT '',
   notes TEXT NOT NULL DEFAULT '',
   next_session_notes TEXT NOT NULL DEFAULT '',
+  tags_json TEXT NOT NULL DEFAULT '[]',
   last_reached_out_at TEXT,
   pinned INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL,
@@ -321,6 +322,20 @@ function initializeDatabase(sqlite: Database.Database) {
     if (!cols.some((c) => c.name === "feeling_words_json")) {
       sqlite.exec(
         "ALTER TABLE check_ins ADD COLUMN feeling_words_json TEXT NOT NULL DEFAULT '[]'"
+      );
+    }
+  } catch {
+    // non-fatal
+  }
+
+  // Safe additive migration for care_connections.tags_json
+  try {
+    const cols = sqlite
+      .prepare("PRAGMA table_info(care_connections)")
+      .all() as { name: string }[];
+    if (!cols.some((c) => c.name === "tags_json")) {
+      sqlite.exec(
+        "ALTER TABLE care_connections ADD COLUMN tags_json TEXT NOT NULL DEFAULT '[]'"
       );
     }
   } catch {

@@ -111,6 +111,16 @@ export async function GET() {
       url: String(r.url || ""),
       notes: String(r.notes || ""),
       nextSessionNotes: String(r.next_session_notes || ""),
+      tags: (() => {
+        try {
+          const parsed = JSON.parse(String(r.tags_json || "[]"));
+          return Array.isArray(parsed)
+            ? parsed.filter((t): t is string => typeof t === "string").slice(0, 8)
+            : [];
+        } catch {
+          return [];
+        }
+      })(),
       lastReachedOutAt: r.last_reached_out_at ? String(r.last_reached_out_at) : null,
       pinned: Number(r.pinned) === 1,
       createdAt: String(r.created_at),
@@ -523,19 +533,26 @@ export async function POST(request: Request) {
       const insertConnection = sqlite.prepare(`
         INSERT OR IGNORE INTO care_connections (
           id, group_type, name, role, cadence, contact_note, url, notes,
-          next_session_notes, last_reached_out_at, pinned, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          next_session_notes, tags_json, last_reached_out_at, pinned, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `);
       const updateConnectionIfFresher = sqlite.prepare(`
         UPDATE care_connections
         SET group_type = ?, name = ?, role = ?, cadence = ?, contact_note = ?, url = ?,
-            notes = ?, next_session_notes = ?, last_reached_out_at = ?, pinned = ?, updated_at = ?
+            notes = ?, next_session_notes = ?, tags_json = ?, last_reached_out_at = ?, pinned = ?, updated_at = ?
         WHERE id = ? AND updated_at < ?
       `);
       for (const c of capArray(payload.myself.connections)) {
         if (!c?.id || isTombstoned("connections", c.id, c.updatedAt || c.createdAt)) continue;
         const updatedAt = capStr(c.updatedAt || c.createdAt || new Date().toISOString(), 64);
         const groupType = c.groupType === "support_circle" ? "support_circle" : "care_team";
+        const safeTags = Array.isArray(c.tags)
+          ? c.tags
+              .filter((t): t is string => typeof t === "string" && t.trim().length > 0)
+              .map((t) => capStr(t.trim(), 32))
+              .slice(0, 8)
+          : [];
+        const tagsJson = JSON.stringify(safeTags);
         const r = insertConnection.run(
           capStr(c.id, 128),
           groupType,
@@ -546,6 +563,7 @@ export async function POST(request: Request) {
           capStr(c.url, 600),
           capStr(c.notes, 2000),
           capStr(c.nextSessionNotes, 4000),
+          tagsJson,
           c.lastReachedOutAt ? capStr(c.lastReachedOutAt, 64) : null,
           c.pinned ? 1 : 0,
           capStr(c.createdAt || updatedAt, 64),
@@ -563,6 +581,7 @@ export async function POST(request: Request) {
             capStr(c.url, 600),
             capStr(c.notes, 2000),
             capStr(c.nextSessionNotes, 4000),
+            tagsJson,
             c.lastReachedOutAt ? capStr(c.lastReachedOutAt, 64) : null,
             c.pinned ? 1 : 0,
             updatedAt,

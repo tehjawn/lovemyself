@@ -1123,12 +1123,34 @@ function sanitizeWebUrl(raw?: string): string {
   }
 }
 
+function sanitizeConnectionTags(raw?: string[]): string[] {
+  if (!Array.isArray(raw)) return [];
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const item of raw) {
+    if (typeof item !== "string") continue;
+    const clean = item.trim().replace(/\s+/g, " ").slice(0, 32);
+    if (!clean) continue;
+    const key = clean.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(clean);
+    if (out.length >= 8) break;
+  }
+  return out;
+}
+
 export function webListConnections(): CareConnectionRecord[] {
   const list = readJson<CareConnectionRecord[]>(KEYS.connections, []);
-  return [...list].sort((a, b) => {
-    if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
-    return b.updatedAt.localeCompare(a.updatedAt);
-  });
+  return list
+    .map((c) => ({
+      ...c,
+      tags: sanitizeConnectionTags(c.tags),
+    }))
+    .sort((a, b) => {
+      if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+      return b.updatedAt.localeCompare(a.updatedAt);
+    });
 }
 
 export function webAddConnection(input: {
@@ -1140,6 +1162,8 @@ export function webAddConnection(input: {
   url?: string;
   notes?: string;
   nextSessionNotes?: string;
+  tags?: string[];
+  lastReachedOutAt?: string | null;
 }): { connection: CareConnectionRecord; connections: CareConnectionRecord[] } {
   const now = new Date().toISOString();
   const connection: CareConnectionRecord = {
@@ -1152,7 +1176,8 @@ export function webAddConnection(input: {
     url: sanitizeWebUrl(input.url),
     notes: (input.notes || "").trim(),
     nextSessionNotes: (input.nextSessionNotes || "").trim(),
-    lastReachedOutAt: null,
+    tags: sanitizeConnectionTags(input.tags),
+    lastReachedOutAt: input.lastReachedOutAt ?? null,
     pinned: false,
     createdAt: now,
     updatedAt: now,
@@ -1177,6 +1202,7 @@ export function webUpdateConnection(
       | "url"
       | "notes"
       | "nextSessionNotes"
+      | "tags"
       | "lastReachedOutAt"
       | "pinned"
     >
@@ -1198,6 +1224,10 @@ export function webUpdateConnection(
         patch.nextSessionNotes !== undefined
           ? patch.nextSessionNotes.trim()
           : c.nextSessionNotes,
+      tags:
+        patch.tags !== undefined
+          ? sanitizeConnectionTags(patch.tags)
+          : sanitizeConnectionTags(c.tags),
       lastReachedOutAt: patch.touchReachedOut
         ? now
         : patch.lastReachedOutAt !== undefined

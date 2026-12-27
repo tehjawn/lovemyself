@@ -39,6 +39,32 @@ function sanitizeHttpUrl(raw: unknown): string {
   }
 }
 
+function sanitizeTags(raw: unknown): string[] {
+  const arr = Array.isArray(raw) ? raw : [];
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const item of arr) {
+    if (typeof item !== "string") continue;
+    const clean = item.trim().replace(/\s+/g, " ").slice(0, 32);
+    if (!clean) continue;
+    const key = clean.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(clean);
+    if (out.length >= 8) break;
+  }
+  return out;
+}
+
+function parseTagsJson(raw: unknown): string[] {
+  if (typeof raw !== "string" || !raw) return [];
+  try {
+    return sanitizeTags(JSON.parse(raw));
+  } catch {
+    return [];
+  }
+}
+
 function listConnections(): CareConnectionRecord[] {
   const sqlite = getSqlite();
   const rows = sqlite
@@ -59,6 +85,7 @@ function listConnections(): CareConnectionRecord[] {
     url: String(r.url || ""),
     notes: String(r.notes || ""),
     nextSessionNotes: String(r.next_session_notes || ""),
+    tags: parseTagsJson(r.tags_json),
     lastReachedOutAt: r.last_reached_out_at ? String(r.last_reached_out_at) : null,
     pinned: Number(r.pinned) === 1,
     createdAt: String(r.created_at),
@@ -165,15 +192,19 @@ export async function POST(request: Request) {
     const cadence = String(body.cadence || "").trim().slice(0, 140);
     const contactNote = String(body.contactNote || "").trim().slice(0, 200);
     const url = sanitizeHttpUrl(body.url);
-    const notes = String(body.notes || "").trim().slice(0, 1000);
-    const nextSessionNotes = String(body.nextSessionNotes || "").trim().slice(0, 1400);
+    const notes = String(body.notes || "").trim().slice(0, 2000);
+    const nextSessionNotes = String(body.nextSessionNotes || "").trim().slice(0, 2000);
+    const tags = sanitizeTags(body.tags);
+    const lastReachedOutAt = body.lastReachedOutAt
+      ? String(body.lastReachedOutAt).slice(0, 64)
+      : null;
     const id = crypto.randomUUID();
 
     sqlite
       .prepare(
         `INSERT INTO care_connections
-          (id, group_type, name, role, cadence, contact_note, url, notes, next_session_notes, last_reached_out_at, pinned, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, 0, ?, ?)`
+          (id, group_type, name, role, cadence, contact_note, url, notes, next_session_notes, tags_json, last_reached_out_at, pinned, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`
       )
       .run(
         id,
@@ -185,6 +216,8 @@ export async function POST(request: Request) {
         url,
         notes,
         nextSessionNotes,
+        JSON.stringify(tags),
+        lastReachedOutAt,
         now,
         now
       );
@@ -283,12 +316,16 @@ export async function PATCH(request: Request) {
       body.url !== undefined ? sanitizeHttpUrl(body.url) : String(existing.url || "");
     const nextNotes =
       body.notes !== undefined
-        ? String(body.notes).trim().slice(0, 1000)
+        ? String(body.notes).trim().slice(0, 2000)
         : String(existing.notes || "");
     const nextSessionNotes =
       body.nextSessionNotes !== undefined
-        ? String(body.nextSessionNotes).trim().slice(0, 1400)
+        ? String(body.nextSessionNotes).trim().slice(0, 2000)
         : String(existing.next_session_notes || "");
+    const nextTagsJson =
+      body.tags !== undefined
+        ? JSON.stringify(sanitizeTags(body.tags))
+        : String(existing.tags_json || "[]");
     const nextReachedOut =
       body.touchReachedOut === true
         ? now
@@ -305,7 +342,7 @@ export async function PATCH(request: Request) {
     sqlite
       .prepare(
         `UPDATE care_connections
-         SET name = ?, role = ?, cadence = ?, contact_note = ?, url = ?, notes = ?, next_session_notes = ?, last_reached_out_at = ?, pinned = ?, updated_at = ?
+         SET name = ?, role = ?, cadence = ?, contact_note = ?, url = ?, notes = ?, next_session_notes = ?, tags_json = ?, last_reached_out_at = ?, pinned = ?, updated_at = ?
          WHERE id = ?`
       )
       .run(
@@ -316,6 +353,7 @@ export async function PATCH(request: Request) {
         nextUrl,
         nextNotes,
         nextSessionNotes,
+        nextTagsJson,
         nextReachedOut,
         nextPinned,
         now,
