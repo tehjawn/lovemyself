@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import {
   BookOpen,
   Link2,
+  PanelRightOpen,
   StickyNote,
   Waves,
   X,
@@ -26,11 +27,13 @@ const TINT_KEYS: CanvasNoteTint[] = ["oat", "sage", "clay", "mist"];
 export const CanvasNodeCard = React.memo(function CanvasNodeCard({
   node,
   selected,
+  inspected,
   dimmed,
   isConnectSource,
   isConnectTarget,
   connectMode,
   onPointerDownNode,
+  onInspectNode,
   onStartConnect,
   onCompleteConnect,
   onUpdateNote,
@@ -38,11 +41,13 @@ export const CanvasNodeCard = React.memo(function CanvasNodeCard({
 }: {
   node: CanvasNode;
   selected: boolean;
+  inspected: boolean;
   dimmed: boolean;
   isConnectSource: boolean;
   isConnectTarget: boolean;
   connectMode: boolean;
   onPointerDownNode: (e: React.PointerEvent<HTMLDivElement>, nodeId: string) => void;
+  onInspectNode: (nodeId: string) => void;
   onStartConnect: (e: React.PointerEvent, nodeId: string) => void;
   onCompleteConnect: (nodeId: string) => void;
   onUpdateNote: (nodeId: string, patch: { title?: string; body?: string; tint?: CanvasNoteTint }) => void;
@@ -51,7 +56,10 @@ export const CanvasNodeCard = React.memo(function CanvasNodeCard({
   const [editing, setEditing] = useState(false);
   const [draftTitle, setDraftTitle] = useState(node.title);
   const [draftBody, setDraftBody] = useState(node.body || "");
+  const [isClipped, setIsClipped] = useState(false);
   const titleRef = useRef<HTMLInputElement | null>(null);
+  const displayTitleRef = useRef<HTMLDivElement | null>(null);
+  const displayBodyRef = useRef<HTMLParagraphElement | null>(null);
 
   useEffect(() => {
     setDraftTitle(node.title);
@@ -64,6 +72,22 @@ export const CanvasNodeCard = React.memo(function CanvasNodeCard({
       titleRef.current?.select();
     }
   }, [editing]);
+
+  // Measure whether clamped title or body actually overflows so we only show "Read more" when helpful
+  useEffect(() => {
+    if (editing) {
+      setIsClipped(false);
+      return;
+    }
+    const raf = requestAnimationFrame(() => {
+      const t = displayTitleRef.current;
+      const b = displayBodyRef.current;
+      const titleOverflows = Boolean(t && t.scrollHeight > t.clientHeight + 2);
+      const bodyOverflows = Boolean(b && b.scrollHeight > b.clientHeight + 2);
+      setIsClipped(titleOverflows || bodyOverflows);
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [editing, node.title, node.body]);
 
   const commitEdit = () => {
     setEditing(false);
@@ -143,6 +167,8 @@ export const CanvasNodeCard = React.memo(function CanvasNodeCard({
         e.stopPropagation();
         if (node.kind === "note") {
           setEditing(true);
+        } else {
+          onInspectNode(node.id);
         }
       }}
       className={`group absolute top-0 left-0 rounded-2xl border p-4 shadow-[0_12px_32px_-16px_rgba(0,0,0,0.55)] transition-[opacity,border-color,box-shadow] duration-200 select-none ${
@@ -154,7 +180,7 @@ export const CanvasNodeCard = React.memo(function CanvasNodeCard({
             ? "cursor-crosshair"
             : "cursor-grab active:cursor-grabbing"
       } ${
-        selected
+        selected || inspected
           ? "ring-2 ring-[var(--focus-ring)] border-[var(--border-strong)] z-20"
           : isConnectSource
             ? "ring-2 ring-emerald-300/60 border-emerald-300/50 z-20"
@@ -231,6 +257,27 @@ export const CanvasNodeCard = React.memo(function CanvasNodeCard({
           {!editing && (
             <button
               type="button"
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation();
+                onInspectNode(node.id);
+              }}
+              title="Read full details (double-click or Enter)"
+              aria-label="Read full details"
+              className={`rounded-md p-1 transition cursor-pointer ${
+                inspected
+                  ? "text-emerald-300 bg-emerald-500/12 opacity-100"
+                  : selected
+                    ? "text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] opacity-100"
+                    : "text-zinc-500 hover:text-zinc-100 hover:bg-white/[0.06] opacity-0 group-hover:opacity-100"
+              }`}
+            >
+              <PanelRightOpen className="h-3 w-3" />
+            </button>
+          )}
+          {!editing && (
+            <button
+              type="button"
               onPointerDown={(e) => onStartConnect(e, node.id)}
               title="Connect thread to another card"
               aria-label="Connect card"
@@ -298,13 +345,32 @@ export const CanvasNodeCard = React.memo(function CanvasNodeCard({
         </div>
       ) : (
         <div className="space-y-1.5 min-w-0">
-          <div className="font-serif-soft text-sm text-zinc-100 leading-snug line-clamp-3 break-words">
+          <div
+            ref={displayTitleRef}
+            className="font-serif-soft text-sm text-zinc-100 leading-snug line-clamp-3 break-words"
+          >
             {node.title}
           </div>
           {node.body && (
-            <p className="text-[11px] text-zinc-400 leading-relaxed line-clamp-2 break-words">
+            <p
+              ref={displayBodyRef}
+              className="text-[11px] text-zinc-400 leading-relaxed line-clamp-2 break-words"
+            >
               {node.body}
             </p>
+          )}
+          {isClipped && (
+            <button
+              type="button"
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation();
+                onInspectNode(node.id);
+              }}
+              className="inline-flex items-center gap-1 text-[10.5px] text-zinc-400 hover:text-emerald-200 transition pt-0.5 cursor-pointer"
+            >
+              <span>Read more</span>
+            </button>
           )}
         </div>
       )}

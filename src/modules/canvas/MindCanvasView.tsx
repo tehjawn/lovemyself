@@ -27,6 +27,7 @@ import {
 import { sfx } from "@/lib/sfx";
 import { ASSESSMENT_DIMENSIONS } from "@/modules/assessment/questions";
 import { CanvasEdgesLayer, type WorldBounds } from "./CanvasEdgesLayer";
+import { CanvasInspectorDrawer } from "./CanvasInspectorDrawer";
 import { CanvasNodeCard } from "./CanvasNodeCard";
 import {
   buildStarterCanvas,
@@ -114,6 +115,7 @@ export function MindCanvasView({ active = true }: { active?: boolean }) {
 
   // Interactive selection & modes
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
+  const [inspectedNodeId, setInspectedNodeId] = useState<string | null>(null);
   const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
   const [connectMode, setConnectMode] = useState(false);
   const [connectSourceId, setConnectSourceId] = useState<string | null>(null);
@@ -518,10 +520,11 @@ export function MindCanvasView({ active = true }: { active?: boolean }) {
       setNodes(nextNodes);
       setEdges(nextEdges);
       if (selectedNodeId === nodeId) setSelectedNodeId(null);
+      if (inspectedNodeId === nodeId) setInspectedNodeId(null);
       schedulePersist(nextNodes, nextEdges, viewportRef.current);
       sfx.tick(420);
     },
-    [pushHistory, schedulePersist, selectedNodeId]
+    [inspectedNodeId, pushHistory, schedulePersist, selectedNodeId]
   );
 
   const removeEdge = useCallback(
@@ -557,12 +560,31 @@ export function MindCanvasView({ active = true }: { active?: boolean }) {
         return;
       }
       if (e.key === "Escape") {
-        setSelectedNodeId(null);
-        setSelectedEdgeId(null);
-        setConnectMode(false);
-        setConnectSourceId(null);
-        setDraftThread(null);
+        if (inspectedNodeId) {
+          setInspectedNodeId(null);
+          return;
+        }
+        if (trayOpen) {
+          setTrayOpen(false);
+          return;
+        }
+        if (selectedNodeId || selectedEdgeId || connectMode || connectSourceId) {
+          setSelectedNodeId(null);
+          setSelectedEdgeId(null);
+          setConnectMode(false);
+          setConnectSourceId(null);
+          setDraftThread(null);
+          return;
+        }
         if (fullscreen) setFullscreen(false);
+        return;
+      }
+      if ((e.key === "Enter" || e.key === "i" || e.key === "I") && selectedNodeId) {
+        if (!e.metaKey && !e.ctrlKey && !e.altKey) {
+          e.preventDefault();
+          setInspectedNodeId((prev) => (prev === selectedNodeId ? null : selectedNodeId));
+          sfx.tick(520);
+        }
         return;
       }
       if (e.key === "f" || e.key === "F") {
@@ -595,14 +617,18 @@ export function MindCanvasView({ active = true }: { active?: boolean }) {
     };
   }, [
     active,
+    connectMode,
+    connectSourceId,
     fitAllNodes,
     fullscreen,
     handleRedo,
     handleUndo,
+    inspectedNodeId,
     removeEdge,
     removeNode,
     selectedEdgeId,
     selectedNodeId,
+    trayOpen,
   ]);
 
   const createEdge = useCallback(
@@ -646,6 +672,7 @@ export function MindCanvasView({ active = true }: { active?: boolean }) {
   const handleStagePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if ((e.target as HTMLElement).closest("[data-canvas-ui]")) return;
     setSelectedNodeId(null);
+    setInspectedNodeId(null);
     setSelectedEdgeId(null);
     setConnectSourceId(null);
     setDraftThread(null);
@@ -666,6 +693,7 @@ export function MindCanvasView({ active = true }: { active?: boolean }) {
       const node = nodesRef.current.find((n) => n.id === nodeId);
       if (!node) return;
       setSelectedNodeId(nodeId);
+      setInspectedNodeId((prev) => (prev ? nodeId : null));
       setSelectedEdgeId(null);
       interactionRef.current = {
         type: "drag-node",
@@ -681,6 +709,51 @@ export function MindCanvasView({ active = true }: { active?: boolean }) {
     },
     []
   );
+
+  const handleInspectNode = useCallback((nodeId: string) => {
+    setSelectedNodeId(nodeId);
+    setInspectedNodeId(nodeId);
+    setSelectedEdgeId(null);
+    sfx.tick(540);
+  }, []);
+
+  /** Smoothly pans & centers the canvas onto a specific card (accounting for the right inspector panel) */
+  const focusOnNode = useCallback(
+    (nodeId: string) => {
+      const target = nodesRef.current.find((n) => n.id === nodeId);
+      const rect = stageRef.current?.getBoundingClientRect();
+      if (!target || !rect) return;
+
+      const heights = measureRenderedHeights();
+      const nh = heights.get(target.id) ?? estimateNodeHeight(target);
+      const vp = viewportRef.current;
+      const targetZoom = clampZoom(Math.max(vp.zoom, 0.92));
+      const inspectorReserve = rect.width >= 760 ? 360 : 0;
+      const visibleCenterX = (rect.width - inspectorReserve) / 2;
+      const visibleCenterY = rect.height / 2;
+      const nextVp: CanvasViewport = {
+        x: Math.round(visibleCenterX - (target.x + CANVAS_CARD_WIDTH / 2) * targetZoom),
+        y: Math.round(visibleCenterY - (target.y + nh / 2) * targetZoom),
+        zoom: targetZoom,
+      };
+      applyViewportDirect(nextVp, false);
+      setViewport(nextVp);
+      setSelectedNodeId(nodeId);
+      setInspectedNodeId(nodeId);
+      setSelectedEdgeId(null);
+      schedulePersist(nodesRef.current, edgesRef.current, nextVp);
+      sfx.tick(540);
+    },
+    [applyViewportDirect, measureRenderedHeights, schedulePersist]
+  );
+
+  const handleStartConnectFromInspector = useCallback((nodeId: string) => {
+    setConnectMode(true);
+    setConnectSourceId(nodeId);
+    setSelectedNodeId(nodeId);
+    setSelectedEdgeId(null);
+    sfx.tick(560);
+  }, []);
 
   const handleStartConnect = useCallback(
     (e: React.PointerEvent, nodeId: string) => {
@@ -954,6 +1027,7 @@ export function MindCanvasView({ active = true }: { active?: boolean }) {
     return nodes.filter((n) => {
       if (
         n.id === selectedNodeId ||
+        n.id === inspectedNodeId ||
         n.id === draggingNodeId ||
         n.id === connectSourceId
       ) {
@@ -967,18 +1041,36 @@ export function MindCanvasView({ active = true }: { active?: boolean }) {
         n.y <= visibleBounds.maxY
       );
     });
-  }, [connectSourceId, draggingNodeId, nodes, selectedNodeId, visibleBounds]);
+  }, [connectSourceId, draggingNodeId, inspectedNodeId, nodes, selectedNodeId, visibleBounds]);
 
   // Connected neighbor set for soft focus highlighting
   const activeNeighborIds = useMemo(() => {
-    if (!selectedNodeId) return null;
-    const set = new Set<string>([selectedNodeId]);
+    const focusId = selectedNodeId || inspectedNodeId;
+    if (!focusId) return null;
+    const set = new Set<string>([focusId]);
     for (const e of edges) {
-      if (e.fromId === selectedNodeId) set.add(e.toId);
-      if (e.toId === selectedNodeId) set.add(e.fromId);
+      if (e.fromId === focusId) set.add(e.toId);
+      if (e.toId === focusId) set.add(e.fromId);
     }
     return set;
-  }, [edges, selectedNodeId]);
+  }, [edges, inspectedNodeId, selectedNodeId]);
+
+  const inspectedNode = inspectedNodeId ? nodesById.get(inspectedNodeId) ?? null : null;
+
+  const inspectedConnections = useMemo(() => {
+    if (!inspectedNodeId) return [];
+    const list: { edge: CanvasEdge; node: CanvasNode; direction: "out" | "in" }[] = [];
+    for (const edge of edges) {
+      if (edge.fromId === inspectedNodeId) {
+        const other = nodesById.get(edge.toId);
+        if (other) list.push({ edge, node: other, direction: "out" });
+      } else if (edge.toId === inspectedNodeId) {
+        const other = nodesById.get(edge.fromId);
+        if (other) list.push({ edge, node: other, direction: "in" });
+      }
+    }
+    return list;
+  }, [edges, inspectedNodeId, nodesById]);
 
   const selectedEdge = selectedEdgeId
     ? edges.find((e) => e.id === selectedEdgeId) ?? null
@@ -1013,7 +1105,7 @@ export function MindCanvasView({ active = true }: { active?: boolean }) {
             Mind Canvas
           </h1>
           <p className="text-xs sm:text-sm text-zinc-400">
-            Arrange your patterns, epiphanies, skills, and small wins in one calm space - double-click to add a note, or drag from a card&apos;s edge dot to connect.
+            Arrange your patterns, epiphanies, skills, and small wins in one calm space - double-click any card to read full details, double-click empty space to add a note, or drag from a card&apos;s edge dot to connect.
           </p>
         </div>
       )}
@@ -1095,6 +1187,7 @@ export function MindCanvasView({ active = true }: { active?: boolean }) {
                 key={node.id}
                 node={node}
                 selected={selectedNodeId === node.id}
+                inspected={inspectedNodeId === node.id}
                 dimmed={dimmed}
                 isConnectSource={connectSourceId === node.id}
                 isConnectTarget={
@@ -1103,6 +1196,7 @@ export function MindCanvasView({ active = true }: { active?: boolean }) {
                 }
                 connectMode={connectMode}
                 onPointerDownNode={handleNodePointerDown}
+                onInspectNode={handleInspectNode}
                 onStartConnect={handleStartConnect}
                 onCompleteConnect={handleCompleteConnect}
                 onUpdateNote={handleUpdateNote}
@@ -1220,6 +1314,29 @@ export function MindCanvasView({ active = true }: { active?: boolean }) {
             )}
           </button>
         </div>
+
+        {/* Slide-In Card Details Inspector (Right Side - Full Un-Truncated Content + Walkable Connections) */}
+        <AnimatePresence>
+          {inspectedNode && (
+            <CanvasInspectorDrawer
+              node={inspectedNode}
+              sources={sources}
+              connected={inspectedConnections}
+              onClose={() => {
+                setInspectedNodeId(null);
+                sfx.tick(440);
+              }}
+              onFocusNode={focusOnNode}
+              onStartConnectFromInspector={handleStartConnectFromInspector}
+              onSelectEdge={(edgeId) => {
+                setSelectedEdgeId(edgeId);
+                sfx.tick(520);
+              }}
+              onUpdateNote={handleUpdateNote}
+              onRemove={removeNode}
+            />
+          )}
+        </AnimatePresence>
 
         {/* Slide-In Journey Tray ("+ From Journey") */}
         <AnimatePresence>
