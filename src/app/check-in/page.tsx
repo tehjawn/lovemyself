@@ -413,15 +413,17 @@ function DailyContent() {
       audioSanctuary.stopSpeaking();
       return;
     }
+    // Wait until the step's exit + blur-to-clear entrance settles (~680ms) plus a calm eye-adjust beat
+    const PULSE_VISUAL_SETTLE_MS = 950;
     if (pulseStep === 0) {
       // Quietly pre-synthesize Step 1 while the user breathes on the arrival screen
       audioSanctuary.prefetch("How do you feel right now?");
     } else if (pulseStep === 1) {
-      audioSanctuary.speak("How do you feel right now?");
+      audioSanctuary.speak("How do you feel right now?", { delayMs: PULSE_VISUAL_SETTLE_MS });
       audioSanctuary.prefetch(MICRO_PULSE_QUESTIONS[0].prompt);
     } else if (pulseStep >= 2 && pulseStep <= 4) {
       const q = MICRO_PULSE_QUESTIONS[pulseStep - 2];
-      if (q) audioSanctuary.speak(q.prompt);
+      if (q) audioSanctuary.speak(q.prompt, { delayMs: PULSE_VISUAL_SETTLE_MS });
       const nextQ = MICRO_PULSE_QUESTIONS[pulseStep - 1];
       if (nextQ) {
         audioSanctuary.prefetch(nextQ.prompt);
@@ -429,7 +431,9 @@ function DailyContent() {
         audioSanctuary.prefetch("Anything else you'd like to leave here today?");
       }
     } else if (pulseStep === 5) {
-      audioSanctuary.speak("Anything else you'd like to leave here today?");
+      audioSanctuary.speak("Anything else you'd like to leave here today?", {
+        delayMs: PULSE_VISUAL_SETTLE_MS,
+      });
     }
   }, [mode, pulseStep, savedRecord]);
 

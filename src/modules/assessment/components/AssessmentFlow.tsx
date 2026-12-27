@@ -313,8 +313,9 @@ export function AssessmentFlow() {
     }
   }, [currentIndex]);
 
-  // Auto-speak current Self-Check question gently when Voice Guide is enabled,
-  // and pre-synthesize the next question in the background for 0ms latency.
+  // Auto-speak current Self-Check question gently AFTER the card transition
+  // finishes and the user's eyes have time to settle on the new words.
+  // Pre-synthesize the next question quietly in the background.
   useEffect(() => {
     if (stage !== "quiz") {
       audioSanctuary.stopSpeaking();
@@ -322,12 +323,15 @@ export function AssessmentFlow() {
     }
     const q = activeQuestions[currentIndex];
     if (q) {
-      audioSanctuary.speak(q.text);
+      audioSanctuary.speak(q.text, { delayMs: 720 });
     }
     const nextQ = activeQuestions[currentIndex + 1];
     if (nextQ) {
       audioSanctuary.prefetch(nextQ.text);
     }
+    return () => {
+      audioSanctuary.stopSpeaking();
+    };
   }, [stage, currentIndex, activeQuestions]);
 
   // Subtle keyboard navigation in Quiz stage (1-5 to select, Backspace to step back)

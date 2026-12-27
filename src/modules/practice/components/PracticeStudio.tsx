@@ -196,7 +196,7 @@ export function PracticeStudio() {
     return () => window.removeEventListener("keydown", onKey);
   }, [customModalOpen, generating]);
 
-  // Auto-speak scenario spoken line gently when Voice Guide is enabled
+  // Auto-speak scenario spoken line gently after the turn card settles on screen
   useEffect(() => {
     if (!activeScenario || completed) {
       audioSanctuary.stopSpeaking();
@@ -205,8 +205,11 @@ export function PracticeStudio() {
     const node = activeScenario.nodes.find((n) => n.id === currentNodeId);
     if (node) {
       const cleanLine = node.speakerLine.replace(/^["(]|[")]$/g, "");
-      audioSanctuary.speak(cleanLine);
+      audioSanctuary.speak(cleanLine, { delayMs: 780 });
     }
+    return () => {
+      audioSanctuary.stopSpeaking();
+    };
   }, [activeScenario, currentNodeId, completed]);
 
   const startScenario = (scenario: ScenarioChain) => {

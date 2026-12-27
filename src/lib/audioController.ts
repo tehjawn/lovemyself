@@ -8,6 +8,12 @@ export type VoiceId = "af_bella" | "af_nicole" | "af_sky" | "bf_emma";
 export const VOICE_SPEED_OPTIONS = [0.5, 1.0, 1.25, 1.5, 2.0] as const;
 export type VoiceSpeedOption = (typeof VOICE_SPEED_OPTIONS)[number];
 export const DEFAULT_VOICE_SPEED = 1.25;
+/**
+ * Minimum visual settle delay before automatic voice-guide narration begins,
+ * ensuring new words have finished animating in and the user's eyes have time
+ * to adjust before audio plays. Manual "Listen" clicks bypass this delay.
+ */
+export const DEFAULT_AUTO_SPEAK_DELAY_MS = 680;
 
 export function normalizeVoiceSpeed(input?: number): number {
   if (typeof input !== "number" || !Number.isFinite(input)) {
@@ -109,6 +115,8 @@ class MirrorAudioController {
   private speakRunId = 0;
   private streamQueue: { text: string; voice: VoiceId; speed: number; runId: number }[] = [];
   private streamDraining = false;
+  private streamHeldRunId: number | null = null;
+  private pendingDelayCancels = new Set<() => void>();
 
   constructor() {
     if (typeof window !== "undefined") {
@@ -605,8 +613,84 @@ class MirrorAudioController {
     }
   }
 
+  private clearPendingDelays() {
+    if (this.pendingDelayCancels.size === 0) return;
+    const cancels = Array.from(this.pendingDelayCancels);
+    this.pendingDelayCancels.clear();
+    for (const cancel of cancels) cancel();
+  }
+
+  /**
+   * Waits for React to paint (2 animation frames when visible) plus `delayMs`
+   * so newly revealed words settle comfortably on screen before speech starts.
+   * Immediately resolves `false` if speech is stopped or superseded.
+   */
+  private waitForVisualSettle(delayMs: number, runId: number): Promise<boolean> {
+    if (this.speakRunId !== runId || this.micMuted) return Promise.resolve(false);
+    if (delayMs <= 0) return Promise.resolve(true);
+
+    return new Promise((resolve) => {
+      let settled = false;
+      let timer: ReturnType<typeof setTimeout> | null = null;
+      let raf1: number | null = null;
+      let raf2: number | null = null;
+
+      const cancel = () => {
+        if (settled) return;
+        settled = true;
+        if (timer !== null) clearTimeout(timer);
+        if (typeof window !== "undefined" && typeof window.cancelAnimationFrame === "function") {
+          if (raf1 !== null) window.cancelAnimationFrame(raf1);
+          if (raf2 !== null) window.cancelAnimationFrame(raf2);
+        }
+        this.pendingDelayCancels.delete(cancel);
+        resolve(false);
+      };
+
+      this.pendingDelayCancels.add(cancel);
+
+      const startTimer = () => {
+        if (settled) return;
+        if (this.speakRunId !== runId || this.micMuted) {
+          cancel();
+          return;
+        }
+        timer = setTimeout(() => {
+          if (settled) return;
+          settled = true;
+          this.pendingDelayCancels.delete(cancel);
+          resolve(this.speakRunId === runId && !this.micMuted);
+        }, delayMs);
+      };
+
+      if (
+        typeof window !== "undefined" &&
+        typeof window.requestAnimationFrame === "function" &&
+        typeof document !== "undefined" &&
+        document.visibilityState === "visible"
+      ) {
+        raf1 = window.requestAnimationFrame(() => {
+          raf1 = null;
+          if (settled) return;
+          if (this.speakRunId !== runId || this.micMuted) {
+            cancel();
+            return;
+          }
+          raf2 = window.requestAnimationFrame(() => {
+            raf2 = null;
+            startTimer();
+          });
+        });
+      } else {
+        startTimer();
+      }
+    });
+  }
+
   stopSpeaking() {
     this.speakRunId++;
+    this.streamHeldRunId = null;
+    this.clearPendingDelays();
     this.streamQueue = [];
     this.streamDraining = false;
     if (this.abortController) {
@@ -641,16 +725,40 @@ class MirrorAudioController {
   /**
    * Starts a fresh streaming speech session (e.g. for /talk live LLM replies)
    * and returns a runId to pass into enqueueSentence().
+   * Pass `{ holdUntilReleased: true }` when text is not visible on screen yet
+   * (e.g. during a thinking pause) so sentences pre-synthesize silently in the
+   * background and only start playing after `releaseStreamSpeech()` is called.
    */
-  beginStreamSpeech(): number {
+  beginStreamSpeech(options?: { holdUntilReleased?: boolean }): number {
     this.stopSpeaking();
-    return this.speakRunId;
+    const runId = this.speakRunId;
+    this.streamHeldRunId = options?.holdUntilReleased ? runId : null;
+    return runId;
+  }
+
+  /**
+   * Releases a held streaming speech session once the reply text is visible
+   * on screen, waiting a gentle `settleDelayMs` so the user's eyes land on
+   * the opening words before the voice begins.
+   */
+  releaseStreamSpeech(runId: number, settleDelayMs = 480) {
+    if (this.speakRunId !== runId) return;
+    if (this.streamHeldRunId !== runId) return;
+
+    void (async () => {
+      const ok = await this.waitForVisualSettle(settleDelayMs, runId);
+      if (!ok || this.speakRunId !== runId || this.streamHeldRunId !== runId) return;
+      this.streamHeldRunId = null;
+      if (this.streamQueue.length > 0 && !this.streamDraining) {
+        void this.drainStreamQueue();
+      }
+    })();
   }
 
   /**
    * Queues a newly completed sentence during live LLM streaming.
-   * Immediately kicks off Kokoro synthesis in parallel while prior sentences play,
-   * so the reply starts speaking as soon as Sentence 1 finishes generating.
+   * Immediately kicks off Kokoro synthesis in parallel while prior sentences play
+   * (or while held waiting for text reveal), so playback starts smoothly once released.
    */
   enqueueSentence(
     sentence: string,
@@ -670,6 +778,7 @@ class MirrorAudioController {
     void this.fetchClip(cleaned, voice, speed);
 
     this.streamQueue.push({ text: cleaned, voice, speed, runId });
+    if (this.streamHeldRunId === runId) return;
     if (!this.streamDraining) {
       void this.drainStreamQueue();
     }
@@ -681,7 +790,13 @@ class MirrorAudioController {
 
     while (this.streamQueue.length > 0) {
       const next = this.streamQueue.shift()!;
-      if (this.speakRunId !== next.runId || this.micMuted) break;
+      if (
+        this.speakRunId !== next.runId ||
+        this.streamHeldRunId === next.runId ||
+        this.micMuted
+      ) {
+        break;
+      }
 
       if (!this.speaking) {
         this.speaking = true;
@@ -706,10 +821,21 @@ class MirrorAudioController {
    * Speaks text through local offline Kokoro-82M neural TTS (/api/tts) on Mac.
    * Splits multi-sentence text into pipelined chunks: plays Sentence 1 right away
    * while Sentence 2 synthesizes in the background for minimal perceived latency.
+   *
+   * For automatic narration (`force` omitted/false), waits for the new text to
+   * paint and settle (`delayMs`, defaulting to `DEFAULT_AUTO_SPEAK_DELAY_MS`)
+   * while pre-synthesizing Sentence 1 in parallel so voice never precedes words.
+   * Manual clicks (`force: true`) start immediately unless `delayMs` is passed.
    */
   async speak(
     text: string,
-    options?: { force?: boolean; voice?: VoiceId; speed?: number; key?: string }
+    options?: {
+      force?: boolean;
+      voice?: VoiceId;
+      speed?: number;
+      key?: string;
+      delayMs?: number;
+    }
   ) {
     if (typeof window === "undefined") return;
     if (isWebMode()) return;
@@ -720,18 +846,39 @@ class MirrorAudioController {
     if (chunks.length === 0) return;
 
     const speechKey = options?.key || makeSpeechKey(text);
+    const settleDelayMs =
+      typeof options?.delayMs === "number"
+        ? Math.max(0, options.delayMs)
+        : options?.force
+          ? 0
+          : DEFAULT_AUTO_SPEAK_DELAY_MS;
 
     this.stopSpeaking();
     const runId = this.speakRunId;
     const voice = options?.voice || this.prefs.voiceId;
+
+    const controller = new AbortController();
+    this.abortController = controller;
+
+    // Kick off synthesis of Sentence 1 immediately so it runs in parallel with visual settle
+    const initialSpeed = normalizeVoiceSpeed(options?.speed ?? this.prefs.voiceSpeed);
+    const firstClipPromise = this.fetchClip(
+      chunks[0],
+      voice,
+      initialSpeed,
+      controller.signal
+    );
+
+    if (settleDelayMs > 0) {
+      const settled = await this.waitForVisualSettle(settleDelayMs, runId);
+      if (!settled || this.speakRunId !== runId || controller.signal.aborted) return;
+    }
 
     this.speaking = true;
     this.setDuck(true);
     this.setSpeechStatus({ phase: "loading", activeKey: speechKey, error: null });
     this.emit();
 
-    const controller = new AbortController();
-    this.abortController = controller;
     let failed = false;
 
     try {
@@ -746,7 +893,10 @@ class MirrorAudioController {
           void this.fetchClip(chunks[i + 1], voice, currentSpeed);
         }
 
-        const blob = await this.fetchClip(chunks[i], voice, currentSpeed, controller.signal);
+        const blob =
+          i === 0 && Math.abs(currentSpeed - initialSpeed) < 0.01
+            ? await firstClipPromise
+            : await this.fetchClip(chunks[i], voice, currentSpeed, controller.signal);
         if (this.speakRunId !== runId || controller.signal.aborted) return;
         if (!blob) {
           failed = true;

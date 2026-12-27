@@ -450,7 +450,9 @@ export function CouplesTalkView() {
 
     const controller = new AbortController();
     abortRef.current = controller;
-    const speechRunId = ttsRef.current ? audioSanctuary.beginStreamSpeech() : null;
+    const speechRunId = ttsRef.current
+      ? audioSanctuary.beginStreamSpeech({ holdUntilReleased: true })
+      : null;
     let speechBuf = "";
     let started = false;
     let preReveal = "";
@@ -471,6 +473,9 @@ export function CouplesTalkView() {
           createdAt: new Date().toISOString(),
         },
       ]);
+      if (speechRunId !== null && ttsRef.current) {
+        audioSanctuary.releaseStreamSpeech(speechRunId, 480);
+      }
     };
 
     try {

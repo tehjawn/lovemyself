@@ -745,9 +745,11 @@ export function TalkView() {
     const controller = new AbortController();
     streamAbortRef.current = controller;
 
-    // Prepare sentence-level streaming TTS if voice reply is ON
+    // Prepare sentence-level streaming TTS if voice reply is ON.
+    // Hold playback until the reply text is actually revealed on screen so
+    // the voice never speaks before the user sees the words.
     const speechRunId = ttsEnabledRef.current
-      ? audioSanctuary.beginStreamSpeech()
+      ? audioSanctuary.beginStreamSpeech({ holdUntilReleased: true })
       : null;
     let speechBuffer = "";
 
@@ -771,6 +773,7 @@ export function TalkView() {
       ]);
       if (speechRunId !== null && ttsEnabledRef.current) {
         setSpeakingMessageId(tempAssistantId);
+        audioSanctuary.releaseStreamSpeech(speechRunId, 480);
       }
     };
 
@@ -824,7 +827,7 @@ export function TalkView() {
             resolvedSessionId = ev.sessionId;
             setActiveSessionId(ev.sessionId);
           } else if (ev.type === "delta" && ev.text) {
-            // Queue complete sentences for live TTS immediately (even during gentle pause)
+            // Pre-synthesize complete sentences in background (playback stays held until text is visible)
             if (speechRunId !== null && ttsEnabledRef.current) {
               speechBuffer += ev.text;
               const { sentences, rest } = popReadySentences(speechBuffer);

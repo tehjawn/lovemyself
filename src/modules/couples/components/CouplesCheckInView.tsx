@@ -115,16 +115,19 @@ export function CouplesCheckInView() {
     };
   }, []);
 
-  // Gentle Voice Guide narration + lookahead prefetch
+  // Gentle Voice Guide narration after the question fades in and settles + lookahead prefetch
   useEffect(() => {
     if (stage !== "quiz") {
       audioSanctuary.stopSpeaking();
       return;
     }
     const q = COUPLES_QUESTIONS[index];
-    if (q) audioSanctuary.speak(q.text);
+    if (q) audioSanctuary.speak(q.text, { delayMs: 740 });
     const nextQ = COUPLES_QUESTIONS[index + 1];
     if (nextQ) audioSanctuary.prefetch(nextQ.text);
+    return () => {
+      audioSanctuary.stopSpeaking();
+    };
   }, [stage, index]);
 
   const finishQuiz = useCallback(
