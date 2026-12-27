@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -468,6 +468,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const tooltipHideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const previewOpenTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const previewResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const themeFallbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const displayedRoomIdRef = useRef<RoomId>("home");
   const peekSwitcherOpenRef = useRef(false);
   const peekHoveredRef = useRef(false);
@@ -818,6 +819,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       if (tooltipHideTimerRef.current) clearTimeout(tooltipHideTimerRef.current);
       if (previewOpenTimerRef.current) clearTimeout(previewOpenTimerRef.current);
       if (previewResetTimerRef.current) clearTimeout(previewResetTimerRef.current);
+      if (themeFallbackTimerRef.current) clearTimeout(themeFallbackTimerRef.current);
     };
   }, []);
 
@@ -1024,14 +1026,73 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const toggleTheme = () => {
     const next = theme === "dark" ? "light" : "dark";
-    setTheme(next);
-    document.documentElement.setAttribute("data-theme", next);
-    try {
-      window.localStorage.setItem("mirror_theme", next);
-    } catch {
-      // ignore
-    }
+    const applyThemeDom = () => {
+      document.documentElement.setAttribute("data-theme", next);
+      try {
+        window.localStorage.setItem("mirror_theme", next);
+      } catch {
+        // ignore
+      }
+      flushSync(() => {
+        setTheme(next);
+        setHoveredRailItem((prev) =>
+          prev?.id === "theme"
+            ? {
+                ...prev,
+                label: next === "dark" ? "Warm Linen" : "Cozy Umber",
+                hint:
+                  next === "dark"
+                    ? "Switch to light theme"
+                    : "Switch to dark theme",
+              }
+            : prev
+        );
+      });
+    };
+
     sfx.tick(next === "light" ? 640 : 460);
+
+    const prefersReducedMotion =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    if (typeof document === "undefined" || prefersReducedMotion) {
+      applyThemeDom();
+      return;
+    }
+
+    const docWithVT = document as Document & {
+      startViewTransition?: (cb: () => void) => { finished: Promise<void> };
+    };
+
+    if (typeof docWithVT.startViewTransition === "function") {
+      const dir = next === "light" ? "to-light" : "to-dark";
+      document.documentElement.setAttribute("data-theme-transition", dir);
+      try {
+        const vt = docWithVT.startViewTransition(() => {
+          applyThemeDom();
+        });
+        vt.finished
+          .catch(() => {})
+          .finally(() => {
+            if (document.documentElement.getAttribute("data-theme-transition") === dir) {
+              document.documentElement.removeAttribute("data-theme-transition");
+            }
+          });
+        return;
+      } catch {
+        document.documentElement.removeAttribute("data-theme-transition");
+      }
+    }
+
+    // Graceful CSS crossfade fallback for browsers without View Transitions
+    if (themeFallbackTimerRef.current) clearTimeout(themeFallbackTimerRef.current);
+    document.documentElement.setAttribute("data-theme-fallback", "true");
+    applyThemeDom();
+    themeFallbackTimerRef.current = setTimeout(() => {
+      themeFallbackTimerRef.current = null;
+      document.documentElement.removeAttribute("data-theme-fallback");
+    }, 560);
   };
 
   const triggerSpaceSwitch = (target: AppSpace) => {
@@ -1592,24 +1653,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
             <button
               type="button"
-              onClick={() => {
-                toggleTheme();
-                if (!isMobile && hoveredRailItem?.id === "theme") {
-                  const nextTheme = theme === "dark" ? "light" : "dark";
-                  setHoveredRailItem((prev) =>
-                    prev
-                      ? {
-                          ...prev,
-                          label: nextTheme === "dark" ? "Warm Linen" : "Cozy Umber",
-                          hint:
-                            nextTheme === "dark"
-                              ? "Switch to light theme"
-                              : "Switch to dark theme",
-                        }
-                      : null
-                  );
-                }
-              }}
+              onClick={toggleTheme}
               onPointerEnter={(e) => {
                 if (e.pointerType === "touch") return;
                 handleRailItemEnter(
@@ -1666,11 +1710,31 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   className="pointer-events-none absolute inset-0 rounded-2xl bg-white/[0.07] ring-1 ring-white/[0.08]"
                 />
               )}
-              {theme === "dark" ? (
-                <Sun className="relative z-10 h-[18px] w-[18px] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:rotate-12" />
-              ) : (
-                <Moon className="relative z-10 h-[18px] w-[18px] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-rotate-12" />
-              )}
+              <AnimatePresence mode="wait" initial={false}>
+                {theme === "dark" ? (
+                  <motion.span
+                    key="theme-icon-sun"
+                    initial={{ opacity: 0, rotate: -45, scale: 0.72 }}
+                    animate={{ opacity: 1, rotate: 0, scale: 1 }}
+                    exit={{ opacity: 0, rotate: 45, scale: 0.72 }}
+                    transition={{ duration: 0.26, ease: EASE_SILK }}
+                    className="relative z-10 flex items-center justify-center"
+                  >
+                    <Sun className="h-[18px] w-[18px] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:rotate-12" />
+                  </motion.span>
+                ) : (
+                  <motion.span
+                    key="theme-icon-moon"
+                    initial={{ opacity: 0, rotate: 45, scale: 0.72 }}
+                    animate={{ opacity: 1, rotate: 0, scale: 1 }}
+                    exit={{ opacity: 0, rotate: -45, scale: 0.72 }}
+                    transition={{ duration: 0.26, ease: EASE_SILK }}
+                    className="relative z-10 flex items-center justify-center"
+                  >
+                    <Moon className="h-[18px] w-[18px] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-rotate-12" />
+                  </motion.span>
+                )}
+              </AnimatePresence>
             </button>
 
             <Link
