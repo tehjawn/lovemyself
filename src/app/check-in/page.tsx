@@ -979,7 +979,7 @@ function DailyContent() {
                 className="inline-flex items-center gap-1.5 rounded-full bg-emerald-400/90 text-zinc-950 hover:bg-emerald-300 px-5 py-2.5 text-xs font-medium transition cursor-pointer"
               >
                 <Wind className="h-3.5 w-3.5" />
-                Pause &amp; Ground (60s)
+                Take a Breath (60s)
               </button>
               <Link
                 href="/"
@@ -1383,7 +1383,7 @@ function DailyContent() {
                             className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/12 hover:bg-emerald-500/20 px-5 py-2.5 text-sm font-medium text-emerald-200 transition cursor-pointer"
                           >
                             <Wind className="h-4 w-4" />
-                            Pause &amp; Ground (60s)
+                            Take a Breath (60s)
                           </button>
                         )}
                       </div>
@@ -1530,7 +1530,7 @@ function DailyContent() {
                                   className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/25 bg-emerald-500/10 hover:bg-emerald-500/18 px-3.5 py-1.5 text-xs text-emerald-200 transition cursor-pointer"
                                 >
                                   <Wind className="h-3.5 w-3.5" />
-                                  Need to settle first? Try 60s Pause &amp; Ground
+                                  Need to settle first? Try 60s Take a Breath
                                 </button>
                               </div>
                             )}

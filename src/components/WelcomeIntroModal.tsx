@@ -399,7 +399,7 @@ export function WelcomeIntroModal({
                       </SpokenLine>
                       <SpokenLine delay={0.8}>
                         <h2 className="font-serif-soft text-3xl text-zinc-50 leading-snug">
-                          Pause &amp; Ground is always one tap away.
+                          Take a Breath is always one tap away.
                         </h2>
                       </SpokenLine>
                     </div>
@@ -456,7 +456,7 @@ export function WelcomeIntroModal({
                     <SpokenLine delay={2.3} className="flex flex-col items-center gap-2">
                       <div className="inline-flex items-center gap-3 rounded-2xl border border-emerald-400/25 bg-emerald-500/[0.09] px-5 py-3 text-sm font-medium text-emerald-200">
                         <Wind className="h-5 w-5 text-emerald-300" />
-                        <span>Pause &amp; Ground · 60s</span>
+                        <span>Take a Breath · 60s</span>
                         <span className="rounded-md bg-emerald-400/12 px-1.5 py-0.5 font-mono text-[10px] text-emerald-200/80">
                           Cmd+Shift+G
                         </span>

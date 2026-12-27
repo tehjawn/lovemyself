@@ -265,11 +265,11 @@ export function PauseGroundModal({
           className="fixed inset-0 z-[140] flex items-center justify-center p-4 sm:p-6"
           role="dialog"
           aria-modal="true"
-          aria-label="Pause and Ground"
+          aria-label="Take a Breath"
         >
           <motion.button
             type="button"
-            aria-label="Close Pause and Ground"
+            aria-label="Close Take a Breath"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -292,7 +292,7 @@ export function PauseGroundModal({
                   <Wind className="h-4 w-4" />
                 </span>
                 <div>
-                  <div className="text-sm font-medium text-zinc-100">Pause &amp; Ground</div>
+                  <div className="text-sm font-medium text-zinc-100">Take a Breath</div>
                   <div className="text-[11px] text-zinc-500">
                     {step === 0
                       ? "1 of 3 · Slow your nervous system"

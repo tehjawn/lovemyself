@@ -155,9 +155,9 @@ export function CommandPaletteModal({
       {
         id: "action-pause",
         group: "Quick start",
-        title: "Pause & Ground",
+        title: "Take a Breath",
         subtitle: "60-second breathing reset & grounding scripts",
-        keywords: "pause ground breathe anxiety panic overwhelmed calm sos reset",
+        keywords: "take a breath pause ground breathe anxiety panic overwhelmed calm sos reset",
         icon: Wind,
         badge: "60s",
         defaultVisible: true,

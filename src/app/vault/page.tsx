@@ -955,7 +955,7 @@ export default function VaultPage() {
                       {[
                         { keys: `${modKey}B`, label: "Toggle Sidebar", desc: "Hide sidebar (hover left edge to peek)" },
                         { keys: `${modKey}K`, label: "Quick Search", desc: "Jump to any room, lens, or pattern" },
-                        { keys: `${modKey}⇧G`, label: "Pause & Ground", desc: "Open 60-second breathing reset" },
+                        { keys: `${modKey}⇧G`, label: "Take a Breath", desc: "Open 60-second breathing reset" },
                         { keys: `${modKey}⇧L`, label: "Privacy Lock", desc: "Lock your space immediately" },
                       ].map((s) => (
                         <div

@@ -182,7 +182,7 @@ export const LENS_GUIDES: Record<FrameworkIconKey, LensGuide> = {
     forYou: {
       strong: "You catch rising heat early and know how to slow the room down before sharp words land.",
       moderate: "Your pause reflex is taking root - having one go-to pause phrase ready will help on tougher days.",
-      growth: "Emotions can move fast right now. Practicing a 60-second Pause & Ground before reacting is the single highest-leverage rep you can build.",
+      growth: "Emotions can move fast right now. Practicing a 60-second Take a Breath before reacting is the single highest-leverage rep you can build.",
     },
   },
   act: {
@@ -310,7 +310,7 @@ export const LENS_GUIDES: Record<FrameworkIconKey, LensGuide> = {
     forYou: {
       strong: "Your nervous system stays anchored in safety well, helping you stay open and steady under pressure.",
       moderate: "You move between groundedness and occasional stress spikes; noticing your earliest body cue helps you reset quickly.",
-      growth: "Your stress gear can flip on fast right now. Body-first tools like Pause & Ground (60s) will unlock clarity much faster than overthinking.",
+      growth: "Your stress gear can flip on fast right now. Body-first tools like Take a Breath (60s) will unlock clarity much faster than overthinking.",
     },
   },
   karpman: {

@@ -1016,14 +1016,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
     return (
       <div className="flex h-full w-full min-h-0">
-        {/* RAIL 1: Slim 58px Space + 4-Room Icon Strip (Slack/Discord style) */}
+        {/* RAIL 1: Airy 68px Space + 4-Room Icon Strip (Slack/Discord style) */}
         <div
-          className={`flex w-[58px] shrink-0 flex-col items-center justify-between border-r border-[var(--border-subtle)] bg-[var(--bg-obsidian)]/65 py-4 ${
+          className={`flex w-[68px] shrink-0 flex-col items-center justify-between border-r border-[var(--border-subtle)] bg-[var(--bg-obsidian)]/65 py-6 ${
             isPeek ? "rounded-l-3xl" : ""
           }`}
         >
           {/* Top: Space Icons + 4 Room Icons */}
-          <div className="flex flex-col items-center gap-2">
+          <div className="flex flex-col items-center gap-2.5">
             {/* Personal Space: LoveMyself */}
             <button
               type="button"
@@ -1038,7 +1038,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               }`}
             >
               {space === "myself" && (
-                <span className="absolute -left-[9px] h-5 w-[3px] rounded-r-full bg-zinc-200" />
+                <span className="absolute -left-[14px] h-5 w-[3px] rounded-r-full bg-zinc-200" />
               )}
               <MyselfLogoMark compact />
             </button>
@@ -1058,16 +1058,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 }`}
               >
                 {space === "ourselves" && (
-                  <span className="absolute -left-[9px] h-5 w-[3px] rounded-r-full bg-emerald-300" />
+                  <span className="absolute -left-[14px] h-5 w-[3px] rounded-r-full bg-emerald-300" />
                 )}
                 <OurselvesVennMark compact />
               </button>
             )}
 
-            <div className="my-1.5 h-px w-6 bg-[var(--border-subtle)]" />
+            <div className="my-2 h-px w-7 bg-[var(--border-subtle)]" />
 
             {/* 4 Calm Room Icons */}
-            <nav aria-label={`${mode} room rail`} className="flex flex-col items-center gap-1.5">
+            <nav aria-label={`${mode} room rail`} className="flex flex-col items-center gap-2">
               {rooms.map((room) => {
                 const Icon = room.icon;
                 const isBrowsed = browsedRoom.id === room.id;
@@ -1099,7 +1099,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       <motion.span
                         layoutId={`dual-rail-room-${mode}-bar`}
                         transition={SPRING_INDICATOR}
-                        className={`absolute -left-[9px] rounded-r-full ${
+                        className={`absolute -left-[14px] rounded-r-full ${
                           isBrowsed
                             ? "h-5 w-[3px] bg-emerald-300/90"
                             : "h-2.5 w-[3px] bg-zinc-400/70"
@@ -1114,7 +1114,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
 
           {/* Bottom: Search, Theme, Settings */}
-          <div className="flex flex-col items-center gap-1.5">
+          <div className="flex flex-col items-center gap-2">
             <button
               type="button"
               onClick={() => {
@@ -1181,9 +1181,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </div>
 
-        {/* RAIL 2: Contextual Room Panel (shows only the 2-4 pages of the selected room) */}
-        <div className="flex flex-1 min-w-0 flex-col justify-between px-3.5 py-4">
-          <div className="space-y-4 overflow-y-auto -mx-1 px-1 flex-1 min-h-0">
+        {/* RAIL 2: Airy Contextual Room Panel (shows only the 2-4 pages of the selected room) */}
+        <div className="flex flex-1 min-w-0 flex-col justify-between px-4 py-6">
+          <div className="space-y-6 overflow-y-auto -mx-1 px-1 flex-1 min-h-0">
             {/* Top Space Name + Collapse / Pin / Close Button */}
             <div className="flex items-center justify-between gap-1.5">
               <div className="min-w-0 flex-1 overflow-hidden">
@@ -1249,7 +1249,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 transition={{ duration: 0.17, ease: EASE_SILK }}
                 className="space-y-3"
               >
-                <div className="px-2 pt-1">
+                <div className="px-2.5 pt-0.5">
                   <div className="font-serif-soft text-lg text-zinc-100 leading-tight">
                     {browsedRoom.label}
                   </div>
@@ -1257,7 +1257,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
                 <nav
                   aria-label={`${browsedRoom.label} pages`}
-                  className="space-y-1"
+                  className="space-y-1.5"
                 >
                   {browsedRoom.items.map((item) => {
                     const ItemIcon = item.icon;
@@ -1273,7 +1273,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                           if (!item.href.includes("?")) router.prefetch(item.href);
                         }}
                         onClick={(e) => handleRoomItemClick(e, item, isMobile)}
-                        className={`relative group flex items-start gap-2.5 rounded-2xl px-2.5 py-2.5 transition-colors ${
+                        className={`relative group flex items-start gap-3 rounded-2xl px-3 py-3 transition-colors ${
                           active
                             ? "text-zinc-50"
                             : "text-zinc-300 hover:bg-white/[0.04] hover:text-zinc-100"
@@ -1309,8 +1309,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </AnimatePresence>
           </div>
 
-          {/* Room Panel Bottom Footer: Status (if needed) + Pause Pill + Audio/Reminders */}
-          <div className="space-y-2 border-t border-[var(--border-subtle)] pt-3 shrink-0">
+          {/* Room Panel Bottom Footer: Status (if needed) + Take a Breath + Audio/Reminders */}
+          <div className="space-y-3 border-t border-[var(--border-subtle)] pt-4 shrink-0">
             {serverOffline && (
               <button
                 type="button"
@@ -1363,13 +1363,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 setPauseOpen(true);
               }}
               title="60-second breathing reset & calm scripts (Cmd+Shift+G)"
-              className="w-full flex items-center justify-between gap-1.5 rounded-xl border border-emerald-400/20 bg-emerald-500/[0.08] hover:bg-emerald-500/[0.14] px-2.5 py-2 text-xs text-emerald-200 transition cursor-pointer"
+              className="w-full flex items-center justify-between gap-2 rounded-2xl border border-emerald-400/20 bg-emerald-500/[0.08] hover:bg-emerald-500/[0.14] px-3.5 py-2.5 text-xs text-emerald-200 transition cursor-pointer"
             >
-              <span className="flex items-center gap-1.5 font-medium whitespace-nowrap truncate">
+              <span className="flex items-center gap-2 font-medium whitespace-nowrap">
                 <Wind className="h-3.5 w-3.5 shrink-0 text-emerald-300" />
-                Pause &amp; Ground
+                Take a Breath
               </span>
-              <span className="text-[10px] text-emerald-300/75 shrink-0">60s</span>
+              <span className="text-[11px] text-emerald-300/75 shrink-0">60s</span>
             </button>
 
             <div className="flex items-center justify-between gap-1 px-0.5">
@@ -1458,13 +1458,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {/* ==================== DESKTOP SPLIT DUAL-RAIL SIDEBAR (lg+) ==================== */}
           <div
             className={`hidden lg:block sticky top-0 h-screen shrink-0 z-40 overflow-hidden transition-[width] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-              sidebarCollapsed ? "lg:w-0" : "lg:w-[280px]"
+              sidebarCollapsed ? "lg:w-0" : "lg:w-[308px]"
             }`}
           >
             <aside
               aria-label="Primary dual-rail navigation"
               aria-hidden={sidebarCollapsed}
-              className={`h-full w-[280px] border-r border-[var(--border-subtle)] bg-[var(--bg-sidebar)] transition-[transform,opacity,visibility,background-color,border-color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+              className={`h-full w-[308px] border-r border-[var(--border-subtle)] bg-[var(--bg-sidebar)] transition-[transform,opacity,visibility,background-color,border-color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                 sidebarCollapsed
                   ? "-translate-x-3 opacity-0 invisible pointer-events-none"
                   : "translate-x-0 opacity-100 visible"
@@ -1516,7 +1516,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
                 onPointerEnter={keepPeekAlive}
                 onPointerLeave={schedulePeekClose}
-                className="hidden lg:flex fixed top-3.5 bottom-3.5 left-3 z-50 w-[280px] max-h-[calc(100vh-1.75rem)] rounded-3xl border border-[var(--border-strong)] bg-[var(--bg-sidebar)]/95 backdrop-blur-2xl shadow-[0_22px_56px_-14px_rgba(0,0,0,0.48)] overflow-hidden"
+                className="hidden lg:flex fixed top-3.5 bottom-3.5 left-3 z-50 w-[304px] max-h-[calc(100vh-1.75rem)] rounded-3xl border border-[var(--border-strong)] bg-[var(--bg-sidebar)]/95 backdrop-blur-2xl shadow-[0_22px_56px_-14px_rgba(0,0,0,0.48)] overflow-hidden"
               >
                 {renderDualRail("peek")}
               </motion.aside>
@@ -1564,8 +1564,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     setPauseOpen(true);
                   }}
                   className="flex h-8 w-8 items-center justify-center rounded-xl text-emerald-300 hover:bg-emerald-500/12 transition cursor-pointer"
-                  aria-label="Open Pause and Ground"
-                  title="Pause & Ground (60s reset)"
+                  aria-label="Open Take a Breath"
+                  title="Take a Breath (60s reset)"
                 >
                   <Wind className="h-4 w-4" />
                 </button>
@@ -1652,7 +1652,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     animate={{ x: 0 }}
                     exit={{ x: "-100%" }}
                     transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }}
-                    className="fixed inset-y-0 left-0 flex w-[86vw] max-w-[324px] border-r border-[var(--border-strong)] bg-[var(--bg-sidebar)] shadow-2xl"
+                    className="fixed inset-y-0 left-0 flex w-[88vw] max-w-[344px] border-r border-[var(--border-strong)] bg-[var(--bg-sidebar)] shadow-2xl"
                   >
                     {renderDualRail("mobile")}
                   </motion.aside>
