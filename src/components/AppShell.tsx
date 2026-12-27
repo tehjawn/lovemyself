@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal, flushSync } from "react-dom";
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -1160,8 +1160,83 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         ? `Settings & Privacy (${updateCount} update${updateCount === 1 ? "" : "s"} available)`
         : "Settings & Privacy";
 
-  const isTalkRoute = pathname.startsWith("/talk") || pathname.startsWith("/us/talk");
-  const rooms = space === "ourselves" ? OURSELVES_ROOMS : MYSELF_ROOMS;
+  // Left-edge swipe-right gesture on mobile (< lg) to open the navigation drawer
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    let startX = 0;
+    let startY = 0;
+    let tracking = false;
+
+    const onTouchStart = (e: TouchEvent) => {
+      if (window.innerWidth >= 1024) return;
+      if (mobileDrawerOpen || mobileRoomSheetId || pauseOpen || paletteOpen || welcomeOpen || isLocked) {
+        return;
+      }
+      // Never intercept Mind Canvas gestures
+      if (pathname.startsWith("/insights") && journeyTab === "canvas") return;
+      const touch = e.touches[0];
+      if (!touch) return;
+      // Trigger only from the left 28px edge so normal page interactions & horizontal carousels stay untouched
+      if (touch.clientX <= 28) {
+        startX = touch.clientX;
+        startY = touch.clientY;
+        tracking = true;
+      }
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+      if (!tracking) return;
+      const touch = e.touches[0];
+      if (!touch) return;
+      const dx = touch.clientX - startX;
+      const dy = Math.abs(touch.clientY - startY);
+      if (dy > 44 && dy > dx) {
+        tracking = false;
+        return;
+      }
+      if (dx >= 48 && dy < dx * 0.75) {
+        tracking = false;
+        setMobileDrawerOpen(true);
+        sfx.tick(540);
+      }
+    };
+
+    const onTouchEnd = () => {
+      tracking = false;
+    };
+
+    window.addEventListener("touchstart", onTouchStart, { passive: true });
+    window.addEventListener("touchmove", onTouchMove, { passive: true });
+    window.addEventListener("touchend", onTouchEnd, { passive: true });
+    window.addEventListener("touchcancel", onTouchEnd, { passive: true });
+    return () => {
+      window.removeEventListener("touchstart", onTouchStart);
+      window.removeEventListener("touchmove", onTouchMove);
+      window.removeEventListener("touchend", onTouchEnd);
+      window.removeEventListener("touchcancel", onTouchEnd);
+    };
+  }, [mobileDrawerOpen, mobileRoomSheetId, pauseOpen, paletteOpen, welcomeOpen, isLocked, pathname, journeyTab]);
+
+  const isFullHeightTalkShell =
+    !webMode && (pathname.startsWith("/talk") || pathname.startsWith("/us/talk"));
+  const talkAiUnavailable =
+    webMode || serverOffline || Boolean(health && !health.ollama.reachable);
+  const rooms = useMemo(() => {
+    if (space === "ourselves") return OURSELVES_ROOMS;
+    if (!talkAiUnavailable) return MYSELF_ROOMS;
+    return MYSELF_ROOMS.map((room) =>
+      room.id === "practice"
+        ? {
+            ...room,
+            href: "/practice",
+            items: [
+              { href: "/practice", label: "Scenarios", icon: Dumbbell },
+              { href: "/talk", label: "Talk", icon: MessageCircleHeart },
+            ],
+          }
+        : room
+    );
+  }, [space, talkAiUnavailable]);
   const activeRoomId = getActiveRoomId(pathname, space);
   const activeRoom = rooms.find((r) => r.id === activeRoomId) || null;
   const navigateMobileRoomItem = (item: RoomPageItem, roomId: RoomId) => {
@@ -1638,7 +1713,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <InitialLaunchSplash />
       <div
         className={`relative bg-[var(--bg-obsidian)] text-[var(--text-primary)] overflow-x-clip transition-colors duration-200 ${
-          isTalkRoute ? "h-[100dvh] overflow-hidden" : "min-h-[100dvh]"
+          isFullHeightTalkShell ? "h-[100dvh] overflow-hidden" : "min-h-[100dvh]"
         }`}
       >
         {/* Subtle warm atmospheric wash */}
@@ -1668,7 +1743,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         <div
           className={`relative z-10 flex w-full ${
-            isTalkRoute ? "h-[100dvh]" : "min-h-[100dvh]"
+            isFullHeightTalkShell ? "h-[100dvh]" : "min-h-[100dvh]"
           }`}
         >
           {/* ==================== DESKTOP 4-ACCORDION-ROOM SIDEBAR (lg+) ==================== */}
@@ -1742,7 +1817,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {/* ==================== MAIN CONTENT COLUMN (Zero Top Tabs, Zero Bottom Bar) ==================== */}
           <div
             className={`relative z-10 flex-1 min-w-0 flex flex-col ${
-              isTalkRoute ? "h-[100dvh] overflow-hidden" : "min-h-[100dvh]"
+              isFullHeightTalkShell ? "h-[100dvh] overflow-hidden" : "min-h-[100dvh]"
             }`}
           >
             {/* Mobile & Narrow Window Minimal Header (< lg) */}
@@ -1857,8 +1932,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
             <main
               className={`relative z-10 flex-1 min-w-0 ${
-                isTalkRoute
-                  ? "min-h-0 flex flex-col overflow-hidden pb-[env(safe-area-inset-bottom)]"
+                isFullHeightTalkShell
+                  ? "min-h-0 flex flex-col overflow-hidden pb-[calc(4.25rem+env(safe-area-inset-bottom))] lg:pb-0"
                   : pathname.startsWith("/pair")
                     ? "pb-12 md:pb-16"
                     : "pb-[calc(5.25rem+env(safe-area-inset-bottom))] lg:pb-16"
@@ -1866,15 +1941,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             >
               <RouteContentFrame
                 pathname={pathname}
-                isTalkRoute={isTalkRoute}
+                isTalkRoute={isFullHeightTalkShell}
                 sidebarCollapsed={sidebarCollapsed}
               >
                 {children}
               </RouteContentFrame>
             </main>
 
-            {/* Mobile Thumb-Zone Bottom Tab Bar (< lg, hidden on full-height Talk & /pair) */}
-            {!isTalkRoute && !pathname.startsWith("/pair") && (
+            {/* Mobile Thumb-Zone Bottom Tab Bar (< lg, hidden only on /pair) */}
+            {!pathname.startsWith("/pair") && (
               <nav
                 aria-label="Mobile rooms"
                 className="pwa-no-select lg:hidden fixed inset-x-0 bottom-0 z-40 border-t border-[var(--border-subtle)] bg-[var(--bg-obsidian)]/94 backdrop-blur-2xl pb-[env(safe-area-inset-bottom)]"
@@ -1961,6 +2036,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       initial={{ y: "100%" }}
                       animate={{ y: 0 }}
                       exit={{ y: "100%" }}
+                      drag="y"
+                      dragConstraints={{ top: 0, bottom: 0 }}
+                      dragElastic={{ top: 0, bottom: 0.45 }}
+                      onDragEnd={(_, info) => {
+                        if (info.offset.y > 70 || info.velocity.y > 400) {
+                          setMobileRoomSheetId(null);
+                          sfx.tick(440);
+                        }
+                      }}
                       transition={{ duration: 0.34, ease: EASE_PEACE }}
                       className="pwa-no-select relative z-10 w-full max-w-lg rounded-t-3xl border-t border-x border-[var(--border-strong)] bg-[var(--bg-surface)] px-4 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl space-y-3"
                     >
@@ -2042,6 +2126,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     initial={{ x: "-100%" }}
                     animate={{ x: 0 }}
                     exit={{ x: "-100%" }}
+                    drag="x"
+                    dragDirectionLock
+                    dragConstraints={{ left: -320, right: 0 }}
+                    dragElastic={{ left: 0.08, right: 0.04 }}
+                    onDragEnd={(_, info) => {
+                      if (info.offset.x < -72 || info.velocity.x < -380) {
+                        setMobileDrawerOpen(false);
+                        sfx.tick(440);
+                      }
+                    }}
                     transition={{ duration: 0.38, ease: EASE_PEACE }}
                     className="fixed inset-y-0 left-0 flex w-[84vw] max-w-[300px] border-r border-[var(--border-strong)] bg-[var(--bg-sidebar)] shadow-2xl"
                   >

@@ -630,11 +630,18 @@ export function TalkView() {
             </div>
 
             <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+              <Link
+                href="/practice"
+                onClick={() => sfx.tick(540)}
+                className="inline-flex items-center gap-2 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-5 py-2.5 text-xs font-medium transition"
+              >
+                Practice Scenarios instead <ArrowUpRight className="h-3.5 w-3.5" />
+              </Link>
               <a
                 href="https://github.com/tehjawn/lovemyself/releases/latest/download/LoveMyself-macOS.dmg"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-5 py-2.5 text-xs font-medium transition"
+                className="inline-flex items-center gap-2 rounded-full border border-[var(--border-strong)] bg-white/[0.04] hover:bg-white/[0.09] px-5 py-2.5 text-xs font-medium text-zinc-100 transition"
               >
                 <Download className="h-3.5 w-3.5" /> Download Mac App (.dmg)
               </a>
@@ -642,9 +649,9 @@ export function TalkView() {
                 href="https://github.com/tehjawn/lovemyself#run-fully-offline-on-apple-silicon-mac-full-local-ai-stack"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] px-5 py-2.5 text-xs text-zinc-200 hover:bg-white/[0.05] transition"
+                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] px-4 py-2.5 text-xs text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04] transition"
               >
-                Run locally on GitHub <ArrowUpRight className="h-3.5 w-3.5" />
+                GitHub <ArrowUpRight className="h-3.5 w-3.5" />
               </a>
             </div>
           </div>
@@ -1842,6 +1849,16 @@ export function TalkView() {
               initial={{ x: "100%" }}
               animate={{ x: 0 }}
               exit={{ x: "100%" }}
+              drag="x"
+              dragDirectionLock
+              dragConstraints={{ left: 0, right: 320 }}
+              dragElastic={{ left: 0.04, right: 0.08 }}
+              onDragEnd={(_, info) => {
+                if (info.offset.x > 72 || info.velocity.x > 380) {
+                  setMobileHistoryOpen(false);
+                  sfx.tick(440);
+                }
+              }}
               transition={{ duration: 0.36, ease: EASE_PEACE }}
               className="fixed inset-y-0 right-0 w-[84vw] max-w-[300px] border-l border-[var(--border-strong)] bg-[var(--bg-sidebar)] shadow-2xl"
             >
