@@ -237,8 +237,8 @@ export function ScorecardView() {
         className="max-w-5xl mx-auto space-y-10"
       >
         <section className="flex flex-col sm:flex-row sm:items-center justify-between gap-6 pb-8 border-b border-[var(--border-subtle)]">
-          <div className="flex items-center gap-6">
-            <div className="relative flex h-24 w-24 items-center justify-center shrink-0">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center gap-5 sm:gap-6">
+            <div className="relative flex h-20 w-20 sm:h-24 sm:w-24 items-center justify-center shrink-0">
               <motion.div
                 aria-hidden
                 animate={{ scale: [1, 1.12, 1], opacity: [0.4, 0.8, 0.4] }}

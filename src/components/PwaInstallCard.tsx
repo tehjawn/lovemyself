@@ -131,11 +131,17 @@ export function PwaInstallCard() {
           </ol>
         </div>
       ) : (
-        <div className="rounded-2xl border border-[var(--border-subtle)] bg-white/[0.02] px-4 py-3 text-xs text-zinc-400 leading-relaxed">
-          On Android Chrome, tap the <strong className="text-zinc-200 font-medium">⋮ menu</strong>{" "}
-          and choose <strong className="text-zinc-200 font-medium">Add to Home screen</strong>{" "}
-          (or <strong className="text-zinc-200 font-medium">Install app</strong>). On iPhone
-          Safari, tap <strong className="text-zinc-200 font-medium">Share -&gt; Add to Home Screen</strong>.
+        <div className="rounded-2xl border border-[var(--border-subtle)] bg-white/[0.02] px-4 py-3 text-xs text-zinc-400 leading-relaxed space-y-1.5">
+          <p>
+            On Android Chrome, tap the <strong className="text-zinc-200 font-medium">⋮ menu</strong>{" "}
+            and choose <strong className="text-zinc-200 font-medium">Add to Home screen -&gt; Install</strong>.
+            On iPhone Safari, tap <strong className="text-zinc-200 font-medium">Share -&gt; Add to Home Screen</strong>.
+          </p>
+          <p className="text-[11px] text-zinc-500">
+            Opened this link inside another app (or see &quot;Offline&quot; in the address bar)? Tap{" "}
+            <strong className="text-zinc-300 font-medium">⋮ -&gt; Open in Chrome</strong> first so
+            Chrome can install it.
+          </p>
         </div>
       )}
     </section>
@@ -212,8 +218,9 @@ export function PwaDrawerBanner({ onDone }: { onDone?: () => void }) {
           {pwa.platform === "android" ? (
             <p>
               Tap Chrome&apos;s <strong className="text-zinc-100">⋮ menu</strong> -&gt;{" "}
-              <strong className="text-zinc-100">Install app</strong> or{" "}
-              <strong className="text-zinc-100">Add to Home screen</strong>.
+              <strong className="text-zinc-100">Add to Home screen -&gt; Install</strong>. If you
+              opened this from another app, tap{" "}
+              <strong className="text-zinc-100">⋮ -&gt; Open in Chrome</strong> first.
             </p>
           ) : (
             <p>

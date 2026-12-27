@@ -2,7 +2,7 @@
 // Caches the local app shell, static chunks, and pages so the UI stays
 // responsive and usable even while the local Mac server is stopped or restarting.
 
-const CACHE_NAME = "lovemyself-shell-v7";
+const CACHE_NAME = "lovemyself-shell-v8";
 const CORE_ROUTES = [
   "/",
   "/check-in",
@@ -27,6 +27,9 @@ const CORE_ROUTES = [
   "/us/talk",
   "/us/journey",
   "/manifest.webmanifest",
+  "/icons/icon-192.png",
+  "/icons/icon-512.png",
+  "/icons/apple-touch-icon.png",
 ];
 
 self.addEventListener("install", (event) => {

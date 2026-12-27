@@ -35,12 +35,19 @@ export function middleware(request: NextRequest) {
 
   // Hosted web runtime (Vercel): strictly disable server-side persistence/AI APIs.
   // Every visitor's data stays 100% private in their own browser localStorage.
+  // Only /api/health and the zero-knowledge ciphertext relay /api/sync/vault are allowed.
   if (process.env.VERCEL === "1" || process.env.NEXT_PUBLIC_MIRROR_RUNTIME === "web") {
     if (pathname === "/api/health" && request.method === "GET") {
       return NextResponse.json(
         { mode: "web", privacy: "on-device", status: "ok" },
         { status: 200, headers: { "Cache-Control": "no-store" } }
       );
+    }
+    if (pathname === "/api/sync/vault") {
+      const res = NextResponse.next();
+      res.headers.set("Cache-Control", "no-store");
+      res.headers.set("X-Content-Type-Options", "nosniff");
+      return res;
     }
     return NextResponse.json(
       { error: "Server APIs are disabled in private browser mode." },
