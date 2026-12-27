@@ -323,9 +323,9 @@ textarea {
   display: none;
 }
 
-/* Prevent iOS Safari auto-zoom when tapping inputs/textareas below 16px */
+/* Prevent iOS Safari auto-zoom when tapping text inputs/textareas below 16px */
 @media (pointer: coarse) and (max-width: 767px) {
-  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="date"]),
   textarea,
   select {
     font-size: max(16px, 1rem) !important;

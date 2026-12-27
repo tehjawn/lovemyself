@@ -1184,7 +1184,7 @@ function DailyContent() {
               setMode("pulse");
               sfx.tick(520);
             }}
-            className={`rounded-full px-4 py-1.5 font-medium transition cursor-pointer ${
+            className={`rounded-full px-3 sm:px-4 py-1.5 font-medium transition cursor-pointer whitespace-nowrap ${
               mode === "pulse"
                 ? "bg-zinc-100 text-zinc-950"
                 : "text-zinc-400 hover:text-zinc-100"
@@ -1198,7 +1198,7 @@ function DailyContent() {
               setMode("biometric");
               sfx.tick(580);
             }}
-            className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 font-medium transition cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 rounded-full px-3 sm:px-4 py-1.5 font-medium transition cursor-pointer whitespace-nowrap ${
               mode === "biometric"
                 ? "bg-zinc-100 text-zinc-950"
                 : "text-zinc-400 hover:text-zinc-100"
@@ -1213,7 +1213,7 @@ function DailyContent() {
           type="date"
           value={entryDate}
           onChange={(e) => setEntryDate(e.target.value)}
-          className="rounded-full border border-white/[0.07] bg-transparent px-3 py-1 text-[11px] font-mono text-zinc-400 focus:outline-none focus:border-white/20"
+          className="rounded-full border border-white/[0.07] bg-transparent px-2.5 sm:px-3 py-1 text-[11px] font-mono text-zinc-400 focus:outline-none focus:border-white/20 shrink-0"
         />
       </div>
 
@@ -1450,19 +1450,19 @@ function DailyContent() {
                       </h1>
                     </div>
 
-                    <div className="space-y-4">
-                      <div className="flex items-center justify-center gap-3.5 sm:gap-6">
-                        <span className="text-sm text-zinc-400 w-24 text-right select-none shrink-0">
+                    <div className="space-y-3 sm:space-y-4">
+                      <div className="flex items-center justify-center gap-3 sm:gap-6">
+                        <span className="hidden sm:inline text-sm text-zinc-400 w-24 text-right select-none shrink-0">
                           Calm
                         </span>
-                        <div className="flex items-center justify-center gap-4 sm:gap-5">
+                        <div className="flex items-center justify-center gap-3 sm:gap-5">
                           {FEELING_STATES.map((st, idx) => {
                             const active = feelingId === st.id;
                             const sizeClass =
                               idx === 0 || idx === 4
-                                ? "h-14 w-14"
+                                ? "h-12 w-12 sm:h-14 sm:w-14"
                                 : idx === 1 || idx === 3
-                                  ? "h-11 w-11"
+                                  ? "h-10 w-10 sm:h-11 sm:w-11"
                                   : "h-8 w-8";
                             const activeTone =
                               idx <= 1
@@ -1484,7 +1484,7 @@ function DailyContent() {
                                   sfx.tick(460 + st.mood * 25);
                                 }}
                                 aria-label={st.label}
-                                className={`rounded-full border-2 transition-all duration-200 cursor-pointer flex items-center justify-center ${sizeClass} ${
+                                className={`rounded-full border-2 transition-all duration-200 cursor-pointer flex items-center justify-center shrink-0 ${sizeClass} ${
                                   active
                                     ? activeTone
                                     : "border-[var(--border-strong)] bg-transparent hover:border-zinc-400 hover:scale-105"
@@ -1497,9 +1497,15 @@ function DailyContent() {
                             );
                           })}
                         </div>
-                        <span className="text-sm text-zinc-400 w-24 text-left select-none shrink-0">
+                        <span className="hidden sm:inline text-sm text-zinc-400 w-24 text-left select-none shrink-0">
                           Overwhelmed
                         </span>
+                      </div>
+
+                      {/* Mobile endpoint labels cleanly positioned beneath the 5 circles */}
+                      <div className="flex sm:hidden items-center justify-between max-w-[272px] mx-auto text-xs text-zinc-400 select-none px-1">
+                        <span>Calm</span>
+                        <span>Overwhelmed</span>
                       </div>
 
                       <div className="h-5 text-sm text-zinc-300">
@@ -1624,7 +1630,7 @@ function DailyContent() {
                         </h1>
                       </div>
 
-                      <div className="flex items-center justify-center gap-3 sm:gap-4">
+                      <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-4">
                         {(["yes", "partly", "no"] as TriChoice[]).map((opt) => {
                           const selected = val === opt;
                           return (
@@ -1638,7 +1644,7 @@ function DailyContent() {
                                 );
                                 scheduleNextStep(nextStep, 340);
                               }}
-                              className={`min-w-[92px] sm:min-w-[108px] rounded-full px-6 py-3 text-sm capitalize transition-all duration-200 cursor-pointer border ${
+                              className={`min-w-[88px] sm:min-w-[108px] rounded-full px-5 sm:px-6 py-3 text-sm capitalize transition-all duration-200 cursor-pointer border ${
                                 selected
                                   ? opt === "yes"
                                     ? "bg-emerald-500/22 text-emerald-100 border-emerald-400/60 font-medium scale-105"

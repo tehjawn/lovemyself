@@ -7,11 +7,8 @@ import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowLeft,
   ArrowRight,
-  ChevronDown,
   ClipboardCheck,
-  Lock,
   PlusCircle,
-  Sparkles,
   Wind,
 } from "lucide-react";
 import { PatternStatusGlyph } from "@/components/PatternStatusGlyph";
@@ -174,7 +171,7 @@ export function WelcomeIntroModal({
                 ))}
               </div>
 
-              {step > 0 ? (
+              {step > 0 && step < TOTAL_STEPS - 1 ? (
                 <motion.button
                   key="quiet-skip"
                   type="button"
@@ -469,7 +466,7 @@ export function WelcomeIntroModal({
                   </motion.div>
                 )}
 
-                {/* STEP 3: QUIET START & GENTLE DOORWAY IN */}
+                {/* STEP 3: SERENE SINGLE-CTA FINALE */}
                 {step === 3 && (
                   <motion.div
                     key="narrative-3"
@@ -477,65 +474,58 @@ export function WelcomeIntroModal({
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0, y: -8, filter: "blur(3px)" }}
                     transition={{ duration: 0.36, ease: EASE_CALM }}
-                    className="space-y-6 text-center"
+                    className="flex flex-col items-center text-center space-y-7 py-2"
                   >
-                    <div className="space-y-2.5">
-                      <SpokenLine delay={0.15} className="text-sm text-zinc-400">
-                        We&apos;ll keep things quiet while you settle in.
+                    <motion.div
+                      initial={{ opacity: 0, scale: 0.9 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      transition={{ duration: 0.65, delay: 0.1, ease: EASE_CALM }}
+                      className="relative flex h-16 w-16 items-center justify-center"
+                    >
+                      <div
+                        aria-hidden
+                        style={{
+                          background:
+                            "radial-gradient(circle, rgba(153,167,141,0.32) 0%, rgba(153,167,141,0.10) 48%, rgba(153,167,141,0) 74%)",
+                        }}
+                        className="pointer-events-none absolute -inset-5 rounded-full"
+                      />
+                      <div className="relative flex h-12 w-12 items-center justify-center rounded-full border border-emerald-400/30 bg-emerald-500/12 text-emerald-300">
+                        <PlusCircle className="h-5 w-5" />
+                      </div>
+                    </motion.div>
+
+                    <div className="space-y-2.5 max-w-sm">
+                      <SpokenLine delay={0.2} className="text-sm text-zinc-400">
+                        You&apos;re all set.
                       </SpokenLine>
-                      <SpokenLine delay={0.75}>
-                        <h2 className="font-serif-soft text-3xl text-zinc-50 leading-snug">
+                      <SpokenLine delay={0.7}>
+                        <h2 className="font-serif-soft text-2xl sm:text-3xl text-zinc-50 leading-snug">
                           {firstName
-                            ? `Where would you like to begin, ${firstName}?`
-                            : "Where would you like to begin?"}
+                            ? `Ready for your first pulse, ${firstName}?`
+                            : "Ready for your first pulse?"}
                         </h2>
+                      </SpokenLine>
+                      <SpokenLine delay={1.15} className="text-xs sm:text-sm text-zinc-500 leading-relaxed">
+                        Just 20 seconds to notice how you feel right now.
                       </SpokenLine>
                     </div>
 
-                    <SpokenLine delay={1.25} className="flex justify-center">
-                      <div className="inline-flex flex-col items-start gap-2 rounded-2xl border border-[var(--border-subtle)] bg-white/[0.025] px-5 py-3.5 text-sm text-zinc-200">
-                        <div className="flex items-center gap-2.5 font-medium text-zinc-100">
-                          <span className="h-2 w-2 rounded-full bg-emerald-400" />
-                          Summary · Quick Check-in · Deep Reflection
-                        </div>
-                        <div className="flex items-center gap-2 text-xs text-zinc-400 pl-4">
-                          <Sparkles className="h-3.5 w-3.5 text-zinc-500" />
-                          More tools wait gently underneath
-                          <ChevronDown className="h-3.5 w-3.5 text-zinc-500" />
-                        </div>
-                      </div>
-                    </SpokenLine>
-
-                    <SpokenLine delay={1.75} className="flex flex-col gap-2.5 pt-1">
+                    <SpokenLine delay={1.55} className="w-full max-w-xs flex flex-col items-center gap-3 pt-1">
                       <button
                         type="button"
                         onClick={() => finishIntro("/check-in")}
                         className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-6 py-3 text-sm font-medium transition cursor-pointer"
                       >
-                        Start with a 20s Pulse
+                        Start a 20s Pulse
                         <ArrowRight className="h-4 w-4" />
                       </button>
                       <button
                         type="button"
-                        onClick={() => finishIntro("/assessment")}
-                        className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-[var(--border-strong)] bg-white/[0.03] hover:bg-white/[0.07] px-6 py-2.5 text-xs font-medium text-zinc-200 transition cursor-pointer"
-                      >
-                        Take my first Deep Reflection
-                      </button>
-                      <button
-                        type="button"
                         onClick={() => finishIntro()}
-                        className="pt-1 text-xs text-zinc-500 hover:text-zinc-200 transition cursor-pointer"
+                        className="text-xs text-zinc-500 hover:text-zinc-200 transition cursor-pointer py-1"
                       >
                         Just look around
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => finishIntro("/vault#privacy-lock")}
-                        className="inline-flex items-center justify-center gap-1.5 pt-1 text-[11px] text-zinc-500 hover:text-zinc-300 transition cursor-pointer"
-                      >
-                        <Lock className="h-3 w-3" />
-                        Optional · Set up a 4-digit privacy lock
                       </button>
                     </SpokenLine>
                   </motion.div>

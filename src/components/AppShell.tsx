@@ -371,6 +371,7 @@ function getMobilePageLabel(
   if (pathname.startsWith("/appendix")) return "Appendix";
   if (pathname.startsWith("/emotional-age")) return "Emotional Age";
   if (pathname.startsWith("/lenses")) return "14 Lenses";
+  if (pathname.startsWith("/check-in") || pathname.startsWith("/live")) return "Check-in";
   for (const room of rooms) {
     for (const item of room.items) {
       if (isRoomItemActive(pathname, journeyTab, item)) return item.label;
