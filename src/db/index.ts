@@ -244,6 +244,8 @@ CREATE TABLE IF NOT EXISTS talk_sessions (
   title TEXT NOT NULL,
   mode TEXT NOT NULL DEFAULT 'reflect',
   include_context INTEGER NOT NULL DEFAULT 1,
+  icon TEXT NOT NULL DEFAULT '',
+  archived INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
@@ -336,6 +338,25 @@ function initializeDatabase(sqlite: Database.Database) {
     if (!cols.some((c) => c.name === "tags_json")) {
       sqlite.exec(
         "ALTER TABLE care_connections ADD COLUMN tags_json TEXT NOT NULL DEFAULT '[]'"
+      );
+    }
+  } catch {
+    // non-fatal
+  }
+
+  // Safe additive migrations for talk_sessions.icon and talk_sessions.archived
+  try {
+    const cols = sqlite
+      .prepare("PRAGMA table_info(talk_sessions)")
+      .all() as { name: string }[];
+    if (!cols.some((c) => c.name === "icon")) {
+      sqlite.exec(
+        "ALTER TABLE talk_sessions ADD COLUMN icon TEXT NOT NULL DEFAULT ''"
+      );
+    }
+    if (!cols.some((c) => c.name === "archived")) {
+      sqlite.exec(
+        "ALTER TABLE talk_sessions ADD COLUMN archived INTEGER NOT NULL DEFAULT 0"
       );
     }
   } catch {

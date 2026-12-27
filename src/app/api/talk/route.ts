@@ -10,6 +10,17 @@ export const dynamic = "force-dynamic";
 
 type TalkMode = "reflect" | "roleplay";
 
+const VALID_TALK_ICONS = new Set([
+  "daisy",
+  "smiley",
+  "sprout",
+  "star",
+  "heart",
+  "sun",
+  "cloud",
+  "tulip",
+]);
+
 interface TalkMessage {
   id: string;
   sessionId: string;
@@ -23,6 +34,8 @@ interface TalkSession {
   title: string;
   mode: TalkMode;
   includeContext: boolean;
+  icon: string;
+  archived: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -34,13 +47,15 @@ function ensureTalkTables() {
 function listSessions(): TalkSession[] {
   const sqlite = ensureTalkTables();
   const rows = sqlite
-    .prepare("SELECT * FROM talk_sessions ORDER BY updated_at DESC LIMIT 40")
+    .prepare("SELECT * FROM talk_sessions ORDER BY updated_at DESC LIMIT 80")
     .all() as Record<string, unknown>[];
   return rows.map((r) => ({
     id: String(r.id),
     title: String(r.title),
     mode: r.mode === "roleplay" ? "roleplay" : "reflect",
     includeContext: Number(r.include_context) !== 0,
+    icon: VALID_TALK_ICONS.has(String(r.icon || "")) ? String(r.icon) : "",
+    archived: Number(r.archived) === 1,
     createdAt: String(r.created_at),
     updatedAt: String(r.updated_at),
   }));
@@ -249,7 +264,10 @@ export async function GET(request: Request) {
     const { searchParams } = new URL(request.url);
     const sessionId = searchParams.get("sessionId");
     const sessions = listSessions();
-    const activeId = sessionId || sessions[0]?.id || null;
+    const activeId =
+      sessionId ||
+      sessions.find((s) => !s.archived)?.id ||
+      null;
     const messages = activeId ? listMessages(activeId) : [];
     const ollama = await checkOllamaHealth();
 
@@ -266,6 +284,55 @@ export async function GET(request: Request) {
   } catch (err) {
     return NextResponse.json(
       { error: err instanceof Error ? err.message : "Failed to load talks" },
+      { status: 500 }
+    );
+  }
+}
+
+export async function PATCH(request: Request) {
+  try {
+    const body = (await request.json()) as {
+      sessionId?: string;
+      title?: string;
+      icon?: string | null;
+      archived?: boolean;
+    };
+    const sessionId = String(body.sessionId || "").trim();
+    if (!sessionId) {
+      return NextResponse.json({ error: "Missing sessionId" }, { status: 400 });
+    }
+
+    const sqlite = ensureTalkTables();
+    const existing = sqlite
+      .prepare("SELECT * FROM talk_sessions WHERE id = ?")
+      .get(sessionId) as Record<string, unknown> | undefined;
+    if (!existing) {
+      return NextResponse.json({ error: "Talk not found" }, { status: 404 });
+    }
+
+    const nextTitle =
+      body.title !== undefined
+        ? String(body.title).trim().replace(/\s+/g, " ").slice(0, 120) || String(existing.title)
+        : String(existing.title);
+    const nextIcon =
+      body.icon !== undefined
+        ? body.icon && VALID_TALK_ICONS.has(String(body.icon))
+          ? String(body.icon)
+          : ""
+        : String(existing.icon || "");
+    const nextArchived =
+      body.archived !== undefined ? (body.archived ? 1 : 0) : Number(existing.archived || 0);
+
+    sqlite
+      .prepare("UPDATE talk_sessions SET title = ?, icon = ?, archived = ? WHERE id = ?")
+      .run(nextTitle, nextIcon, nextArchived, sessionId);
+
+    const sessions = listSessions();
+    const updated = sessions.find((s) => s.id === sessionId) ?? null;
+    return NextResponse.json({ session: updated, sessions });
+  } catch (err) {
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : "Failed to update talk" },
       { status: 500 }
     );
   }

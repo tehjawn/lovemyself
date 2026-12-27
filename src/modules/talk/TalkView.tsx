@@ -1,14 +1,17 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { EASE_PEACE, EASE_SILK, TRANSITION_BACKDROP, TRANSITION_CARD } from "@/lib/motion";
 import {
+  Archive,
+  ArchiveRestore,
   ArrowDown,
   ArrowUp,
   ArrowUpRight,
   Check,
+  ChevronDown,
   Copy,
   Download,
   Feather,
@@ -20,6 +23,7 @@ import {
   MoreHorizontal,
   PanelRightClose,
   PanelRightOpen,
+  Pencil,
   Plus,
   Sparkles,
   Square,
@@ -29,8 +33,15 @@ import {
   X,
 } from "lucide-react";
 import { DraftRestoredPill } from "@/components/DraftRestoredPill";
+import { GlossaryRichText } from "@/components/GlossaryRichText";
 import { SpeakButton } from "@/components/SpeakButton";
+import { TermTooltip } from "@/components/TermTooltip";
 import { UndoToast } from "@/components/UndoToast";
+import {
+  WIN_STICKERS,
+  WinSticker,
+  type WinStickerId,
+} from "@/components/WinStickers";
 import {
   audioSanctuary,
   DEFAULT_VOICE_SPEED,
@@ -51,8 +62,17 @@ interface TalkSession {
   title: string;
   mode: TalkMode;
   includeContext: boolean;
+  icon?: string;
+  archived?: boolean;
   createdAt: string;
   updatedAt: string;
+}
+
+const VALID_WIN_STICKER_IDS = new Set<string>(WIN_STICKERS.map((s) => s.id));
+
+function asStickerId(raw?: string | null): WinStickerId | null {
+  if (!raw || !VALID_WIN_STICKER_IDS.has(raw)) return null;
+  return raw as WinStickerId;
 }
 
 interface TalkMessage {
@@ -175,7 +195,11 @@ const TalkMessageRow = React.memo(function TalkMessageRow({
           </div>
 
           <div className="text-base text-zinc-100 leading-[1.72] whitespace-pre-wrap font-serif-soft">
-            {msg.content}
+            {isActivelyStreaming ? (
+              msg.content
+            ) : (
+              <GlossaryRichText text={msg.content} />
+            )}
             {isActivelyStreaming && (
               <span
                 aria-hidden
@@ -246,6 +270,13 @@ export function TalkView() {
   const [mobileHistoryOpen, setMobileHistoryOpen] = useState(false);
   const [showMobileOptions, setShowMobileOptions] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  // Talk rename, Small Wins icon picker, and archive states
+  const [editingSessionId, setEditingSessionId] = useState<string | null>(null);
+  const [editTitle, setEditTitle] = useState("");
+  const [editIcon, setEditIcon] = useState<WinStickerId | "">("");
+  const [savingSessionMeta, setSavingSessionMeta] = useState(false);
+  const [showArchivedTalks, setShowArchivedTalks] = useState(false);
 
   // Soft 5-second Undo state when deleting a past talk
   const [pendingDeleteSession, setPendingDeleteSession] = useState<{
@@ -1097,6 +1128,296 @@ export function TalkView() {
 
   const activeThinkPhrase = THINK_PHRASES[thinkPhraseIdx % THINK_PHRASES.length];
 
+  const activeSession = useMemo(
+    () => sessions.find((s) => s.id === activeSessionId) ?? null,
+    [sessions, activeSessionId]
+  );
+  const activeTalks = useMemo(
+    () => sessions.filter((s) => !s.archived),
+    [sessions]
+  );
+  const archivedTalks = useMemo(
+    () => sessions.filter((s) => Boolean(s.archived)),
+    [sessions]
+  );
+
+  const openEditSession = (session: TalkSession, e?: React.MouseEvent) => {
+    e?.stopPropagation();
+    sfx.tick(520);
+    setEditingSessionId(session.id);
+    setEditTitle(session.title);
+    setEditIcon(asStickerId(session.icon) ?? "");
+  };
+
+  const cancelEditSession = (e?: React.MouseEvent) => {
+    e?.stopPropagation();
+    setEditingSessionId(null);
+    setEditTitle("");
+    setEditIcon("");
+  };
+
+  const handleSaveSessionMeta = async (sessionId: string, e?: React.FormEvent) => {
+    e?.preventDefault();
+    e?.stopPropagation();
+    const cleanedTitle = editTitle.trim().replace(/\s+/g, " ").slice(0, 120);
+    if (!cleanedTitle || savingSessionMeta) return;
+    setSavingSessionMeta(true);
+
+    // Optimistic local update
+    setSessions((prev) =>
+      prev.map((s) =>
+        s.id === sessionId ? { ...s, title: cleanedTitle, icon: editIcon } : s
+      )
+    );
+
+    try {
+      const res = await fetch("/api/talk", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          sessionId,
+          title: cleanedTitle,
+          icon: editIcon,
+        }),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as { sessions?: TalkSession[] };
+        if (data.sessions) setSessions(data.sessions);
+      }
+      sfx.chime();
+      setEditingSessionId(null);
+    } finally {
+      setSavingSessionMeta(false);
+    }
+  };
+
+  const handleToggleArchiveSession = async (
+    session: TalkSession,
+    e: React.MouseEvent
+  ) => {
+    e.stopPropagation();
+    const nextArchived = !session.archived;
+    sfx.tick(nextArchived ? 440 : 540);
+
+    setSessions((prev) =>
+      prev.map((s) =>
+        s.id === session.id ? { ...s, archived: nextArchived } : s
+      )
+    );
+
+    if (nextArchived && activeSessionId === session.id) {
+      setActiveSessionId(null);
+      setMessages([]);
+    }
+    if (editingSessionId === session.id) {
+      setEditingSessionId(null);
+    }
+
+    const res = await fetch("/api/talk", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ sessionId: session.id, archived: nextArchived }),
+    });
+    if (res.ok) {
+      const data = (await res.json()) as { sessions?: TalkSession[] };
+      if (data.sessions) setSessions(data.sessions);
+    }
+
+    showCalmToast({
+      message: nextArchived ? "Archived talk" : "Restored talk from archive",
+      tone: nextArchived ? "calm" : "sage",
+      undo: {
+        onUndo: async () => {
+          setSessions((prev) =>
+            prev.map((s) =>
+              s.id === session.id ? { ...s, archived: !nextArchived } : s
+            )
+          );
+          const undoRes = await fetch("/api/talk", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ sessionId: session.id, archived: !nextArchived }),
+          });
+          if (undoRes.ok) {
+            const d = (await undoRes.json()) as { sessions?: TalkSession[] };
+            if (d.sessions) setSessions(d.sessions);
+          }
+        },
+      },
+    });
+  };
+
+  const renderSessionRow = (s: TalkSession) => {
+    const active = s.id === activeSessionId;
+    const isEditing = editingSessionId === s.id;
+    const stickerId = asStickerId(s.icon);
+    const stickerMeta = stickerId
+      ? WIN_STICKERS.find((w) => w.id === stickerId)
+      : null;
+
+    if (isEditing) {
+      return (
+        <form
+          key={s.id}
+          onSubmit={(e) => void handleSaveSessionMeta(s.id, e)}
+          onClick={(e) => e.stopPropagation()}
+          className="rounded-2xl border border-emerald-400/35 bg-white/[0.05] p-3 space-y-2.5"
+        >
+          <input
+            type="text"
+            autoFocus
+            maxLength={120}
+            value={editTitle}
+            onChange={(e) => setEditTitle(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") {
+                e.preventDefault();
+                cancelEditSession();
+              }
+            }}
+            placeholder="Name this talk..."
+            className="w-full rounded-xl border border-[var(--border-subtle)] bg-black/20 px-3 py-1.5 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-[var(--border-strong)] focus:outline-none"
+          />
+
+          <div className="space-y-1.5">
+            <div className="text-[10px] uppercase tracking-[0.12em] text-zinc-500">
+              Icon (optional)
+            </div>
+            <div className="flex flex-wrap items-center gap-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setEditIcon("");
+                  sfx.tick(470);
+                }}
+                title="No icon"
+                className={`h-7 px-2 rounded-lg border text-[10px] transition cursor-pointer ${
+                  editIcon === ""
+                    ? "border-emerald-400/45 bg-emerald-500/14 text-emerald-200"
+                    : "border-[var(--border-subtle)] bg-white/[0.02] text-zinc-400 hover:text-zinc-200"
+                }`}
+              >
+                None
+              </button>
+              {WIN_STICKERS.map((st) => {
+                const selected = editIcon === st.id;
+                return (
+                  <button
+                    key={st.id}
+                    type="button"
+                    onClick={() => {
+                      setEditIcon(st.id);
+                      sfx.tick(520);
+                    }}
+                    title={st.label}
+                    aria-label={`Choose ${st.label} icon`}
+                    className={`flex h-7 w-7 items-center justify-center rounded-lg border transition cursor-pointer ${
+                      selected
+                        ? `${st.bgClass} border-emerald-400/50 scale-105`
+                        : "border-transparent bg-white/[0.02] hover:bg-white/[0.06] opacity-75 hover:opacity-100"
+                    }`}
+                  >
+                    <WinSticker id={st.id} className="h-5 w-5" />
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="flex items-center justify-end gap-1.5 pt-1">
+            <button
+              type="button"
+              onClick={cancelEditSession}
+              className="rounded-full px-2.5 py-1 text-[11px] text-zinc-400 hover:text-zinc-100 transition cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={!editTitle.trim() || savingSessionMeta}
+              className="inline-flex items-center gap-1 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-3 py-1 text-[11px] font-medium transition cursor-pointer disabled:opacity-40"
+            >
+              <Check className="h-3 w-3" />
+              Save
+            </button>
+          </div>
+        </form>
+      );
+    }
+
+    return (
+      <div
+        key={s.id}
+        onClick={() => void openSession(s)}
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            void openSession(s);
+          }
+        }}
+        className={`group flex items-start justify-between gap-2 rounded-2xl px-3 py-2.5 text-left transition cursor-pointer ${
+          active
+            ? "bg-white/[0.08] text-zinc-50"
+            : "text-zinc-300 hover:bg-white/[0.04] hover:text-zinc-100"
+        }`}
+      >
+        <div className="flex items-start gap-2.5 min-w-0 flex-1">
+          {stickerId && stickerMeta && (
+            <span
+              className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-xl ${stickerMeta.bgClass}`}
+            >
+              <WinSticker id={stickerId} className="h-5 w-5" />
+            </span>
+          )}
+          <div className="min-w-0 space-y-0.5">
+            <div className="text-[0.85rem] leading-snug line-clamp-2 break-words">
+              {s.title}
+            </div>
+            <div className="text-[11px] text-zinc-500">
+              {formatRelativeTalkDate(s.updatedAt)}
+            </div>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-0.5 opacity-70 sm:opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition shrink-0 -mt-0.5">
+          <button
+            type="button"
+            onClick={(e) => openEditSession(s, e)}
+            className="rounded-lg p-1.5 text-zinc-500 hover:text-zinc-100 hover:bg-white/[0.08] transition cursor-pointer"
+            title="Rename or set icon"
+            aria-label="Rename or set icon"
+          >
+            <Pencil className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={(e) => void handleToggleArchiveSession(s, e)}
+            className="rounded-lg p-1.5 text-zinc-500 hover:text-amber-200 hover:bg-amber-500/10 transition cursor-pointer"
+            title={s.archived ? "Unarchive talk" : "Archive talk"}
+            aria-label={s.archived ? "Unarchive talk" : "Archive talk"}
+          >
+            {s.archived ? (
+              <ArchiveRestore className="h-3.5 w-3.5" />
+            ) : (
+              <Archive className="h-3.5 w-3.5" />
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={(e) => deleteSession(s.id, e)}
+            className="rounded-lg p-1.5 text-zinc-500 hover:text-rose-300 hover:bg-rose-500/10 transition cursor-pointer"
+            title="Delete talk"
+            aria-label="Delete talk"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      </div>
+    );
+  };
+
   const renderPastTalksList = (isMobile = false) => (
     <div className="flex h-full flex-col min-h-0">
       <div className="flex items-center justify-between gap-2 px-4 pt-5 pb-3 border-b border-[var(--border-subtle)] shrink-0">
@@ -1105,9 +1426,9 @@ export function TalkView() {
           <span className="text-sm font-medium text-zinc-200 truncate">
             Past Talks
           </span>
-          {sessions.length > 0 && (
+          {activeTalks.length > 0 && (
             <span className="text-xs text-zinc-500 tabular-nums">
-              ({sessions.length})
+              ({activeTalks.length})
             </span>
           )}
         </div>
@@ -1136,54 +1457,57 @@ export function TalkView() {
       </div>
 
       <div className="flex-1 min-h-0 overflow-y-auto px-3 py-3 space-y-1">
-        {sessions.length === 0 ? (
+        {activeTalks.length === 0 ? (
           <div className="px-2 py-8 text-center space-y-1.5">
-            <p className="text-sm text-zinc-400">No past talks yet</p>
+            <p className="text-sm text-zinc-400">
+              {archivedTalks.length > 0 ? "No active talks" : "No past talks yet"}
+            </p>
             <p className="text-xs text-zinc-500 leading-relaxed">
               Your private talks stay saved locally on your Mac.
             </p>
           </div>
         ) : (
-          sessions.map((s) => {
-            const active = s.id === activeSessionId;
-            return (
-              <div
-                key={s.id}
-                onClick={() => void openSession(s)}
-                role="button"
-                tabIndex={0}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    void openSession(s);
-                  }
-                }}
-                className={`group flex items-start justify-between gap-2 rounded-2xl px-3.5 py-3 text-left transition cursor-pointer ${
-                  active
-                    ? "bg-white/[0.08] text-zinc-50"
-                    : "text-zinc-300 hover:bg-white/[0.04] hover:text-zinc-100"
+          activeTalks.map(renderSessionRow)
+        )}
+
+        {/* Collapsible Archived Talks Section */}
+        {archivedTalks.length > 0 && (
+          <div className="pt-3 mt-3 border-t border-[var(--border-subtle)]/75 space-y-1">
+            <button
+              type="button"
+              onClick={() => {
+                setShowArchivedTalks((v) => !v);
+                sfx.tick(480);
+              }}
+              aria-expanded={showArchivedTalks}
+              className="flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-1.5 text-xs text-zinc-500 hover:text-zinc-300 hover:bg-white/[0.03] transition cursor-pointer"
+            >
+              <span className="inline-flex items-center gap-1.5">
+                <Archive className="h-3.5 w-3.5 opacity-75" />
+                <span>Archived ({archivedTalks.length})</span>
+              </span>
+              <ChevronDown
+                className={`h-3.5 w-3.5 transition-transform duration-200 ${
+                  showArchivedTalks ? "rotate-180" : ""
                 }`}
-              >
-                <div className="min-w-0 space-y-1">
-                  <div className="text-[0.86rem] leading-snug line-clamp-2 break-words">
-                    {s.title}
-                  </div>
-                  <div className="text-xs text-zinc-500">
-                    {formatRelativeTalkDate(s.updatedAt)}
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={(e) => deleteSession(s.id, e)}
-                  className="opacity-60 sm:opacity-0 group-hover:opacity-100 focus-visible:opacity-100 rounded-lg p-1.5 text-zinc-500 hover:text-rose-300 hover:bg-rose-500/10 transition cursor-pointer shrink-0 -mt-0.5"
-                  title="Delete talk"
-                  aria-label="Delete talk"
+              />
+            </button>
+
+            <AnimatePresence initial={false}>
+              {showArchivedTalks && (
+                <motion.div
+                  key="archived-talks-list"
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: "auto" }}
+                  exit={{ opacity: 0, height: 0 }}
+                  transition={{ duration: 0.2, ease: EASE_PEACE }}
+                  className="overflow-hidden space-y-1 opacity-85"
                 >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            );
-          })
+                  {archivedTalks.map(renderSessionRow)}
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
         )}
       </div>
     </div>
@@ -1197,13 +1521,27 @@ export function TalkView() {
           {/* ==================== 1. CLEAN UNIFIED HEADER ==================== */}
           <div className="shrink-0 pt-3 sm:pt-5 pb-3.5 border-b border-[var(--border-subtle)] space-y-2.5">
             <div className="flex items-center justify-between gap-3">
-              {/* Calm Title + New Talk */}
+              {/* Calm Title + Active Talk Icon/Title + New Talk */}
               <div className="flex items-center gap-2.5 min-w-0">
-                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-500/12 text-emerald-300 shrink-0">
-                  <MessageCircleHeart className="h-4 w-4" />
-                </span>
-                <span className="font-serif-soft text-lg text-zinc-100 truncate">
-                  Talk
+                {(() => {
+                  const activeSticker = asStickerId(activeSession?.icon);
+                  const stickerMeta = activeSticker
+                    ? WIN_STICKERS.find((w) => w.id === activeSticker)
+                    : null;
+                  return activeSticker && stickerMeta ? (
+                    <span
+                      className={`flex h-8 w-8 items-center justify-center rounded-full shrink-0 ${stickerMeta.bgClass}`}
+                    >
+                      <WinSticker id={activeSticker} className="h-5 w-5" />
+                    </span>
+                  ) : (
+                    <span className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-500/12 text-emerald-300 shrink-0">
+                      <MessageCircleHeart className="h-4 w-4" />
+                    </span>
+                  );
+                })()}
+                <span className="font-serif-soft text-lg text-zinc-100 truncate max-w-[180px] sm:max-w-[240px]">
+                  {activeSession ? activeSession.title : "Talk"}
                 </span>
                 {messages.length > 0 && (
                   <button
@@ -1262,22 +1600,29 @@ export function TalkView() {
 
                 {/* Desktop Secondary Controls (inline on >= sm) */}
                 <div className="hidden sm:flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIncludeContext((v) => !v);
-                      sfx.tick(500);
-                    }}
-                    title="Include your saved Patterns & Deep Reflection focus so replies stay tailored to you"
-                    className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs transition cursor-pointer border ${
-                      includeContext
-                        ? "border-amber-400/30 bg-amber-500/10 text-amber-200"
-                        : "border-[var(--border-subtle)] bg-white/[0.02] text-zinc-400 hover:text-zinc-200"
-                    }`}
+                  <TermTooltip
+                    title="My Context (100% Local)"
+                    definition="Shares a quiet summary of your saved Patterns, Small Wins, recent Pulses, and Deep Reflection focus with your local Ollama model so replies fit your actual life."
+                    cue="Stays strictly offline on your Mac. Turn off anytime for a blank-slate talk."
+                    className="no-underline"
                   >
-                    <Sparkles className="h-3.5 w-3.5" />
-                    <span>My context {includeContext ? "on" : "off"}</span>
-                  </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setIncludeContext((v) => !v);
+                        sfx.tick(500);
+                      }}
+                      className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs transition cursor-pointer border ${
+                        includeContext
+                          ? "border-amber-400/30 bg-amber-500/10 text-amber-200"
+                          : "border-[var(--border-subtle)] bg-white/[0.02] text-zinc-400 hover:text-zinc-200"
+                      }`}
+                    >
+                      <Sparkles className="h-3.5 w-3.5" />
+                      <span>My context {includeContext ? "on" : "off"}</span>
+                    </button>
+                  </TermTooltip>
 
                   {/* Desktop Right-Pane Toggle (lg+) */}
                   <button
@@ -1296,7 +1641,7 @@ export function TalkView() {
                     ) : (
                       <PanelRightOpen className="h-3.5 w-3.5" />
                     )}
-                    <span>Past{sessions.length > 0 ? ` (${sessions.length})` : ""}</span>
+                    <span>Past{activeTalks.length > 0 ? ` (${activeTalks.length})` : ""}</span>
                   </button>
 
                   {/* Tablet / Narrow Desktop Slide-Over Trigger (sm..lg) */}
@@ -1310,7 +1655,7 @@ export function TalkView() {
                       className="inline-flex lg:hidden items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] px-3 py-1.5 text-xs text-zinc-300 hover:text-zinc-100 transition cursor-pointer"
                     >
                       <History className="h-3.5 w-3.5" />
-                      <span>Past ({sessions.length})</span>
+                      <span>Past ({activeTalks.length})</span>
                     </button>
                   )}
                 </div>
@@ -1348,15 +1693,20 @@ export function TalkView() {
                             setIncludeContext((v) => !v);
                             sfx.tick(500);
                           }}
-                          className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs text-zinc-200 hover:bg-white/[0.05] transition cursor-pointer"
+                          className="w-full rounded-xl px-3 py-2 text-left text-xs text-zinc-200 hover:bg-white/[0.05] transition cursor-pointer space-y-0.5"
                         >
-                          <span className="inline-flex items-center gap-2">
-                            <Sparkles className="h-3.5 w-3.5 text-amber-300" />
-                            My context
-                          </span>
-                          <span className={includeContext ? "text-emerald-300" : "text-zinc-500"}>
-                            {includeContext ? "On" : "Off"}
-                          </span>
+                          <div className="flex items-center justify-between">
+                            <span className="inline-flex items-center gap-2">
+                              <Sparkles className="h-3.5 w-3.5 text-amber-300" />
+                              My context
+                            </span>
+                            <span className={includeContext ? "text-emerald-300" : "text-zinc-500"}>
+                              {includeContext ? "On" : "Off"}
+                            </span>
+                          </div>
+                          <div className="text-[10.5px] text-zinc-500 leading-snug pl-5">
+                            Shares your local Patterns &amp; check-ins with Ollama.
+                          </div>
                         </button>
 
                         <button
