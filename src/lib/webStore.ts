@@ -66,12 +66,23 @@ export function isWebMode(): boolean {
   return process.env.NEXT_PUBLIC_MIRROR_RUNTIME === "web";
 }
 
+const parsedJsonCache = new Map<string, { raw: string; parsed: unknown }>();
+
 function readJson<T>(key: string, fallback: T): T {
   if (typeof window === "undefined") return fallback;
   try {
     const raw = window.localStorage.getItem(key);
-    if (!raw) return fallback;
-    return JSON.parse(raw) as T;
+    if (!raw) {
+      parsedJsonCache.delete(key);
+      return fallback;
+    }
+    const cached = parsedJsonCache.get(key);
+    if (cached && cached.raw === raw) {
+      return cached.parsed as T;
+    }
+    const parsed = JSON.parse(raw) as T;
+    parsedJsonCache.set(key, { raw, parsed });
+    return parsed;
   } catch {
     return fallback;
   }
@@ -79,7 +90,9 @@ function readJson<T>(key: string, fallback: T): T {
 
 function writeJson(key: string, value: unknown) {
   if (typeof window === "undefined") return;
-  safeSetLocalStorage(key, JSON.stringify(value));
+  const serialized = JSON.stringify(value);
+  parsedJsonCache.set(key, { raw: serialized, parsed: value });
+  safeSetLocalStorage(key, serialized);
   emitLocalMutation();
 }
 

@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import QRCode from "qrcode";
 import {
   Check,
   CheckCircle2,
@@ -81,15 +80,18 @@ export function CloudSyncCard({ onSynced }: { onSynced?: () => void }) {
     }
     let cancelled = false;
     const pairingUrl = buildPairingUrl(syncState.syncKey);
-    QRCode.toDataURL(pairingUrl, {
-      width: 240,
-      margin: 2,
-      errorCorrectionLevel: "M",
-      color: {
-        dark: "#1d1a17",
-        light: "#f6f2eb",
-      },
-    })
+    import("qrcode")
+      .then((mod) =>
+        mod.default.toDataURL(pairingUrl, {
+          width: 240,
+          margin: 2,
+          errorCorrectionLevel: "M",
+          color: {
+            dark: "#1d1a17",
+            light: "#f6f2eb",
+          },
+        })
+      )
       .then((url) => {
         if (!cancelled) setQrDataUrl(url);
       })

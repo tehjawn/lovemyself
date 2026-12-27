@@ -35,10 +35,20 @@ import {
 } from "@/types/mirror";
 import { DraftRestoredPill } from "@/components/DraftRestoredPill";
 import { LinguisticScoreCard } from "@/components/LinguisticScoreCard";
-import { PatternPicker } from "@/components/PatternPicker";
 import { PatternStatusGlyph } from "@/components/PatternStatusGlyph";
 import { SpeakButton } from "@/components/SpeakButton";
-import { SteadinessCheckModal } from "@/components/SteadinessCheckModal";
+
+const PatternPicker = dynamic(
+  () => import("@/components/PatternPicker").then((m) => m.PatternPicker),
+  { ssr: false }
+);
+const SteadinessCheckModal = dynamic(
+  () =>
+    import("@/components/SteadinessCheckModal").then(
+      (m) => m.SteadinessCheckModal
+    ),
+  { ssr: false }
+);
 import { getPersonalNames, subscribePersonalNames } from "@/lib/appSpace";
 import { audioSanctuary } from "@/lib/audioController";
 import { formatLocalTime, getLocalDateKey, isTodayEntry } from "@/lib/dateUtils";
@@ -1266,7 +1276,7 @@ function DailyContent() {
                       }}
                       disabled={dot >= pulseStep}
                       aria-label={`Step ${dot}`}
-                      className={`h-1.5 rounded-full transition-all duration-300 ${
+                      className={`h-1.5 rounded-full transition-[width,background-color] duration-300 ${
                         isActive
                           ? "w-7 bg-zinc-200"
                           : isDone
@@ -1484,7 +1494,7 @@ function DailyContent() {
                                   sfx.tick(460 + st.mood * 25);
                                 }}
                                 aria-label={st.label}
-                                className={`rounded-full border-2 transition-all duration-200 cursor-pointer flex items-center justify-center shrink-0 ${sizeClass} ${
+                                className={`rounded-full border-2 transition-[transform,border-color,background-color] duration-200 cursor-pointer flex items-center justify-center shrink-0 ${sizeClass} ${
                                   active
                                     ? activeTone
                                     : "border-[var(--border-strong)] bg-transparent hover:border-zinc-400 hover:scale-105"
@@ -1644,7 +1654,7 @@ function DailyContent() {
                                 );
                                 scheduleNextStep(nextStep, 340);
                               }}
-                              className={`min-w-[88px] sm:min-w-[108px] rounded-full px-5 sm:px-6 py-3 text-sm capitalize transition-all duration-200 cursor-pointer border ${
+                              className={`min-w-[88px] sm:min-w-[108px] rounded-full px-5 sm:px-6 py-3 text-sm capitalize transition-[transform,border-color,background-color,color] duration-200 cursor-pointer border ${
                                 selected
                                   ? opt === "yes"
                                     ? "bg-emerald-500/22 text-emerald-100 border-emerald-400/60 font-medium scale-105"

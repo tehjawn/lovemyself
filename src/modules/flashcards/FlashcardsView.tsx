@@ -601,7 +601,7 @@ export function FlashcardsView() {
             <div className="h-[2px] w-full overflow-hidden rounded-full bg-white/[0.08]">
               <div
                 style={{ width: `${progressPct}%` }}
-                className="h-full bg-emerald-400/75 transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]"
+                className="h-full bg-emerald-400/75 transition-[width] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]"
               />
             </div>
           </div>

@@ -203,7 +203,7 @@ export function TimelessLibraryPanel({
         <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/[0.06]">
           <div
             style={{ width: `${progressPct}%` }}
-            className="h-full rounded-full bg-emerald-400/75 transition-all duration-500 ease-out"
+            className="h-full rounded-full bg-emerald-400/75 transition-[width] duration-500 ease-out"
           />
         </div>
       </section>

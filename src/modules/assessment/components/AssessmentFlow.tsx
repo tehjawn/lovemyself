@@ -603,7 +603,7 @@ export function AssessmentFlow() {
             animate={{ opacity: 1 }}
             transition={{ duration: 0.45, ease: EASE_PEACE }}
             onClick={viewLastResults}
-            className="group w-full rounded-3xl border border-[var(--border-subtle)] bg-white/[0.02] hover:bg-white/[0.038] hover:border-[var(--border-strong)] p-6 sm:p-7 text-left transition-all duration-300 cursor-pointer space-y-5"
+            className="group w-full rounded-3xl border border-[var(--border-subtle)] bg-white/[0.02] hover:bg-white/[0.038] hover:border-[var(--border-strong)] p-6 sm:p-7 text-left transition-colors duration-300 cursor-pointer space-y-5"
           >
             {/* Header Row: Clean Score Ring (zero +%) + Archetype + View Mirror */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -1061,7 +1061,7 @@ export function AssessmentFlow() {
           <div className="h-[2px] w-full overflow-hidden rounded-full bg-white/[0.08]">
             <div
               style={{ width: `${progressPct}%` }}
-              className="h-full bg-emerald-400/80 transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]"
+              className="h-full bg-emerald-400/80 transition-[width] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]"
             />
           </div>
         </div>
@@ -1109,7 +1109,7 @@ export function AssessmentFlow() {
                         onMouseLeave={() => setHoveredVal(null)}
                         onClick={() => handleSelectOption(opt.value)}
                         aria-label={`${opt.label} (${opt.value} of 5)`}
-                        className={`relative rounded-full border-2 transition-all duration-200 cursor-pointer flex items-center justify-center ${
+                        className={`relative rounded-full border-2 transition-[transform,border-color,background-color] duration-200 cursor-pointer flex items-center justify-center ${
                           opt.sizeClass
                         } ${
                           active

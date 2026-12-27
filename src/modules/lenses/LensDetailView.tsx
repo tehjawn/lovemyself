@@ -213,7 +213,7 @@ export function LensDetailView({ lensId }: { lensId: FrameworkIconKey }) {
               <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/[0.06]">
                 <div
                   style={{ width: `${Math.max(8, personalReading.score)}%` }}
-                  className={`h-full rounded-full ${tone.barClass} transition-all duration-700`}
+                  className={`h-full rounded-full ${tone.barClass} transition-[width] duration-700`}
                 />
               </div>
 

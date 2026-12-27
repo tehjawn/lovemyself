@@ -305,7 +305,7 @@ export function StorageHealthCard({
               <div
                 key={b.id}
                 style={{ width: `${Math.min(100, widthPct)}%` }}
-                className={`${b.barClass} h-full transition-all duration-500`}
+                className={`${b.barClass} h-full transition-[width] duration-500`}
                 title={`${b.label}: ${formatBytes(b.bytes)}`}
               />
             );

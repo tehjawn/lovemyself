@@ -64,15 +64,17 @@ export function SpaceTransitionOverlay({
             className="pointer-events-none absolute inset-0 flex items-center justify-center"
           >
             <div
-              className={`h-[420px] w-[420px] sm:h-[520px] sm:w-[520px] rounded-full blur-[130px] ${
-                transition.to === "ourselves"
-                  ? theme === "dark"
-                    ? "bg-[#cfa397]/[0.16]"
-                    : "bg-[#cfa397]/[0.32]"
-                  : theme === "dark"
-                    ? "bg-[#dfc9ae]/[0.13]"
-                    : "bg-[#dfc9ae]/[0.28]"
-              }`}
+              style={{
+                background:
+                  transition.to === "ourselves"
+                    ? theme === "dark"
+                      ? "radial-gradient(circle, rgba(207,163,151,0.16) 0%, rgba(207,163,151,0.06) 42%, rgba(207,163,151,0) 72%)"
+                      : "radial-gradient(circle, rgba(207,163,151,0.32) 0%, rgba(207,163,151,0.12) 42%, rgba(207,163,151,0) 72%)"
+                    : theme === "dark"
+                      ? "radial-gradient(circle, rgba(223,201,174,0.13) 0%, rgba(223,201,174,0.05) 42%, rgba(223,201,174,0) 72%)"
+                      : "radial-gradient(circle, rgba(223,201,174,0.28) 0%, rgba(223,201,174,0.10) 42%, rgba(223,201,174,0) 72%)",
+              }}
+              className="h-[620px] w-[620px] sm:h-[760px] sm:w-[760px] rounded-full"
             />
           </motion.div>
 

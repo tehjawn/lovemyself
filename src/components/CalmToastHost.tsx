@@ -14,10 +14,9 @@ import {
 } from "@/lib/toastStore";
 
 /**
- * Unified, calm global toast host portaled to document.body at z-[160] (cleanly
- * above Take a Breath, fullscreen Mind Canvas, and every page). Shows at most
- * one gentle toast at a time, pauses auto-dismiss on hover/focus, and supports
- * clickable room links + one-click Undo.
+ * Unified, calm global toast host portaled to document.body at z-[160].
+ * Uses a pure GPU CSS scaleX animation (with hover/focus animationPlayState pause)
+ * and a single setTimeout for auto-dismiss -> zero React re-renders during countdown.
  */
 export function CalmToastHost() {
   const router = useRouter();
@@ -25,11 +24,10 @@ export function CalmToastHost() {
   const [toast, setToast] = useState<CalmToastItem | null>(null);
   const [paused, setPaused] = useState(false);
   const [undoBusy, setUndoBusy] = useState(false);
-  const [progress, setProgress] = useState(1);
 
   const remainingMsRef = useRef(0);
   const startedAtRef = useRef(0);
-  const rafRef = useRef<number | null>(null);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     setMounted(true);
@@ -38,46 +36,37 @@ export function CalmToastHost() {
       setPaused(false);
       setUndoBusy(false);
       if (next) {
-        remainingMsRef.current = next.durationMs;
+        remainingMsRef.current = Math.max(1000, next.durationMs);
         startedAtRef.current = performance.now();
-        setProgress(1);
       }
     });
   }, []);
 
-  // Hover-pausable countdown & smooth hairline progress bar
+  // Single-timer hover-pausable dismissal (0 React re-renders per frame!)
   useEffect(() => {
-    if (!toast || paused || undoBusy) {
-      if (rafRef.current !== null) {
-        cancelAnimationFrame(rafRef.current);
-        rafRef.current = null;
-      }
+    if (timerRef.current) {
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+    if (!toast) return;
+
+    if (paused || undoBusy) {
+      const elapsed = performance.now() - startedAtRef.current;
+      remainingMsRef.current = Math.max(0, remainingMsRef.current - elapsed);
       return;
     }
 
     startedAtRef.current = performance.now();
-    const startRemaining = remainingMsRef.current;
-    const total = Math.max(1000, toast.durationMs);
+    const delay = Math.max(50, remainingMsRef.current);
+    timerRef.current = setTimeout(() => {
+      timerRef.current = null;
+      dismissCalmToast(toast.id);
+    }, delay);
 
-    const tick = (now: number) => {
-      const elapsed = now - startedAtRef.current;
-      const left = Math.max(0, startRemaining - elapsed);
-      remainingMsRef.current = left;
-      setProgress(left / total);
-
-      if (left <= 0) {
-        rafRef.current = null;
-        dismissCalmToast(toast.id);
-        return;
-      }
-      rafRef.current = requestAnimationFrame(tick);
-    };
-
-    rafRef.current = requestAnimationFrame(tick);
     return () => {
-      if (rafRef.current !== null) {
-        cancelAnimationFrame(rafRef.current);
-        rafRef.current = null;
+      if (timerRef.current) {
+        clearTimeout(timerRef.current);
+        timerRef.current = null;
       }
     };
   }, [toast, paused, undoBusy]);
@@ -109,7 +98,7 @@ export function CalmToastHost() {
 
   const handleDismiss = useCallback(() => {
     if (!toast) return;
-    sfx.tick(420);
+    sfx.tick(440);
     dismissCalmToast(toast.id);
   }, [toast]);
 
@@ -159,9 +148,9 @@ export function CalmToastHost() {
                       <button
                         type="button"
                         onClick={handleLinkClick}
-                        className="inline-flex items-center gap-0.5 text-emerald-300 hover:text-emerald-200 underline-offset-4 hover:underline font-medium transition cursor-pointer shrink-0"
+                        className="inline-flex items-center gap-0.5 font-medium text-emerald-300 hover:text-emerald-200 underline-offset-2 hover:underline transition cursor-pointer"
                       >
-                        <span>{toast.link.label}</span>
+                        {toast.link.label}
                         <ArrowRight className="h-3 w-3" />
                       </button>
                     </>
@@ -193,14 +182,16 @@ export function CalmToastHost() {
               </div>
             </div>
 
-            {/* Quiet hairline progress bar (pauses smoothly on hover/focus) */}
+            {/* Pure GPU CSS hairline progress bar (pauses smoothly on hover/focus with 0 React re-renders) */}
             <div className="h-[2px] w-full bg-white/[0.04]">
               <div
+                key={toast.id}
                 style={{
-                  transform: `scaleX(${Math.max(0, Math.min(1, progress))})`,
                   transformOrigin: "left",
+                  animation: `calm-toast-drain ${Math.max(1000, toast.durationMs)}ms linear forwards`,
+                  animationPlayState: paused || undoBusy ? "paused" : "running",
                 }}
-                className={`h-full w-full ${
+                className={`h-full w-full will-change-transform ${
                   toast.tone === "amber"
                     ? "bg-amber-400/55"
                     : "bg-emerald-400/55"

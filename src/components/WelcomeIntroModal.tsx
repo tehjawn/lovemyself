@@ -160,7 +160,7 @@ export function WelcomeIntroModal({
                     type="button"
                     onClick={() => go(dot)}
                     aria-label={`Go to step ${dot + 1}`}
-                    className={`h-1.5 rounded-full transition-all duration-500 cursor-pointer ${
+                    className={`h-1.5 rounded-full transition-[width,background-color] duration-500 cursor-pointer ${
                       dot === step
                         ? "w-7 bg-zinc-200/90"
                         : dot < step

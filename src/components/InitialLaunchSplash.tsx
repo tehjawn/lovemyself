@@ -47,21 +47,24 @@ export function InitialLaunchSplash() {
       aria-label="Loading LoveMyself"
       aria-live="polite"
       data-launch-splash={phase}
-      className={`fixed inset-0 z-[150] flex items-center justify-center bg-[var(--bg-obsidian)] transition-all duration-[340ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+      className={`fixed inset-0 z-[150] flex items-center justify-center bg-[var(--bg-obsidian)] transition-[opacity,transform] duration-[340ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
         exiting
           ? "opacity-0 scale-[1.025] pointer-events-none"
           : "opacity-100 scale-100"
       }`}
     >
-      {/* Subtle warm ambient atmospheric glow */}
+      {/* Zero-blur-filter pure radial gradient atmospheric glow */}
       <div
         aria-hidden
         className="pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden"
       >
         <div
-          className={`launch-halo h-72 w-72 sm:h-88 sm:w-88 rounded-full blur-[110px] ${
-            isOurselves ? "bg-[#cfa397]/25" : "bg-[#dfc9ae]/20"
-          }`}
+          style={{
+            background: isOurselves
+              ? "radial-gradient(circle, rgba(207,163,151,0.22) 0%, rgba(207,163,151,0.08) 40%, rgba(207,163,151,0) 70%)"
+              : "radial-gradient(circle, rgba(223,201,174,0.18) 0%, rgba(223,201,174,0.06) 40%, rgba(223,201,174,0) 70%)",
+          }}
+          className="launch-halo h-[440px] w-[440px] sm:h-[540px] sm:w-[540px] rounded-full"
         />
       </div>
 

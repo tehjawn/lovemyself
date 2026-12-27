@@ -93,6 +93,7 @@ function writeConfig(config: StoredCloudSyncConfig | null): void {
     } else {
       window.localStorage.setItem(CONFIG_KEY, JSON.stringify(config));
     }
+    window.dispatchEvent(new CustomEvent("lovemyself:cloud-sync-config-changed"));
   } catch {
     // ignore quota errors
   }

@@ -151,7 +151,7 @@ export function LensesGrid({
               <div className="h-1 w-full overflow-hidden rounded-full bg-white/[0.06]">
                 <div
                   style={{ width: `${Math.max(10, fw.score)}%` }}
-                  className={`h-full rounded-full ${tone.bar} transition-all duration-500`}
+                  className={`h-full rounded-full ${tone.bar} transition-[width] duration-500`}
                 />
               </div>
             </Link>

@@ -234,7 +234,7 @@ export default function MarkersPage() {
             key={m.id}
             type="button"
             onClick={() => openEditor(m)}
-            className="mirror-card w-full rounded-2xl p-4 text-left space-y-2.5 active:scale-[0.99] transition cursor-pointer"
+            className="mirror-card cv-auto w-full rounded-2xl p-4 text-left space-y-2.5 active:scale-[0.99] transition cursor-pointer"
           >
             <div className="flex items-center justify-between gap-2">
               <span className="font-mono text-[11px] text-zinc-500">

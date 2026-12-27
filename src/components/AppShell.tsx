@@ -91,6 +91,10 @@ const CalmToastHost = dynamic(
   () => import("@/components/CalmToastHost").then((m) => m.CalmToastHost),
   { ssr: false }
 );
+const PwaDrawerBanner = dynamic(
+  () => import("@/components/PwaInstallCard").then((m) => m.PwaDrawerBanner),
+  { ssr: false }
+);
 
 import { audioSanctuary } from "@/lib/audioController";
 import {
@@ -114,14 +118,8 @@ import {
   type PersonalNames,
 } from "@/lib/appSpace";
 import { loadCouplesSpacesState, selectCouplesSpace } from "@/lib/couplesStore";
-import {
-  getCloudSyncState,
-  startCloudSyncLifecycle,
-  subscribeCloudSyncState,
-  type CloudSyncState,
-} from "@/lib/cloudSync";
+import type { CloudSyncState } from "@/lib/cloudSync";
 import { initPwaLifecycle, syncPwaThemeColor } from "@/lib/pwaInstall";
-import { PwaDrawerBanner } from "@/components/PwaInstallCard";
 import { CLOUD_SYNCED_EVENT } from "@/lib/syncEvents";
 import { showCalmToast } from "@/lib/toastStore";
 import {
@@ -144,12 +142,34 @@ import {
 } from "@/lib/motion";
 import { subscribeStorageWarnings } from "@/lib/storageHealth";
 import { sfx } from "@/lib/sfx";
-import {
-  isWebMode,
-  webListAssessments,
-  webListCheckIns,
-  webListWins,
-} from "@/lib/webStore";
+
+const IS_WEB_RUNTIME = process.env.NEXT_PUBLIC_MIRROR_RUNTIME === "web";
+
+function hasQuickWebActivity(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    for (const key of [
+      "lovemyself_checkins_v1",
+      "lovemyself_assessments_v1",
+      "lovemyself_wins_v1",
+    ]) {
+      const raw = window.localStorage.getItem(key);
+      if (raw && raw.length > 4 && raw !== "[]") return true;
+    }
+  } catch {
+    // ignore
+  }
+  return false;
+}
+
+const DEFAULT_CLOUD_SYNC_STATE: CloudSyncState = {
+  enabled: false,
+  syncKey: null,
+  status: "off",
+  lastVersion: 0,
+  lastSyncedAt: null,
+  lastError: null,
+};
 
 type RoomId = "home" | "practice" | "keep" | "journey" | "connections";
 type JourneyTabId = "trends" | "canvas" | "markers" | "reviews";
@@ -473,7 +493,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [theme, setTheme] = useState<"dark" | "light">("dark");
   const [health, setHealth] = useState<HealthSummary | null>(null);
   const [offlineState, setOfflineState] = useState<OfflineSyncState>(getOfflineState);
-  const [cloudSyncState, setCloudSyncState] = useState<CloudSyncState>(getCloudSyncState);
+  const [cloudSyncState, setCloudSyncState] = useState<CloudSyncState>(
+    DEFAULT_CLOUD_SYNC_STATE
+  );
   const [troubleshootOpen, setTroubleshootOpen] = useState(false);
   const [pauseOpen, setPauseOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -503,11 +525,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const peekHoveredRef = useRef(false);
   const [mounted, setMounted] = useState(false);
 
-  const webMode = isWebMode();
+  const webMode = IS_WEB_RUNTIME;
 
   useEffect(() => {
-    const unsubCloud = subscribeCloudSyncState(setCloudSyncState);
-    const stopCloudLifecycle = startCloudSyncLifecycle();
     const stopPwaLifecycle = initPwaLifecycle();
     // Support Home Screen long-press shortcut /?breath=1
     if (typeof window !== "undefined") {
@@ -524,6 +544,50 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         }
       }
     }
+
+    // Lazily load the full E2EE cloud sync engine only when Private Sync is actually turned on
+    let unsubCloud: (() => void) | null = null;
+    let stopCloudLifecycle: (() => void) | null = null;
+    let cloudBooted = false;
+    let disposed = false;
+
+    const ensureCloudSyncBooted = () => {
+      if (cloudBooted || disposed || typeof window === "undefined") return;
+      let hasConfig = false;
+      try {
+        hasConfig = Boolean(window.localStorage.getItem("lovemyself_cloud_sync_v1"));
+      } catch {
+        hasConfig = false;
+      }
+      if (!hasConfig) {
+        setCloudSyncState(DEFAULT_CLOUD_SYNC_STATE);
+        return;
+      }
+      cloudBooted = true;
+      void import("@/lib/cloudSync")
+        .then((mod) => {
+          if (disposed) return;
+          unsubCloud = mod.subscribeCloudSyncState((next) => {
+            setCloudSyncState((prev) =>
+              prev.enabled === next.enabled &&
+              prev.status === next.status &&
+              prev.lastSyncedAt === next.lastSyncedAt
+                ? prev
+                : next
+            );
+          });
+          stopCloudLifecycle = mod.startCloudSyncLifecycle();
+        })
+        .catch(() => {
+          cloudBooted = false;
+        });
+    };
+
+    ensureCloudSyncBooted();
+
+    const onCloudConfigChanged = () => {
+      ensureCloudSyncBooted();
+    };
     const onCloudSynced = (ev: Event) => {
       const detail = (ev as CustomEvent<{ addedTotal?: number }>).detail;
       const count = Number(detail?.addedTotal || 0);
@@ -534,11 +598,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         });
       }
     };
+    window.addEventListener("lovemyself:cloud-sync-config-changed", onCloudConfigChanged);
     window.addEventListener(CLOUD_SYNCED_EVENT, onCloudSynced);
     return () => {
-      unsubCloud();
-      stopCloudLifecycle();
+      disposed = true;
+      unsubCloud?.();
+      stopCloudLifecycle?.();
       stopPwaLifecycle();
+      window.removeEventListener("lovemyself:cloud-sync-config-changed", onCloudConfigChanged);
       window.removeEventListener(CLOUD_SYNCED_EVENT, onCloudSynced);
     };
   }, []);
@@ -647,11 +714,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     if (webMode) {
       void loadCouplesSpacesState();
       if (needsOnboardingCheck) {
-        const hasWebActivity =
-          webListCheckIns(1).length > 0 ||
-          webListAssessments().length > 0 ||
-          webListWins().length > 0;
-        applyActivityCheck(hasWebActivity);
+        applyActivityCheck(hasQuickWebActivity());
       }
       return () => {
         if (welcomeTimer) clearTimeout(welcomeTimer);
@@ -1797,28 +1860,32 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           isFullHeightTalkShell ? "h-[100dvh] overflow-hidden" : "min-h-[100dvh]"
         }`}
       >
-        {/* Subtle warm atmospheric wash */}
+        {/* Subtle warm atmospheric wash (zero-cost pure radial gradients, no GPU blur filters) */}
         <div
           aria-hidden
           className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
         >
           <div
-            className={`absolute -top-48 left-1/4 h-[520px] w-[720px] rounded-full blur-[160px] transition-all duration-500 ${
-              space === "ourselves"
-                ? theme === "dark"
-                  ? "bg-[#cfa397]/[0.06] opacity-100"
-                  : "bg-[#cfa397]/[0.2] opacity-100"
-                : theme === "dark"
-                  ? "bg-[#dfc9ae]/[0.045] opacity-100"
-                  : "bg-[#dfc9ae]/[0.22] opacity-100"
-            }`}
+            style={{
+              background:
+                space === "ourselves"
+                  ? theme === "dark"
+                    ? "radial-gradient(ellipse at center, rgba(207,163,151,0.065) 0%, rgba(207,163,151,0.025) 42%, rgba(207,163,151,0) 72%)"
+                    : "radial-gradient(ellipse at center, rgba(207,163,151,0.20) 0%, rgba(207,163,151,0.07) 42%, rgba(207,163,151,0) 72%)"
+                  : theme === "dark"
+                    ? "radial-gradient(ellipse at center, rgba(223,201,174,0.05) 0%, rgba(223,201,174,0.02) 42%, rgba(223,201,174,0) 72%)"
+                    : "radial-gradient(ellipse at center, rgba(223,201,174,0.22) 0%, rgba(223,201,174,0.08) 42%, rgba(223,201,174,0) 72%)",
+            }}
+            className="absolute -top-64 left-[12%] h-[780px] w-[960px] rounded-full transition-opacity duration-500"
           />
           <div
-            className={`absolute bottom-0 right-1/4 h-[420px] w-[580px] rounded-full blur-[150px] transition-all duration-500 ${
-              theme === "dark"
-                ? "bg-[#a8b19d]/[0.035] opacity-100"
-                : "bg-[#a8b19d]/[0.16] opacity-100"
-            }`}
+            style={{
+              background:
+                theme === "dark"
+                  ? "radial-gradient(ellipse at center, rgba(168,177,157,0.04) 0%, rgba(168,177,157,0.015) 42%, rgba(168,177,157,0) 72%)"
+                  : "radial-gradient(ellipse at center, rgba(168,177,157,0.16) 0%, rgba(168,177,157,0.06) 42%, rgba(168,177,157,0) 72%)",
+            }}
+            className="absolute -bottom-32 right-[12%] h-[640px] w-[820px] rounded-full transition-opacity duration-500"
           />
         </div>
 
