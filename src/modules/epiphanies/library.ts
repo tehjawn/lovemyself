@@ -753,7 +753,7 @@ export const TIMELESS_EPIPHANIES: LibraryEpiphany[] = [
     insight: "Knowing others is intelligence; knowing yourself is true wisdom.",
     author: "Lao Tzu",
     era: "Tao Te Ching, 6th c. BCE",
-    whyItLands: "Understanding your own soft spots gives you freedom instead of letting them run you from behind the curtain.",
+    whyItLands: "Understanding your own tender patterns gives you freedom instead of letting them run you from behind the curtain.",
   },
   {
     id: "grow-04",

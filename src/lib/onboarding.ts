@@ -1,11 +1,7 @@
 "use client";
 
-export type SidebarMode = "quiet" | "full";
-
 export interface OnboardingState {
   introSeen: boolean;
-  sidebarMode: SidebarMode;
-  sidebarModeManual: boolean;
   sidebarCollapsed: boolean;
 }
 
@@ -13,8 +9,6 @@ const STORAGE_KEY = "lovemyself_onboarding_v1";
 
 const DEFAULT_STATE: OnboardingState = {
   introSeen: false,
-  sidebarMode: "quiet",
-  sidebarModeManual: false,
   sidebarCollapsed: false,
 };
 
@@ -29,8 +23,6 @@ export function getOnboardingState(): OnboardingState {
     const parsed = JSON.parse(raw) as Partial<OnboardingState>;
     return {
       introSeen: Boolean(parsed.introSeen),
-      sidebarMode: parsed.sidebarMode === "full" ? "full" : "quiet",
-      sidebarModeManual: Boolean(parsed.sidebarModeManual),
       sidebarCollapsed: Boolean(parsed.sidebarCollapsed),
     };
   } catch {

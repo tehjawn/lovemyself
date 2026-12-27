@@ -55,7 +55,7 @@ export function formatCouplesSpaceExport(
   };
 
   const lines: string[] = [
-    `# LoveOurselves — ${pairTitle}`,
+    `# LoveOurselves - ${pairTitle}`,
     `Exported: ${new Date().toISOString()}`,
   ];
   if (space?.label) {
@@ -88,7 +88,7 @@ export function formatCouplesSpaceExport(
   } else {
     for (const a of bundle.appreciations) {
       lines.push(
-        `- **${a.entryDate}** (${speakerName(a.author)}): ${a.title}${a.note ? ` — ${a.note}` : ""}`
+        `- **${a.entryDate}** (${speakerName(a.author)}): ${a.title}${a.note ? ` - ${a.note}` : ""}`
       );
     }
   }
@@ -99,7 +99,7 @@ export function formatCouplesSpaceExport(
     lines.push("_No Pass & Reveal prompts saved._");
   } else {
     for (const r of bundle.passReveals) {
-      lines.push(`### ${r.entryDate} — "${r.promptText}"`);
+      lines.push(`### ${r.entryDate} - "${r.promptText}"`);
       lines.push(`- **${me}:** ${r.partnerAAnswer}`);
       lines.push(`- **${partner}:** ${r.partnerBAnswer}`);
       lines.push("");
@@ -119,9 +119,9 @@ export function formatCouplesSpaceExport(
         .filter(Boolean)
         .join(" | ");
       lines.push(
-        `- **${p.entryDate}** (${speakerName(p.speaker)}) — Connection ${p.connectionScore}/5${
+        `- **${p.entryDate}** (${speakerName(p.speaker)}) - Connection ${p.connectionScore}/5${
           p.tags.length ? ` [${p.tags.join(", ")}]` : ""
-        }${notes ? ` — ${notes}` : ""}`
+        }${notes ? ` - ${notes}` : ""}`
       );
     }
   }
@@ -133,7 +133,7 @@ export function formatCouplesSpaceExport(
   } else {
     for (const a of bundle.assessments) {
       lines.push(
-        `- **${a.createdAt.slice(0, 10)}** (${speakerName(a.speaker)}): ${a.overallScore}% — ${a.archetypeName}`
+        `- **${a.createdAt.slice(0, 10)}** (${speakerName(a.speaker)}): ${a.overallScore}% - ${a.archetypeName}`
       );
     }
   }

@@ -418,8 +418,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [welcomeOpen, setWelcomeOpen] = useState(false);
   const [onboarding, setOnboarding] = useState<OnboardingState>({
     introSeen: true,
-    sidebarMode: "full",
-    sidebarModeManual: false,
     sidebarCollapsed: false,
   });
   const [expandedRoomId, setExpandedRoomId] = useState<RoomId | null>("home");
@@ -1105,7 +1103,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {/* Top Space Switcher + 4 Calm Accordion Rooms */}
         <div className="flex flex-1 min-h-0 flex-col gap-5 overflow-y-auto -mx-1 px-1">
           {/* Header: Brand + Collapse / Pin / Close */}
-          <div className="flex h-10 shrink-0 items-center justify-between gap-2 pl-1">
+          <div className="flex h-10 shrink-0 items-center justify-between gap-1.5">
             <div className="min-w-0 flex-1 overflow-hidden">
               <BrandSpaceSwitcher
                 space={space}
@@ -1300,7 +1298,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               className="w-full flex items-center justify-between rounded-xl border border-amber-400/25 bg-amber-500/10 px-3 py-2 text-xs text-amber-200 hover:bg-amber-500/15 transition cursor-pointer"
             >
               <span className="flex items-center gap-2 font-medium">
-                <span className="h-1.5 w-1.5 rounded-full bg-amber-400 animate-pulse" />
+                <span className="h-1.5 w-1.5 rounded-full bg-amber-400 mirror-breathe" />
                 Offline
               </span>
               {offlineState.pendingCount > 0 && (
@@ -1412,7 +1410,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <span
                   className={`h-1.5 w-1.5 rounded-full shrink-0 ${
                     settingsDotTone === "amber-pulse"
-                      ? "bg-amber-400 animate-pulse"
+                      ? "bg-amber-400 mirror-breathe"
                       : settingsDotTone === "amber"
                         ? "bg-amber-400"
                         : "bg-emerald-400"
@@ -1547,13 +1545,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {/* ==================== DESKTOP 4-ACCORDION-ROOM SIDEBAR (lg+) ==================== */}
           <div
             className={`hidden lg:block sticky top-0 h-screen shrink-0 z-40 overflow-hidden transition-[width] duration-[380ms] ease-[cubic-bezier(0.16,1,0.3,1)] ${
-              sidebarCollapsed ? "lg:w-0" : "lg:w-[264px]"
+              sidebarCollapsed ? "lg:w-0" : "lg:w-[276px]"
             }`}
           >
             <aside
               aria-label="Primary navigation"
               aria-hidden={sidebarCollapsed}
-              className={`h-full w-[264px] border-r border-[var(--border-subtle)] bg-[var(--bg-sidebar)] transition-[transform,opacity,visibility,background-color,border-color] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+              className={`h-full w-[276px] border-r border-[var(--border-subtle)] bg-[var(--bg-sidebar)] transition-[transform,opacity,visibility,background-color,border-color] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
                 sidebarCollapsed
                   ? "-translate-x-3 opacity-0 invisible pointer-events-none"
                   : "translate-x-0 opacity-100 visible"
@@ -1605,7 +1603,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 transition={{ duration: 0.34, ease: EASE_PEACE }}
                 onPointerEnter={keepPeekAlive}
                 onPointerLeave={schedulePeekClose}
-                className="hidden lg:flex fixed top-3.5 bottom-3.5 left-3 z-50 w-[260px] max-h-[calc(100vh-1.75rem)] rounded-3xl border border-[var(--border-strong)] bg-[var(--bg-sidebar)]/95 backdrop-blur-2xl shadow-[0_22px_56px_-14px_rgba(0,0,0,0.48)] overflow-hidden"
+                className="hidden lg:flex fixed top-3.5 bottom-3.5 left-3 z-50 w-[272px] max-h-[calc(100vh-1.75rem)] rounded-3xl border border-[var(--border-strong)] bg-[var(--bg-sidebar)]/95 backdrop-blur-2xl shadow-[0_22px_56px_-14px_rgba(0,0,0,0.48)] overflow-hidden"
               >
                 {renderAccordionSidebar("peek")}
               </motion.aside>
@@ -1687,7 +1685,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     <span
                       className={`absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full ${
                         settingsDotTone === "amber-pulse"
-                          ? "bg-amber-400 animate-pulse"
+                          ? "bg-amber-400 mirror-breathe"
                           : settingsDotTone === "amber"
                             ? "bg-amber-400"
                             : "bg-emerald-400"

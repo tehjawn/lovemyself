@@ -211,12 +211,12 @@ export function BrandSpaceSwitcher({
         aria-haspopup="menu"
         aria-expanded={open}
         title={hidden ? "Switch space or manage settings" : "Switch between LoveMyself and LoveOurselves"}
-        className={`group flex max-w-full items-center gap-2 rounded-xl transition cursor-pointer ${
+        className={`group flex max-w-full items-center rounded-xl transition cursor-pointer ${
           hideMark
-            ? "px-2.5 py-1.5 hover:bg-white/[0.04]"
+            ? "gap-2 px-2.5 py-1.5 hover:bg-white/[0.04]"
             : compact
-              ? "px-1.5 py-1 hover:bg-white/[0.04]"
-              : "px-2 py-1.5 w-full hover:bg-white/[0.04]"
+              ? "gap-1.5 px-1 py-1 hover:bg-white/[0.04]"
+              : "gap-2 px-2 py-1.5 w-full hover:bg-white/[0.04]"
         }`}
       >
         {!hideMark &&

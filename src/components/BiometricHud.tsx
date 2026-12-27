@@ -499,7 +499,7 @@ export function BiometricHud({
                 <span
                   className={`h-2 w-2 rounded-full ${
                     recording
-                      ? "bg-rose-500 animate-pulse"
+                      ? "bg-rose-500 mirror-breathe"
                       : telemetry.detected
                         ? "bg-emerald-400"
                         : "bg-zinc-500"

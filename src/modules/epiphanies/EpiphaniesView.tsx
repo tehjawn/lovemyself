@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { AnimatePresence, motion } from "framer-motion";
 import { SPRING_PILL, TRANSITION_TAB } from "@/lib/motion";
@@ -149,6 +149,7 @@ export function EpiphaniesView() {
   // Filter, resurfacing, distill & archive drawer state
   const [themeFilter, setThemeFilter] = useState<"all" | "quiet" | EpiphanyThemeId>("all");
   const [search, setSearch] = useState("");
+  const deferredSearch = useDeferredValue(search);
   const [resurfaceOffset, setResurfaceOffset] = useState(0);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [distillOpen, setDistillOpen] = useState(false);
@@ -235,7 +236,7 @@ export function EpiphaniesView() {
   );
 
   const filteredMine = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = deferredSearch.trim().toLowerCase();
     return activeEpiphanies.filter((e) => {
       if (themeFilter === "quiet" && !quietEpiphanyIds.has(e.id)) return false;
       if (themeFilter !== "all" && themeFilter !== "quiet" && e.theme !== themeFilter) {
@@ -248,7 +249,7 @@ export function EpiphaniesView() {
         (e.sourceAuthor || "").toLowerCase().includes(q)
       );
     });
-  }, [activeEpiphanies, themeFilter, quietEpiphanyIds, search]);
+  }, [activeEpiphanies, themeFilter, quietEpiphanyIds, deferredSearch]);
 
   // Gently prioritize quiet/untended past epiphanies when resurfacing
   const resurfacedItem = useMemo(() => {
@@ -341,37 +342,39 @@ export function EpiphaniesView() {
       return;
     }
 
-    for (const c of clusters) {
-      const themeCandidate = EPIPHANY_THEMES.some((t) => t.id === c.category)
-        ? (c.category as EpiphanyThemeId)
-        : "perspective";
-      await fetch("/api/epiphanies", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          insight: c.proposedText,
-          context: c.proposedSecondary || "",
-          theme: themeCandidate,
-          entryDate: today,
-          pinned: c.preservePinned,
-          tendedCount: c.combinedTendedCount,
-          lastTendedAt: c.combinedTendedCount > 0 ? now : null,
-        }),
-      });
-      await Promise.all(
-        c.sourceIds.map((sid) =>
-          mode === "archive"
-            ? fetch(`/api/epiphanies/${encodeURIComponent(sid)}`, {
-                method: "PATCH",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ archived: true, pinned: false }),
-              })
-            : fetch(`/api/epiphanies/${encodeURIComponent(sid)}`, {
-                method: "DELETE",
-              })
-        )
-      );
-    }
+    await Promise.all(
+      clusters.map(async (c) => {
+        const themeCandidate = EPIPHANY_THEMES.some((t) => t.id === c.category)
+          ? (c.category as EpiphanyThemeId)
+          : "perspective";
+        await Promise.all([
+          fetch("/api/epiphanies", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              insight: c.proposedText,
+              context: c.proposedSecondary || "",
+              theme: themeCandidate,
+              entryDate: today,
+              pinned: c.preservePinned,
+              tendedCount: c.combinedTendedCount,
+              lastTendedAt: c.combinedTendedCount > 0 ? now : null,
+            }),
+          }),
+          ...c.sourceIds.map((sid) =>
+            mode === "archive"
+              ? fetch(`/api/epiphanies/${encodeURIComponent(sid)}`, {
+                  method: "PATCH",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ archived: true, pinned: false }),
+                })
+              : fetch(`/api/epiphanies/${encodeURIComponent(sid)}`, {
+                  method: "DELETE",
+                })
+          ),
+        ]);
+      })
+    );
 
     const refreshed = await fetch("/api/epiphanies", { cache: "no-store" });
     if (refreshed.ok) {

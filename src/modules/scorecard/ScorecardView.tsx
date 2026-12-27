@@ -151,6 +151,7 @@ export function ScorecardView() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    let cancelled = false;
     setMyName(getPersonalNames().myName);
     setGreeting(getTimeOfDayGreeting());
     const unsubNames = subscribePersonalNames((n) => setMyName(n.myName));
@@ -158,6 +159,7 @@ export function ScorecardView() {
     if (isWebMode()) {
       loadAssessmentAttempts()
         .then((att) => {
+          if (cancelled) return;
           setAttempts(att);
           setAnalytics(webComputeAnalytics());
           setPracticeSessions(webListPractice());
@@ -165,8 +167,13 @@ export function ScorecardView() {
           const wins = webListWins();
           setLatestWin(wins[0] ?? null);
         })
-        .finally(() => setLoading(false));
-      return unsubNames;
+        .finally(() => {
+          if (!cancelled) setLoading(false);
+        });
+      return () => {
+        cancelled = true;
+        unsubNames();
+      };
     }
 
     Promise.all([
@@ -177,15 +184,21 @@ export function ScorecardView() {
       fetch("/api/wins").then((r) => (r.ok ? r.json() : { wins: [] })),
     ])
       .then(([att, aData, pData, cData, wData]) => {
+        if (cancelled) return;
         setAttempts(att);
         setAnalytics(aData);
         setPracticeSessions(pData.sessions || []);
         setRecentCheckIns(cData?.checkIns || []);
         setLatestWin((wData?.wins || [])[0] ?? null);
       })
-      .finally(() => setLoading(false));
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
 
-    return unsubNames;
+    return () => {
+      cancelled = true;
+      unsubNames();
+    };
   }, []);
 
   const latestAttempt = attempts[0] ?? null;

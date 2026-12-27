@@ -556,7 +556,7 @@ export function CouplesSpacesCard({
         </div>
       )}
 
-      {/* Past Chapters (Archived) — hidden behind progressive disclosure by default */}
+      {/* Past Chapters (Archived) - hidden behind progressive disclosure by default */}
       {archivedSpaces.length > 0 && (
         <div className="border-t border-[var(--border-subtle)] pt-4 space-y-3">
           <button

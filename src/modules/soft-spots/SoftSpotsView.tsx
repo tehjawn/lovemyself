@@ -896,41 +896,45 @@ export function SoftSpotsView() {
       return;
     }
 
-    for (const c of clusters) {
-      const sources = c.sourceIds.map((id) => byId.get(id)).filter((s): s is SoftSpotRecord => Boolean(s));
-      const lead = sources[0];
-      const mergedCues = [...new Set(sources.flatMap((s) => s.bodyCues))].slice(0, 6);
-      const mergedReflexes = [...new Set(sources.flatMap((s) => s.oldReflexes))].slice(0, 6);
-      await fetch("/api/soft-spots", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          title: c.proposedText,
-          emblem: lead?.emblem || "pebble",
-          stage: lead?.stage || "noticing",
-          gentleAnchor: c.proposedSecondary || lead?.gentleAnchor || "",
-          protecting: lead?.protecting || "",
-          bodyCues: mergedCues,
-          oldReflexes: mergedReflexes,
-          dimension: c.category || lead?.dimension || null,
-          handledCount: c.combinedTendedCount,
-          lastHandledAt: c.combinedTendedCount > 0 ? now : null,
-        }),
-      });
-      await Promise.all(
-        c.sourceIds.map((sid) =>
-          mode === "archive"
-            ? fetch(`/api/soft-spots/${encodeURIComponent(sid)}`, {
-                method: "PATCH",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ archived: true }),
-              })
-            : fetch(`/api/soft-spots/${encodeURIComponent(sid)}`, {
-                method: "DELETE",
-              })
-        )
-      );
-    }
+    await Promise.all(
+      clusters.map(async (c) => {
+        const sources = c.sourceIds
+          .map((id) => byId.get(id))
+          .filter((s): s is SoftSpotRecord => Boolean(s));
+        const lead = sources[0];
+        const mergedCues = [...new Set(sources.flatMap((s) => s.bodyCues))].slice(0, 6);
+        const mergedReflexes = [...new Set(sources.flatMap((s) => s.oldReflexes))].slice(0, 6);
+        await Promise.all([
+          fetch("/api/soft-spots", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              title: c.proposedText,
+              emblem: lead?.emblem || "pebble",
+              stage: lead?.stage || "noticing",
+              gentleAnchor: c.proposedSecondary || lead?.gentleAnchor || "",
+              protecting: lead?.protecting || "",
+              bodyCues: mergedCues,
+              oldReflexes: mergedReflexes,
+              dimension: c.category || lead?.dimension || null,
+              handledCount: c.combinedTendedCount,
+              lastHandledAt: c.combinedTendedCount > 0 ? now : null,
+            }),
+          }),
+          ...c.sourceIds.map((sid) =>
+            mode === "archive"
+              ? fetch(`/api/soft-spots/${encodeURIComponent(sid)}`, {
+                  method: "PATCH",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ archived: true }),
+                })
+              : fetch(`/api/soft-spots/${encodeURIComponent(sid)}`, {
+                  method: "DELETE",
+                })
+          ),
+        ]);
+      })
+    );
 
     const refreshed = await fetch("/api/soft-spots", { cache: "no-store" });
     if (refreshed.ok) {
@@ -939,18 +943,28 @@ export function SoftSpotsView() {
     }
   };
 
-  const visibleSpots =
-    stageFilter === "all"
-      ? activeSpots
-      : stageFilter === "quiet"
-        ? activeSpots.filter((s) => quietSpotIds.has(s.id))
-        : activeSpots.filter((s) => s.stage === stageFilter);
+  const visibleSpots = useMemo(
+    () =>
+      stageFilter === "all"
+        ? activeSpots
+        : stageFilter === "quiet"
+          ? activeSpots.filter((s) => quietSpotIds.has(s.id))
+          : activeSpots.filter((s) => s.stage === stageFilter),
+    [stageFilter, activeSpots, quietSpotIds]
+  );
 
-  const selectedSpot = selectedSpotId
-    ? activeSpots.find((s) => s.id === selectedSpotId) ?? null
-    : null;
+  const selectedSpot = useMemo(
+    () =>
+      selectedSpotId
+        ? activeSpots.find((s) => s.id === selectedSpotId) ?? null
+        : null,
+    [selectedSpotId, activeSpots]
+  );
 
-  const totalHandled = activeSpots.reduce((sum, s) => sum + s.handledCount, 0);
+  const totalHandled = useMemo(
+    () => activeSpots.reduce((sum, s) => sum + s.handledCount, 0),
+    [activeSpots]
+  );
   const veilTextClass = veilOn
     ? "blur-[6px] group-hover/veil:blur-0 focus-within:blur-0 transition duration-200 select-none group-hover/veil:select-auto"
     : "";

@@ -75,7 +75,7 @@ export default function LiveMirrorStudioPage() {
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
           <div className="inline-flex items-center gap-2 rounded-full border border-cyan-500/25 bg-cyan-500/10 px-3 py-1 text-[11px] font-mono text-cyan-300 mb-2">
-            <span className="h-1.5 w-1.5 rounded-full bg-cyan-400 animate-pulse" />
+            <span className="h-1.5 w-1.5 rounded-full bg-cyan-400 mirror-breathe" />
             100% LOCAL WEBGPU / WASM · ZERO CLOUD FRAMES
           </div>
           <h1 className="text-2xl font-semibold tracking-tight text-zinc-50">

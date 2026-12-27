@@ -412,7 +412,7 @@ export function AppUpdateCard() {
                     {done ? (
                       <Check className="h-3 w-3 text-emerald-300 shrink-0" />
                     ) : active ? (
-                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-300 animate-pulse shrink-0" />
+                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-300 mirror-breathe shrink-0" />
                     ) : (
                       <span className="h-1.5 w-1.5 rounded-full bg-zinc-600 shrink-0" />
                     )}

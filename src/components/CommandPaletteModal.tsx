@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
@@ -79,6 +79,7 @@ export function CommandPaletteModal({
   const router = useRouter();
   const [mounted, setMounted] = useState(false);
   const [query, setQuery] = useState("");
+  const deferredQuery = useDeferredValue(query);
   const [activeIdx, setActiveIdx] = useState(0);
   const [patterns, setPatterns] = useState<SoftSpotRecord[]>([]);
   const [ourselvesHidden, setOurselvesHidden] = useState(false);
@@ -470,7 +471,7 @@ export function CommandPaletteModal({
   }, [space, theme, patterns, open, ourselvesHidden, sidebarCollapsed, isMac]);
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = deferredQuery.trim().toLowerCase();
     if (!q) {
       return allItems.filter((item) => item.defaultVisible);
     }
@@ -481,7 +482,7 @@ export function CommandPaletteModal({
         return tokens.every((tok) => hay.includes(tok));
       })
       .slice(0, 14);
-  }, [allItems, query]);
+  }, [allItems, deferredQuery]);
 
   useEffect(() => {
     setActiveIdx(0);
