@@ -124,14 +124,14 @@ export function EmotionalAgeView() {
       </div>
 
       {/* 1. Calm Header */}
-      <header className="space-y-2.5 max-w-2xl">
-        <div className="text-xs uppercase tracking-[0.14em] text-zinc-500">
+      <header className="space-y-2 sm:space-y-2.5 max-w-2xl">
+        <div className="text-[11px] sm:text-xs uppercase tracking-[0.14em] text-zinc-500">
           Emotional Maturity Map · 18 to 50+
         </div>
-        <h1 className="font-serif-soft text-3xl sm:text-4xl text-zinc-50 leading-tight">
+        <h1 className="font-serif-soft text-2xl sm:text-4xl text-zinc-50 leading-tight">
           How steadier emotional ages show up
         </h1>
-        <p className="text-sm text-zinc-400 leading-relaxed">
+        <p className="hidden sm:block text-sm text-zinc-400 leading-relaxed">
           Not a grade or fixed label - just a gentle visual guide to how{" "}
           <GlossaryTerm id="emotional_maturity">emotional maturity</GlossaryTerm> feels
           across everyday moments, dimensions, and psychological lenses.
@@ -140,7 +140,7 @@ export function EmotionalAgeView() {
 
       {/* 2. Interactive 5-Stage Stepping-Stone Selector */}
       <section className="space-y-4">
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+        <div className="flex flex-nowrap overflow-x-auto no-scrollbar -mx-1 px-1 pb-1 sm:mx-0 sm:px-0 sm:pb-0 sm:grid sm:grid-cols-5 gap-2 sm:gap-2.5">
           {EMOTIONAL_AGE_STAGES.map((stage) => {
             const active = stage.id === selectedStageId;
             const isUserStage = stage.id === userStageId;
@@ -153,7 +153,7 @@ export function EmotionalAgeView() {
                   sfx.tick(520);
                 }}
                 aria-pressed={active}
-                className={`relative rounded-2xl border p-3.5 text-left transition cursor-pointer flex flex-col justify-between gap-2.5 ${
+                className={`relative shrink-0 w-[132px] sm:w-auto rounded-2xl border p-3 sm:p-3.5 text-left transition cursor-pointer flex flex-col justify-between gap-2 sm:gap-2.5 ${
                   active
                     ? "border-emerald-400/50 bg-emerald-500/[0.09] text-zinc-50"
                     : "border-[var(--border-subtle)] bg-white/[0.02] text-zinc-300 hover:bg-white/[0.05] hover:border-[var(--border-strong)]"

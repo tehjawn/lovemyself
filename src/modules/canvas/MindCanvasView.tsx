@@ -139,19 +139,32 @@ export function MindCanvasView({ active = true }: { active?: boolean }) {
   const [fullscreen, setFullscreen] = useState(false);
   const [savedPulse, setSavedPulse] = useState(false);
 
-  // Pointer drag/pan refs
+  // Pointer drag/pan/pinch refs
+  const activePointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
   const interactionRef = useRef<
     | { type: "none" }
     | {
         type: "pan";
+        pointerId: number;
         startClientX: number;
         startClientY: number;
         origX: number;
         origY: number;
       }
     | {
+        type: "pinch";
+        startDist: number;
+        startMidX: number;
+        startMidY: number;
+        origX: number;
+        origY: number;
+        origZoom: number;
+      }
+    | {
         type: "drag-node";
+        pointerId: number;
         nodeId: string;
+        wasSelectedBefore: boolean;
         startClientX: number;
         startClientY: number;
         origX: number;
@@ -161,6 +174,7 @@ export function MindCanvasView({ active = true }: { active?: boolean }) {
       }
     | {
         type: "connect";
+        pointerId: number;
         fromId: string;
       }
   >({ type: "none" });
@@ -676,9 +690,38 @@ export function MindCanvasView({ active = true }: { active?: boolean }) {
     [pushHistory, schedulePersist]
   );
 
-  // Pointer handlers on the canvas stage
+  const beginPinchFromPointers = useCallback(() => {
+    const pts = Array.from(activePointersRef.current.values());
+    if (pts.length < 2) return;
+    const [p1, p2] = pts;
+    const dist = Math.max(12, Math.hypot(p2.x - p1.x, p2.y - p1.y));
+    const midX = (p1.x + p2.x) / 2;
+    const midY = (p1.y + p2.y) / 2;
+    const vp = viewportRef.current;
+    setDraggingNodeId(null);
+    setDraftThread(null);
+    interactionRef.current = {
+      type: "pinch",
+      startDist: dist,
+      startMidX: midX,
+      startMidY: midY,
+      origX: vp.x,
+      origY: vp.y,
+      origZoom: vp.zoom,
+    };
+  }, []);
+
+  // Pointer handlers on the canvas stage (supports 1-finger pan/drag + 2-finger pinch-to-zoom)
   const handleStagePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if ((e.target as HTMLElement).closest("[data-canvas-ui]")) return;
+    activePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    stageRef.current?.setPointerCapture?.(e.pointerId);
+
+    if (activePointersRef.current.size >= 2) {
+      beginPinchFromPointers();
+      return;
+    }
+
     setSelectedNodeId(null);
     setInspectedNodeId(null);
     setSelectedEdgeId(null);
@@ -686,26 +729,38 @@ export function MindCanvasView({ active = true }: { active?: boolean }) {
     setDraftThread(null);
     interactionRef.current = {
       type: "pan",
+      pointerId: e.pointerId,
       startClientX: e.clientX,
       startClientY: e.clientY,
       origX: viewportRef.current.x,
       origY: viewportRef.current.y,
     };
-    stageRef.current?.setPointerCapture?.(e.pointerId);
   };
 
   const handleNodePointerDown = useCallback(
     (e: React.PointerEvent<HTMLDivElement>, nodeId: string) => {
       if (spaceDownRef.current || e.button === 1) return;
       e.stopPropagation();
+      activePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      stageRef.current?.setPointerCapture?.(e.pointerId);
+
+      // If a second finger touches down on a card while panning/dragging, seamlessly enter pinch-to-zoom
+      if (activePointersRef.current.size >= 2) {
+        beginPinchFromPointers();
+        return;
+      }
+
       const node = nodesRef.current.find((n) => n.id === nodeId);
       if (!node) return;
+      const wasSelectedBefore = selectedNodeId === nodeId;
       setSelectedNodeId(nodeId);
       setInspectedNodeId((prev) => (prev ? nodeId : null));
       setSelectedEdgeId(null);
       interactionRef.current = {
         type: "drag-node",
+        pointerId: e.pointerId,
         nodeId,
+        wasSelectedBefore,
         startClientX: e.clientX,
         startClientY: e.clientY,
         origX: node.x,
@@ -713,9 +768,8 @@ export function MindCanvasView({ active = true }: { active?: boolean }) {
         moved: false,
         historyPushed: false,
       };
-      stageRef.current?.setPointerCapture?.(e.pointerId);
     },
-    []
+    [beginPinchFromPointers, selectedNodeId]
   );
 
   const handleInspectNode = useCallback((nodeId: string) => {
@@ -770,7 +824,8 @@ export function MindCanvasView({ active = true }: { active?: boolean }) {
       setConnectSourceId(nodeId);
       setSelectedEdgeId(null);
       setDraftThread({ fromId: nodeId, toX: pt.x, toY: pt.y });
-      interactionRef.current = { type: "connect", fromId: nodeId };
+      activePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      interactionRef.current = { type: "connect", pointerId: e.pointerId, fromId: nodeId };
       stageRef.current?.setPointerCapture?.(e.pointerId);
       sfx.tick(580);
     },
@@ -795,10 +850,35 @@ export function MindCanvasView({ active = true }: { active?: boolean }) {
   );
 
   const handleStagePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (activePointersRef.current.has(e.pointerId)) {
+      activePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    }
+
     const inter = interactionRef.current;
     if (inter.type === "none") return;
 
+    if (inter.type === "pinch") {
+      const pts = Array.from(activePointersRef.current.values());
+      const rect = stageRef.current?.getBoundingClientRect();
+      if (pts.length < 2 || !rect) return;
+      const [p1, p2] = pts;
+      const dist = Math.max(12, Math.hypot(p2.x - p1.x, p2.y - p1.y));
+      const midX = (p1.x + p2.x) / 2;
+      const midY = (p1.y + p2.y) / 2;
+      const nextZoom = clampZoom(inter.origZoom * (dist / inter.startDist));
+      const worldX = (inter.startMidX - rect.left - inter.origX) / inter.origZoom;
+      const worldY = (inter.startMidY - rect.top - inter.origY) / inter.origZoom;
+      const nextVp: CanvasViewport = {
+        x: midX - rect.left - worldX * nextZoom,
+        y: midY - rect.top - worldY * nextZoom,
+        zoom: nextZoom,
+      };
+      applyViewportDirect(nextVp, false);
+      return;
+    }
+
     if (inter.type === "pan") {
+      if (inter.pointerId !== e.pointerId) return;
       const nextVp: CanvasViewport = {
         x: inter.origX + (e.clientX - inter.startClientX),
         y: inter.origY + (e.clientY - inter.startClientY),
@@ -809,9 +889,15 @@ export function MindCanvasView({ active = true }: { active?: boolean }) {
     }
 
     if (inter.type === "drag-node") {
+      if (inter.pointerId !== e.pointerId) return;
+      const screenMove = Math.hypot(
+        e.clientX - inter.startClientX,
+        e.clientY - inter.startClientY
+      );
+      const dragThreshold = e.pointerType === "touch" ? 7 : 2;
+      if (!inter.moved && screenMove < dragThreshold) return;
       const dx = (e.clientX - inter.startClientX) / viewportRef.current.zoom;
       const dy = (e.clientY - inter.startClientY) / viewportRef.current.zoom;
-      if (!inter.moved && Math.hypot(dx, dy) < 2) return;
       if (!inter.historyPushed) {
         pushHistory();
         inter.historyPushed = true;
@@ -840,14 +926,41 @@ export function MindCanvasView({ active = true }: { active?: boolean }) {
     }
 
     if (inter.type === "connect") {
+      if (inter.pointerId !== e.pointerId) return;
       const pt = screenToWorld(e.clientX, e.clientY);
       setDraftThread({ fromId: inter.fromId, toX: pt.x, toY: pt.y });
     }
   };
 
   const handleStagePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    activePointersRef.current.delete(e.pointerId);
+    if (stageRef.current?.hasPointerCapture?.(e.pointerId)) {
+      stageRef.current.releasePointerCapture(e.pointerId);
+    }
+
     const inter = interactionRef.current;
     if (inter.type === "none") return;
+
+    if (inter.type === "pinch") {
+      setViewport(viewportRef.current);
+      schedulePersist(nodesRef.current, edgesRef.current, viewportRef.current);
+      // If one finger remains on screen, seamlessly hand off to 1-finger pan without jumping
+      const remaining = Array.from(activePointersRef.current.entries());
+      if (remaining.length === 1) {
+        const [remId, remPt] = remaining[0];
+        interactionRef.current = {
+          type: "pan",
+          pointerId: remId,
+          startClientX: remPt.x,
+          startClientY: remPt.y,
+          origX: viewportRef.current.x,
+          origY: viewportRef.current.y,
+        };
+      } else if (remaining.length === 0) {
+        interactionRef.current = { type: "none" };
+      }
+      return;
+    }
 
     if (inter.type === "connect") {
       const elUnder = document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null;
@@ -862,6 +975,10 @@ export function MindCanvasView({ active = true }: { active?: boolean }) {
       setDraggingNodeId(null);
       if (inter.moved) {
         schedulePersist(nodesRef.current, edgesRef.current, viewportRef.current);
+      } else if (e.pointerType === "touch" && inter.wasSelectedBefore) {
+        // On touchscreens, tapping an already-selected card cleanly opens its full details
+        setInspectedNodeId(inter.nodeId);
+        sfx.tick(540);
       }
     } else if (inter.type === "pan") {
       setViewport(viewportRef.current);
@@ -869,8 +986,20 @@ export function MindCanvasView({ active = true }: { active?: boolean }) {
     }
 
     interactionRef.current = { type: "none" };
+  };
+
+  const handleStagePointerCancel = (e: React.PointerEvent<HTMLDivElement>) => {
+    activePointersRef.current.delete(e.pointerId);
     if (stageRef.current?.hasPointerCapture?.(e.pointerId)) {
       stageRef.current.releasePointerCapture(e.pointerId);
+    }
+    if (activePointersRef.current.size === 0) {
+      setDraggingNodeId(null);
+      setDraftThread(null);
+      if (interactionRef.current.type === "pan" || interactionRef.current.type === "pinch") {
+        setViewport(viewportRef.current);
+      }
+      interactionRef.current = { type: "none" };
     }
   };
 
@@ -1108,17 +1237,12 @@ export function MindCanvasView({ active = true }: { active?: boolean }) {
       }
     >
       {!fullscreen && (
-        <div className="space-y-1">
+        <div className="hidden sm:block space-y-1">
           <h1 className="font-serif-soft text-2xl sm:text-3xl text-zinc-50 leading-tight">
             Mind Canvas
           </h1>
           <p className="text-xs sm:text-sm text-zinc-400">
-            <span className="hidden sm:inline">
-              Arrange your patterns, epiphanies, skills, and small wins in one calm space - double-click any card to read full details, double-click empty space to add a note, or drag from a card&apos;s edge dot to connect.
-            </span>
-            <span className="sm:hidden">
-              Map your patterns, epiphanies, skills, and wins - tap any card to read details or tap Note below.
-            </span>
+            Arrange your patterns, epiphanies, skills, and small wins in one calm space - double-click any card to read full details, double-click empty space to add a note, or drag from a card&apos;s edge dot to connect.
           </p>
         </div>
       )}
@@ -1129,6 +1253,7 @@ export function MindCanvasView({ active = true }: { active?: boolean }) {
         onPointerDown={handleStagePointerDown}
         onPointerMove={handleStagePointerMove}
         onPointerUp={handleStagePointerUp}
+        onPointerCancel={handleStagePointerCancel}
         onDoubleClick={handleStageDoubleClick}
         style={{
           backgroundImage:
@@ -1139,7 +1264,7 @@ export function MindCanvasView({ active = true }: { active?: boolean }) {
         className={`relative w-full overflow-hidden touch-none select-none bg-[var(--bg-obsidian)] ${
           fullscreen
             ? "flex-1 min-h-0 rounded-3xl border border-[var(--border-strong)] shadow-[0_32px_90px_-20px_rgba(0,0,0,0.75)]"
-            : "h-[70vh] min-h-[540px] max-h-[820px] rounded-3xl border border-[var(--border-subtle)]"
+            : "h-[calc(100dvh-10.25rem)] min-h-[420px] sm:h-[70vh] sm:min-h-[540px] max-h-[820px] rounded-3xl border border-[var(--border-subtle)]"
         } ${connectMode ? "cursor-crosshair" : "cursor-grab active:cursor-grabbing"}`}
       >
         {/* World-Space Layer (Single GPU translate3d + scale transform updated via rAF) */}
@@ -1580,10 +1705,14 @@ export function MindCanvasView({ active = true }: { active?: boolean }) {
           )}
         </AnimatePresence>
 
-        {/* Bottom Floating Figma-Style Calm Toolbar (cleared above fixed mobile bottom nav) */}
+        {/* Bottom Floating Figma-Style Calm Toolbar */}
         <div
           data-canvas-ui
-          className="absolute bottom-[calc(4.75rem+env(safe-area-inset-bottom))] lg:bottom-4 left-1/2 -translate-x-1/2 z-30 flex items-center gap-1 rounded-full border border-[var(--border-strong)] bg-[var(--bg-elevated)]/95 px-2 py-1.5 shadow-2xl backdrop-blur-md max-w-[calc(100%-1rem)] overflow-x-auto no-scrollbar"
+          className={`absolute left-1/2 -translate-x-1/2 z-30 flex items-center gap-1 rounded-full border border-[var(--border-strong)] bg-[var(--bg-elevated)]/95 px-2 py-1.5 shadow-2xl backdrop-blur-md max-w-[calc(100%-1rem)] overflow-x-auto no-scrollbar ${
+            fullscreen
+              ? "bottom-[max(0.875rem,env(safe-area-inset-bottom))] lg:bottom-4"
+              : "bottom-3 sm:bottom-4"
+          }`}
         >
           <button
             type="button"

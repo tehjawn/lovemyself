@@ -179,13 +179,13 @@ export default function AnalyticsPage() {
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
-      className="space-y-7"
+      className="space-y-5 sm:space-y-7"
     >
       <div>
-        <h1 className="text-3xl font-semibold tracking-tight text-zinc-50">
+        <h1 className="font-serif-soft text-2xl sm:font-sans sm:text-3xl sm:font-semibold tracking-tight text-zinc-50">
           Your Growth Over Time
         </h1>
-        <p className="text-sm text-zinc-400 mt-1.5">
+        <p className="hidden sm:block text-sm text-zinc-400 mt-1.5">
           {ouraEnabled
             ? "Private trends from your check-ins, weekly reflections, and sleep data - all computed locally."
             : "Private trends from your check-ins and weekly reflections - all computed locally on your device."}
@@ -193,7 +193,7 @@ export default function AnalyticsPage() {
       </div>
 
       {/* Row 0: Self-Check Trajectory Over Time */}
-      <div className="mirror-card rounded-3xl p-6 space-y-5">
+      <div className="mirror-card rounded-3xl p-4 sm:p-6 space-y-4 sm:space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-base font-medium text-zinc-100">
@@ -214,7 +214,7 @@ export default function AnalyticsPage() {
         </div>
 
         {data.assessmentTimeline && data.assessmentTimeline.length > 0 ? (
-          <div className="h-72">
+          <div className="h-60 sm:h-72">
             <AssessmentTrajectoryChart data={data.assessmentTimeline} />
           </div>
         ) : (
@@ -225,8 +225,8 @@ export default function AnalyticsPage() {
       </div>
 
       {/* Row 1: Calm vs Tension + Expression */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="mirror-card rounded-3xl p-6 space-y-5">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
+        <div className="mirror-card rounded-3xl p-4 sm:p-6 space-y-4 sm:space-y-5">
           <div>
             <h2 className="text-base font-medium text-zinc-100">
               Calm vs. Tension
@@ -235,12 +235,12 @@ export default function AnalyticsPage() {
               Watch your steadiness rise as tension eases
             </p>
           </div>
-          <div className="h-72">
+          <div className="h-60 sm:h-72">
             <CalmVsTensionChart data={data.timeline} />
           </div>
         </div>
 
-        <div className="mirror-card rounded-3xl p-6 space-y-5">
+        <div className="mirror-card rounded-3xl p-4 sm:p-6 space-y-4 sm:space-y-5">
           <div>
             <h2 className="text-base font-medium text-zinc-100">
               Expression

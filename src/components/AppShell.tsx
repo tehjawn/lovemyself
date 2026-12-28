@@ -2031,13 +2031,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </main>
 
             {/* Mobile Thumb-Zone Bottom Tab Bar (< lg, hidden only on /pair) */}
-            {!pathname.startsWith("/pair") && (
+            {!pathname.startsWith("/pair") && (() => {
+              const mobileRooms = rooms.slice(0, 5);
+              return (
               <nav
                 aria-label="Mobile rooms"
                 className="pwa-no-select lg:hidden fixed inset-x-0 bottom-0 z-40 border-t border-[var(--border-subtle)] bg-[var(--bg-obsidian)]/94 backdrop-blur-2xl pb-[env(safe-area-inset-bottom)]"
               >
-                <div className="grid grid-cols-5 items-stretch px-1.5 py-1.5 max-w-lg mx-auto">
-                  {rooms.slice(0, 5).map((room) => {
+                <div
+                  style={{
+                    gridTemplateColumns: `repeat(${mobileRooms.length}, minmax(0, 1fr))`,
+                  }}
+                  className="grid items-stretch px-1.5 py-1.5 max-w-lg mx-auto"
+                >
+                  {mobileRooms.map((room) => {
                     const RoomIcon = room.icon;
                     const isRoomActive = activeRoomId === room.id;
                     const hasSubPages = room.items.length > 1;
@@ -2087,7 +2094,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   })}
                 </div>
               </nav>
-            )}
+              );
+            })()}
           </div>
         </div>
 

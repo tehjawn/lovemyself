@@ -264,7 +264,7 @@ export const CanvasNodeCard = React.memo(function CanvasNodeCard({
               }}
               title="Read full details (double-click or Enter)"
               aria-label="Read full details"
-              className={`rounded-md p-1 transition cursor-pointer ${
+              className={`rounded-md p-1.5 sm:p-1 transition cursor-pointer ${
                 inspected
                   ? "text-emerald-300 bg-emerald-500/12 opacity-100"
                   : selected
@@ -272,7 +272,7 @@ export const CanvasNodeCard = React.memo(function CanvasNodeCard({
                     : "text-zinc-500 hover:text-zinc-100 hover:bg-white/[0.06] opacity-0 group-hover:opacity-100"
               }`}
             >
-              <PanelRightOpen className="h-3 w-3" />
+              <PanelRightOpen className="h-3.5 w-3.5 sm:h-3 sm:w-3" />
             </button>
           )}
           {!editing && (
@@ -281,11 +281,11 @@ export const CanvasNodeCard = React.memo(function CanvasNodeCard({
               onPointerDown={(e) => onStartConnect(e, node.id)}
               title="Connect thread to another card"
               aria-label="Connect card"
-              className={`rounded-md p-1 text-zinc-500 hover:text-emerald-300 hover:bg-white/[0.06] transition cursor-crosshair ${
+              className={`rounded-md p-1.5 sm:p-1 text-zinc-500 hover:text-emerald-300 hover:bg-white/[0.06] transition cursor-crosshair ${
                 selected ? "opacity-100" : "opacity-0 group-hover:opacity-100"
               }`}
             >
-              <Link2 className="h-3 w-3" />
+              <Link2 className="h-3.5 w-3.5 sm:h-3 sm:w-3" />
             </button>
           )}
           <button
@@ -297,11 +297,11 @@ export const CanvasNodeCard = React.memo(function CanvasNodeCard({
             }}
             title="Remove from canvas (your original entry stays safe)"
             aria-label="Remove from canvas"
-            className={`rounded-md p-1 text-zinc-500 hover:text-zinc-100 hover:bg-white/[0.06] transition cursor-pointer ${
+            className={`rounded-md p-1.5 sm:p-1 text-zinc-500 hover:text-zinc-100 hover:bg-white/[0.06] transition cursor-pointer ${
               selected ? "opacity-100" : "opacity-0 group-hover:opacity-100"
             }`}
           >
-            <X className="h-3 w-3" />
+            <X className="h-3.5 w-3.5 sm:h-3 sm:w-3" />
           </button>
         </div>
       </div>

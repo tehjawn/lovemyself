@@ -88,45 +88,47 @@ export default function PatternReviewPage() {
   );
 
   return (
-    <div className="space-y-7">
+    <div className="space-y-5 sm:space-y-7">
       {/* Header & Trigger Buttons */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-3 sm:gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-zinc-50">
+          <h1 className="font-serif-soft text-2xl sm:font-sans sm:font-semibold tracking-tight text-zinc-50">
             Pattern Review
           </h1>
-          <p className="text-xs text-zinc-400 mt-1">
+          <p className="hidden sm:block text-xs text-zinc-400 mt-1">
             A gentle local summary of your recent patterns, signs of growth, and small practices to
             try next.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 sm:gap-2.5">
           <button
             type="button"
             disabled={Boolean(generating)}
             onClick={() => runReview("weekly")}
-            className="inline-flex items-center gap-2 rounded-full bg-zinc-100 text-zinc-950 px-5 py-2.5 text-xs font-medium hover:bg-white transition cursor-pointer disabled:opacity-60"
+            className="inline-flex items-center justify-center gap-1.5 sm:gap-2 rounded-full bg-zinc-100 text-zinc-950 px-3.5 sm:px-5 py-2.5 text-xs font-medium hover:bg-white transition cursor-pointer disabled:opacity-60"
           >
             {generating === "weekly" ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
             ) : (
               <Sparkles className="h-3.5 w-3.5" />
             )}
-            Reflect on Last 2 Weeks
+            <span className="sm:hidden">Last 2 Weeks</span>
+            <span className="hidden sm:inline">Reflect on Last 2 Weeks</span>
           </button>
           <button
             type="button"
             disabled={Boolean(generating)}
             onClick={() => runReview("monthly")}
-            className="inline-flex items-center gap-2 rounded-full border border-[var(--border-strong)] bg-white/[0.04] px-5 py-2.5 text-xs font-medium text-zinc-200 hover:bg-white/[0.08] transition cursor-pointer disabled:opacity-60"
+            className="inline-flex items-center justify-center gap-1.5 sm:gap-2 rounded-full border border-[var(--border-strong)] bg-white/[0.04] px-3.5 sm:px-5 py-2.5 text-xs font-medium text-zinc-200 hover:bg-white/[0.08] transition cursor-pointer disabled:opacity-60"
           >
             {generating === "monthly" ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
             ) : (
               <Calendar className="h-3.5 w-3.5" />
             )}
-            Reflect on Last 30 Days
+            <span className="sm:hidden">Last 30 Days</span>
+            <span className="hidden sm:inline">Reflect on Last 30 Days</span>
           </button>
         </div>
       </div>
@@ -137,9 +139,9 @@ export default function PatternReviewPage() {
         </div>
       )}
 
-      {/* Review Selector Strip (wraps cleanly on mobile so cards never clip off-screen) */}
+      {/* Review Selector Strip (single horizontal scrollable row on mobile) */}
       {reviews.length > 0 && (
-        <div className="flex flex-wrap gap-2 py-1">
+        <div className="flex flex-nowrap overflow-x-auto no-scrollbar -mx-1 px-1 sm:mx-0 sm:px-0 sm:flex-wrap gap-2 py-1">
           {reviews.map((r) => (
             <button
               key={r.id}
@@ -148,7 +150,7 @@ export default function PatternReviewPage() {
                 setActiveId(r.id);
                 sfx.tick(500);
               }}
-              className={`rounded-xl border px-3.5 py-2 text-left transition cursor-pointer ${
+              className={`shrink-0 rounded-xl border px-3.5 py-2 text-left transition cursor-pointer ${
                 active?.id === r.id
                   ? "border-emerald-400/40 bg-emerald-500/10 text-zinc-100"
                   : "border-white/[0.07] bg-white/[0.02] text-zinc-400 hover:border-white/15"
@@ -173,7 +175,7 @@ export default function PatternReviewPage() {
           className="space-y-5"
         >
           {/* Headline Card */}
-          <div className="mirror-card rounded-3xl p-6 space-y-3">
+          <div className="mirror-card rounded-3xl p-4 sm:p-6 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-violet-500/15 border border-violet-400/25 px-3 py-0.5 text-[11px] font-medium text-violet-200 uppercase">
                 {active.periodType} Synthesis · {active.startDate} to {active.endDate}

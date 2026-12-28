@@ -167,8 +167,12 @@ export function CanvasInspectorDrawer({
       transition={{ duration: 0.32, ease: EASE_PEACE }}
       onPointerDown={(e) => e.stopPropagation()}
       onWheel={(e) => e.stopPropagation()}
-      className="absolute inset-x-2.5 bottom-16 top-auto max-h-[62%] sm:inset-x-auto sm:top-14 sm:right-3.5 sm:bottom-20 sm:max-h-none z-30 sm:w-[360px] rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface)]/96 shadow-2xl backdrop-blur-xl flex flex-col overflow-hidden"
+      className="absolute inset-x-2 bottom-2 top-auto max-h-[68%] sm:inset-x-auto sm:top-14 sm:right-3.5 sm:bottom-20 sm:max-h-none z-40 sm:w-[360px] rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface)]/96 shadow-2xl backdrop-blur-xl flex flex-col overflow-hidden"
     >
+      {/* Mobile sheet grab handle */}
+      <div className="sm:hidden flex justify-center pt-2 pb-0.5 shrink-0" aria-hidden>
+        <span className="h-1 w-8 rounded-full bg-white/15" />
+      </div>
       {/* Header */}
       <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-[var(--border-subtle)] shrink-0">
         <div className="flex items-center gap-2 min-w-0">

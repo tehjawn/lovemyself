@@ -153,6 +153,7 @@ export function FlashcardsView() {
 
   const deckStageRef = useRef<HTMLDivElement | null>(null);
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+  const swipedRecentlyRef = useRef(false);
   const navSeqRef = useRef(0);
   const skipNextSaveSyncRef = useRef(false);
   const shuffleTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
@@ -878,26 +879,26 @@ export function FlashcardsView() {
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={TRANSITION_PAGE}
-      className="max-w-2xl mx-auto space-y-7 sm:space-y-8"
+      className="max-w-2xl mx-auto space-y-4 sm:space-y-8"
     >
       {/* ==================== SERENE HEADER WITH COMPACT CONTROLS ==================== */}
-      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[var(--border-subtle)] pb-5 sm:pb-6">
-        <div className="space-y-1.5">
-          <div className="inline-flex items-center gap-1.5 text-[11px] uppercase tracking-[0.15em] text-zinc-500">
+      <header className="flex items-center sm:items-end justify-between gap-3 sm:gap-4 border-b border-[var(--border-subtle)] pb-3.5 sm:pb-6">
+        <div className="space-y-1.5 min-w-0">
+          <div className="hidden sm:inline-flex items-center gap-1.5 text-[11px] uppercase tracking-[0.15em] text-zinc-500">
             <Layers className="h-3.5 w-3.5 text-emerald-300/85" />
             Practice Deck
           </div>
-          <h1 className="font-serif-soft text-3xl sm:text-4xl text-zinc-50 leading-tight">
+          <h1 className="font-serif-soft text-2xl sm:text-4xl text-zinc-50 leading-tight truncate">
             Emotional Maturity
           </h1>
-          <p className="text-sm text-zinc-400 leading-relaxed max-w-md">
+          <p className="hidden sm:block text-sm text-zinc-400 leading-relaxed max-w-md">
             Tap a card to turn it over. Practice everyday{" "}
             <GlossaryTerm id="emotional_maturity">emotional maturity</GlossaryTerm> habits
             at your own pace - no streaks, no timer.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5 self-start sm:self-auto shrink-0">
+        <div className="flex items-center gap-1.5 shrink-0">
           {counts.reviewLater > 0 && (
             <button
               type="button"
@@ -997,9 +998,9 @@ export function FlashcardsView() {
             </div>
           </div>
         ) : (
-          <div className="space-y-8">
+          <div className="space-y-5 sm:space-y-8">
             <div
-              className="relative isolate min-h-[344px] sm:min-h-[384px]"
+              className="relative isolate min-h-[312px] sm:min-h-[384px]"
               onTouchStart={(e) => {
                 const t = e.touches[0];
                 if (t) touchStartRef.current = { x: t.clientX, y: t.clientY };
@@ -1011,7 +1012,11 @@ export function FlashcardsView() {
                 if (!start || !t) return;
                 const dx = t.clientX - start.x;
                 const dy = Math.abs(t.clientY - start.y);
-                if (Math.abs(dx) >= 56 && dy < Math.abs(dx) * 0.75) {
+                if (Math.abs(dx) >= 44 && dy < Math.abs(dx) * 0.8) {
+                  swipedRecentlyRef.current = true;
+                  setTimeout(() => {
+                    swipedRecentlyRef.current = false;
+                  }, 260);
                   if (dx < 0) goNext();
                   else goPrev();
                 }
@@ -1030,7 +1035,7 @@ export function FlashcardsView() {
                     }
                     exit={{ opacity: 0 }}
                     transition={{ duration: 0.32, ease: EASE_PEACE }}
-                    className="pointer-events-none absolute inset-x-0 top-0 z-[5] min-h-[312px] sm:min-h-[348px] rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/70"
+                    className="pointer-events-none absolute inset-x-0 top-0 z-[5] min-h-[286px] sm:min-h-[348px] rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/70"
                   />
                 )}
               </AnimatePresence>
@@ -1229,6 +1234,7 @@ export function FlashcardsView() {
                           onClick={
                             isFront
                               ? (e) => {
+                                  if (swipedRecentlyRef.current) return;
                                   if (
                                     (e.target as Element | null)?.closest?.(
                                       "[data-card-action]"
@@ -1269,13 +1275,13 @@ export function FlashcardsView() {
                                   transformStyle: "preserve-3d",
                                 }
                           }
-                          className={`relative w-full min-h-[320px] sm:min-h-[360px] select-none focus:outline-none group ${
+                          className={`relative w-full h-[292px] sm:h-[360px] select-none focus:outline-none group ${
                             isFront ? "cursor-pointer" : ""
                           }`}
                         >
                           {prefersReducedMotion ? (
                             <div
-                              className={`mirror-card rounded-3xl p-6 sm:p-9 min-h-[320px] sm:min-h-[360px] flex flex-col justify-between gap-6 transition-colors duration-300 shadow-[0_20px_44px_-18px_rgba(0,0,0,0.46)] ${
+                              className={`mirror-card rounded-3xl p-5 sm:p-9 h-[292px] sm:h-[360px] flex flex-col justify-between gap-3 sm:gap-6 overflow-hidden transition-colors duration-300 shadow-[0_20px_44px_-18px_rgba(0,0,0,0.46)] ${
                                 isCardFlipped
                                   ? "border-emerald-400/35 bg-[var(--bg-card-solid)]"
                                   : "border-[var(--border-strong)] bg-[var(--bg-card-solid)]"
@@ -1283,9 +1289,9 @@ export function FlashcardsView() {
                             >
                               <div
                                 style={{ opacity: slotStyle.contentOpacity }}
-                                className="flex flex-1 flex-col justify-between gap-6 transition-opacity duration-300"
+                                className="flex flex-1 min-h-0 flex-col justify-between gap-3 sm:gap-6 transition-opacity duration-300"
                               >
-                                <div className="flex items-center justify-between gap-2">
+                                <div className="flex items-center justify-between gap-2 shrink-0">
                                   <span
                                     className={`inline-flex items-center rounded-full border px-3 py-1 text-[11px] font-medium ${getTagToneClass(
                                       card.tag
@@ -1294,19 +1300,21 @@ export function FlashcardsView() {
                                     {card.tag}
                                   </span>
                                   <div className="flex items-center gap-2">
-                                    <span className="text-[10px] uppercase tracking-[0.14em] text-zinc-500">
+                                    <span className="hidden sm:inline text-[10px] uppercase tracking-[0.14em] text-zinc-500">
                                       {isCardFlipped ? "Takeaway" : "Prompt"}
                                     </span>
                                     {renderStatusButton(card.id, cardStatus, isFront)}
                                   </div>
                                 </div>
-                                <p className="font-serif-soft text-xl sm:text-[1.65rem] leading-relaxed text-zinc-50 text-center px-1 sm:px-4">
-                                  {isCardFlipped ? card.back : card.front}
-                                </p>
-                                <div className="flex items-center justify-center text-xs text-zinc-500">
+                                <div className="flex-1 min-h-0 flex items-center justify-center overflow-y-auto no-scrollbar px-1 sm:px-4">
+                                  <p className="font-serif-soft text-[1.15rem] sm:text-[1.65rem] leading-snug sm:leading-relaxed text-zinc-50 text-center">
+                                    {isCardFlipped ? card.back : card.front}
+                                  </p>
+                                </div>
+                                <div className="flex items-center justify-center text-[11px] sm:text-xs text-zinc-500 shrink-0">
                                   {isCardFlipped
                                     ? "Tap to see prompt again"
-                                    : "Tap to turn over"}
+                                    : "Tap to turn over · Swipe for next"}
                                 </div>
                               </div>
                             </div>
@@ -1328,7 +1336,7 @@ export function FlashcardsView() {
                                 y: { duration: 0.46, ease: EASE_PEACE },
                               }}
                               style={{ transformStyle: "preserve-3d" }}
-                              className="relative w-full min-h-[320px] sm:min-h-[360px]"
+                              className="relative w-full h-[292px] sm:h-[360px]"
                             >
                               {/* FRONT FACE */}
                               <div
@@ -1341,7 +1349,7 @@ export function FlashcardsView() {
                                     ? "inset 0 1px 0 rgba(255,255,255,0.08), inset 0 -1px 0 rgba(0,0,0,0.16), 0 22px 46px -18px rgba(0,0,0,0.52), 0 3px 10px -3px rgba(0,0,0,0.24)"
                                     : "inset 0 1px 0 rgba(255,255,255,0.05), 0 14px 30px -16px rgba(0,0,0,0.42)",
                                 }}
-                                className={`absolute inset-0 rounded-3xl border bg-[var(--bg-card-solid)] p-6 sm:p-9 flex flex-col justify-between gap-6 transition-colors duration-300 ${
+                                className={`absolute inset-0 rounded-3xl border bg-[var(--bg-card-solid)] p-5 sm:p-9 flex flex-col justify-between gap-3 sm:gap-6 overflow-hidden transition-colors duration-300 ${
                                   isFront
                                     ? "border-[var(--border-strong)] group-hover:border-white/20"
                                     : "border-[var(--border-subtle)]"
@@ -1366,9 +1374,9 @@ export function FlashcardsView() {
 
                                 <div
                                   style={{ opacity: slotStyle.contentOpacity }}
-                                  className="relative z-10 flex flex-1 flex-col justify-between gap-6 transition-opacity duration-300"
+                                  className="relative z-10 flex flex-1 min-h-0 flex-col justify-between gap-3 sm:gap-6 transition-opacity duration-300"
                                 >
-                                  <div className="flex items-center justify-between gap-2">
+                                  <div className="flex items-center justify-between gap-2 shrink-0">
                                     <span
                                       className={`inline-flex items-center rounded-full border px-3 py-1 text-[11px] font-medium ${getTagToneClass(
                                         card.tag
@@ -1388,12 +1396,15 @@ export function FlashcardsView() {
                                     </div>
                                   </div>
 
-                                  <p className="font-serif-soft text-xl sm:text-[1.68rem] leading-relaxed text-zinc-50 text-center px-1 sm:px-5">
-                                    {card.front}
-                                  </p>
+                                  <div className="flex-1 min-h-0 flex items-center justify-center overflow-y-auto no-scrollbar px-1 sm:px-5">
+                                    <p className="font-serif-soft text-[1.15rem] sm:text-[1.68rem] leading-snug sm:leading-relaxed text-zinc-50 text-center">
+                                      {card.front}
+                                    </p>
+                                  </div>
 
-                                  <div className="flex items-center justify-center text-xs text-zinc-500">
-                                    Tap to turn over
+                                  <div className="flex items-center justify-center text-[11px] sm:text-xs text-zinc-500 shrink-0">
+                                    <span className="sm:hidden">Tap to flip · Swipe for next</span>
+                                    <span className="hidden sm:inline">Tap to turn over</span>
                                   </div>
                                 </div>
                               </div>
@@ -1408,7 +1419,7 @@ export function FlashcardsView() {
                                   boxShadow:
                                     "inset 0 1px 0 rgba(168,177,157,0.22), inset 0 -1px 0 rgba(0,0,0,0.18), 0 22px 46px -18px rgba(0,0,0,0.52), 0 3px 10px -3px rgba(0,0,0,0.24)",
                                 }}
-                                className={`absolute inset-0 rounded-3xl border border-emerald-400/35 bg-[var(--bg-card-solid)] p-6 sm:p-9 flex flex-col justify-between gap-6 ${
+                                className={`absolute inset-0 rounded-3xl border border-emerald-400/35 bg-[var(--bg-card-solid)] p-5 sm:p-9 flex flex-col justify-between gap-3 sm:gap-6 overflow-hidden ${
                                   isFront && isCardFlipped
                                     ? "pointer-events-auto z-10"
                                     : "pointer-events-none z-0"
@@ -1429,9 +1440,9 @@ export function FlashcardsView() {
 
                                 <div
                                   style={{ opacity: slotStyle.contentOpacity }}
-                                  className="relative z-10 flex flex-1 flex-col justify-between gap-6 transition-opacity duration-300"
+                                  className="relative z-10 flex flex-1 min-h-0 flex-col justify-between gap-3 sm:gap-6 transition-opacity duration-300"
                                 >
-                                  <div className="flex items-center justify-between gap-2">
+                                  <div className="flex items-center justify-between gap-2 shrink-0">
                                     <span
                                       className={`inline-flex items-center rounded-full border px-3 py-1 text-[11px] font-medium ${getTagToneClass(
                                         card.tag
@@ -1451,11 +1462,13 @@ export function FlashcardsView() {
                                     </div>
                                   </div>
 
-                                  <p className="font-serif-soft text-xl sm:text-[1.62rem] leading-relaxed text-zinc-50 text-center px-1 sm:px-5">
-                                    {card.back}
-                                  </p>
+                                  <div className="flex-1 min-h-0 flex items-center justify-center overflow-y-auto no-scrollbar px-1 sm:px-5">
+                                    <p className="font-serif-soft text-[1.15rem] sm:text-[1.62rem] leading-snug sm:leading-relaxed text-zinc-50 text-center">
+                                      {card.back}
+                                    </p>
+                                  </div>
 
-                                  <div className="flex items-center justify-center text-xs text-zinc-500">
+                                  <div className="flex items-center justify-center text-[11px] sm:text-xs text-zinc-500 shrink-0">
                                     Tap to see prompt again
                                   </div>
                                 </div>

@@ -159,24 +159,24 @@ export function LensDetailView({ lensId }: { lensId: FrameworkIconKey }) {
       </div>
 
       {/* 1. Calm Visual Hero */}
-      <header className="space-y-4 pb-6 border-b border-[var(--border-subtle)]">
-        <div className="flex items-start gap-4">
+      <header className="space-y-3 sm:space-y-4 pb-5 sm:pb-6 border-b border-[var(--border-subtle)]">
+        <div className="flex items-start gap-3 sm:gap-4">
           <div
-            className={`flex h-14 w-14 items-center justify-center rounded-3xl shrink-0 ${tone.iconBg}`}
+            className={`flex h-11 w-11 sm:h-14 sm:w-14 items-center justify-center rounded-2xl sm:rounded-3xl shrink-0 ${tone.iconBg}`}
           >
-            <FrameworkIcon id={def.id} className="h-7 w-7" />
+            <FrameworkIcon id={def.id} className="h-5 w-5 sm:h-7 sm:w-7" />
           </div>
 
-          <div className="space-y-1.5 min-w-0">
-            <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-500">
+          <div className="space-y-1 sm:space-y-1.5 min-w-0">
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs text-zinc-500">
               <span>{categoryMeta?.label}</span>
               <span aria-hidden>·</span>
               <span className="text-zinc-400">{def.name}</span>
             </div>
-            <h1 className="font-serif-soft text-3xl sm:text-4xl text-zinc-50 leading-tight">
+            <h1 className="font-serif-soft text-2xl sm:text-4xl text-zinc-50 leading-tight">
               {def.plainTitle}
             </h1>
-            <p className="text-sm text-zinc-300 leading-relaxed max-w-2xl">
+            <p className="text-xs sm:text-sm text-zinc-300 leading-relaxed max-w-2xl">
               {guide.oneLiner}
             </p>
           </div>
@@ -267,8 +267,8 @@ export function LensDetailView({ lensId }: { lensId: FrameworkIconKey }) {
       )}
 
       {/* 3. Bite-Sized Interactive Tabs: The Idea · The Science · Try It Today */}
-      <section className="space-y-5">
-        <div className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] p-1 text-xs">
+      <section className="space-y-4 sm:space-y-5">
+        <div className="flex flex-nowrap overflow-x-auto no-scrollbar items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] p-1 text-xs max-w-full sm:w-fit">
           {TABS.map((t) => {
             const Icon = t.icon;
             const active = tab === t.id;
@@ -280,7 +280,7 @@ export function LensDetailView({ lensId }: { lensId: FrameworkIconKey }) {
                   setTab(t.id);
                   sfx.tick(530);
                 }}
-                className={`relative inline-flex items-center gap-1.5 rounded-full px-4 py-2 font-medium transition-colors cursor-pointer ${
+                className={`relative shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 rounded-full px-3 sm:px-4 py-1.5 sm:py-2 font-medium transition-colors cursor-pointer ${
                   active ? "text-zinc-950" : "text-zinc-400 hover:text-zinc-100"
                 }`}
               >

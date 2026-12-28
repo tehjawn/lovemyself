@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
@@ -135,6 +135,7 @@ export function PracticeStudio() {
   const [dimensionFilter, setDimensionFilter] = useState<DimensionId | "all">("all");
   const [mounted, setMounted] = useState(false);
   const [loading, setLoading] = useState(true);
+  const reactionCardRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -259,6 +260,9 @@ export function PracticeStudio() {
     if (pickedChoice) return;
     setPickedChoice(choice);
     sfx.tick(choice.quality === "grounded" ? 640 : choice.quality === "mixed" ? 500 : 380);
+    setTimeout(() => {
+      reactionCardRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }, 120);
   };
 
   const handleAdvance = async () => {
@@ -428,14 +432,14 @@ export function PracticeStudio() {
         initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
         transition={TRANSITION_PAGE}
-        className="max-w-3xl mx-auto space-y-8 py-2"
+        className="max-w-3xl mx-auto space-y-5 sm:space-y-8 py-1 sm:py-2"
       >
-        <div className="space-y-3">
-          <div className="flex items-center justify-between text-[11px] font-mono text-zinc-500">
-            <span>
+        <div className="space-y-2.5 sm:space-y-3">
+          <div className="flex items-center justify-between gap-2 text-[11px] font-mono text-zinc-500">
+            <span className="truncate">
               {activeScenario.title} · Turn {node.stepNumber} / 3
             </span>
-            <span>{activeScenario.dimensionLabel}</span>
+            <span className="shrink-0">{activeScenario.dimensionLabel}</span>
           </div>
           <div className="h-[2px] w-full overflow-hidden rounded-full bg-white/[0.08]">
             <div
@@ -446,7 +450,7 @@ export function PracticeStudio() {
         </div>
 
         {/* Hand-drawn 3-frame animated editorial vignette for this scenario */}
-        <div className="flex justify-center pt-1">
+        <div className="flex justify-center pt-0.5 sm:pt-1">
           <ScenarioVignette
             scenarioId={activeScenario.id}
             dimension={activeScenario.dimension}
@@ -461,12 +465,12 @@ export function PracticeStudio() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}
             transition={TRANSITION_CARD}
-            className="space-y-6"
+            className="space-y-4 sm:space-y-6"
           >
             {/* Scene Context + Spoken Line */}
-            <div className="space-y-3">
+            <div className="space-y-2.5 sm:space-y-3">
               <p className="text-xs text-zinc-500 leading-relaxed">{node.context}</p>
-              <div className="rounded-2xl border border-white/[0.08] bg-white/[0.025] px-5 py-4 flex items-start justify-between gap-3">
+              <div className="rounded-2xl border border-white/[0.08] bg-white/[0.025] px-4 py-3.5 sm:px-5 sm:py-4 flex items-start justify-between gap-3">
                 <span className="font-serif-soft text-lg sm:text-xl text-zinc-100 leading-snug">
                   {node.speakerLine}
                 </span>
@@ -480,7 +484,7 @@ export function PracticeStudio() {
             </div>
 
             {/* Multiple-Choice Options */}
-            <div className="space-y-2.5">
+            <div className="space-y-2 sm:space-y-2.5">
               {node.choices.map((choice, idx) => {
                 const isPicked = pickedChoice?.id === choice.id;
                 const qualityRing =
@@ -496,7 +500,7 @@ export function PracticeStudio() {
                     type="button"
                     disabled={Boolean(pickedChoice)}
                     onClick={() => handleChoose(choice)}
-                    className={`w-full rounded-2xl border px-4 py-3.5 text-left transition cursor-pointer ${
+                    className={`w-full rounded-2xl border px-4 py-3 sm:py-3.5 text-left transition cursor-pointer ${
                       isPicked
                         ? qualityRing
                         : pickedChoice
@@ -506,7 +510,7 @@ export function PracticeStudio() {
                   >
                     <div className="flex items-start justify-between gap-3">
                       <span className="text-sm leading-relaxed">{choice.label}</span>
-                      <span className="font-mono text-[11px] text-zinc-600 shrink-0 mt-0.5">
+                      <span className="hidden sm:inline font-mono text-[11px] text-zinc-600 shrink-0 mt-0.5">
                         {idx + 1}
                       </span>
                     </div>
@@ -519,6 +523,7 @@ export function PracticeStudio() {
             <AnimatePresence>
               {pickedChoice && (
                 <motion.div
+                  ref={reactionCardRef}
                   key={pickedChoice.id}
                   initial={{ opacity: 0, y: 8, scale: 0.99 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -779,31 +784,32 @@ export function PracticeStudio() {
     .filter((group) => group.scenarios.length > 0);
 
   return (
-    <div className="space-y-10">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div className="space-y-1">
-          <h1 className="text-2xl font-medium tracking-tight text-zinc-50">
+    <div className="space-y-6 sm:space-y-10">
+      <div className="flex items-center sm:items-end justify-between gap-3 sm:gap-4">
+        <div className="space-y-1 min-w-0">
+          <h1 className="font-serif-soft text-2xl sm:font-sans sm:font-medium tracking-tight text-zinc-50">
             Scenarios
           </h1>
-          <p className="text-sm text-zinc-500">
+          <p className="hidden sm:block text-sm text-zinc-500">
             One-minute everyday conversations to rehearse calm, honest responses.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+        <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={startRandomScenario}
-            className="inline-flex items-center gap-2 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-4 py-2 text-xs font-medium transition cursor-pointer shrink-0"
+            className="inline-flex items-center gap-1.5 sm:gap-2 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-3.5 sm:px-4 py-2 text-xs font-medium transition cursor-pointer shrink-0"
           >
             <Shuffle className="h-3.5 w-3.5" />
-            Choose for me
+            <span className="sm:hidden">Random</span>
+            <span className="hidden sm:inline">Choose for me</span>
           </button>
 
           <Link
             href="/flashcards"
             onClick={() => sfx.tick(540)}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-white/[0.03] hover:bg-white/[0.08] px-4 py-2 text-xs text-zinc-200 transition shrink-0"
+            className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-white/[0.03] hover:bg-white/[0.08] px-4 py-2 text-xs text-zinc-200 transition shrink-0"
           >
             <Layers className="h-3.5 w-3.5 text-emerald-300/90" />
             Practice Deck
@@ -814,7 +820,7 @@ export function PracticeStudio() {
               href="https://github.com/tehjawn/lovemyself#run-fully-offline-on-apple-silicon-mac-full-local-ai-stack"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] hover:bg-white/[0.05] px-4 py-2 text-xs text-zinc-400 hover:text-zinc-200 transition shrink-0"
+              className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] hover:bg-white/[0.05] px-4 py-2 text-xs text-zinc-400 hover:text-zinc-200 transition shrink-0"
               title="Host locally on Mac with Ollama to generate unlimited custom scenarios"
             >
               <Sparkles className="h-3.5 w-3.5 text-emerald-400/80" />
@@ -829,10 +835,12 @@ export function PracticeStudio() {
                 setCustomModalOpen(true);
                 sfx.tick(560);
               }}
-              className="inline-flex items-center gap-2 rounded-full border border-white/12 bg-white/[0.04] hover:bg-white/[0.08] px-4 py-2 text-xs text-zinc-200 transition cursor-pointer shrink-0"
+              aria-label="Build a Custom Scenario"
+              title="Custom Scenario"
+              className="inline-flex items-center gap-1.5 sm:gap-2 rounded-full border border-white/12 bg-white/[0.04] hover:bg-white/[0.08] px-2.5 sm:px-4 py-2 text-xs text-zinc-200 transition cursor-pointer shrink-0"
             >
               <Sparkles className="h-3.5 w-3.5 text-emerald-400" />
-              Custom Scenario
+              <span className="hidden sm:inline">Custom Scenario</span>
             </button>
           )}
         </div>
@@ -1018,14 +1026,14 @@ export function PracticeStudio() {
           </div>
 
           {/* Calm Dimension Filter Pills */}
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-nowrap overflow-x-auto no-scrollbar -mx-1 px-1 pb-0.5 sm:mx-0 sm:px-0 sm:pb-0 sm:flex-wrap items-center gap-1.5">
             <button
               type="button"
               onClick={() => {
                 setDimensionFilter("all");
                 sfx.tick(520);
               }}
-              className={`rounded-full px-3 py-1.5 text-xs transition cursor-pointer ${
+              className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-xs transition cursor-pointer ${
                 dimensionFilter === "all"
                   ? "bg-zinc-100 text-zinc-950 font-medium"
                   : "border border-[var(--border-subtle)] text-zinc-400 hover:text-zinc-200 hover:border-[var(--border-strong)]"
@@ -1043,7 +1051,7 @@ export function PracticeStudio() {
                     setDimensionFilter(dim.id);
                     sfx.tick(540);
                   }}
-                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs transition cursor-pointer ${
+                  className={`shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs transition cursor-pointer ${
                     active
                       ? "bg-zinc-100 text-zinc-950 font-medium"
                       : "border border-[var(--border-subtle)] text-zinc-400 hover:text-zinc-200 hover:border-[var(--border-strong)]"
