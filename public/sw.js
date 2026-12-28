@@ -2,7 +2,7 @@
 // Caches the app shell, static chunks, RSC payloads, and pages so the UI stays
 // usable even while offline or while the local Mac server is paused/restarting.
 
-const CACHE_NAME = "lovemyself-shell-v10";
+const CACHE_NAME = "lovemyself-shell-v11";
 const CORE_ROUTES = [
   "/",
   "/check-in",
@@ -159,12 +159,21 @@ function buildOfflineFallbackResponse(hostname) {
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>LoveMyself - Offline</title>
   <style>
-    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif; background: #181614; color: #e7e0d5; display: grid; place-items: center; min-height: 100vh; padding: 24px; }
-    .card { max-width: 440px; background: #221f1c; border: 1px solid rgba(235,228,218,0.12); border-radius: 24px; padding: 28px; text-align: center; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif; background: #181614; color: #e7e0d5; display: grid; place-items: center; min-height: 100vh; padding: 24px; box-sizing: border-box; }
+    .card { width: 100%; max-width: 440px; background: #221f1c; border: 1px solid rgba(235,228,218,0.12); border-radius: 24px; padding: 28px; text-align: center; box-sizing: border-box; }
     h1 { font-family: Georgia, serif; font-weight: 500; font-size: 24px; margin: 0 0 10px; }
     p { font-size: 14px; line-height: 1.6; color: #b2a799; margin: 0 0 18px; }
     code { display: block; background: rgba(255,255,255,0.05); padding: 10px 12px; border-radius: 12px; font-size: 12px; color: #c3cdb8; margin-bottom: 18px; }
-    button { background: #e5ddd2; color: #181614; border: 0; border-radius: 999px; padding: 10px 20px; font-size: 13px; font-weight: 600; cursor: pointer; }
+    .row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+    button { background: #e5ddd2; color: #181614; border: 0; border-radius: 999px; padding: 10px 18px; font-size: 13px; font-weight: 600; cursor: pointer; }
+    button.ghost { background: rgba(255,255,255,0.05); color: #d8cfc3; border: 1px solid rgba(235,228,218,0.16); font-weight: 500; }
+    #qk { display: none; margin-top: 22px; padding-top: 20px; border-top: 1px solid rgba(235,228,218,0.1); }
+    #qk.open { display: block; }
+    #qk-word { font-family: Georgia, serif; font-size: 28px; letter-spacing: 0.03em; margin: 14px 0 10px; min-height: 40px; }
+    .done { color: #f6f2eb; text-shadow: 0 0 14px rgba(169,184,155,0.45); }
+    .rest { color: #6f685f; }
+    #qk-cue { font-size: 12px; color: #a79e92; min-height: 32px; line-height: 1.5; }
+    #qk-meta { font-family: ui-monospace, monospace; font-size: 11px; color: #8c8276; display: flex; justify-content: space-between; margin-top: 10px; }
   </style>
 </head>
 <body>
@@ -172,9 +181,62 @@ function buildOfflineFallbackResponse(hostname) {
     <h1>${title}</h1>
     <p>${subtitle}</p>
     ${codeBlock}
-    <button onclick="location.reload()">Retry connection</button>
+    <div class="row">
+      <button onclick="location.reload()">Retry connection</button>
+      <button class="ghost" id="qk-toggle" type="button">Quiet Keys</button>
+    </div>
+    <div id="qk" aria-live="polite">
+      <div id="qk-word"></div>
+      <div id="qk-cue">Type softly while waiting...</div>
+      <div id="qk-meta"><span id="qk-count">0 cleared</span><span id="qk-mode" style="cursor:pointer">Calm mode</span></div>
+    </div>
   </div>
-  <script>setInterval(() => fetch('${pingTarget}', { cache: 'no-store' }).then(r => { if (r.ok) location.reload(); }).catch(() => {}), 2200);</script>
+  <script>
+    setInterval(() => fetch('${pingTarget}', { cache: 'no-store' }).then(r => { if (r.ok) location.reload(); }).catch(() => {}), 2200);
+    (function () {
+      const words = [
+        ['grounded', 'Feel both feet on the floor before answering.'],
+        ['co-regulation', 'One calm breath helps another nervous system settle.'],
+        ['affect labeling', 'Naming a feeling gently lowers amygdala alarm in seconds.'],
+        ['window of tolerance', 'The steady zone where you can feel strongly and stay clear.'],
+        ['repair bid', 'A small phrase that lowers heat and says same team.'],
+        ['boundaries', 'A boundary defines what you will do if a limit is crossed.'],
+        ['distress tolerance', 'Most un-fueled waves peak and begin easing within 90 seconds.'],
+        ['self-compassion', 'Warmth makes honesty safer than shame ever could.']
+      ];
+      let open = false, idx = 0, pos = 0, cleared = 0, ctx = null;
+      const box = document.getElementById('qk'), wordEl = document.getElementById('qk-word'), cueEl = document.getElementById('qk-cue'), countEl = document.getElementById('qk-count');
+      function thock(space) {
+        try {
+          ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+          if (ctx.state === 'suspended') ctx.resume();
+          const t = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain();
+          o.type = 'triangle';
+          o.frequency.setValueAtTime(space ? 138 : 188 + Math.random() * 18, t);
+          o.frequency.exponentialRampToValueAtTime(space ? 48 : 64, t + 0.055);
+          g.gain.setValueAtTime(0.09, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.065);
+          o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + 0.075);
+        } catch {}
+      }
+      function render() {
+        const w = words[idx][0];
+        wordEl.innerHTML = '<span class="done">' + w.slice(0, pos) + '</span><span class="rest">' + w.slice(pos) + '</span>';
+        countEl.textContent = cleared + ' cleared';
+      }
+      document.getElementById('qk-toggle').addEventListener('click', function () {
+        open = !open; box.classList.toggle('open', open); if (open) { thock(false); render(); }
+      });
+      window.addEventListener('keydown', function (e) {
+        if (!open || e.metaKey || e.ctrlKey || e.altKey || e.key.length !== 1) return;
+        const w = words[idx][0], exp = w[pos], ch = e.key.toLowerCase();
+        if (ch === exp || (exp === '-' && ch === ' ') || (exp === ' ' && ch === '-')) {
+          e.preventDefault(); thock(exp === ' ' || exp === '-'); pos++;
+          if (pos >= w.length) { cleared++; cueEl.textContent = words[idx][1]; idx = (idx + 1) % words.length; pos = 0; }
+          render();
+        }
+      });
+    })();
+  </script>
 </body>
 </html>`,
     { status: 200, headers: { "Content-Type": "text/html; charset=utf-8" } }

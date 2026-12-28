@@ -1,0 +1,1237 @@
+"use client";
+
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import {
+  Flame,
+  Keyboard,
+  RotateCcw,
+  Sparkles,
+  Volume2,
+  VolumeX,
+  Wind,
+  X,
+} from "lucide-react";
+import {
+  APPENDIX_CONCEPTS,
+  CONCEPT_GROUPS,
+  LANGUAGE_SIGNAL_GLOSSARY,
+  type ConceptGroup,
+} from "@/modules/appendix/appendixData";
+import { EASE_PEACE, TRANSITION_BACKDROP } from "@/lib/motion";
+import { sfx } from "@/lib/sfx";
+import { FEELING_WORD_PALETTE } from "@/types/mirror";
+
+export type QuietKeysMode = "calm" | "tempo";
+
+interface TypingPrompt {
+  id: string;
+  /** Lowercase normalized typing target (letters, spaces, hyphens) */
+  text: string;
+  /** Original editorial display label */
+  label: string;
+  group: ConceptGroup;
+  cue: string;
+  tier: 1 | 2 | 3;
+}
+
+interface QuietKeysStats {
+  bestTempoWords: number;
+  bestWpm: number;
+  bestFlow: number;
+  totalWords: number;
+}
+
+interface RippleWave {
+  id: number;
+  tone: string;
+  scale: number;
+}
+
+const STATS_STORAGE_KEY = "lovemyself_quiet_keys_stats_v1";
+const TEMPO_START_BPM = 72;
+const TEMPO_MAX_BPM = 136;
+const CALM_BPM = 60;
+const MAX_LIVES = 3;
+
+const GROUP_ACCENTS: Record<
+  ConceptGroup,
+  { glow: string; ring: string; dot: string; text: string; badge: string }
+> = {
+  body: {
+    glow: "rgba(153, 167, 141, 0.28)",
+    ring: "border-emerald-400/45",
+    dot: "bg-emerald-400",
+    text: "text-emerald-300",
+    badge: "border-emerald-400/25 bg-emerald-500/10 text-emerald-200",
+  },
+  mind: {
+    glow: "rgba(217, 194, 165, 0.28)",
+    ring: "border-amber-300/45",
+    dot: "bg-amber-300",
+    text: "text-amber-200",
+    badge: "border-amber-400/25 bg-amber-500/10 text-amber-200",
+  },
+  connection: {
+    glow: "rgba(212, 162, 156, 0.28)",
+    ring: "border-rose-300/45",
+    dot: "bg-rose-300",
+    text: "text-rose-200",
+    badge: "border-rose-400/25 bg-rose-500/10 text-rose-200",
+  },
+  support: {
+    glow: "rgba(163, 194, 212, 0.28)",
+    ring: "border-sky-300/45",
+    dot: "bg-sky-300",
+    text: "text-sky-200",
+    badge: "border-sky-400/25 bg-sky-500/10 text-sky-200",
+  },
+};
+
+function sanitizeForTyping(raw: string): string {
+  return raw
+    .replace(/\([^)]*\)/g, "")
+    .replace(/['’]/g, "")
+    .replace(/\bvs\./gi, "vs")
+    .replace(/[\/&]/g, " ")
+    .replace(/[^a-zA-Z\s-]/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+}
+
+function buildPromptBank(): TypingPrompt[] {
+  const seen = new Set<string>();
+  const list: TypingPrompt[] = [];
+
+  const pushPrompt = (p: TypingPrompt) => {
+    if (!p.text || p.text.length < 4 || seen.has(p.text)) return;
+    seen.add(p.text);
+    list.push(p);
+  };
+
+  // 1. Existing Appendix concepts (re-using real app vocabulary + 1-line cues)
+  for (const c of APPENDIX_CONCEPTS) {
+    const clean = sanitizeForTyping(c.term);
+    if (!clean) continue;
+    const words = clean.split(/\s+/).length;
+    const tier: 1 | 2 | 3 =
+      clean.length <= 12 && words === 1
+        ? 1
+        : clean.length <= 20
+          ? 2
+          : 3;
+    pushPrompt({
+      id: `concept-${c.id}`,
+      text: clean,
+      label: c.term,
+      group: c.group,
+      cue: c.cue,
+      tier,
+    });
+  }
+
+  // 2. Language signal glossary words (single-word warm-ups)
+  for (const sig of LANGUAGE_SIGNAL_GLOSSARY) {
+    const clean = sanitizeForTyping(sig.label);
+    pushPrompt({
+      id: `signal-${clean}`,
+      text: clean,
+      label: sig.label,
+      group: "mind",
+      cue: sig.summary,
+      tier: 1,
+    });
+  }
+
+  // 3. Calm & steady feeling words from FEELING_WORD_PALETTE for approachable Tier 1 flow
+  const calmWords = [
+    ...FEELING_WORD_PALETTE.still,
+    ...FEELING_WORD_PALETTE.steady,
+  ];
+  for (const w of calmWords) {
+    const clean = sanitizeForTyping(w);
+    pushPrompt({
+      id: `feeling-${clean}`,
+      text: clean,
+      label: w,
+      group: "body",
+      cue: "Naming a steady state helps your nervous system recognize and anchor it.",
+      tier: 1,
+    });
+  }
+
+  return list;
+}
+
+const PROMPT_BANK = buildPromptBank();
+
+function loadStats(): QuietKeysStats {
+  if (typeof window === "undefined") {
+    return { bestTempoWords: 0, bestWpm: 0, bestFlow: 0, totalWords: 0 };
+  }
+  try {
+    const raw = window.localStorage.getItem(STATS_STORAGE_KEY);
+    if (!raw) return { bestTempoWords: 0, bestWpm: 0, bestFlow: 0, totalWords: 0 };
+    const parsed = JSON.parse(raw) as Partial<QuietKeysStats>;
+    return {
+      bestTempoWords: Number(parsed.bestTempoWords) || 0,
+      bestWpm: Number(parsed.bestWpm) || 0,
+      bestFlow: Number(parsed.bestFlow) || 0,
+      totalWords: Number(parsed.totalWords) || 0,
+    };
+  } catch {
+    return { bestTempoWords: 0, bestWpm: 0, bestFlow: 0, totalWords: 0 };
+  }
+}
+
+function saveStats(next: QuietKeysStats) {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(STATS_STORAGE_KEY, JSON.stringify(next));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+function pickNextPrompt(
+  wordsCleared: number,
+  mode: QuietKeysMode,
+  recentIds: string[],
+  preferredStartChar?: string
+): TypingPrompt {
+  const recentSet = new Set(recentIds);
+
+  if (preferredStartChar) {
+    const ch = preferredStartChar.toLowerCase();
+    const startsWith = PROMPT_BANK.filter(
+      (p) => p.text.startsWith(ch) && !recentSet.has(p.id)
+    );
+    if (startsWith.length > 0) {
+      // Prefer shorter warm-up words when launching from a secret first keystroke
+      const shortStarts = startsWith.filter((p) => p.tier <= 2);
+      const pool = shortStarts.length > 0 ? shortStarts : startsWith;
+      return pool[Math.floor(Math.random() * pool.length)];
+    }
+  }
+
+  // Smoothly widen from Tier 1 -> Tier 2 -> Tier 3 as the player settles in
+  const maxTier: 1 | 2 | 3 =
+    mode === "tempo"
+      ? wordsCleared < 2
+        ? 1
+        : wordsCleared < 7
+          ? 2
+          : 3
+      : wordsCleared < 1
+        ? 1
+        : wordsCleared < 4
+          ? 2
+          : 3;
+
+  const eligible = PROMPT_BANK.filter(
+    (p) => p.tier <= maxTier && !recentSet.has(p.id)
+  );
+  const pool =
+    eligible.length > 0
+      ? eligible
+      : PROMPT_BANK.filter((p) => !recentSet.has(p.id));
+  const finalPool = pool.length > 0 ? pool : PROMPT_BANK;
+  return finalPool[Math.floor(Math.random() * finalPool.length)];
+}
+
+/** Fair per-word time window (ms) in Tempo mode: scales with word length & current BPM */
+function computeTempoWindowMs(wordLen: number, bpm: number): number {
+  const beatMs = 60000 / bpm;
+  // ~0.46 beats per character + 2.4 beats of breathing room
+  const raw = Math.round((wordLen * 0.48 + 2.5) * beatMs);
+  return Math.max(2600, Math.min(11500, raw));
+}
+
+export function QuietKeysGame({
+  open,
+  onClose,
+  context = "lock",
+  initialChar,
+}: {
+  open: boolean;
+  onClose: () => void;
+  context?: "lock" | "offline";
+  /** Optional first letter typed on the Lockscreen to seamlessly launch into a matching word */
+  initialChar?: string | null;
+}) {
+  const prefersReducedMotion = Boolean(useReducedMotion());
+  const [mounted, setMounted] = useState(false);
+
+  // Mode & audio controls
+  const [mode, setMode] = useState<QuietKeysMode>("calm");
+  const [soundOn, setSoundOn] = useState(true);
+  const [beatTickOn, setBeatTickOn] = useState(true);
+
+  // Active typing state
+  const [prompt, setPrompt] = useState<TypingPrompt>(() =>
+    pickNextPrompt(0, "calm", [])
+  );
+  const [typedCount, setTypedCount] = useState(0);
+  const [mistakeShake, setMistakeShake] = useState(false);
+  const [stageThud, setStageThud] = useState(0);
+  const [sessionWpm, setSessionWpm] = useState(0);
+  const [lastCompleted, setLastCompleted] = useState<{
+    label: string;
+    cue: string;
+    group: ConceptGroup;
+  } | null>(null);
+  const [cadenceWhisper, setCadenceWhisper] = useState<{
+    id: number;
+    text: string;
+  } | null>(null);
+  const [ripples, setRipples] = useState<RippleWave[]>([]);
+
+  // Session & progression state
+  const [wordsCleared, setWordsCleared] = useState(0);
+  const [streak, setStreak] = useState(0);
+  const [bestSessionFlow, setBestSessionFlow] = useState(1);
+  const [lives, setLives] = useState(MAX_LIVES);
+  const [runEnded, setRunEnded] = useState(false);
+  const [clearedHistory, setClearedHistory] = useState<string[]>([]);
+  const [stats, setStats] = useState<QuietKeysStats>(loadStats);
+  const [beatFlash, setBeatFlash] = useState(false);
+  const [tempoProgress, setTempoProgress] = useState(1); // 1 -> 0 ring remaining
+  const [mobileFocused, setMobileFocused] = useState(false);
+
+  // Refs for low-latency audio/timing without React re-render lag
+  const recentIdsRef = useRef<string[]>([]);
+  const sessionStartRef = useRef<number | null>(null);
+  const charsTypedRef = useRef<number>(0);
+  const lastBeatAtRef = useRef<number>(0);
+  const beatCountRef = useRef<number>(0);
+  const wordStartAtRef = useRef<number>(0);
+  const wordWindowMsRef = useRef<number>(6000);
+  const mobileInputRef = useRef<HTMLInputElement | null>(null);
+  const rippleIdRef = useRef(0);
+  const whisperIdRef = useRef(0);
+  const consumedInitialRef = useRef<string | null>(null);
+
+  const bpm = useMemo(() => {
+    if (mode === "calm") return CALM_BPM;
+    return Math.min(TEMPO_MAX_BPM, Math.round(TEMPO_START_BPM + wordsCleared * 3.5));
+  }, [mode, wordsCleared]);
+
+  const flowLevel = useMemo(() => {
+    if (streak >= 9) return 4;
+    if (streak >= 6) return 3;
+    if (streak >= 3) return 2;
+    return 1;
+  }, [streak]);
+
+  const triggerMistakeShake = useCallback(() => {
+    setMistakeShake(true);
+    setTimeout(() => setMistakeShake(false), 240);
+  }, []);
+
+  useEffect(() => {
+    setMounted(true);
+    setStats(loadStats());
+  }, []);
+
+  const spawnRipple = useCallback((tone: string, scale = 2.15) => {
+    if (prefersReducedMotion) return;
+    const id = ++rippleIdRef.current;
+    setRipples((prev) => [...prev.slice(-3), { id, tone, scale }]);
+    setTimeout(() => {
+      setRipples((prev) => prev.filter((r) => r.id !== id));
+    }, 760);
+  }, [prefersReducedMotion]);
+
+  const showWhisper = useCallback((text: string) => {
+    const id = ++whisperIdRef.current;
+    setCadenceWhisper({ id, text });
+    setTimeout(() => {
+      setCadenceWhisper((curr) => (curr?.id === id ? null : curr));
+    }, 950);
+  }, []);
+
+  const resetSession = useCallback(
+    (nextMode: QuietKeysMode, launchChar?: string | null) => {
+      recentIdsRef.current = [];
+      sessionStartRef.current = null;
+      charsTypedRef.current = 0;
+      const first = pickNextPrompt(0, nextMode, [], launchChar || undefined);
+      recentIdsRef.current = [first.id];
+      setPrompt(first);
+      setMode(nextMode);
+      setWordsCleared(0);
+      setSessionWpm(0);
+      setStreak(0);
+      setBestSessionFlow(1);
+      setLives(MAX_LIVES);
+      setRunEnded(false);
+      setClearedHistory([]);
+      setLastCompleted(null);
+      setCadenceWhisper(null);
+      setTempoProgress(1);
+
+      const now = performance.now();
+      wordStartAtRef.current = now;
+      wordWindowMsRef.current = computeTempoWindowMs(first.text.length, TEMPO_START_BPM);
+
+      if (launchChar && first.text.startsWith(launchChar.toLowerCase())) {
+        sessionStartRef.current = Date.now();
+        charsTypedRef.current = 1;
+        setTypedCount(1);
+        if (soundOn) {
+          sfx.keyThock({ streakIndex: 0, onBeat: false, intensity: 1 });
+        }
+      } else {
+        setTypedCount(0);
+      }
+    },
+    [soundOn]
+  );
+
+  // Initialize cleanly whenever opened
+  useEffect(() => {
+    if (!open) {
+      consumedInitialRef.current = null;
+      return;
+    }
+    const key = initialChar || "__none__";
+    if (consumedInitialRef.current === key) return;
+    consumedInitialRef.current = key;
+    resetSession("calm", initialChar);
+  }, [open, initialChar, resetSession]);
+
+  // Breathing / Cadence beat clock (60 BPM in Calm, scaling up to 136 BPM in Tempo)
+  useEffect(() => {
+    if (!open || runEnded) return;
+    const beatMs = 60000 / bpm;
+    lastBeatAtRef.current = performance.now();
+    beatCountRef.current = 0;
+
+    const id = window.setInterval(() => {
+      lastBeatAtRef.current = performance.now();
+      beatCountRef.current += 1;
+      setBeatFlash(true);
+      setTimeout(() => setBeatFlash(false), 180);
+
+      if (mode === "tempo" && soundOn && beatTickOn) {
+        sfx.cadenceBeat(beatCountRef.current % 4 === 1);
+      }
+    }, beatMs);
+
+    return () => window.clearInterval(id);
+  }, [open, runEnded, bpm, mode, soundOn, beatTickOn]);
+
+  // Smooth 60fps ring countdown timer in Tempo mode
+  const handleWordTimeout = useCallback(() => {
+    if (soundOn) sfx.keyMiss();
+    if (typeof navigator !== "undefined" && "vibrate" in navigator) {
+      try {
+        navigator.vibrate([18, 35, 18]);
+      } catch {
+        // ignore
+      }
+    }
+    triggerMistakeShake();
+    setStreak(0);
+
+    setLives((prevLives) => {
+      const nextLives = prevLives - 1;
+      if (nextLives <= 0) {
+        setRunEnded(true);
+        // Persist personal bests quietly
+        const currentStats = loadStats();
+        const elapsedMin = sessionStartRef.current
+          ? Math.max(0.08, (Date.now() - sessionStartRef.current) / 60000)
+          : 1;
+        const finalWpm =
+          charsTypedRef.current >= 5
+            ? Math.round(charsTypedRef.current / 5 / elapsedMin)
+            : 0;
+        setSessionWpm(finalWpm);
+        const updated: QuietKeysStats = {
+          bestTempoWords: Math.max(currentStats.bestTempoWords, wordsCleared),
+          bestWpm: Math.max(currentStats.bestWpm, finalWpm),
+          bestFlow: Math.max(currentStats.bestFlow, bestSessionFlow),
+          totalWords: currentStats.totalWords,
+        };
+        saveStats(updated);
+        setStats(updated);
+        return 0;
+      }
+
+      // Advance smoothly to next word with a gentle reset
+      const next = pickNextPrompt(wordsCleared, "tempo", recentIdsRef.current);
+      recentIdsRef.current = [...recentIdsRef.current.slice(-10), next.id];
+      setPrompt(next);
+      setTypedCount(0);
+      wordStartAtRef.current = performance.now();
+      wordWindowMsRef.current = computeTempoWindowMs(next.text.length, bpm);
+      setTempoProgress(1);
+      showWhisper("take a breath");
+      return nextLives;
+    });
+  }, [bestSessionFlow, bpm, showWhisper, soundOn, triggerMistakeShake, wordsCleared]);
+
+  useEffect(() => {
+    if (!open || mode !== "tempo" || runEnded) {
+      setTempoProgress(1);
+      return;
+    }
+    // Wait until player types the first character of a Tempo run before ticking down
+    if (wordsCleared === 0 && typedCount === 0) {
+      wordStartAtRef.current = performance.now();
+      setTempoProgress(1);
+      return;
+    }
+
+    let rafId = 0;
+    const tick = (now: number) => {
+      const elapsed = now - wordStartAtRef.current;
+      const remaining = Math.max(0, 1 - elapsed / wordWindowMsRef.current);
+      setTempoProgress(remaining);
+      if (remaining <= 0) {
+        handleWordTimeout();
+        return;
+      }
+      rafId = requestAnimationFrame(tick);
+    };
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [open, mode, runEnded, prompt.id, wordsCleared, typedCount, handleWordTimeout]);
+
+  // Core character input processor (shared by desktop keydown & mobile hidden input)
+  const processChar = useCallback(
+    (rawChar: string) => {
+      if (!open || runEnded) return;
+      const char = rawChar.toLowerCase();
+      if (!/^[a-z -]$/.test(char)) return;
+
+      const expected = prompt.text[typedCount];
+      if (!expected) return;
+
+      // Forgiving matching: space matches hyphen (and vice-versa) so phrases flow naturally
+      const matches =
+        char === expected ||
+        (expected === "-" && char === " ") ||
+        (expected === " " && char === "-");
+
+      if (!sessionStartRef.current) {
+        sessionStartRef.current = Date.now();
+        wordStartAtRef.current = performance.now();
+      }
+
+      if (!matches) {
+        triggerMistakeShake();
+        setStreak(0);
+        if (soundOn) sfx.keyMiss();
+        if (typeof navigator !== "undefined" && "vibrate" in navigator) {
+          try {
+            navigator.vibrate(14);
+          } catch {
+            // ignore
+          }
+        }
+        return;
+      }
+
+      // Check cadence alignment against current BPM pulse
+      const beatMs = 60000 / bpm;
+      const sinceBeat = (performance.now() - lastBeatAtRef.current) % beatMs;
+      const distToBeat = Math.min(sinceBeat, beatMs - sinceBeat);
+      const onBeat = distToBeat <= Math.min(145, beatMs * 0.24);
+
+      charsTypedRef.current += 1;
+      const nextIndex = typedCount + 1;
+
+      if (soundOn) {
+        sfx.keyThock({
+          spacebar: expected === " " || expected === "-",
+          streakIndex: nextIndex - 1,
+          onBeat,
+          intensity: mode === "tempo" ? 1.05 : 0.96,
+        });
+      }
+
+      if (typeof navigator !== "undefined" && "vibrate" in navigator) {
+        try {
+          navigator.vibrate(6);
+        } catch {
+          // ignore
+        }
+      }
+
+      // Completed entire word/concept!
+      if (nextIndex >= prompt.text.length) {
+        const nextWords = wordsCleared + 1;
+        const nextStreak = streak + 1;
+        const nextFlow =
+          nextStreak >= 9 ? 4 : nextStreak >= 6 ? 3 : nextStreak >= 3 ? 2 : 1;
+
+        setWordsCleared(nextWords);
+        setStreak(nextStreak);
+        setBestSessionFlow((prev) => Math.max(prev, nextFlow));
+        setClearedHistory((prev) => [prompt.label, ...prev.slice(0, 7)]);
+        setLastCompleted({
+          label: prompt.label,
+          cue: prompt.cue,
+          group: prompt.group,
+        });
+        setStageThud((n) => n + 1);
+
+        const tone = GROUP_ACCENTS[prompt.group].ring;
+        spawnRipple(tone, nextFlow >= 3 ? 2.55 : 2.15);
+
+        if (soundOn) {
+          sfx.wordBloom(nextFlow);
+        }
+
+        if (nextStreak === 3 || nextStreak === 6 || nextStreak === 9) {
+          showWhisper(`flow x${nextFlow}`);
+        } else if (onBeat) {
+          showWhisper("in cadence");
+        }
+
+        // Persist lifetime total & WPM quietly
+        const currentStats = loadStats();
+        const elapsedMin = sessionStartRef.current
+          ? Math.max(0.08, (Date.now() - sessionStartRef.current) / 60000)
+          : 1;
+        const wpmNow =
+          charsTypedRef.current >= 5
+            ? Math.round(charsTypedRef.current / 5 / elapsedMin)
+            : 0;
+        setSessionWpm(wpmNow);
+        const updated: QuietKeysStats = {
+          bestTempoWords:
+            mode === "tempo"
+              ? Math.max(currentStats.bestTempoWords, nextWords)
+              : currentStats.bestTempoWords,
+          bestWpm: Math.max(currentStats.bestWpm, wpmNow),
+          bestFlow: Math.max(currentStats.bestFlow, nextFlow),
+          totalWords: currentStats.totalWords + 1,
+        };
+        saveStats(updated);
+        setStats(updated);
+
+        // Pick next concept smoothly
+        const nextBpm =
+          mode === "tempo"
+            ? Math.min(TEMPO_MAX_BPM, Math.round(TEMPO_START_BPM + nextWords * 3.5))
+            : CALM_BPM;
+        const nextPrompt = pickNextPrompt(nextWords, mode, recentIdsRef.current);
+        recentIdsRef.current = [...recentIdsRef.current.slice(-10), nextPrompt.id];
+        setPrompt(nextPrompt);
+        setTypedCount(0);
+        wordStartAtRef.current = performance.now();
+        wordWindowMsRef.current = computeTempoWindowMs(nextPrompt.text.length, nextBpm);
+        setTempoProgress(1);
+        return;
+      }
+
+      setTypedCount(nextIndex);
+      if (onBeat && nextIndex % 4 === 0) {
+        spawnRipple(GROUP_ACCENTS[prompt.group].ring, 1.45);
+      }
+    },
+    [
+      bpm,
+      mode,
+      open,
+      prompt,
+      runEnded,
+      showWhisper,
+      soundOn,
+      spawnRipple,
+      streak,
+      triggerMistakeShake,
+      typedCount,
+      wordsCleared,
+    ]
+  );
+
+  // Global desktop keyboard listener (keydown thock + keyup nylon top-out!)
+  useEffect(() => {
+    if (!open) return;
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        sfx.tick(440);
+        onClose();
+        return;
+      }
+
+      // If focus is inside our hidden mobile input, let onChange handle mobile IME input
+      if (document.activeElement === mobileInputRef.current) {
+        if (e.key === " ") {
+          e.preventDefault();
+          processChar(" ");
+        }
+        return;
+      }
+
+      if (runEnded && e.key === "Enter") {
+        e.preventDefault();
+        resetSession(mode);
+        return;
+      }
+
+      if (e.key.length === 1 && /^[a-zA-Z -]$/.test(e.key)) {
+        e.preventDefault();
+        e.stopPropagation();
+        processChar(e.key);
+      }
+    };
+
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (!soundOn || runEnded) return;
+      if (e.key.length === 1 && /^[a-zA-Z -]$/.test(e.key)) {
+        sfx.keyUp();
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown, true);
+    window.addEventListener("keyup", onKeyUp, true);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown, true);
+      window.removeEventListener("keyup", onKeyUp, true);
+    };
+  }, [mode, onClose, open, processChar, resetSession, runEnded, soundOn]);
+
+  if (!mounted) return null;
+
+  const accent = GROUP_ACCENTS[prompt.group];
+  const groupMeta = CONCEPT_GROUPS.find((g) => g.id === prompt.group);
+  const ringRadius = 112;
+  const ringCircumference = 2 * Math.PI * ringRadius;
+  const ringOffset = ringCircumference * (1 - tempoProgress);
+
+  // Ambient aura intensifies warmly with Flow level
+  const ambientGlow =
+    flowLevel >= 4
+      ? "rgba(218, 168, 152, 0.34)"
+      : flowLevel === 3
+        ? "rgba(217, 194, 165, 0.32)"
+        : accent.glow;
+
+  return createPortal(
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          key="quiet-keys-backdrop"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={TRANSITION_BACKDROP}
+          onClick={() => {
+            mobileInputRef.current?.focus();
+          }}
+          className="fixed inset-0 z-[140] flex flex-col justify-between bg-[var(--bg-obsidian)]/96 backdrop-blur-2xl overflow-hidden select-none"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Quiet Keys rhythm typing easter egg"
+        >
+          {/* Hidden input for smooth mobile / touch keyboard support */}
+          <input
+            ref={mobileInputRef}
+            type="text"
+            inputMode="text"
+            autoComplete="off"
+            autoCorrect="off"
+            autoCapitalize="off"
+            spellCheck={false}
+            aria-label="Type the displayed word"
+            value=""
+            onFocus={() => setMobileFocused(true)}
+            onBlur={() => setMobileFocused(false)}
+            onChange={(e) => {
+              const val = e.target.value;
+              if (!val) return;
+              for (const ch of val) {
+                processChar(ch);
+              }
+            }}
+            className="pointer-events-none fixed opacity-0 h-0 w-0 -top-10"
+          />
+
+          {/* Soft Atmospheric Radial Glow */}
+          <motion.div
+            aria-hidden
+            animate={
+              prefersReducedMotion
+                ? { opacity: 0.55 }
+                : {
+                    scale: beatFlash ? 1.12 : 1,
+                    opacity: beatFlash ? 0.78 : 0.48,
+                  }
+            }
+            transition={{ duration: 0.32, ease: EASE_PEACE }}
+            style={{
+              background: `radial-gradient(circle at 50% 45%, ${ambientGlow} 0%, transparent 62%)`,
+            }}
+            className="pointer-events-none absolute inset-0"
+          />
+
+          {/* ==================== TOP MINIMAL BAR ==================== */}
+          <header
+            onClick={(e) => e.stopPropagation()}
+            className="relative z-10 flex items-center justify-between gap-2 px-4 sm:px-8 pt-[max(1rem,env(safe-area-inset-top))] pb-3"
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="flex h-7 w-7 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-white/[0.03] text-zinc-300 shrink-0">
+                <Keyboard className="h-3.5 w-3.5" />
+              </span>
+              <div className="min-w-0">
+                <div className="text-xs font-medium text-zinc-200 leading-none">
+                  Quiet Keys
+                </div>
+                <div className="hidden sm:block text-[10.5px] text-zinc-500 mt-0.5">
+                  {context === "lock"
+                    ? "Private lock screen sanctuary"
+                    : "While waiting to reconnect"}
+                </div>
+              </div>
+            </div>
+
+            {/* Calm <-> Tempo Mode Toggle */}
+            <div
+              role="tablist"
+              aria-label="Cadence mode"
+              className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-white/[0.03] p-1 text-xs"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mode === "calm"}
+                onClick={() => {
+                  if (mode !== "calm") {
+                    sfx.tick(500);
+                    resetSession("calm");
+                  }
+                }}
+                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-medium transition cursor-pointer ${
+                  mode === "calm"
+                    ? "bg-zinc-100 text-zinc-950"
+                    : "text-zinc-400 hover:text-zinc-100"
+                }`}
+              >
+                <Wind className="h-3 w-3" />
+                Calm
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mode === "tempo"}
+                onClick={() => {
+                  if (mode !== "tempo") {
+                    sfx.tick(580);
+                    resetSession("tempo");
+                  }
+                }}
+                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-medium transition cursor-pointer ${
+                  mode === "tempo"
+                    ? "bg-zinc-100 text-zinc-950"
+                    : "text-zinc-400 hover:text-zinc-100"
+                }`}
+              >
+                <Flame className="h-3 w-3" />
+                Tempo
+              </button>
+            </div>
+
+            {/* Quiet Audio + Close Controls */}
+            <div className="flex items-center gap-1.5 shrink-0">
+              {mode === "tempo" && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBeatTickOn((v) => !v);
+                    sfx.tick(520);
+                  }}
+                  title={beatTickOn ? "Mute beat pulse" : "Enable beat pulse"}
+                  className={`hidden sm:inline-flex items-center rounded-full border px-2.5 py-1 text-[11px] font-mono transition cursor-pointer ${
+                    beatTickOn
+                      ? "border-[var(--border-strong)] bg-white/[0.04] text-zinc-300"
+                      : "border-[var(--border-subtle)] text-zinc-500"
+                  }`}
+                >
+                  {bpm} bpm
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => {
+                  setSoundOn((v) => !v);
+                }}
+                aria-label={soundOn ? "Mute key sounds" : "Unmute key sounds"}
+                title={soundOn ? "Mute key sounds" : "Unmute key sounds"}
+                className="flex h-8 w-8 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-white/[0.03] text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.07] transition cursor-pointer"
+              >
+                {soundOn ? (
+                  <Volume2 className="h-3.5 w-3.5" />
+                ) : (
+                  <VolumeX className="h-3.5 w-3.5" />
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  sfx.tick(440);
+                  onClose();
+                }}
+                aria-label="Return"
+                className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-white/[0.03] hover:bg-white/[0.08] px-3 py-1.5 text-xs text-zinc-300 hover:text-zinc-50 transition cursor-pointer"
+              >
+                <X className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">
+                  {context === "lock" ? "Lock screen" : "Close"}
+                </span>
+              </button>
+            </div>
+          </header>
+
+          {/* ==================== CENTER ATMOSPHERIC TYPING STAGE ==================== */}
+          <main className="relative z-10 flex-1 flex flex-col items-center justify-center px-5 text-center">
+            {runEnded ? (
+              /* Calm Tempo Summary Card */
+              <motion.div
+                key="tempo-summary"
+                initial={{ opacity: 0, y: 10, scale: 0.98 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                transition={{ duration: 0.35, ease: EASE_PEACE }}
+                onClick={(e) => e.stopPropagation()}
+                className="w-full max-w-md rounded-3xl border border-[var(--border-strong)] bg-[var(--bg-card-solid)]/95 p-6 sm:p-7 space-y-5 shadow-2xl"
+              >
+                <div className="space-y-1.5">
+                  <div className="inline-flex items-center gap-1.5 text-[11px] uppercase tracking-[0.16em] text-zinc-500">
+                    <Sparkles className="h-3 w-3 text-emerald-300" />
+                    Tempo Session Complete
+                  </div>
+                  <h2 className="font-serif-soft text-2xl sm:text-3xl text-zinc-50">
+                    {wordsCleared} {wordsCleared === 1 ? "concept" : "concepts"} grounded
+                  </h2>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2.5">
+                  <div className="rounded-2xl border border-[var(--border-subtle)] bg-white/[0.02] p-3">
+                    <div className="text-[10px] uppercase tracking-wider text-zinc-500">
+                      Peak Tempo
+                    </div>
+                    <div className="font-mono text-lg text-zinc-100 mt-0.5 tabular-nums">
+                      {bpm}
+                      <span className="text-[11px] text-zinc-500 ml-0.5">bpm</span>
+                    </div>
+                  </div>
+                  <div className="rounded-2xl border border-[var(--border-subtle)] bg-white/[0.02] p-3">
+                    <div className="text-[10px] uppercase tracking-wider text-zinc-500">
+                      Peak Flow
+                    </div>
+                    <div className="font-mono text-lg text-emerald-300 mt-0.5 tabular-nums">
+                      x{bestSessionFlow}
+                    </div>
+                  </div>
+                  <div className="rounded-2xl border border-[var(--border-subtle)] bg-white/[0.02] p-3">
+                    <div className="text-[10px] uppercase tracking-wider text-zinc-500">
+                      Pace
+                    </div>
+                    <div className="font-mono text-lg text-zinc-100 mt-0.5 tabular-nums">
+                      {sessionWpm}
+                      <span className="text-[11px] text-zinc-500 ml-0.5">wpm</span>
+                    </div>
+                  </div>
+                </div>
+
+                {clearedHistory.length > 0 && (
+                  <div className="flex flex-wrap justify-center gap-1.5 pt-1">
+                    {clearedHistory.slice(0, 6).map((w, i) => (
+                      <span
+                        key={`${w}-${i}`}
+                        className="rounded-full border border-[var(--border-subtle)] bg-white/[0.03] px-2.5 py-0.5 text-[11px] text-zinc-300"
+                      >
+                        {w}
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                <div className="flex items-center justify-center gap-2.5 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      sfx.tick(560);
+                      resetSession("tempo");
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-5 py-2.5 text-xs font-medium transition cursor-pointer"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    Play Tempo again
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      sfx.tick(500);
+                      resetSession("calm");
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] px-4 py-2.5 text-xs text-zinc-200 hover:bg-white/[0.05] transition cursor-pointer"
+                  >
+                    <Wind className="h-3.5 w-3.5" />
+                    Calm mode
+                  </button>
+                </div>
+              </motion.div>
+            ) : (
+              /* Active Rhythm-Typing Stage */
+              <div className="relative flex flex-col items-center justify-center w-full max-w-2xl">
+                {/* Concentric Completion Ripples & Cadence Ring */}
+                <div className="relative flex items-center justify-center w-full min-h-[250px] sm:min-h-[280px]">
+                  {/* Ambient Breathing / Tempo Ring */}
+                  <div
+                    aria-hidden
+                    className="pointer-events-none absolute flex items-center justify-center"
+                  >
+                    <motion.div
+                      animate={
+                        prefersReducedMotion
+                          ? { scale: 1 }
+                          : {
+                              scale: beatFlash ? 1.055 : 0.985,
+                              opacity: beatFlash ? 0.55 : 0.28,
+                            }
+                      }
+                      transition={{ duration: 0.28, ease: EASE_PEACE }}
+                      className={`h-[224px] w-[224px] sm:h-[252px] sm:w-[252px] rounded-full border ${accent.ring}`}
+                    />
+
+                    {/* Tempo Countdown Arc SVG */}
+                    {mode === "tempo" && (
+                      <svg
+                        viewBox="0 0 248 248"
+                        className="absolute h-[236px] w-[236px] sm:h-[264px] sm:w-[264px] -rotate-90"
+                      >
+                        <circle
+                          cx="124"
+                          cy="124"
+                          r={ringRadius}
+                          fill="none"
+                          stroke="var(--border-subtle)"
+                          strokeWidth="2"
+                        />
+                        <circle
+                          cx="124"
+                          cy="124"
+                          r={ringRadius}
+                          fill="none"
+                          stroke={
+                            tempoProgress < 0.28
+                              ? "#d99b8c"
+                              : "var(--theme-accent)"
+                          }
+                          strokeWidth="2.5"
+                          strokeLinecap="round"
+                          strokeDasharray={ringCircumference}
+                          strokeDashoffset={ringOffset}
+                          className="transition-[stroke] duration-200"
+                        />
+                      </svg>
+                    )}
+
+                    {/* Expanding Completion Ripples (GPU-only transform/opacity) */}
+                    {ripples.map((r) => (
+                      <motion.span
+                        key={r.id}
+                        initial={{ scale: 0.65, opacity: 0.68 }}
+                        animate={{ scale: r.scale, opacity: 0 }}
+                        transition={{ duration: 0.72, ease: EASE_PEACE }}
+                        className={`pointer-events-none absolute h-36 w-36 rounded-full border ${r.tone}`}
+                      />
+                    ))}
+                  </div>
+
+                  {/* Word Container with Tactile Vertical Thud & Horizontal Mistake Shudder */}
+                  <motion.div
+                    key={`stage-${stageThud}`}
+                    animate={
+                      prefersReducedMotion
+                        ? {}
+                        : {
+                            y: [0, 2.5, 0],
+                          }
+                    }
+                    transition={{ duration: 0.18, ease: "easeOut" }}
+                    className="relative z-10 flex flex-col items-center space-y-4 w-full"
+                  >
+                    {/* Concept Category Pill + Tempo Lives */}
+                    <div className="flex items-center gap-2.5">
+                      <span
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] ${accent.badge}`}
+                      >
+                        <span className={`h-1.5 w-1.5 rounded-full ${accent.dot}`} />
+                        {groupMeta?.label.split("&")[0].trim() || "Grounding"}
+                      </span>
+
+                      {flowLevel > 1 && (
+                        <span className="rounded-full border border-amber-400/30 bg-amber-500/12 px-2 py-0.5 font-mono text-[10.5px] text-amber-200">
+                          flow x{flowLevel}
+                        </span>
+                      )}
+
+                      {mode === "tempo" && (
+                        <div
+                          className="flex items-center gap-1.5 pl-1"
+                          aria-label={`${lives} of ${MAX_LIVES} breaths left`}
+                        >
+                          {[0, 1, 2].map((i) => (
+                            <span
+                              key={i}
+                              className={`h-2 w-2 rounded-full transition-all duration-300 ${
+                                i < lives
+                                  ? "bg-emerald-300/90 scale-100"
+                                  : "bg-white/[0.12] scale-75"
+                              }`}
+                            />
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Active Word with Character-by-Character Oreo Stamp Feedback */}
+                    <motion.div
+                      key={prompt.id}
+                      initial={{ opacity: 0, y: 8 }}
+                      animate={{
+                        opacity: 1,
+                        y: 0,
+                        x:
+                          mistakeShake && !prefersReducedMotion
+                            ? [-6, 6, -4, 2, 0]
+                            : 0,
+                      }}
+                      transition={
+                        mistakeShake
+                          ? { duration: 0.22, ease: "easeOut" }
+                          : { duration: 0.24, ease: EASE_PEACE }
+                      }
+                      className="flex flex-wrap items-center justify-center px-2 font-serif-soft text-[2rem] sm:text-5xl tracking-[0.02em] leading-tight"
+                    >
+                      {prompt.text.split("").map((char, idx) => {
+                        const isTyped = idx < typedCount;
+                        const isCurrent = idx === typedCount;
+                        const isSpace = char === " ";
+
+                        return (
+                          <span
+                            key={`${prompt.id}-${idx}`}
+                            className={`relative inline-block transition-all duration-150 ${
+                              isSpace ? "w-3 sm:w-4" : ""
+                            } ${
+                              isTyped
+                                ? "text-zinc-50 [text-shadow:0_0_18px_var(--theme-accent-soft)] translate-y-[0.5px]"
+                                : isCurrent
+                                  ? "text-zinc-200"
+                                  : "text-zinc-600"
+                            }`}
+                          >
+                            {isCurrent && (
+                              <span
+                                aria-hidden
+                                className="absolute -left-[2px] top-[14%] bottom-[12%] w-[2px] rounded-full bg-[var(--theme-accent)] animate-pulse"
+                              />
+                            )}
+                            {isSpace ? "\u00A0" : char}
+                          </span>
+                        );
+                      })}
+                    </motion.div>
+
+                    {/* Subtle Floating Cadence / Flow Whisper */}
+                    <div className="h-5 flex items-center justify-center">
+                      <AnimatePresence mode="wait">
+                        {cadenceWhisper ? (
+                          <motion.span
+                            key={cadenceWhisper.id}
+                            initial={{ opacity: 0, y: 6 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={{ opacity: 0, y: -6 }}
+                            transition={{ duration: 0.22, ease: EASE_PEACE }}
+                            className="text-[11px] font-mono tracking-wider text-emerald-300/90"
+                          >
+                            {cadenceWhisper.text}
+                          </motion.span>
+                        ) : wordsCleared === 0 && typedCount === 0 ? (
+                          <span className="text-xs text-zinc-500">
+                            {mobileFocused
+                              ? "Type softly along the pulse"
+                              : "Start typing - or tap anywhere on mobile"}
+                          </span>
+                        ) : null}
+                      </AnimatePresence>
+                    </div>
+                  </motion.div>
+                </div>
+
+                {/* Gentle Educational Echo of the Last Completed Concept */}
+                <div className="min-h-[68px] max-w-md mt-2 flex items-center justify-center">
+                  <AnimatePresence mode="wait">
+                    {lastCompleted && (
+                      <motion.div
+                        key={lastCompleted.label}
+                        initial={{ opacity: 0, y: 8 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -4 }}
+                        transition={{ duration: 0.35, ease: EASE_PEACE }}
+                        className="rounded-2xl border border-[var(--border-subtle)] bg-white/[0.025] px-4 py-2.5 text-center space-y-0.5"
+                      >
+                        <div className="text-[11px] font-medium text-zinc-200">
+                          {lastCompleted.label}
+                        </div>
+                        <p className="text-[11.5px] text-zinc-400 leading-relaxed">
+                          {lastCompleted.cue}
+                        </p>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+              </div>
+            )}
+          </main>
+
+          {/* ==================== QUIET BOTTOM TELEMETRY BAR ==================== */}
+          <footer
+            onClick={(e) => e.stopPropagation()}
+            className="relative z-10 flex items-center justify-between gap-3 px-5 sm:px-8 pb-[max(1rem,env(safe-area-inset-bottom))] pt-2 text-[11px] font-mono text-zinc-500"
+          >
+            <div className="flex items-center gap-3">
+              <span>
+                <span className="text-zinc-200">{wordsCleared}</span> cleared
+              </span>
+              {sessionWpm > 0 && (
+                <span>
+                  <span className="text-zinc-200">{sessionWpm}</span> wpm
+                </span>
+              )}
+              {mode === "tempo" && (
+                <span className="sm:hidden">
+                  <span className="text-zinc-200">{bpm}</span> bpm
+                </span>
+              )}
+            </div>
+
+            <div className="flex items-center gap-3">
+              {stats.bestTempoWords > 0 && mode === "tempo" && (
+                <span>best {stats.bestTempoWords}</span>
+              )}
+              <span className="hidden sm:inline">Esc to return</span>
+            </div>
+          </footer>
+        </motion.div>
+      )}
+    </AnimatePresence>,
+    document.body
+  );
+}

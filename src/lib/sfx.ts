@@ -6,6 +6,7 @@
  */
 class MirrorSfxEngine {
   private ctx: AudioContext | null = null;
+  private thockNoiseBuf: AudioBuffer | null = null;
   public enabled = true;
 
   private ensureContext(): AudioContext | null {
@@ -24,6 +25,24 @@ class MirrorSfxEngine {
     } catch {
       return null;
     }
+  }
+
+  /** Lazily allocate one tiny 36ms noise buffer reused across all keystrokes (zero GC churn) */
+  private getNoiseBuffer(ctx: AudioContext): AudioBuffer {
+    if (this.thockNoiseBuf && this.thockNoiseBuf.sampleRate === ctx.sampleRate) {
+      return this.thockNoiseBuf;
+    }
+    const len = Math.floor(ctx.sampleRate * 0.036);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const ch = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      // Fast exponential attack/decay envelope baked into noise for crisp mechanical transient
+      const norm = i / len;
+      const env = Math.pow(1 - norm, 2.2);
+      ch[i] = (Math.random() * 2 - 1) * env;
+    }
+    this.thockNoiseBuf = buf;
+    return buf;
   }
 
   /** Soft glass tick for sliders & subtle toggles */
@@ -350,6 +369,217 @@ class MirrorSfxEngine {
       osc.start(start);
       osc.stop(start + dur + 0.05);
     });
+  }
+
+  /**
+   * Physically modeled Everglide Oreo tactile switch downstroke:
+   * - Creamy low-mid case/deskmat thock (pitch-drop body)
+   * - Rounded POM-on-nylon marbly mid-pop
+   * - Crisp PBT keycap micro-transient
+   * - Optional whisper-quiet pentatonic overtone (shimmers when landing on the cadence beat)
+   */
+  keyThock(opts?: {
+    spacebar?: boolean;
+    streakIndex?: number;
+    onBeat?: boolean;
+    intensity?: number;
+  }) {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const spacebar = Boolean(opts?.spacebar);
+    const onBeat = Boolean(opts?.onBeat);
+    const intensity = opts?.intensity ?? 1;
+    // Natural per-key pitch jitter (+/- 6%) so rapid typing feels physically alive
+    const jitter = 0.94 + Math.random() * 0.12;
+    const noiseBuf = this.getNoiseBuffer(ctx);
+
+    // 1. Deep creamy deskmat / nylon housing body thock
+    const bodyOsc = ctx.createOscillator();
+    const bodyFilter = ctx.createBiquadFilter();
+    const bodyGain = ctx.createGain();
+    bodyOsc.type = "triangle";
+    const startHz = (spacebar ? 142 : 196) * jitter;
+    const endHz = (spacebar ? 48 : 64) * jitter;
+    const bodyDur = spacebar ? 0.072 : 0.052;
+    bodyOsc.frequency.setValueAtTime(startHz, now);
+    bodyOsc.frequency.exponentialRampToValueAtTime(endHz, now + bodyDur);
+    bodyFilter.type = "lowpass";
+    bodyFilter.frequency.setValueAtTime(spacebar ? 260 : 360, now);
+    bodyGain.gain.setValueAtTime(0.0001, now);
+    bodyGain.gain.linearRampToValueAtTime(
+      (spacebar ? 0.13 : 0.095) * intensity,
+      now + 0.004
+    );
+    bodyGain.gain.exponentialRampToValueAtTime(0.0001, now + bodyDur + 0.012);
+    bodyOsc.connect(bodyFilter);
+    bodyFilter.connect(bodyGain);
+    bodyGain.connect(ctx.destination);
+    bodyOsc.start(now);
+    bodyOsc.stop(now + bodyDur + 0.02);
+
+    // 2. Rounded marbly POM-stem tactile bump pop
+    const popSrc = ctx.createBufferSource();
+    popSrc.buffer = noiseBuf;
+    const popFilter = ctx.createBiquadFilter();
+    popFilter.type = "bandpass";
+    popFilter.frequency.setValueAtTime((spacebar ? 740 : 1040) * jitter, now);
+    popFilter.Q.setValueAtTime(spacebar ? 2.4 : 2.9, now);
+    const popGain = ctx.createGain();
+    popGain.gain.setValueAtTime(0.0001, now);
+    popGain.gain.linearRampToValueAtTime(
+      (spacebar ? 0.12 : 0.095) * intensity,
+      now + 0.002
+    );
+    popGain.gain.exponentialRampToValueAtTime(0.0001, now + (spacebar ? 0.028 : 0.02));
+    popSrc.connect(popFilter);
+    popFilter.connect(popGain);
+    popGain.connect(ctx.destination);
+    popSrc.start(now);
+
+    // 3. Crisp thick-PBT keycap contact transient (tiny 6ms sparkle)
+    const capSrc = ctx.createBufferSource();
+    capSrc.buffer = noiseBuf;
+    const capFilter = ctx.createBiquadFilter();
+    capFilter.type = "bandpass";
+    capFilter.frequency.setValueAtTime((spacebar ? 2150 : 2950) * jitter, now);
+    capFilter.Q.setValueAtTime(1.4, now);
+    const capGain = ctx.createGain();
+    capGain.gain.setValueAtTime(0.0001, now);
+    capGain.gain.linearRampToValueAtTime(
+      (spacebar ? 0.036 : 0.044) * intensity,
+      now + 0.001
+    );
+    capGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.009);
+    capSrc.connect(capFilter);
+    capFilter.connect(capGain);
+    capGain.connect(ctx.destination);
+    capSrc.start(now);
+
+    // 4. Optional whisper-quiet pentatonic kalimba resonance (warms when typing in cadence)
+    if (opts?.streakIndex !== undefined && opts.streakIndex >= 0) {
+      const pentatonic = [261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 587.33, 659.25];
+      const baseNote = pentatonic[opts.streakIndex % pentatonic.length];
+      const freq = onBeat ? baseNote * 1.5 : baseNote;
+      const toneOsc = ctx.createOscillator();
+      const toneGain = ctx.createGain();
+      toneOsc.type = "sine";
+      toneOsc.frequency.setValueAtTime(freq, now);
+      toneGain.gain.setValueAtTime(0.0001, now);
+      toneGain.gain.linearRampToValueAtTime(
+        (onBeat ? 0.026 : 0.015) * intensity,
+        now + 0.008
+      );
+      toneGain.gain.exponentialRampToValueAtTime(0.0001, now + (onBeat ? 0.24 : 0.14));
+      toneOsc.connect(toneGain);
+      toneGain.connect(ctx.destination);
+      toneOsc.start(now);
+      toneOsc.stop(now + 0.26);
+    }
+  }
+
+  /** Subtle nylon-housing switch top-out click on keyup (gives physical mechanical realism) */
+  keyUp() {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const jitter = 0.95 + Math.random() * 0.1;
+    const src = ctx.createBufferSource();
+    src.buffer = this.getNoiseBuffer(ctx);
+    const filter = ctx.createBiquadFilter();
+    filter.type = "bandpass";
+    filter.frequency.setValueAtTime(1760 * jitter, now);
+    filter.Q.setValueAtTime(2.6, now);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(0.024, now + 0.0015);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.014);
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    src.start(now);
+  }
+
+  /** Muted felt-damped wooden knock for a mistyped letter or missed cadence (never harsh) */
+  keyMiss() {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(112, now);
+    osc.frequency.exponentialRampToValueAtTime(56, now + 0.075);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(0.068, now + 0.006);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.09);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.1);
+  }
+
+  /** Deep spacebar settle + warm wood-marimba bloom when completing a concept word */
+  wordBloom(flowLevel = 1) {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    // Grounded low thud
+    const sub = ctx.createOscillator();
+    const subGain = ctx.createGain();
+    sub.type = "triangle";
+    sub.frequency.setValueAtTime(128, now);
+    sub.frequency.exponentialRampToValueAtTime(52, now + 0.09);
+    subGain.gain.setValueAtTime(0.0001, now);
+    subGain.gain.linearRampToValueAtTime(0.085, now + 0.006);
+    subGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.11);
+    sub.connect(subGain);
+    subGain.connect(ctx.destination);
+    sub.start(now);
+    sub.stop(now + 0.12);
+
+    // Warm resonant triad that subtly brightens as flow climbs (1 -> 4)
+    const chords: number[][] = [
+      [392.0, 493.88, 587.33], // G major
+      [440.0, 523.25, 659.25], // A minor 7 warmth
+      [493.88, 587.33, 739.99], // B minor / D6 lift
+      [523.25, 659.25, 783.99, 987.77], // Cmaj7 luminous bloom
+    ];
+    const notes = chords[Math.min(chords.length - 1, Math.max(0, flowLevel - 1))];
+    notes.forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const t = now + idx * 0.036;
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, t);
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.linearRampToValueAtTime(0.028, t + 0.018);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.48);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.52);
+    });
+  }
+
+  /** Soft low wooden metronome heartbeat pulse for Tempo mode */
+  cadenceBeat(accent = false) {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(accent ? 136 : 104, now);
+    osc.frequency.exponentialRampToValueAtTime(64, now + 0.048);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(accent ? 0.024 : 0.014, now + 0.004);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.055);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.065);
   }
 }
 

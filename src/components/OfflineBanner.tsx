@@ -1,18 +1,25 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Check,
   CloudOff,
   Copy,
+  Keyboard,
   LifeBuoy,
   RefreshCw,
   Terminal,
   Wifi,
   X,
 } from "lucide-react";
+
+const QuietKeysGame = dynamic(
+  () => import("./QuietKeysGame").then((m) => m.QuietKeysGame),
+  { ssr: false }
+);
 import {
   flushOfflineQueue,
   getOfflineState,
@@ -51,6 +58,7 @@ export function OfflineBanner({
   const [mounted, setMounted] = useState(false);
   const [copiedCmd, setCopiedCmd] = useState<string | null>(null);
   const [restartingNative, setRestartingNative] = useState(false);
+  const [quietKeysOpen, setQuietKeysOpen] = useState(false);
 
   const webMode = isWebMode();
 
@@ -118,7 +126,18 @@ export function OfflineBanner({
           >
             <div className="mx-auto max-w-6xl px-4 sm:px-6 md:px-12 py-2.5 flex flex-wrap items-center justify-between gap-2.5 text-xs">
               <div className="flex items-center gap-2.5 min-w-0 text-amber-100">
-                <CloudOff className="h-4 w-4 text-amber-300 shrink-0" />
+                <button
+                  type="button"
+                  onClick={() => {
+                    sfx.keyThock({ streakIndex: 2, onBeat: true });
+                    setQuietKeysOpen(true);
+                  }}
+                  title="Play Quiet Keys while offline"
+                  aria-label="Play Quiet Keys while offline"
+                  className="rounded-full p-1 -ml-1 text-amber-300 hover:bg-amber-400/15 transition cursor-pointer shrink-0"
+                >
+                  <CloudOff className="h-4 w-4" />
+                </button>
                 <span className="leading-snug">
                   <span className="font-medium">Offline mode</span> - local server is paused.
                   <span className="hidden sm:inline text-amber-200/85">
@@ -134,6 +153,19 @@ export function OfflineBanner({
               </div>
 
               <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    sfx.keyThock({ streakIndex: 2, onBeat: true });
+                    setQuietKeysOpen(true);
+                  }}
+                  title="Quiet Keys - calm typing while waiting"
+                  aria-label="Open Quiet Keys typing minigame"
+                  className="inline-flex items-center gap-1 rounded-full border border-amber-300/25 bg-amber-500/10 hover:bg-amber-500/20 px-2.5 py-1 text-xs text-amber-100/90 transition cursor-pointer"
+                >
+                  <Keyboard className="h-3 w-3" />
+                  <span className="hidden md:inline">Quiet Keys</span>
+                </button>
                 <button
                   type="button"
                   onClick={() => void handleRetry()}
@@ -359,9 +391,18 @@ export function OfflineBanner({
 
                   {/* Footer Actions */}
                   <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-4">
-                    <span className="text-[11px] text-zinc-500">
-                      {syncState.lastFailureReason || "Checks port 3434 automatically every 6s"}
-                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        sfx.keyThock({ streakIndex: 2, onBeat: true });
+                        onCloseTroubleshoot();
+                        setQuietKeysOpen(true);
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.025] hover:bg-white/[0.07] px-3 py-1.5 text-[11px] text-zinc-300 hover:text-zinc-100 transition cursor-pointer"
+                    >
+                      <Keyboard className="h-3 w-3 text-emerald-300/90" />
+                      <span>Play Quiet Keys while waiting</span>
+                    </button>
                     <div className="flex items-center gap-2">
                       {syncState.status === "online" && syncState.pendingCount > 0 && (
                         <button
@@ -393,6 +434,14 @@ export function OfflineBanner({
           </AnimatePresence>,
           document.body
         )}
+
+      {quietKeysOpen && (
+        <QuietKeysGame
+          open={quietKeysOpen}
+          context="offline"
+          onClose={() => setQuietKeysOpen(false)}
+        />
+      )}
     </>
   );
 }

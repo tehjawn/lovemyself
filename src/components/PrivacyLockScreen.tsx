@@ -1,15 +1,22 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   Clock,
   Delete,
   Fingerprint,
+  Keyboard,
   ShieldCheck,
   Wind,
 } from "lucide-react";
+
+const QuietKeysGame = dynamic(
+  () => import("./QuietKeysGame").then((m) => m.QuietKeysGame),
+  { ssr: false }
+);
 import {
   cancelEmergencyUnlock,
   completeEmergencyUnlock,
@@ -36,15 +43,24 @@ function SanctuaryLockGlyph({
   phase,
   errorFlash,
   reducedMotion,
+  secretTapCount = 0,
+  onSecretTap,
 }: {
   phase: "locked" | "unlocking";
   errorFlash: boolean;
   reducedMotion: boolean;
+  secretTapCount?: number;
+  onSecretTap?: () => void;
 }) {
   const isUnlocking = phase === "unlocking";
 
   return (
-    <div className="relative mx-auto flex h-20 w-20 items-center justify-center">
+    <button
+      type="button"
+      onClick={onSecretTap}
+      aria-label="Sanctuary lock"
+      className="relative mx-auto flex h-20 w-20 items-center justify-center rounded-full focus:outline-none cursor-pointer group"
+    >
       {/* Ambient breathing glow behind the emblem */}
       <motion.div
         aria-hidden
@@ -107,14 +123,20 @@ function SanctuaryLockGlyph({
       {/* Tactile circular vessel */}
       <motion.div
         animate={{
-          scale: isUnlocking ? [1, 1.08, 1] : 1,
+          scale: isUnlocking
+            ? [1, 1.08, 1]
+            : secretTapCount > 0 && !reducedMotion
+              ? [1, 0.93, 1.04, 1]
+              : 1,
           borderColor: isUnlocking
             ? "var(--theme-accent)"
             : errorFlash
               ? "rgba(207,139,133,0.55)"
-              : "var(--border-strong)",
+              : secretTapCount > 0
+                ? "var(--theme-accent)"
+                : "var(--border-strong)",
         }}
-        transition={{ duration: 0.42, ease: EASE_PEACE }}
+        transition={{ duration: secretTapCount > 0 ? 0.22 : 0.42, ease: EASE_PEACE }}
         className="relative flex h-14 w-14 items-center justify-center rounded-full border bg-[var(--bg-card-solid)] shadow-lg"
       >
         <svg
@@ -187,7 +209,7 @@ function SanctuaryLockGlyph({
           />
         </svg>
       </motion.div>
-    </div>
+    </button>
   );
 }
 
@@ -213,9 +235,13 @@ export function PrivacyLockScreen({
   const [lastTappedKey, setLastTappedKey] = useState<string | null>(null);
   const [showEmergencyHelp, setShowEmergencyHelp] = useState(false);
   const [nowTick, setNowTick] = useState(() => Date.now());
+  const [quietKeysOpen, setQuietKeysOpen] = useState(false);
+  const [quietKeysLaunchChar, setQuietKeysLaunchChar] = useState<string | null>(null);
+  const [lockTapCount, setLockTapCount] = useState(0);
 
   const unlockTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const tapFlashTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lockTapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const wasOpenRef = useRef(false);
 
   const codeLength = config?.codeLength ?? 4;
@@ -225,6 +251,7 @@ export function PrivacyLockScreen({
     return () => {
       if (unlockTimerRef.current) clearTimeout(unlockTimerRef.current);
       if (tapFlashTimerRef.current) clearTimeout(tapFlashTimerRef.current);
+      if (lockTapTimerRef.current) clearTimeout(lockTapTimerRef.current);
     };
   }, []);
 
@@ -244,6 +271,9 @@ export function PrivacyLockScreen({
       setError(null);
       setUnlocking(false);
       setShowEmergencyHelp(false);
+      setQuietKeysOpen(false);
+      setQuietKeysLaunchChar(null);
+      setLockTapCount(0);
       if (!wasOpenRef.current && mounted) {
         sfx.lockLatch();
       }
@@ -328,9 +358,25 @@ export function PrivacyLockScreen({
     sfx.tick(390);
   }, [checking, unlocking]);
 
-  // Support effortless physical keyboard entry (0-9 + Backspace)
+  const handleLockGlyphTap = useCallback(() => {
+    if (unlocking || quietKeysOpen) return;
+    if (lockTapTimerRef.current) clearTimeout(lockTapTimerRef.current);
+    setLockTapCount((prev) => {
+      const next = prev + 1;
+      sfx.keyThock({ streakIndex: next - 1, onBeat: next === 3 });
+      if (next >= 3) {
+        setQuietKeysLaunchChar(null);
+        setQuietKeysOpen(true);
+        return 0;
+      }
+      lockTapTimerRef.current = setTimeout(() => setLockTapCount(0), 1600);
+      return next;
+    });
+  }, [unlocking, quietKeysOpen]);
+
+  // Support effortless physical keyboard entry (0-9 + Backspace, and a-z opens Quiet Keys easter egg)
   useEffect(() => {
-    if (!open || !config || unlocking) return;
+    if (!open || !config || unlocking || quietKeysOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (/^[0-9]$/.test(e.key)) {
@@ -339,11 +385,15 @@ export function PrivacyLockScreen({
       } else if (e.key === "Backspace") {
         e.preventDefault();
         popDigit();
+      } else if (/^[a-zA-Z]$/.test(e.key) && digits.length === 0) {
+        e.preventDefault();
+        setQuietKeysLaunchChar(e.key.toLowerCase());
+        setQuietKeysOpen(true);
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [open, config, unlocking, pushDigit, popDigit]);
+  }, [open, config, unlocking, quietKeysOpen, digits.length, pushDigit, popDigit]);
 
   const handleBiometricUnlock = async () => {
     if (biometricBusy || unlocking) return;
@@ -428,6 +478,8 @@ export function PrivacyLockScreen({
                 phase={unlocking ? "unlocking" : "locked"}
                 errorFlash={shake}
                 reducedMotion={prefersReducedMotion}
+                secretTapCount={lockTapCount}
+                onSecretTap={handleLockGlyphTap}
               />
 
               <div className="space-y-1 min-h-[54px]">
@@ -696,7 +748,7 @@ export function PrivacyLockScreen({
               )}
 
               {/* Safety Escape Hatch: Breathing reset ALWAYS stays 1 tap away even while locked */}
-              <div className="pt-2 border-t border-[var(--border-subtle)] w-full flex justify-center">
+              <div className="pt-2 border-t border-[var(--border-subtle)] w-full flex items-center justify-center gap-2">
                 <button
                   type="button"
                   onClick={() => {
@@ -708,10 +760,34 @@ export function PrivacyLockScreen({
                   <Wind className="h-3.5 w-3.5" />
                   Need a quick 60s breath?
                 </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    sfx.keyThock({ streakIndex: 2, onBeat: true });
+                    setQuietKeysLaunchChar(null);
+                    setQuietKeysOpen(true);
+                  }}
+                  title="Quiet Keys"
+                  aria-label="Open Quiet Keys typing minigame"
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-full text-zinc-500/75 hover:text-zinc-200 hover:bg-white/[0.06] transition cursor-pointer"
+                >
+                  <Keyboard className="h-3.5 w-3.5" />
+                </button>
               </div>
             </motion.div>
           </motion.div>
         </motion.div>
+      )}
+      {quietKeysOpen && (
+        <QuietKeysGame
+          open={quietKeysOpen}
+          context="lock"
+          initialChar={quietKeysLaunchChar}
+          onClose={() => {
+            setQuietKeysOpen(false);
+            setQuietKeysLaunchChar(null);
+          }}
+        />
       )}
     </AnimatePresence>,
     document.body
