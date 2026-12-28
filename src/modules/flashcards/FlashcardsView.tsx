@@ -143,6 +143,14 @@ interface DeckNavEvent {
   fromDrag?: boolean;
 }
 
+interface TuckingState {
+  dir: 1 | -1;
+  phase: "sweep" | "tuck";
+  fromId: string;
+  targetIdx: number;
+  targetId: string;
+}
+
 export function FlashcardsView() {
   const prefersReducedMotion = useReducedMotion();
 
@@ -158,6 +166,7 @@ export function FlashcardsView() {
   const [flipCount, setFlipCount] = useState(0);
   const [slideDir, setSlideDir] = useState<1 | -1>(1);
   const [navEvent, setNavEvent] = useState<DeckNavEvent | null>(null);
+  const [tucking, setTucking] = useState<TuckingState | null>(null);
   const [shufflePhase, setShufflePhase] = useState<"idle" | "fan" | "gather">("idle");
   const [shuffleSeq, setShuffleSeq] = useState(0);
   const [libraryModalOpen, setLibraryModalOpen] = useState(false);
@@ -165,7 +174,9 @@ export function FlashcardsView() {
 
   const deckStageRef = useRef<HTMLDivElement | null>(null);
   const swipedRecentlyRef = useRef(false);
-  const dragCommitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const tuckingRef = useRef<TuckingState | null>(null);
+  tuckingRef.current = tucking;
+  const tuckTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
   const gestureRef = useRef<{
     pointerId: number;
     startX: number;
@@ -173,20 +184,25 @@ export function FlashcardsView() {
     lastX: number;
     lastTime: number;
     vx: number;
-    locked: "pending" | "drag" | "scroll";
+    dragging: boolean;
     crossedDetent: boolean;
   } | null>(null);
   const navSeqRef = useRef(0);
   const skipNextSaveSyncRef = useRef(false);
   const shuffleTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
 
+  const clearTuckTimers = useCallback(() => {
+    tuckTimersRef.current.forEach((t) => clearTimeout(t));
+    tuckTimersRef.current = [];
+  }, []);
+
   useEffect(() => {
     return () => {
       shuffleTimersRef.current.forEach((t) => clearTimeout(t));
       shuffleTimersRef.current = [];
-      if (dragCommitTimerRef.current) clearTimeout(dragCommitTimerRef.current);
+      clearTuckTimers();
     };
-  }, []);
+  }, [clearTuckTimers]);
 
   // Subtle physical 3D tilt on desktop hover (zero React re-renders via motion values)
   const rawTiltX = useMotionValue(0);
@@ -194,24 +210,14 @@ export function FlashcardsView() {
   const tiltX = useSpring(rawTiltX, TILT_SPRING);
   const tiltY = useSpring(rawTiltY, TILT_SPRING);
 
-  // Real-time 60fps direct-manipulation drag & underlying stack response
+  // Real-time 60fps direct-manipulation 2D drag & directional cues
   const dragX = useMotionValue(0);
   const dragY = useMotionValue(0);
   const dragScale = useMotionValue(1);
-  const dragRotate = useTransform(dragX, [-240, 0, 240], [-11.5, 0, 11.5]);
-  const dragCardOpacity = useTransform(
-    dragX,
-    [-350, -170, 0, 170, 350],
-    [0, 0.94, 1, 0.94, 0]
-  );
-  const dragProgress = useTransform(dragX, (x) => Math.min(1, Math.abs(x) / 145));
-  const slot1DragY = useTransform(dragProgress, [0, 1], [0, -12]);
-  const slot1DragScale = useTransform(dragProgress, [0, 1], [1, 1 / 0.96]);
-  const slot1RevealOpacity = useTransform(dragProgress, [0, 1], [0.42, 0.96]);
-  const slot2DragY = useTransform(dragProgress, [0, 1], [0, -12]);
-  const slot2DragScale = useTransform(dragProgress, [0, 1], [1, 0.96 / 0.92]);
-  const nextCueOpacity = useTransform(dragX, [-108, -32, 0], [0.95, 0.45, 0]);
-  const prevCueOpacity = useTransform(dragX, [0, 32, 108], [0, 0.45, 0.95]);
+  const dragOpacity = useMotionValue(1);
+  const dragRotate = useTransform(dragX, [-240, 0, 240], [-11, 0, 11]);
+  const nextCueOpacity = useTransform(dragX, [-80, -24, 0], [0.95, 0.45, 0]);
+  const prevCueOpacity = useTransform(dragX, [0, 24, 80], [0, 0.45, 0.95]);
 
   const hydrateFromStorage = useCallback((isSyncReload = false) => {
     const saved = loadFlashcardsState();
@@ -321,20 +327,26 @@ export function FlashcardsView() {
       : Math.min(currentIndex, visibleCards.length - 1);
   const activeCard = visibleCards[safeIndex] ?? null;
 
-  // Build the real visible stack (up to 3 physical cards: front + next 2 underneath)
+  // Build the real visible stack (up to 3 physical cards + incoming prev card when tucking backward)
   const stackItems = useMemo(() => {
     const n = visibleCards.length;
     if (n === 0) return [];
     const count = Math.min(3, n);
-    const items: Array<{ card: ResolvedFlashcard; slot: 0 | 1 | 2 }> = [];
+    const items: Array<{ card: ResolvedFlashcard; slot: 0 | 1 | 2; isIncomingPrev?: boolean }> = [];
     for (let s = 0; s < count; s++) {
       items.push({
         card: visibleCards[(safeIndex + s) % n],
         slot: s as 0 | 1 | 2,
       });
     }
+    if (tucking && tucking.dir === -1) {
+      const targetCard = visibleCards[tucking.targetIdx];
+      if (targetCard && !items.some((item) => item.card.id === targetCard.id)) {
+        items.push({ card: targetCard, slot: 1, isIncomingPrev: true });
+      }
+    }
     return items;
-  }, [visibleCards, safeIndex]);
+  }, [visibleCards, safeIndex, tucking]);
 
   const resetTilt = useCallback(() => {
     rawTiltX.set(0);
@@ -343,7 +355,9 @@ export function FlashcardsView() {
 
   const handleCardPointerMove = useCallback(
     (e: React.PointerEvent<HTMLDivElement>) => {
-      if (prefersReducedMotion || e.pointerType !== "mouse") return;
+      if (prefersReducedMotion || e.pointerType !== "mouse" || gestureRef.current?.dragging) {
+        return;
+      }
       // Hold tilt steady while targeting on-card controls so the button never shifts under the cursor
       if ((e.target as Element | null)?.closest?.("[data-card-action]")) {
         return;
@@ -358,66 +372,158 @@ export function FlashcardsView() {
     [prefersReducedMotion, rawTiltX, rawTiltY]
   );
 
-  const goPrev = useCallback(
-    (fromDrag = false) => {
+  // Unified 2-beat physical card-to-bottom transition:
+  // Beat 1 ("sweep"): top card stays strictly ON TOP (zIndex 40) while clearing the edge of the deck.
+  // Beat 2 ("tuck"): top card drops BEHIND the stack (zIndex 5) and tucks to the bottom; ONLY then does the next card rise to top.
+  const triggerCardTransition = useCallback(
+    (dir: 1 | -1, fromDrag = false) => {
       const n = visibleCards.length;
       if (n <= 1 || !activeCard) return;
+
+      // If a previous tuck is still finishing (e.g. rapid taps), settle it immediately first
+      let baseIdx = safeIndex;
+      let baseCard = activeCard;
+      if (tuckingRef.current) {
+        clearTuckTimers();
+        dragX.stop();
+        dragY.stop();
+        dragScale.stop();
+        dragOpacity.stop();
+        baseIdx = tuckingRef.current.targetIdx;
+        baseCard = visibleCards[baseIdx] ?? activeCard;
+        setCurrentIndex(baseIdx);
+        setTucking(null);
+        dragX.set(0);
+        dragY.set(0);
+        dragScale.set(1);
+        dragOpacity.set(1);
+      }
+
+      const targetIdx =
+        dir === 1
+          ? baseIdx >= n - 1
+            ? 0
+            : baseIdx + 1
+          : baseIdx <= 0
+            ? n - 1
+            : baseIdx - 1;
+      const targetCard = visibleCards[targetIdx];
+      if (!targetCard) return;
+
       resetTilt();
-      const nextIdx = safeIndex <= 0 ? n - 1 : safeIndex - 1;
-      const nextCard = visibleCards[nextIdx];
-      navSeqRef.current += 1;
-      setSlideDir(-1);
-      setNavEvent({
-        seq: navSeqRef.current,
-        dir: -1,
-        fromId: activeCard.id,
-        toId: nextCard.id,
-        fromDrag,
+      sfx.tick(dir === 1 ? 540 : 470);
+
+      if (prefersReducedMotion) {
+        navSeqRef.current += 1;
+        setSlideDir(dir);
+        setNavEvent({
+          seq: navSeqRef.current,
+          dir,
+          fromId: baseCard.id,
+          toId: targetCard.id,
+          fromDrag: true,
+        });
+        setFlippedCardId((prev) => (prev === targetCard.id || n <= 3 ? null : prev));
+        setFlipCount(0);
+        setCurrentIndex(targetIdx);
+        dragX.set(0);
+        dragY.set(0);
+        dragScale.set(1);
+        dragOpacity.set(1);
+        return;
+      }
+
+      // Beat 1: Sweep current card clear of the stack while staying strictly on top
+      const sweepTargetX = dir === 1 ? -255 : 255;
+      const sweepDur = fromDrag ? 0.16 : 0.21;
+      setTucking({
+        dir,
+        phase: "sweep",
+        fromId: baseCard.id,
+        targetIdx,
+        targetId: targetCard.id,
       });
-      setFlippedCardId((prev) => (prev === nextCard.id || n <= 3 ? null : prev));
-      setFlipCount(0);
-      setCurrentIndex(nextIdx);
-      sfx.tick(470);
+
+      animate(dragX, sweepTargetX, { duration: sweepDur, ease: [0.22, 1, 0.36, 1] });
+      animate(dragY, -14, { duration: sweepDur, ease: "easeOut" });
+      animate(dragScale, 0.94, { duration: sweepDur, ease: "easeOut" });
+      animate(dragOpacity, 0.96, { duration: sweepDur, ease: "easeOut" });
+
+      // Beat 2: Drop outgoing card BEHIND the deck and tuck smoothly underneath to the bottom;
+      // only once it is behind the deck does the incoming card rise into the front slot.
+      const tTuck = setTimeout(() => {
+        const tuckDur = 0.28;
+        setTucking((curr) =>
+          curr && curr.fromId === baseCard.id ? { ...curr, phase: "tuck" } : curr
+        );
+        animate(dragX, 0, { duration: tuckDur, ease: EASE_PEACE });
+        animate(dragY, 26, { duration: tuckDur, ease: EASE_PEACE });
+        animate(dragScale, 0.89, { duration: tuckDur, ease: EASE_PEACE });
+        animate(dragOpacity, 0, { duration: tuckDur, ease: EASE_PEACE });
+      }, Math.round(sweepDur * 1000));
+
+      // Beat 3: Once the outgoing card is tucked at bottom AND the incoming card has risen cleanly to top, commit index seamlessly
+      const tCommit = setTimeout(() => {
+        navSeqRef.current += 1;
+        setSlideDir(dir);
+        setNavEvent({
+          seq: navSeqRef.current,
+          dir,
+          fromId: baseCard.id,
+          toId: targetCard.id,
+          fromDrag: true,
+        });
+        setFlippedCardId((prev) => (prev === targetCard.id || n <= 3 ? null : prev));
+        setFlipCount(0);
+        setCurrentIndex(targetIdx);
+        setTucking(null);
+        dragX.set(0);
+        dragY.set(0);
+        dragScale.set(1);
+        dragOpacity.set(1);
+      }, Math.round((sweepDur + 0.3) * 1000));
+
+      tuckTimersRef.current = [tTuck, tCommit];
     },
-    [visibleCards, safeIndex, activeCard, resetTilt]
+    [
+      activeCard,
+      clearTuckTimers,
+      dragOpacity,
+      dragScale,
+      dragX,
+      dragY,
+      prefersReducedMotion,
+      resetTilt,
+      safeIndex,
+      visibleCards,
+    ]
+  );
+
+  const goPrev = useCallback(
+    (fromDrag = false) => {
+      triggerCardTransition(-1, fromDrag);
+    },
+    [triggerCardTransition]
   );
 
   const goNext = useCallback(
     (fromDrag = false) => {
-      const n = visibleCards.length;
-      if (n <= 1 || !activeCard) return;
-      resetTilt();
-      const nextIdx = safeIndex >= n - 1 ? 0 : safeIndex + 1;
-      const nextCard = visibleCards[nextIdx];
-      navSeqRef.current += 1;
-      setSlideDir(1);
-      setNavEvent({
-        seq: navSeqRef.current,
-        dir: 1,
-        fromId: activeCard.id,
-        toId: nextCard.id,
-        fromDrag,
-      });
-      setFlippedCardId((prev) => (prev === nextCard.id || n <= 3 ? null : prev));
-      setFlipCount(0);
-      setCurrentIndex(nextIdx);
-      sfx.tick(540);
+      triggerCardTransition(1, fromDrag);
     },
-    [visibleCards, safeIndex, activeCard, resetTilt]
+    [triggerCardTransition]
   );
 
-  // Direct-manipulation touch/pointer drag, peek, detent, and velocity-flick handlers
+  // Free 2D touch-and-drag physics: card follows your finger smoothly in all directions until release,
+  // then decides between elastic snap-back (short drag) or tuck-to-bottom next/prev (longer drag or quick flick).
   const handleFrontPointerDown = useCallback(
     (e: React.PointerEvent<HTMLDivElement>) => {
-      if (e.button !== 0 || shufflePhase !== "idle") return;
+      if (e.button !== 0 || shufflePhase !== "idle" || tuckingRef.current) return;
       if ((e.target as Element | null)?.closest?.("[data-card-action]")) return;
-      if (dragCommitTimerRef.current) {
-        clearTimeout(dragCommitTimerRef.current);
-        dragCommitTimerRef.current = null;
-      }
       dragX.stop();
       dragY.stop();
       dragScale.stop();
+      dragOpacity.stop();
+      dragOpacity.set(1);
       gestureRef.current = {
         pointerId: e.pointerId,
         startX: e.clientX,
@@ -425,14 +531,14 @@ export function FlashcardsView() {
         lastX: e.clientX,
         lastTime: performance.now(),
         vx: 0,
-        locked: "pending",
+        dragging: false,
         crossedDetent: false,
       };
       if (!prefersReducedMotion) {
-        animate(dragScale, 0.988, { duration: 0.12, ease: "easeOut" });
+        animate(dragScale, 0.99, { duration: 0.1, ease: "easeOut" });
       }
     },
-    [dragScale, dragX, dragY, prefersReducedMotion, shufflePhase]
+    [dragOpacity, dragScale, dragX, dragY, prefersReducedMotion, shufflePhase]
   );
 
   const handleFrontPointerMove = useCallback(
@@ -443,17 +549,9 @@ export function FlashcardsView() {
       const dx = e.clientX - g.startX;
       const dy = e.clientY - g.startY;
 
-      if (g.locked === "scroll") return;
-
-      if (g.locked === "pending") {
-        if (Math.hypot(dx, dy) < 7) return;
-        // Let vertical gestures scroll smoothly (e.g. very long custom card text or page)
-        if (Math.abs(dy) > Math.abs(dx) * 1.15) {
-          g.locked = "scroll";
-          animate(dragScale, 1, { duration: 0.14 });
-          return;
-        }
-        g.locked = "drag";
+      if (!g.dragging) {
+        if (Math.hypot(dx, dy) < 4) return;
+        g.dragging = true;
         resetTilt();
         try {
           e.currentTarget.setPointerCapture(e.pointerId);
@@ -461,7 +559,7 @@ export function FlashcardsView() {
           // ignore if capture unavailable
         }
         if (!prefersReducedMotion) {
-          animate(dragScale, 1.012, { duration: 0.16, ease: "easeOut" });
+          animate(dragScale, 1.016, { duration: 0.14, ease: "easeOut" });
         }
       }
 
@@ -474,17 +572,18 @@ export function FlashcardsView() {
       g.lastTime = now;
 
       const canNavigate = visibleCards.length > 1;
-      const clampedDx = canNavigate ? dx : dx * 0.24;
-      dragX.set(clampedDx);
-      dragY.set(dy * 0.2 - Math.min(10, Math.abs(clampedDx) * 0.04));
+      const moveX = canNavigate ? dx : dx * 0.35;
+      const moveY = dy * 0.72;
+      dragX.set(moveX);
+      dragY.set(moveY);
 
-      // Subtle tactile detent click when deliberately dragging across the commit threshold
+      // Gentle tactile detent tick when crossing the 60px commit distance
       if (canNavigate) {
-        const pastCommit = Math.abs(clampedDx) >= 96;
+        const pastCommit = Math.abs(moveX) >= 60;
         if (pastCommit && !g.crossedDetent) {
           g.crossedDetent = true;
           sfx.tick(610);
-        } else if (!pastCommit && Math.abs(clampedDx) < 80 && g.crossedDetent) {
+        } else if (!pastCommit && Math.abs(moveX) < 48 && g.crossedDetent) {
           g.crossedDetent = false;
           sfx.tick(450);
         }
@@ -507,13 +606,8 @@ export function FlashcardsView() {
         }
       }
 
-      animate(dragScale, 1, {
-        type: "spring",
-        stiffness: 380,
-        damping: 28,
-      });
-
-      if (g.locked !== "drag") {
+      if (!g.dragging) {
+        animate(dragScale, 1, { type: "spring", stiffness: 380, damping: 28 });
         dragX.set(0);
         dragY.set(0);
         return;
@@ -528,41 +622,35 @@ export function FlashcardsView() {
       const dx = dragX.get();
       const vx = g.vx;
       const canNavigate = !cancelled && visibleCards.length > 1;
-      const isQuickFlick = Math.abs(vx) >= 420 && Math.abs(dx) >= 28;
-      const isPastDragThreshold = Math.abs(dx) >= 96;
+      const isQuickFlick = Math.abs(vx) >= 320 && Math.abs(dx) >= 20;
+      const isLongerDrag = Math.abs(dx) >= 60;
 
-      if (canNavigate && (isQuickFlick || isPastDragThreshold)) {
+      if (canNavigate && (isQuickFlick || isLongerDrag)) {
         const goingNext = isQuickFlick ? vx < 0 : dx < 0;
-        const targetX = goingNext ? -360 : 360;
-        const duration = isQuickFlick ? 0.15 : 0.19;
-        animate(dragY, -16, { duration, ease: "easeOut" });
-        animate(dragX, targetX, {
-          duration,
-          ease: [0.22, 1, 0.36, 1],
-          onComplete: () => {
-            if (goingNext) goNext(true);
-            else goPrev(true);
-            dragX.set(0);
-            dragY.set(0);
-          },
-        });
+        triggerCardTransition(goingNext ? 1 : -1, true);
       } else {
-        // Elastic linen spring-back onto the stack when released mid-peek
+        // Short drag: elastic linen spring-back cleanly onto the stack
+        animate(dragScale, 1, {
+          type: "spring",
+          stiffness: 340,
+          damping: 26,
+          mass: 0.85,
+        });
         animate(dragX, 0, {
           type: "spring",
-          stiffness: 360,
-          damping: 28,
+          stiffness: 340,
+          damping: 26,
           mass: 0.85,
         });
         animate(dragY, 0, {
           type: "spring",
-          stiffness: 360,
-          damping: 28,
+          stiffness: 340,
+          damping: 26,
           mass: 0.85,
         });
       }
     },
-    [dragScale, dragX, dragY, goNext, goPrev, visibleCards.length]
+    [dragScale, dragX, dragY, triggerCardTransition, visibleCards.length]
   );
 
   const toggleFlip = useCallback(() => {
@@ -1222,7 +1310,7 @@ export function FlashcardsView() {
           </div>
         ) : (
           <div className="space-y-6 sm:space-y-8">
-            <div className="relative isolate min-h-[374px] sm:min-h-[384px] touch-pan-y">
+            <div className="relative isolate min-h-[374px] sm:min-h-[384px]">
               {/* Phantom 4th card silhouette during riffle shuffle so the deck feels full */}
               <AnimatePresence>
                 {shufflePhase !== "idle" && !prefersReducedMotion && (
@@ -1250,69 +1338,76 @@ export function FlashcardsView() {
                   fromDrag: Boolean(navEvent?.fromDrag),
                 }}
               >
-                {stackItems.map(({ card, slot }) => {
-                  const isFront = slot === 0;
+                {stackItems.map(({ card, slot, isIncomingPrev }) => {
+                  const isFront = slot === 0 && !isIncomingPrev;
                   const slotStyle = STACK_SLOTS[slot];
                   const cardStatus = statuses[card.id] ?? null;
                   const isCardFlipped = flippedCardId === card.id;
                   const isFanning = !prefersReducedMotion && shufflePhase === "fan";
                   const isGathering = !prefersReducedMotion && shufflePhase === "gather";
 
-                  // Pull card out from behind stack onto front on button "Previous" (skip arc if dragged)
-                  const isPullingFromBack =
-                    !prefersReducedMotion &&
-                    shufflePhase === "idle" &&
-                    isFront &&
-                    !navEvent?.fromDrag &&
-                    navEvent?.dir === -1 &&
-                    navEvent.toId === card.id;
+                  // Explicit z-index & promotion choreography during 2-beat tuck-to-bottom:
+                  // - "sweep": outgoing front card stays strictly ON TOP (zIndex 40); next card waits behind (zIndex 20)
+                  // - "tuck": outgoing card drops BEHIND the deck (zIndex 5) and tucks to bottom; ONLY now does target card rise to top (zIndex 30)
+                  const isTuckOutgoing = Boolean(tucking && tucking.fromId === card.id);
+                  const isTuckIncoming = Boolean(tucking && tucking.targetId === card.id);
+                  const isTuckSteppingUp = Boolean(
+                    tucking && tucking.phase === "tuck" && tucking.dir === 1 && slot === 2
+                  );
 
-                  // Small deck (N <= 3): front card visibly arcs to the back slot on button "Next"
-                  const isTuckingIntoVisibleBack =
-                    !prefersReducedMotion &&
-                    shufflePhase === "idle" &&
-                    !isFront &&
-                    !navEvent?.fromDrag &&
-                    navEvent?.dir === 1 &&
-                    navEvent.fromId === card.id;
+                  const resolvedContentOpacity =
+                    isTuckIncoming && tucking?.phase === "tuck"
+                      ? 1
+                      : isTuckSteppingUp
+                        ? 0.42
+                        : slotStyle.contentOpacity;
 
                   const slotInitial = prefersReducedMotion
                     ? { opacity: 0 }
-                    : isGathering
-                      ? isFront
-                        ? {
-                            x: "11%",
-                            y: -6,
-                            scale: 0.96,
-                            rotateZ: 4.2,
-                            opacity: 0.65,
-                            zIndex: 32,
-                          }
-                        : {
-                            x: slot === 1 ? "-10%" : "8%",
-                            y: slotStyle.y + 4,
-                            scale: slotStyle.scale - 0.02,
-                            rotateZ: slot === 1 ? -3.8 : 3.0,
-                            opacity: 0.4,
-                            zIndex: slotStyle.zIndex,
-                          }
-                      : isFront
-                        ? {
-                            x: "0%",
-                            y: 26,
-                            scale: 0.89,
-                            rotateZ: 0,
-                            opacity: 0,
-                            zIndex: 2,
-                          }
-                        : {
-                            x: "0%",
-                            y: 30,
-                            scale: 0.88,
-                            rotateZ: 0,
-                            opacity: 0,
-                            zIndex: 4,
-                          };
+                    : isIncomingPrev
+                      ? {
+                          x: "0%",
+                          y: 18,
+                          scale: 0.94,
+                          rotateZ: 0,
+                          opacity: 0.45,
+                          zIndex: 18,
+                        }
+                      : isGathering
+                        ? isFront
+                          ? {
+                              x: "11%",
+                              y: -6,
+                              scale: 0.96,
+                              rotateZ: 4.2,
+                              opacity: 0.65,
+                              zIndex: 32,
+                            }
+                          : {
+                              x: slot === 1 ? "-10%" : "8%",
+                              y: slotStyle.y + 4,
+                              scale: slotStyle.scale - 0.02,
+                              rotateZ: slot === 1 ? -3.8 : 3.0,
+                              opacity: 0.4,
+                              zIndex: slotStyle.zIndex,
+                            }
+                        : isFront
+                          ? {
+                              x: "0%",
+                              y: 26,
+                              scale: 0.89,
+                              rotateZ: 0,
+                              opacity: 0,
+                              zIndex: 2,
+                            }
+                          : {
+                              x: "0%",
+                              y: 30,
+                              scale: 0.88,
+                              rotateZ: 0,
+                              opacity: 0,
+                              zIndex: 4,
+                            };
 
                   const fanPose =
                     slot === 0
@@ -1351,32 +1446,41 @@ export function FlashcardsView() {
                       }
                     : isFanning
                       ? fanPose
-                      : isPullingFromBack
+                      : isTuckOutgoing
                         ? {
-                            x: ["0%", "-48%", "-52%", "0%"],
-                            y: [26, -8, -14, 0],
-                            scale: [0.89, 0.93, 0.95, 1],
-                            rotateZ: [0, -4.5, -6, 0],
-                            opacity: [0.25, 0.92, 0.98, 1],
-                            zIndex: [2, 2, 35, 30],
+                            x: "0%",
+                            y: 0,
+                            scale: 1,
+                            rotateZ: 0,
+                            opacity: 1,
+                            zIndex: tucking?.phase === "tuck" ? 5 : 40,
                           }
-                        : isTuckingIntoVisibleBack
+                        : isTuckIncoming && tucking?.phase === "tuck"
                           ? {
-                              x: ["0%", "-52%", "-48%", "0%"],
-                              y: [0, -14, -8, slotStyle.y],
-                              scale: [1, 0.95, 0.93, slotStyle.scale],
-                              rotateZ: [0, -6, -4.5, 0],
-                              opacity: [1, 0.96, 0.94, 1],
-                              zIndex: [35, 35, slotStyle.zIndex, slotStyle.zIndex],
-                            }
-                          : {
                               x: "0%",
-                              y: slotStyle.y,
-                              scale: slotStyle.scale,
+                              y: 0,
+                              scale: 1,
                               rotateZ: 0,
                               opacity: 1,
-                              zIndex: slotStyle.zIndex,
-                            };
+                              zIndex: 30,
+                            }
+                          : isTuckSteppingUp
+                            ? {
+                                x: "0%",
+                                y: 12,
+                                scale: 0.96,
+                                rotateZ: 0,
+                                opacity: 1,
+                                zIndex: 20,
+                              }
+                            : {
+                                x: "0%",
+                                y: slotStyle.y,
+                                scale: slotStyle.scale,
+                                rotateZ: 0,
+                                opacity: 1,
+                                zIndex: isFront ? 35 : slotStyle.zIndex,
+                              };
 
                   const slotTransition = prefersReducedMotion
                     ? { duration: 0.24, ease: EASE_PEACE }
@@ -1391,18 +1495,26 @@ export function FlashcardsView() {
                             delay: slot * 0.035,
                             ease: EASE_PEACE,
                           }
-                        : navEvent?.fromDrag && isFront && navEvent.dir === 1
+                        : isTuckOutgoing
                           ? { duration: 0.01 }
-                          : isPullingFromBack || isTuckingIntoVisibleBack
+                          : isTuckIncoming && tucking?.phase === "tuck"
                             ? {
-                                duration: 0.62,
-                                times: [0, 0.42, 0.48, 1],
+                                duration: 0.24,
+                                delay: 0.08,
                                 ease: EASE_PEACE,
                               }
-                            : {
-                                duration: 0.46,
-                                ease: EASE_PEACE,
-                              };
+                            : isTuckSteppingUp
+                              ? {
+                                  duration: 0.24,
+                                  delay: 0.1,
+                                  ease: EASE_PEACE,
+                                }
+                              : navEvent?.fromDrag && isFront
+                                ? { duration: 0.01 }
+                                : {
+                                    duration: 0.32,
+                                    ease: EASE_PEACE,
+                                  };
 
                   return (
                     <motion.div
@@ -1422,34 +1534,22 @@ export function FlashcardsView() {
                         transformOrigin: "50% 60%",
                       }}
                       className={`absolute inset-x-0 top-0 ${
-                        isFront ? "pointer-events-auto" : "pointer-events-none"
+                        isFront && !tucking ? "pointer-events-auto" : "pointer-events-none"
                       }`}
                     >
-                      {/* Direct-manipulation physics wrapper: front card tracks finger 1:1 while cards underneath rise smoothly */}
+                      {/* Direct-manipulation 2D physics wrapper: front card tracks finger smoothly in all directions */}
                       <motion.div
                         style={
-                          prefersReducedMotion
+                          prefersReducedMotion || !isFront
                             ? undefined
-                            : isFront
-                              ? {
-                                  x: dragX,
-                                  y: dragY,
-                                  rotate: dragRotate,
-                                  scale: dragScale,
-                                  opacity: dragCardOpacity,
-                                  transformOrigin: "50% 80%",
-                                }
-                              : slot === 1
-                                ? {
-                                    y: slot1DragY,
-                                    scale: slot1DragScale,
-                                    transformOrigin: "50% 50%",
-                                  }
-                                : {
-                                    y: slot2DragY,
-                                    scale: slot2DragScale,
-                                    transformOrigin: "50% 50%",
-                                  }
+                            : {
+                                x: dragX,
+                                y: dragY,
+                                rotate: dragRotate,
+                                scale: dragScale,
+                                opacity: dragOpacity,
+                                transformOrigin: "50% 75%",
+                              }
                         }
                         onPointerDown={isFront ? handleFrontPointerDown : undefined}
                         onPointerMove={isFront ? handleFrontPointerMove : undefined}
@@ -1459,7 +1559,7 @@ export function FlashcardsView() {
                         onPointerCancel={
                           isFront ? (e) => finishFrontGesture(e, true) : undefined
                         }
-                        className="w-full touch-pan-y"
+                        className={`w-full ${isFront ? "touch-none" : ""}`}
                       >
                         {/* Isolated 3D perspective stage per card so stack z-index stays 100% deterministic */}
                         <div
@@ -1616,7 +1716,7 @@ export function FlashcardsView() {
                                   </div>
 
                                   {/* Subtle live directional whisper badges while dragging */}
-                                  {isFront && visibleCards.length > 1 && (
+                                  {isFront && !tucking && visibleCards.length > 1 && (
                                     <>
                                       <motion.div
                                         aria-hidden
@@ -1638,12 +1738,8 @@ export function FlashcardsView() {
                                   )}
 
                                   <motion.div
-                                    style={{
-                                      opacity:
-                                        slot === 1
-                                          ? slot1RevealOpacity
-                                          : slotStyle.contentOpacity,
-                                    }}
+                                    animate={{ opacity: resolvedContentOpacity }}
+                                    transition={{ duration: 0.22, ease: EASE_PEACE }}
                                     className="relative z-10 flex flex-1 min-h-0 flex-col justify-between gap-4 sm:gap-6"
                                   >
                                     <div className="flex items-center justify-between gap-2 shrink-0">
@@ -1708,7 +1804,7 @@ export function FlashcardsView() {
                                     />
                                   </div>
 
-                                  {isFront && visibleCards.length > 1 && (
+                                  {isFront && !tucking && visibleCards.length > 1 && (
                                     <>
                                       <motion.div
                                         aria-hidden
@@ -1730,12 +1826,8 @@ export function FlashcardsView() {
                                   )}
 
                                   <motion.div
-                                    style={{
-                                      opacity:
-                                        slot === 1
-                                          ? slot1RevealOpacity
-                                          : slotStyle.contentOpacity,
-                                    }}
+                                    animate={{ opacity: resolvedContentOpacity }}
+                                    transition={{ duration: 0.22, ease: EASE_PEACE }}
                                     className="relative z-10 flex flex-1 min-h-0 flex-col justify-between gap-4 sm:gap-6"
                                   >
                                     <div className="flex items-center justify-between gap-2 shrink-0">
