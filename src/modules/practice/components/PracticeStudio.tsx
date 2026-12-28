@@ -16,6 +16,7 @@ import {
   ArrowRight,
   ArrowUpRight,
   Check,
+  ChevronDown,
   Feather,
   Heart,
   Layers,
@@ -120,6 +121,7 @@ export function PracticeStudio() {
     { step: number; choice: ScenarioChoice }[]
   >([]);
   const [completed, setCompleted] = useState(false);
+  const [showTurnRecap, setShowTurnRecap] = useState(false);
   const [lastSessionId, setLastSessionId] = useState<string | null>(null);
   const [postFeeling, setPostFeeling] = useState<PracticeFeeling | null>(null);
 
@@ -228,6 +230,7 @@ export function PracticeStudio() {
     setPickedChoice(null);
     setStepHistory([]);
     setCompleted(false);
+    setShowTurnRecap(false);
     setLastSessionId(null);
     setPostFeeling(null);
     setGenError(null);
@@ -432,13 +435,26 @@ export function PracticeStudio() {
         initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
         transition={TRANSITION_PAGE}
-        className="max-w-3xl mx-auto space-y-5 sm:space-y-8 py-1 sm:py-2"
+        className="max-w-3xl mx-auto space-y-3.5 sm:space-y-8 py-0.5 sm:py-2"
       >
-        <div className="space-y-2.5 sm:space-y-3">
+        <div className="space-y-2 sm:space-y-3">
           <div className="flex items-center justify-between gap-2 text-[11px] font-mono text-zinc-500">
-            <span className="truncate">
-              {activeScenario.title} · Turn {node.stepNumber} / 3
-            </span>
+            <div className="flex items-center gap-2 min-w-0">
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveScenario(null);
+                  sfx.tick(380);
+                }}
+                aria-label="Back to all scenarios"
+                className="inline-flex h-7 w-7 sm:h-auto sm:w-auto items-center justify-center rounded-full border border-[var(--border-subtle)] sm:border-0 bg-white/[0.03] sm:bg-transparent text-zinc-400 hover:text-zinc-100 transition cursor-pointer shrink-0"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+              </button>
+              <span className="truncate">
+                {activeScenario.title} · Turn {node.stepNumber} / 3
+              </span>
+            </div>
             <span className="shrink-0">{activeScenario.dimensionLabel}</span>
           </div>
           <div className="h-[2px] w-full overflow-hidden rounded-full bg-white/[0.08]">
@@ -450,11 +466,18 @@ export function PracticeStudio() {
         </div>
 
         {/* Hand-drawn 3-frame animated editorial vignette for this scenario */}
-        <div className="flex justify-center pt-0.5 sm:pt-1">
+        <div className="flex justify-center pt-0 sm:pt-1">
+          <ScenarioVignette
+            scenarioId={activeScenario.id}
+            dimension={activeScenario.dimension}
+            size="sm"
+            className="sm:hidden"
+          />
           <ScenarioVignette
             scenarioId={activeScenario.id}
             dimension={activeScenario.dimension}
             size="md"
+            className="hidden sm:inline-flex"
           />
         </div>
 
@@ -465,13 +488,13 @@ export function PracticeStudio() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}
             transition={TRANSITION_CARD}
-            className="space-y-4 sm:space-y-6"
+            className="space-y-3.5 sm:space-y-6"
           >
             {/* Scene Context + Spoken Line */}
-            <div className="space-y-2.5 sm:space-y-3">
+            <div className="space-y-2 sm:space-y-3">
               <p className="text-xs text-zinc-500 leading-relaxed">{node.context}</p>
-              <div className="rounded-2xl border border-white/[0.08] bg-white/[0.025] px-4 py-3.5 sm:px-5 sm:py-4 flex items-start justify-between gap-3">
-                <span className="font-serif-soft text-lg sm:text-xl text-zinc-100 leading-snug">
+              <div className="rounded-2xl border border-white/[0.08] bg-white/[0.025] px-3.5 py-3 sm:px-5 sm:py-4 flex items-start justify-between gap-2.5 sm:gap-3">
+                <span className="font-serif-soft text-[17px] sm:text-xl text-zinc-100 leading-snug">
                   {node.speakerLine}
                 </span>
                 <SpeakButton
@@ -500,7 +523,7 @@ export function PracticeStudio() {
                     type="button"
                     disabled={Boolean(pickedChoice)}
                     onClick={() => handleChoose(choice)}
-                    className={`w-full rounded-2xl border px-4 py-3 sm:py-3.5 text-left transition cursor-pointer ${
+                    className={`w-full rounded-2xl border px-3.5 py-2.5 sm:px-4 sm:py-3.5 text-left transition cursor-pointer ${
                       isPicked
                         ? qualityRing
                         : pickedChoice
@@ -509,7 +532,9 @@ export function PracticeStudio() {
                     }`}
                   >
                     <div className="flex items-start justify-between gap-3">
-                      <span className="text-sm leading-relaxed">{choice.label}</span>
+                      <span className="text-[13px] sm:text-sm leading-snug sm:leading-relaxed">
+                        {choice.label}
+                      </span>
                       <span className="hidden sm:inline font-mono text-[11px] text-zinc-600 shrink-0 mt-0.5">
                         {idx + 1}
                       </span>
@@ -529,49 +554,49 @@ export function PracticeStudio() {
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: -4 }}
                   transition={{ duration: 0.36, ease: EASE_SILK }}
-                  className="rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-5 space-y-3"
+                  className="rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-4 sm:p-5 space-y-2.5 sm:space-y-3"
                 >
-                <div className="flex items-center justify-between text-[11px] font-mono">
-                  <span
-                    className={
-                      pickedChoice.quality === "grounded"
-                        ? "text-emerald-400"
+                  <div className="flex items-center justify-between text-[11px] font-mono">
+                    <span
+                      className={
+                        pickedChoice.quality === "grounded"
+                          ? "text-emerald-400"
+                          : pickedChoice.quality === "mixed"
+                            ? "text-amber-300"
+                            : "text-rose-400"
+                      }
+                    >
+                      {pickedChoice.quality === "grounded"
+                        ? "CALM"
                         : pickedChoice.quality === "mixed"
-                          ? "text-amber-300"
-                          : "text-rose-400"
-                    }
-                  >
-                    {pickedChoice.quality === "grounded"
-                      ? "CALM"
-                      : pickedChoice.quality === "mixed"
-                        ? "CLOSER"
-                        : "OLD HABIT"}
-                  </span>
-                </div>
-                <p className="text-sm text-zinc-200 leading-relaxed">
-                  {pickedChoice.partnerReaction}
-                </p>
-                <p className="text-xs text-zinc-400 border-l border-white/15 pl-3">
-                  {pickedChoice.insight}
-                </p>
+                          ? "CLOSER"
+                          : "OLD HABIT"}
+                    </span>
+                  </div>
+                  <p className="text-[13px] sm:text-sm text-zinc-200 leading-relaxed">
+                    {pickedChoice.partnerReaction}
+                  </p>
+                  <p className="text-xs text-zinc-400 border-l border-white/15 pl-3">
+                    {pickedChoice.insight}
+                  </p>
 
-                <div className="pt-2 flex justify-end">
-                  <button
-                    type="button"
-                    onClick={handleAdvance}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 px-5 py-2 text-xs font-medium hover:bg-white transition cursor-pointer"
-                  >
-                    {pickedChoice.nextNodeId ? "Next turn" : "Finish"}
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              </motion.div>
+                  <div className="pt-1.5 sm:pt-2 flex justify-end">
+                    <button
+                      type="button"
+                      onClick={handleAdvance}
+                      className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 px-5 py-2.5 sm:py-2 text-xs font-medium hover:bg-white transition cursor-pointer"
+                    >
+                      {pickedChoice.nextNodeId ? "Next turn" : "Finish"}
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </motion.div>
               )}
             </AnimatePresence>
           </motion.div>
         </AnimatePresence>
 
-        <div className="border-t border-white/[0.06] pt-4">
+        <div className="hidden sm:block border-t border-white/[0.06] pt-4">
           <button
             type="button"
             onClick={() => {
@@ -603,26 +628,25 @@ export function PracticeStudio() {
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={TRANSITION_PAGE}
-        className="max-w-3xl mx-auto space-y-8 py-4"
+        className="max-w-3xl mx-auto space-y-5 sm:space-y-8 py-1 sm:py-4"
       >
-        <div className="text-center space-y-3">
-          <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full border border-emerald-500/25 bg-emerald-500/10 text-emerald-300">
-            <Check className="h-5 w-5" />
+        <div className="text-center space-y-2 sm:space-y-3">
+          <div className="mx-auto flex h-10 w-10 sm:h-11 sm:w-11 items-center justify-center rounded-full border border-emerald-500/25 bg-emerald-500/10 text-emerald-300">
+            <Check className="h-4.5 w-4.5 sm:h-5 sm:w-5" />
           </div>
           <div className="text-[11px] font-mono text-zinc-500">
             PRACTICE COMPLETE · {activeScenario.dimensionLabel.toUpperCase()}
           </div>
           <h1 className="text-3xl font-mono font-medium text-zinc-50">{score}%</h1>
           <p className="text-xs text-zinc-400">
-            {groundedCount} of {stepHistory.length} calm choices · Saved privately to your
-            practice log
+            {groundedCount} of {stepHistory.length} calm choices · Saved privately
           </p>
         </div>
 
         {/* Icon-Forward Post-Practice Reflection */}
-        <div className="mirror-card rounded-3xl p-5 sm:p-6 text-center space-y-4">
+        <div className="mirror-card rounded-3xl p-4 sm:p-6 text-center space-y-3 sm:space-y-4">
           <div className="space-y-1">
-            <h2 className="font-serif-soft text-lg text-zinc-100">
+            <h2 className="font-serif-soft text-base sm:text-lg text-zinc-100">
               How did you feel about that?
             </h2>
             <p className="text-xs text-zinc-500">
@@ -630,7 +654,7 @@ export function PracticeStudio() {
             </p>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-2.5">
             {POST_PRACTICE_FEELINGS.map((item) => {
               const Icon = item.icon;
               const active = postFeeling === item.id;
@@ -639,16 +663,16 @@ export function PracticeStudio() {
                   key={item.id}
                   type="button"
                   onClick={() => handleSelectPostFeeling(item.id)}
-                  className={`flex flex-col items-center justify-center gap-2 rounded-2xl border px-3 py-4 transition-all duration-200 cursor-pointer ${
+                  className={`flex flex-col items-center justify-center gap-1.5 sm:gap-2 rounded-2xl border px-3 py-3 sm:py-4 transition-all duration-200 cursor-pointer ${
                     active
                       ? `${item.activeRing} scale-[1.02]`
                       : "border-[var(--border-subtle)] bg-white/[0.02] text-zinc-300 hover:border-[var(--border-strong)] hover:bg-white/[0.04]"
                   }`}
                 >
                   <span
-                    className={`flex h-10 w-10 items-center justify-center rounded-full bg-white/[0.04] ${item.iconTone}`}
+                    className={`flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-full bg-white/[0.04] ${item.iconTone}`}
                   >
-                    <Icon className="h-5 w-5" />
+                    <Icon className="h-4.5 w-4.5 sm:h-5 sm:w-5" />
                   </span>
                   <span className="text-xs font-medium">{item.label}</span>
                 </button>
@@ -661,14 +685,61 @@ export function PracticeStudio() {
               key={postFeeling}
               initial={{ opacity: 0, y: 4 }}
               animate={{ opacity: 1, y: 0 }}
-              className="text-xs text-zinc-300 pt-1"
+              className="text-xs text-zinc-300 pt-0.5"
             >
               {POST_PRACTICE_FEELINGS.find((f) => f.id === postFeeling)?.note}
             </motion.p>
           )}
         </div>
 
-        <div className="divide-y divide-white/[0.06] border-y border-white/[0.06]">
+        {/* Collapsible 3-turn recap on mobile; expanded on desktop */}
+        <div className="sm:hidden">
+          <button
+            type="button"
+            onClick={() => {
+              setShowTurnRecap((v) => !v);
+              sfx.tick(520);
+            }}
+            className="w-full flex items-center justify-between rounded-2xl border border-[var(--border-subtle)] bg-white/[0.02] px-4 py-3 text-xs text-zinc-300 cursor-pointer"
+          >
+            <span>Review your {stepHistory.length} turns</span>
+            <ChevronDown
+              className={`h-4 w-4 text-zinc-500 transition-transform duration-200 ${
+                showTurnRecap ? "rotate-180" : ""
+              }`}
+            />
+          </button>
+          {showTurnRecap && (
+            <div className="mt-2 divide-y divide-white/[0.06] rounded-2xl border border-[var(--border-subtle)] px-4">
+              {stepHistory.map((h) => (
+                <div key={h.step} className="py-3 space-y-1">
+                  <div className="flex items-center justify-between text-[11px] font-mono">
+                    <span className="text-zinc-500">Turn {h.step}</span>
+                    <span
+                      className={
+                        h.choice.quality === "grounded"
+                          ? "text-emerald-400"
+                          : h.choice.quality === "mixed"
+                            ? "text-amber-300"
+                            : "text-rose-400"
+                      }
+                    >
+                      {h.choice.quality === "grounded"
+                        ? "Calm"
+                        : h.choice.quality === "mixed"
+                          ? "Closer"
+                          : "Old habit"}
+                    </span>
+                  </div>
+                  <div className="text-xs text-zinc-200">{h.choice.label}</div>
+                  <div className="text-[11px] text-zinc-500">{h.choice.insight}</div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="hidden sm:block divide-y divide-white/[0.06] border-y border-white/[0.06]">
           {stepHistory.map((h) => (
             <div key={h.step} className="py-4 space-y-1">
               <div className="flex items-center justify-between text-[11px] font-mono">
@@ -695,31 +766,33 @@ export function PracticeStudio() {
           ))}
         </div>
 
-        <div className="flex flex-wrap items-center justify-center gap-3">
+        <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3">
           <button
             type="button"
             onClick={startRandomScenario}
-            className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 px-5 py-2 text-xs font-medium hover:bg-white cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 px-5 py-2.5 sm:py-2 text-xs font-medium hover:bg-white cursor-pointer"
           >
-            <Shuffle className="h-3.5 w-3.5" /> Choose for me
+            <Shuffle className="h-3.5 w-3.5" />
+            <span className="sm:hidden">Next random</span>
+            <span className="hidden sm:inline">Choose for me</span>
           </button>
           <button
             type="button"
             onClick={() => startScenario(activeScenario)}
-            className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-4 py-2 text-xs text-zinc-200 hover:bg-white/[0.05] cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-4 py-2.5 sm:py-2 text-xs text-zinc-200 hover:bg-white/[0.05] cursor-pointer"
           >
             <RotateCcw className="h-3.5 w-3.5" /> Try again
           </button>
           <button
             type="button"
             onClick={() => setActiveScenario(null)}
-            className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-4 py-2 text-xs text-zinc-200 hover:bg-white/[0.05] cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-4 py-2.5 sm:py-2 text-xs text-zinc-200 hover:bg-white/[0.05] cursor-pointer"
           >
             All scenarios
           </button>
           <Link
             href="/"
-            className="px-3 py-2 text-xs text-zinc-500 hover:text-zinc-200"
+            className="hidden sm:inline-block px-3 py-2 text-xs text-zinc-500 hover:text-zinc-200"
           >
             Summary
           </Link>
@@ -784,13 +857,57 @@ export function PracticeStudio() {
     .filter((group) => group.scenarios.length > 0);
 
   return (
-    <div className="space-y-6 sm:space-y-10">
-      <div className="flex items-center sm:items-end justify-between gap-3 sm:gap-4">
+    <div className="space-y-5 sm:space-y-10">
+      {/* Mobile Compact Utility Row (eliminates duplicate title & 2-row stats wall) */}
+      <div className="flex sm:hidden items-center justify-between gap-2">
+        <div className="min-w-0 text-xs text-zinc-400 truncate">
+          {sessions.length > 0 ? (
+            <>
+              <span className="font-mono text-zinc-100">{sessions.length}</span>{" "}
+              <span>practiced</span>
+              <span className="mx-1.5 text-zinc-600">·</span>
+              <span className="font-mono text-emerald-300">{avgPracticeScore}%</span>{" "}
+              <span>calm</span>
+            </>
+          ) : (
+            <span>1-min everyday rehearsals</span>
+          )}
+        </div>
+
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={startRandomScenario}
+            className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-3 py-1.5 text-xs font-medium transition cursor-pointer shrink-0"
+          >
+            <Shuffle className="h-3.5 w-3.5" />
+            Random
+          </button>
+          {!isWebMode() && (
+            <button
+              type="button"
+              onClick={() => {
+                setGenError(null);
+                setCustomModalOpen(true);
+                sfx.tick(560);
+              }}
+              aria-label="Build a Custom Scenario"
+              title="Custom Scenario"
+              className="inline-flex items-center justify-center rounded-full border border-white/12 bg-white/[0.04] hover:bg-white/[0.08] h-8 w-8 text-zinc-200 transition cursor-pointer shrink-0"
+            >
+              <Sparkles className="h-3.5 w-3.5 text-emerald-400" />
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Desktop Header */}
+      <div className="hidden sm:flex items-end justify-between gap-4">
         <div className="space-y-1 min-w-0">
-          <h1 className="font-serif-soft text-2xl sm:font-sans sm:font-medium tracking-tight text-zinc-50">
+          <h1 className="font-sans font-medium text-2xl tracking-tight text-zinc-50">
             Scenarios
           </h1>
-          <p className="hidden sm:block text-sm text-zinc-500">
+          <p className="text-sm text-zinc-500">
             One-minute everyday conversations to rehearse calm, honest responses.
           </p>
         </div>
@@ -799,17 +916,16 @@ export function PracticeStudio() {
           <button
             type="button"
             onClick={startRandomScenario}
-            className="inline-flex items-center gap-1.5 sm:gap-2 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-3.5 sm:px-4 py-2 text-xs font-medium transition cursor-pointer shrink-0"
+            className="inline-flex items-center gap-2 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-4 py-2 text-xs font-medium transition cursor-pointer shrink-0"
           >
             <Shuffle className="h-3.5 w-3.5" />
-            <span className="sm:hidden">Random</span>
-            <span className="hidden sm:inline">Choose for me</span>
+            Choose for me
           </button>
 
           <Link
             href="/flashcards"
             onClick={() => sfx.tick(540)}
-            className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-white/[0.03] hover:bg-white/[0.08] px-4 py-2 text-xs text-zinc-200 transition shrink-0"
+            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-white/[0.03] hover:bg-white/[0.08] px-4 py-2 text-xs text-zinc-200 transition shrink-0"
           >
             <Layers className="h-3.5 w-3.5 text-emerald-300/90" />
             Practice Deck
@@ -820,7 +936,7 @@ export function PracticeStudio() {
               href="https://github.com/tehjawn/lovemyself#run-fully-offline-on-apple-silicon-mac-full-local-ai-stack"
               target="_blank"
               rel="noopener noreferrer"
-              className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] hover:bg-white/[0.05] px-4 py-2 text-xs text-zinc-400 hover:text-zinc-200 transition shrink-0"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] hover:bg-white/[0.05] px-4 py-2 text-xs text-zinc-400 hover:text-zinc-200 transition shrink-0"
               title="Host locally on Mac with Ollama to generate unlimited custom scenarios"
             >
               <Sparkles className="h-3.5 w-3.5 text-emerald-400/80" />
@@ -837,10 +953,10 @@ export function PracticeStudio() {
               }}
               aria-label="Build a Custom Scenario"
               title="Custom Scenario"
-              className="inline-flex items-center gap-1.5 sm:gap-2 rounded-full border border-white/12 bg-white/[0.04] hover:bg-white/[0.08] px-2.5 sm:px-4 py-2 text-xs text-zinc-200 transition cursor-pointer shrink-0"
+              className="inline-flex items-center gap-2 rounded-full border border-white/12 bg-white/[0.04] hover:bg-white/[0.08] px-4 py-2 text-xs text-zinc-200 transition cursor-pointer shrink-0"
             >
               <Sparkles className="h-3.5 w-3.5 text-emerald-400" />
-              <span className="hidden sm:inline">Custom Scenario</span>
+              Custom Scenario
             </button>
           )}
         </div>
@@ -852,9 +968,9 @@ export function PracticeStudio() {
         </div>
       )}
 
-      {/* Compact Stats Bar */}
+      {/* Desktop Stats Bar */}
       {sessions.length > 0 && (
-        <div className="flex flex-wrap items-center gap-6 border-y border-white/[0.06] py-4 text-xs">
+        <div className="hidden sm:flex flex-wrap items-center gap-6 border-y border-white/[0.06] py-4 text-xs">
           <div>
             <span className="text-zinc-500 mr-2">Practiced</span>
             <span className="font-mono text-zinc-100">{sessions.length}</span>
@@ -872,18 +988,20 @@ export function PracticeStudio() {
         </div>
       )}
 
-      {/* 6 Featured Scenario Cards */}
-      <section className="space-y-4">
+      {/* 6 Featured Scenario Cards (Horizontal Snap Rail on Mobile, 2-Col Grid on Desktop) */}
+      <section className="space-y-3 sm:space-y-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-xs uppercase tracking-[0.14em] text-zinc-500 font-medium">
-            Featured Scenarios
+          <h2 className="text-[11px] sm:text-xs uppercase tracking-[0.14em] text-zinc-500 font-medium">
+            Featured
           </h2>
-          <span className="text-xs text-zinc-500">1 per skill</span>
+          <span className="md:hidden text-[11px] text-zinc-500">Swipe for more</span>
+          <span className="hidden md:inline text-xs text-zinc-500">1 per skill</span>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {featuredScenarios.map((scenario) => {
+        <div className="flex md:grid md:grid-cols-2 gap-3 md:gap-4 overflow-x-auto md:overflow-visible snap-x snap-mandatory no-scrollbar -mx-4 px-4 md:mx-0 md:px-0 pb-1 md:pb-0">
+          {featuredScenarios.map((scenario, idx) => {
             const isRecommended = recommendedDims.includes(scenario.dimension);
+            const isTopPick = idx === 0 && isRecommended;
             const bestScore = bestScoreByScenario.get(scenario.id);
 
             return (
@@ -891,11 +1009,11 @@ export function PracticeStudio() {
                 key={scenario.id}
                 type="button"
                 onClick={() => startScenario(scenario)}
-                className="group mirror-card rounded-2xl hover:border-[var(--border-strong)] hover:-translate-y-0.5 p-5 text-left transition duration-200 space-y-3 cursor-pointer flex flex-col justify-between"
+                className="group mirror-card rounded-2xl hover:border-[var(--border-strong)] md:hover:-translate-y-0.5 p-4 md:p-5 text-left transition duration-200 space-y-2.5 md:space-y-3 cursor-pointer flex flex-col justify-between w-[82vw] max-w-[296px] md:w-auto md:max-w-none shrink-0 snap-start"
               >
                 <div className="space-y-2">
                   <div className="flex items-center justify-between gap-2 text-[11px]">
-                    <span className="inline-flex items-center gap-2 text-zinc-400">
+                    <span className="inline-flex items-center gap-1.5 sm:gap-2 text-zinc-400">
                       <span
                         className={`inline-flex h-5 w-5 items-center justify-center rounded-full ${
                           isRecommended
@@ -912,11 +1030,46 @@ export function PracticeStudio() {
                         <span>{scenario.dimensionLabel}</span>
                       </TermTooltip>
                     </span>
+
+                    {/* Mobile compact right cue: Top pick on #1 only, otherwise score or ~1 min */}
+                    <span className="md:hidden">
+                      {isTopPick ? (
+                        <span className="text-amber-300 font-medium">Top pick</span>
+                      ) : bestScore !== undefined ? (
+                        <span className="font-mono text-emerald-300">{bestScore}%</span>
+                      ) : (
+                        <span className="font-mono text-zinc-500">~1 min</span>
+                      )}
+                    </span>
+
+                    {/* Desktop badge */}
                     {isRecommended && (
-                      <span className="text-amber-300 font-medium">Suggested for you</span>
+                      <span className="hidden md:inline text-amber-300 font-medium">
+                        Suggested for you
+                      </span>
                     )}
                   </div>
-                  <div className="flex items-start justify-between gap-3">
+
+                  {/* Mobile layout: Title + Vignette paired cleanly, full-width 2-line hook underneath */}
+                  <div className="md:hidden space-y-2">
+                    <div className="flex items-center justify-between gap-2.5">
+                      <div className="font-serif-soft text-[17px] leading-snug text-zinc-50 min-w-0 flex-1">
+                        {scenario.title}
+                      </div>
+                      <ScenarioVignette
+                        scenarioId={scenario.id}
+                        dimension={scenario.dimension}
+                        size="sm"
+                        className="shrink-0 opacity-85"
+                      />
+                    </div>
+                    <p className="text-xs text-zinc-400 leading-relaxed line-clamp-2">
+                      {scenario.hook}
+                    </p>
+                  </div>
+
+                  {/* Desktop layout */}
+                  <div className="hidden md:flex items-start justify-between gap-3">
                     <div className="min-w-0 space-y-1.5 flex-1">
                       <div className="font-serif-soft text-lg text-zinc-50 group-hover:text-zinc-100 transition">
                         {scenario.title}
@@ -934,7 +1087,8 @@ export function PracticeStudio() {
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between pt-2 text-xs text-zinc-500 border-t border-[var(--border-subtle)]">
+                {/* Desktop Footer (hidden on mobile since whole card is tappable & meta is up top) */}
+                <div className="hidden md:flex items-center justify-between pt-2 text-xs text-zinc-500 border-t border-[var(--border-subtle)]">
                   <span className="font-mono text-[11px]">
                     {bestScore !== undefined ? `${bestScore}% calm` : scenario.durationLabel}
                   </span>
@@ -951,13 +1105,13 @@ export function PracticeStudio() {
 
       {/* Saved Custom Scenarios (Local Mac) */}
       {customScenarios.length > 0 && (
-        <section className="space-y-3 border-t border-[var(--border-subtle)] pt-8">
+        <section className="space-y-3 border-t border-[var(--border-subtle)] pt-5 sm:pt-8">
           <div className="flex items-center justify-between">
-            <h2 className="text-xs uppercase tracking-[0.14em] text-zinc-500 font-medium">
+            <h2 className="text-[11px] sm:text-xs uppercase tracking-[0.14em] text-zinc-500 font-medium">
               Your Custom Scenarios
             </h2>
             <span className="text-xs text-zinc-500">
-              {customScenarios.length} saved locally
+              {customScenarios.length} saved
             </span>
           </div>
 
@@ -973,25 +1127,25 @@ export function PracticeStudio() {
                   onKeyDown={(e) => {
                     if (e.key === "Enter" || e.key === " ") startScenario(scenario);
                   }}
-                  className="group w-full px-5 py-4 text-left hover:bg-white/[0.03] transition flex items-center justify-between gap-4 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--focus-ring)]"
+                  className="group w-full px-4 py-3 sm:px-5 sm:py-4 text-left hover:bg-white/[0.03] transition flex items-center justify-between gap-3 sm:gap-4 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--focus-ring)]"
                 >
-                  <div className="min-w-0 space-y-1">
+                  <div className="min-w-0 space-y-0.5 sm:space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-serif-soft text-base text-zinc-100 group-hover:text-zinc-50 transition">
+                      <span className="font-serif-soft text-[15px] sm:text-base text-zinc-100 group-hover:text-zinc-50 transition">
                         {scenario.title}
                       </span>
-                      <span className="rounded-full bg-white/[0.04] px-2.5 py-0.5 text-[10px] text-zinc-400">
+                      <span className="rounded-full bg-white/[0.04] px-2 py-0.5 text-[10px] text-zinc-400">
                         {scenario.dimensionLabel}
                       </span>
                     </div>
-                    <p className="text-xs text-zinc-400 leading-relaxed">
+                    <p className="text-xs text-zinc-400 leading-relaxed line-clamp-1 sm:line-clamp-none">
                       {scenario.hook}
                     </p>
                   </div>
 
-                  <div className="flex items-center gap-2.5 shrink-0">
+                  <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
                     {bestScore !== undefined && (
-                      <span className="rounded-full bg-emerald-500/12 text-emerald-300 font-mono text-[11px] px-2.5 py-0.5">
+                      <span className="rounded-full bg-emerald-500/12 text-emerald-300 font-mono text-[11px] px-2 py-0.5">
                         {bestScore}%
                       </span>
                     )}
@@ -1014,19 +1168,20 @@ export function PracticeStudio() {
       )}
 
       {/* More Scenarios Grouped by Dimension */}
-      <section className="space-y-6 border-t border-[var(--border-subtle)] pt-9">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-          <div className="space-y-1">
-            <h2 className="font-serif-soft text-xl text-zinc-100">
-              More Scenarios
+      <section className="space-y-4 sm:space-y-6 border-t border-[var(--border-subtle)] pt-5 sm:pt-9">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 sm:gap-4">
+          <div className="flex items-baseline justify-between sm:block sm:space-y-1">
+            <h2 className="text-[11px] sm:text-xl uppercase sm:normal-case tracking-[0.14em] sm:tracking-normal font-medium sm:font-serif-soft text-zinc-500 sm:text-zinc-100">
+              <span className="sm:hidden">By Skill</span>
+              <span className="hidden sm:inline">More Scenarios</span>
             </h2>
-            <p className="text-xs text-zinc-500">
-              {EXTRA_SCENARIO_CATALOG.length} more by skill.
+            <p className="text-[11px] sm:text-xs text-zinc-500">
+              {EXTRA_SCENARIO_CATALOG.length} scenarios
             </p>
           </div>
 
           {/* Calm Dimension Filter Pills */}
-          <div className="flex flex-nowrap overflow-x-auto no-scrollbar -mx-1 px-1 pb-0.5 sm:mx-0 sm:px-0 sm:pb-0 sm:flex-wrap items-center gap-1.5">
+          <div className="flex flex-nowrap overflow-x-auto no-scrollbar -mx-4 px-4 pb-0.5 sm:mx-0 sm:px-0 sm:pb-0 sm:flex-wrap items-center gap-1.5">
             <button
               type="button"
               onClick={() => {
@@ -1065,7 +1220,7 @@ export function PracticeStudio() {
           </div>
         </div>
 
-        <div className="space-y-6">
+        <div className="space-y-4 sm:space-y-6">
           {visibleDimensionGroups.map(({ dim, scenarios }) => {
             const isRecommended = recommendedDims.includes(dim.id);
             const completedCount = scenarios.filter(
@@ -1073,17 +1228,17 @@ export function PracticeStudio() {
             ).length;
 
             return (
-              <div key={dim.id} className="space-y-2.5">
-                <div className="flex items-center justify-between gap-3 px-1">
-                  <div className="flex items-center gap-2.5 text-sm">
+              <div key={dim.id} className="space-y-2 sm:space-y-2.5">
+                <div className="flex items-center justify-between gap-3 px-0.5 sm:px-1">
+                  <div className="flex items-center gap-2 sm:gap-2.5 text-xs sm:text-sm">
                     <span
-                      className={`inline-flex h-6 w-6 items-center justify-center rounded-full ${
+                      className={`inline-flex h-5 w-5 sm:h-6 sm:w-6 items-center justify-center rounded-full ${
                         isRecommended
                           ? "bg-amber-500/15 text-amber-300"
                           : "bg-emerald-500/12 text-emerald-400"
                       }`}
                     >
-                      <DimensionIcon dimension={dim.id} className="h-3.5 w-3.5" />
+                      <DimensionIcon dimension={dim.id} className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
                     </span>
                     <TermTooltip
                       title={dim.label}
@@ -1092,15 +1247,15 @@ export function PracticeStudio() {
                       <span className="font-medium text-zinc-200">{dim.shortLabel}</span>
                     </TermTooltip>
                     {isRecommended && (
-                      <span className="text-[11px] text-amber-300 font-medium">
+                      <span className="hidden sm:inline text-[11px] text-amber-300 font-medium">
                         · Suggested
                       </span>
                     )}
                   </div>
                   <span className="font-mono text-[11px] text-zinc-500">
                     {completedCount > 0
-                      ? `${completedCount}/${scenarios.length} tried`
-                      : `${scenarios.length} scenarios`}
+                      ? `${completedCount}/${scenarios.length}`
+                      : `${scenarios.length}`}
                   </span>
                 </div>
 
@@ -1114,7 +1269,7 @@ export function PracticeStudio() {
                         onMouseEnter={() => void prefetchExtraScenarioChunk(scenario.chunk)}
                         onFocus={() => void prefetchExtraScenarioChunk(scenario.chunk)}
                         onClick={() => void startExtraScenario(scenario)}
-                        className="group w-full px-5 py-4 text-left hover:bg-white/[0.03] transition flex items-center justify-between gap-4 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--focus-ring)]"
+                        className="group w-full px-4 py-3 sm:px-5 sm:py-4 text-left hover:bg-white/[0.03] transition flex items-center justify-between gap-3 sm:gap-4 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--focus-ring)]"
                       >
                         <div className="flex items-center gap-3.5 min-w-0">
                           <ScenarioVignette
@@ -1123,19 +1278,19 @@ export function PracticeStudio() {
                             size="sm"
                             className="hidden sm:inline-flex shrink-0 opacity-80 group-hover:opacity-100 transition-opacity"
                           />
-                          <div className="min-w-0 space-y-1">
-                            <div className="font-serif-soft text-base text-zinc-100 group-hover:text-zinc-50 transition">
+                          <div className="min-w-0 space-y-0.5 sm:space-y-1">
+                            <div className="font-serif-soft text-[15px] sm:text-base text-zinc-100 group-hover:text-zinc-50 transition truncate">
                               {scenario.title}
                             </div>
-                            <p className="text-xs text-zinc-400 leading-relaxed">
+                            <p className="text-xs text-zinc-400 leading-relaxed line-clamp-1 sm:line-clamp-none">
                               {scenario.hook}
                             </p>
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-3 shrink-0">
+                        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
                           {bestScore !== undefined ? (
-                            <span className="rounded-full bg-emerald-500/12 text-emerald-300 font-mono text-[11px] px-2.5 py-0.5">
+                            <span className="rounded-full bg-emerald-500/12 text-emerald-300 font-mono text-[11px] px-2 sm:px-2.5 py-0.5">
                               {bestScore}%
                             </span>
                           ) : (
@@ -1143,7 +1298,7 @@ export function PracticeStudio() {
                               ~1 min
                             </span>
                           )}
-                          <ArrowRight className="h-4 w-4 text-zinc-500 group-hover:text-zinc-200 group-hover:translate-x-0.5 transition" />
+                          <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-zinc-500 group-hover:text-zinc-200 group-hover:translate-x-0.5 transition" />
                         </div>
                       </button>
                     );
