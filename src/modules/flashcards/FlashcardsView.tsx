@@ -1658,8 +1658,14 @@ export function FlashcardsView() {
                                       {renderStatusButton(card.id, cardStatus, isFront)}
                                     </div>
                                   </div>
-                                  <div className="flex-1 min-h-0 flex items-center justify-center overflow-y-auto no-scrollbar px-1 sm:px-4">
-                                    <p className="font-serif-soft text-[1.28rem] sm:text-[1.65rem] leading-relaxed text-zinc-50 text-center">
+                                  <div className="flex-1 min-h-0 flex items-center justify-center overflow-hidden touch-none px-1 sm:px-4">
+                                    <p
+                                      className={`font-serif-soft text-zinc-50 text-center ${
+                                        (isCardFlipped ? card.back : card.front).length > 160
+                                          ? "text-[1.06rem] sm:text-[1.32rem] leading-snug"
+                                          : "text-[1.28rem] sm:text-[1.65rem] leading-relaxed"
+                                      }`}
+                                    >
                                       {isCardFlipped ? card.back : card.front}
                                     </p>
                                   </div>
@@ -1701,7 +1707,7 @@ export function FlashcardsView() {
                                       ? "inset 0 1px 0 rgba(255,255,255,0.08), inset 0 -1px 0 rgba(0,0,0,0.16), 0 22px 46px -18px rgba(0,0,0,0.52), 0 3px 10px -3px rgba(0,0,0,0.24)"
                                       : "inset 0 1px 0 rgba(255,255,255,0.05), 0 14px 30px -16px rgba(0,0,0,0.42)",
                                   }}
-                                  className={`absolute inset-0 rounded-3xl border bg-[var(--bg-card-solid)] p-6 sm:p-9 flex flex-col justify-between gap-4 sm:gap-6 overflow-hidden transition-colors duration-300 ${
+                                  className={`absolute inset-0 rounded-3xl border bg-[var(--bg-card-solid)] p-6 sm:p-9 flex flex-col justify-between gap-4 sm:gap-6 overflow-hidden touch-none transition-colors duration-300 ${
                                     isFront
                                       ? "border-[var(--border-strong)] group-hover:border-white/20"
                                       : "border-[var(--border-subtle)]"
@@ -1771,8 +1777,14 @@ export function FlashcardsView() {
                                       </div>
                                     </div>
 
-                                    <div className="flex-1 min-h-0 flex items-center justify-center overflow-y-auto no-scrollbar px-1 sm:px-5">
-                                      <p className="font-serif-soft text-[1.28rem] sm:text-[1.68rem] leading-relaxed text-zinc-50 text-center">
+                                    <div className="flex-1 min-h-0 flex items-center justify-center overflow-hidden touch-none px-1 sm:px-5">
+                                      <p
+                                        className={`font-serif-soft text-zinc-50 text-center ${
+                                          card.front.length > 160
+                                            ? "text-[1.06rem] sm:text-[1.32rem] leading-snug"
+                                            : "text-[1.28rem] sm:text-[1.68rem] leading-relaxed"
+                                        }`}
+                                      >
                                         {card.front}
                                       </p>
                                     </div>
@@ -1794,7 +1806,7 @@ export function FlashcardsView() {
                                     boxShadow:
                                       "inset 0 1px 0 rgba(168,177,157,0.22), inset 0 -1px 0 rgba(0,0,0,0.18), 0 22px 46px -18px rgba(0,0,0,0.52), 0 3px 10px -3px rgba(0,0,0,0.24)",
                                   }}
-                                  className={`absolute inset-0 rounded-3xl border border-emerald-400/35 bg-[var(--bg-card-solid)] p-6 sm:p-9 flex flex-col justify-between gap-4 sm:gap-6 overflow-hidden ${
+                                  className={`absolute inset-0 rounded-3xl border border-emerald-400/35 bg-[var(--bg-card-solid)] p-6 sm:p-9 flex flex-col justify-between gap-4 sm:gap-6 overflow-hidden touch-none ${
                                     isFront && isCardFlipped
                                       ? "pointer-events-auto z-10"
                                       : "pointer-events-none z-0"
@@ -1859,8 +1871,14 @@ export function FlashcardsView() {
                                       </div>
                                     </div>
 
-                                    <div className="flex-1 min-h-0 flex items-center justify-center overflow-y-auto no-scrollbar px-1 sm:px-5">
-                                      <p className="font-serif-soft text-[1.28rem] sm:text-[1.62rem] leading-relaxed text-zinc-50 text-center">
+                                    <div className="flex-1 min-h-0 flex items-center justify-center overflow-hidden touch-none px-1 sm:px-5">
+                                      <p
+                                        className={`font-serif-soft text-zinc-50 text-center ${
+                                          card.back.length > 160
+                                            ? "text-[1.06rem] sm:text-[1.32rem] leading-snug"
+                                            : "text-[1.28rem] sm:text-[1.62rem] leading-relaxed"
+                                        }`}
+                                      >
                                         {card.back}
                                       </p>
                                     </div>
