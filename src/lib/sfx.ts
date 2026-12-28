@@ -239,6 +239,84 @@ class MirrorSfxEngine {
     };
   }
 
+  /** Tactile soft wooden latch + descending hush when Privacy Lock closes */
+  lockLatch() {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    // Gentle wooden latch click
+    const clickOsc = ctx.createOscillator();
+    const clickGain = ctx.createGain();
+    clickOsc.type = "triangle";
+    clickOsc.frequency.setValueAtTime(240, now);
+    clickOsc.frequency.exponentialRampToValueAtTime(110, now + 0.06);
+    clickGain.gain.setValueAtTime(0.045, now);
+    clickGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.075);
+    clickOsc.connect(clickGain);
+    clickGain.connect(ctx.destination);
+    clickOsc.start(now);
+    clickOsc.stop(now + 0.085);
+
+    // Warm grounding fifth settling down
+    [392.0, 293.66].forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const t = now + 0.04 + i * 0.075;
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, t);
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.linearRampToValueAtTime(0.026, t + 0.025);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.42);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.46);
+    });
+  }
+
+  /** Tactile unlatch + luminous ascending bloom as the sanctuary unlocks */
+  unlockBloom() {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    // Tiny crisp unlatch pop
+    const popOsc = ctx.createOscillator();
+    const popGain = ctx.createGain();
+    popOsc.type = "sine";
+    popOsc.frequency.setValueAtTime(310, now);
+    popOsc.frequency.exponentialRampToValueAtTime(520, now + 0.045);
+    popGain.gain.setValueAtTime(0.03, now);
+    popGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.055);
+    popOsc.connect(popGain);
+    popGain.connect(ctx.destination);
+    popOsc.start(now);
+    popOsc.stop(now + 0.065);
+
+    // Luminous airy ascending chord
+    const notes = [
+      { freq: 392.0, delay: 0.04, dur: 0.65, vol: 0.032 }, // G4
+      { freq: 493.88, delay: 0.095, dur: 0.72, vol: 0.03 }, // B4
+      { freq: 587.33, delay: 0.15, dur: 0.78, vol: 0.028 }, // D5
+      { freq: 783.99, delay: 0.21, dur: 0.88, vol: 0.022 }, // G5
+    ];
+    notes.forEach(({ freq, delay, dur, vol }) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const start = now + delay;
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, start);
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.linearRampToValueAtTime(vol, start + 0.035);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start + dur + 0.05);
+    });
+  }
+
   /** Warm harmonic bloom for transitioning between LoveMyself and LoveOurselves */
   spaceShift(to: "myself" | "ourselves") {
     const ctx = this.ensureContext();

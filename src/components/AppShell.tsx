@@ -2260,7 +2260,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           />
         )}
 
-        {mounted && isLocked && lockConfig && (
+        {mounted && lockConfig?.enabled && (
           <PrivacyLockScreen
             open={isLocked}
             config={lockConfig}
