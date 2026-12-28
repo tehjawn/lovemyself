@@ -670,6 +670,67 @@ class MirrorSfxEngine {
     osc.start(now);
     osc.stop(now + 0.12);
   }
+
+  /** Whisper-soft muted glass arrival tap for incoming scenario messages */
+  messageArrive() {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    const notes = [440, 554.37]; // A4 -> C#5 gentle warm interval
+    notes.forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const t = now + i * 0.042;
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq * 0.96, t);
+      osc.frequency.exponentialRampToValueAtTime(freq, t + 0.035);
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.linearRampToValueAtTime(i === 0 ? 0.014 : 0.017, t + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.18);
+    });
+  }
+
+  /** Satisfying, calm tactile upward release when sending a grounded message */
+  messageSend() {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    // Subtle soft low thump release
+    const body = ctx.createOscillator();
+    const bodyGain = ctx.createGain();
+    body.type = "triangle";
+    body.frequency.setValueAtTime(165, now);
+    body.frequency.exponentialRampToValueAtTime(240, now + 0.055);
+    bodyGain.gain.setValueAtTime(0.0001, now);
+    bodyGain.gain.linearRampToValueAtTime(0.026, now + 0.01);
+    bodyGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.09);
+    body.connect(bodyGain);
+    bodyGain.connect(ctx.destination);
+    body.start(now);
+    body.stop(now + 0.1);
+
+    // Warm airy open fifth lift (G4 -> D5)
+    [392.0, 587.33].forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const t = now + 0.02 + i * 0.055;
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, t);
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.linearRampToValueAtTime(0.02, t + 0.022);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.38);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.42);
+    });
+  }
 }
 
 export const sfx = new MirrorSfxEngine();

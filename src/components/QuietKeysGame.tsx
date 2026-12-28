@@ -9,6 +9,7 @@ import {
   ChevronRight,
   Flame,
   Keyboard,
+  MessageCircle,
   RotateCcw,
   Sparkles,
   Volume2,
@@ -29,8 +30,12 @@ import {
   FireflySanctuaryCanvas,
   type FireflyCanvasHandle,
 } from "./FireflySanctuaryCanvas";
+import {
+  QuietKeysScenariosStage,
+  type ScenarioTelemetry,
+} from "./QuietKeysScenariosStage";
 
-export type QuietKeysMode = "calm" | "tempo";
+export type QuietKeysMode = "calm" | "tempo" | "scenarios";
 
 interface TypingPrompt {
   id: string;
@@ -376,6 +381,12 @@ export function QuietKeysGame({
   const [stats, setStats] = useState<QuietKeysStats>(loadStats);
   const [tempoProgress, setTempoProgress] = useState(1); // 1 -> 0 ring remaining
   const [mobileFocused, setMobileFocused] = useState(false);
+  const [scenarioTelemetry, setScenarioTelemetry] = useState<ScenarioTelemetry>({
+    scenariosCleared: 0,
+    turnsSent: 0,
+    wpm: 0,
+    accuracy: 100,
+  });
 
   // Refs for low-latency audio/timing without React re-render lag
   const recentIdsRef = useRef<string[]>([]);
@@ -423,13 +434,13 @@ export function QuietKeysGame({
   // Keep the ambient firefly & silk-wisp particle energy smoothly synced with Flow + WPM
   // (softens gently to serene Tier 1 during the post-session reflection)
   useEffect(() => {
-    if (!open) return;
+    if (!open || mode === "scenarios") return;
     if (runEnded) {
       particleRef.current?.setEnergy(1, 0);
       return;
     }
     particleRef.current?.setEnergy(flowLevel, sessionWpm);
-  }, [open, runEnded, flowLevel, sessionWpm]);
+  }, [open, mode, runEnded, flowLevel, sessionWpm]);
 
   const spawnCelebrationBurst = useCallback(
     (tier: 1 | 2 | 3 | 4, group: ConceptGroup) => {
@@ -514,7 +525,7 @@ export function QuietKeysGame({
 
   // Quiet background cadence clock (no jarring visual flash; optional soft audio pulse only if opted in)
   useEffect(() => {
-    if (!open || runEnded) return;
+    if (!open || runEnded || mode === "scenarios") return;
     const beatMs = 60000 / bpm;
     lastBeatAtRef.current = performance.now();
     beatCountRef.current = 0;
@@ -801,7 +812,7 @@ export function QuietKeysGame({
 
   // Global desktop keyboard listener (keydown thock + keyup nylon top-out!)
   useEffect(() => {
-    if (!open) return;
+    if (!open || mode === "scenarios") return;
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -906,7 +917,9 @@ export function QuietKeysGame({
           exit={{ opacity: 0 }}
           transition={TRANSITION_BACKDROP}
           onClick={() => {
-            mobileInputRef.current?.focus();
+            if (mode !== "scenarios") {
+              mobileInputRef.current?.focus();
+            }
           }}
           className="fixed inset-0 z-[140] flex flex-col justify-between bg-[var(--bg-obsidian)]/96 backdrop-blur-2xl overflow-hidden select-none"
           role="dialog"
@@ -984,11 +997,11 @@ export function QuietKeysGame({
               <span className="flex h-7 w-7 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-white/[0.03] text-zinc-300 shrink-0">
                 <Keyboard className="h-3.5 w-3.5" />
               </span>
-              <div className="min-w-0">
+              <div className="hidden sm:block min-w-0">
                 <div className="text-xs font-medium text-zinc-200 leading-none">
                   Quiet Keys
                 </div>
-                <div className="hidden sm:block text-[10.5px] text-zinc-500 mt-0.5">
+                <div className="text-[10.5px] text-zinc-500 mt-0.5">
                   {context === "lock"
                     ? "Private lock screen sanctuary"
                     : "While waiting to reconnect"}
@@ -996,11 +1009,11 @@ export function QuietKeysGame({
               </div>
             </div>
 
-            {/* Calm <-> Tempo Mode Toggle */}
+            {/* Calm <-> Tempo <-> Scenarios Mode Toggle */}
             <div
               role="tablist"
               aria-label="Cadence mode"
-              className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-white/[0.03] p-1 text-xs"
+              className="inline-flex items-center gap-0.5 sm:gap-1 rounded-full border border-[var(--border-subtle)] bg-white/[0.03] p-1 text-[11.5px] sm:text-xs"
             >
               <button
                 type="button"
@@ -1012,13 +1025,13 @@ export function QuietKeysGame({
                     resetSession("calm");
                   }
                 }}
-                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-medium transition cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 sm:px-3 py-1 font-medium transition cursor-pointer ${
                   mode === "calm"
                     ? "bg-zinc-100 text-zinc-950"
                     : "text-zinc-400 hover:text-zinc-100"
                 }`}
               >
-                <Wind className="h-3 w-3" />
+                <Wind className="hidden sm:inline h-3 w-3" />
                 Calm
               </button>
               <button
@@ -1031,14 +1044,34 @@ export function QuietKeysGame({
                     resetSession("tempo");
                   }
                 }}
-                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-medium transition cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 sm:px-3 py-1 font-medium transition cursor-pointer ${
                   mode === "tempo"
                     ? "bg-zinc-100 text-zinc-950"
                     : "text-zinc-400 hover:text-zinc-100"
                 }`}
               >
-                <Flame className="h-3 w-3" />
+                <Flame className="hidden sm:inline h-3 w-3" />
                 Tempo
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mode === "scenarios"}
+                onClick={() => {
+                  if (mode !== "scenarios") {
+                    sfx.tick(540);
+                    setMode("scenarios");
+                    setRunEnded(false);
+                  }
+                }}
+                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 sm:px-3 py-1 font-medium transition cursor-pointer ${
+                  mode === "scenarios"
+                    ? "bg-zinc-100 text-zinc-950"
+                    : "text-zinc-400 hover:text-zinc-100"
+                }`}
+              >
+                <MessageCircle className="hidden sm:inline h-3 w-3" />
+                Scenarios
               </button>
             </div>
 
@@ -1096,8 +1129,23 @@ export function QuietKeysGame({
           </header>
 
           {/* ==================== CENTER ATMOSPHERIC TYPING STAGE ==================== */}
-          <main className="relative z-10 flex-1 min-h-0 flex flex-col items-center justify-center px-4 sm:px-6 text-center overflow-y-auto py-3">
-            {runEnded ? (
+          <main
+            className={`relative z-10 flex-1 min-h-0 flex flex-col items-center ${
+              mode === "scenarios"
+                ? "justify-center px-3 sm:px-6 overflow-hidden py-1 sm:py-2"
+                : "justify-center px-4 sm:px-6 text-center overflow-y-auto py-3"
+            }`}
+          >
+            {mode === "scenarios" ? (
+              <QuietKeysScenariosStage
+                active={open && mode === "scenarios"}
+                soundOn={soundOn}
+                reducedMotion={prefersReducedMotion}
+                particleRef={particleRef}
+                onClose={onClose}
+                onTelemetryChange={setScenarioTelemetry}
+              />
+            ) : runEnded ? (
               /* Calm Post-Session Master/Detail Reflection & Concept Explorer */
               (() => {
                 const activeConceptIndex = Math.max(
@@ -1722,42 +1770,86 @@ export function QuietKeysGame({
             onClick={(e) => e.stopPropagation()}
             className="relative z-10 flex items-center justify-between gap-3 px-5 sm:px-8 pb-[max(1rem,env(safe-area-inset-bottom))] pt-2 text-[11px] font-mono text-zinc-500"
           >
-            <div className="flex items-center gap-3">
-              <span>
-                <span className="text-zinc-200">{wordsCleared}</span> cleared
-              </span>
-              {sessionWpm > 0 && (
-                <span>
-                  <span className="text-zinc-200">{sessionWpm}</span> wpm
-                </span>
-              )}
-              {mode === "tempo" && (
-                <span className="sm:hidden">
-                  <span className="text-zinc-200">{bpm}</span> bpm
-                </span>
-              )}
-            </div>
+            {mode === "scenarios" ? (
+              <>
+                <div className="flex items-center gap-3">
+                  <span>
+                    <span className="text-zinc-200">
+                      {scenarioTelemetry.turnsSent}
+                    </span>{" "}
+                    {scenarioTelemetry.turnsSent === 1 ? "reply" : "replies"} sent
+                  </span>
+                  {scenarioTelemetry.wpm > 0 && (
+                    <span>
+                      <span className="text-zinc-200">
+                        {scenarioTelemetry.wpm}
+                      </span>{" "}
+                      wpm
+                    </span>
+                  )}
+                  {scenarioTelemetry.turnsSent > 0 && (
+                    <span className="hidden sm:inline">
+                      <span className="text-zinc-200">
+                        {scenarioTelemetry.accuracy}%
+                      </span>{" "}
+                      steady
+                    </span>
+                  )}
+                </div>
+                <div className="flex items-center gap-3">
+                  {scenarioTelemetry.scenariosCleared > 0 && (
+                    <span>
+                      <span className="text-zinc-200">
+                        {scenarioTelemetry.scenariosCleared}
+                      </span>{" "}
+                      {scenarioTelemetry.scenariosCleared === 1
+                        ? "thread"
+                        : "threads"}
+                    </span>
+                  )}
+                  <span className="hidden sm:inline">Esc to return</span>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="flex items-center gap-3">
+                  <span>
+                    <span className="text-zinc-200">{wordsCleared}</span> cleared
+                  </span>
+                  {sessionWpm > 0 && (
+                    <span>
+                      <span className="text-zinc-200">{sessionWpm}</span> wpm
+                    </span>
+                  )}
+                  {mode === "tempo" && (
+                    <span className="sm:hidden">
+                      <span className="text-zinc-200">{bpm}</span> bpm
+                    </span>
+                  )}
+                </div>
 
-            <div className="flex items-center gap-3">
-              {!runEnded && clearedPrompts.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (soundOn) sfx.tick(520);
-                    setSelectedConceptId(clearedPrompts[0]?.id ?? null);
-                    setRunEnded(true);
-                  }}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.025] hover:bg-white/[0.07] px-2.5 py-1 font-sans text-[11px] text-zinc-300 hover:text-zinc-100 transition cursor-pointer"
-                >
-                  <BookOpen className="h-3 w-3 text-emerald-300/90" />
-                  <span>Review {clearedPrompts.length}</span>
-                </button>
-              )}
-              {stats.bestTempoWords > 0 && mode === "tempo" && (
-                <span>best {stats.bestTempoWords}</span>
-              )}
-              <span className="hidden sm:inline">Esc to return</span>
-            </div>
+                <div className="flex items-center gap-3">
+                  {!runEnded && clearedPrompts.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (soundOn) sfx.tick(520);
+                        setSelectedConceptId(clearedPrompts[0]?.id ?? null);
+                        setRunEnded(true);
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.025] hover:bg-white/[0.07] px-2.5 py-1 font-sans text-[11px] text-zinc-300 hover:text-zinc-100 transition cursor-pointer"
+                    >
+                      <BookOpen className="h-3 w-3 text-emerald-300/90" />
+                      <span>Review {clearedPrompts.length}</span>
+                    </button>
+                  )}
+                  {stats.bestTempoWords > 0 && mode === "tempo" && (
+                    <span>best {stats.bestTempoWords}</span>
+                  )}
+                  <span className="hidden sm:inline">Esc to return</span>
+                </div>
+              </>
+            )}
           </footer>
         </motion.div>
       )}
