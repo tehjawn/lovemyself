@@ -26,6 +26,7 @@ import {
   PanelLeftOpen,
   PlusCircle,
   Repeat,
+  ScanSearch,
   Search,
   SlidersHorizontal,
   Sparkles,
@@ -273,6 +274,15 @@ export function CommandPaletteModal({
         keywords: "canvas map figma visual graph connect dots board mindmap playground",
         icon: Compass,
         run: () => navigate("/insights?tab=canvas"),
+      },
+      {
+        id: "nav-review",
+        group: "Go to",
+        title: "Journey · Review",
+        subtitle: "Pattern review, signs of growth, and small practices to try next",
+        keywords: "review reflections pattern synthesis blind spots weekly monthly summary",
+        icon: ScanSearch,
+        run: () => navigate("/insights?tab=reviews"),
       },
       {
         id: "nav-connections",

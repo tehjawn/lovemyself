@@ -34,6 +34,7 @@ import {
   Repeat,
   RotateCcw,
   Route,
+  ScanSearch,
   Search,
   SlidersHorizontal,
   Sparkles,
@@ -252,8 +253,8 @@ const MYSELF_ROOMS: NavRoom[] = [
       },
       {
         href: "/insights?tab=reviews",
-        label: "Reflections",
-        icon: Sparkles,
+        label: "Review",
+        icon: ScanSearch,
         journeyTab: "reviews",
       },
     ],
