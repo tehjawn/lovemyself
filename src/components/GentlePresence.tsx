@@ -32,7 +32,7 @@ export function WeeklyRhythmStrip({
       href={href}
       onClick={() => sfx.tick(510)}
       title="Every day you check in, reflect, or keep a small win counts - and never resets."
-      className="group inline-flex flex-wrap items-center gap-3.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.018] hover:bg-white/[0.04] hover:border-[var(--border-strong)] px-3.5 py-2 transition-colors"
+      className="group inline-flex flex-wrap items-center gap-3 sm:gap-3.5 sm:rounded-full sm:border sm:border-[var(--border-subtle)] sm:bg-white/[0.018] sm:hover:bg-white/[0.04] sm:hover:border-[var(--border-strong)] py-0.5 sm:px-3.5 sm:py-2 transition-colors"
     >
       {/* 7 quiet organic day dots */}
       <div

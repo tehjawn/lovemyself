@@ -90,15 +90,18 @@ interface AnalyticsSnapshot {
 }
 
 /** Soft, organic circular maturity ring */
-function MaturityRing({ score }: { score: number }) {
-  const size = 128;
-  const stroke = 6.5;
+function MaturityRing({ score, compact = false }: { score: number; compact?: boolean }) {
+  const size = compact ? 88 : 128;
+  const stroke = compact ? 5.5 : 6.5;
   const radius = (size - stroke) / 2;
   const circumference = 2 * Math.PI * radius;
   const offset = circumference - (Math.min(100, Math.max(0, score)) / 100) * circumference;
 
   return (
-    <div className="relative flex h-[128px] w-[128px] items-center justify-center shrink-0">
+    <div
+      style={{ width: size, height: size }}
+      className="relative flex items-center justify-center shrink-0"
+    >
       <svg width={size} height={size} className="-rotate-90 overflow-visible">
         <circle
           cx={size / 2}
@@ -124,13 +127,33 @@ function MaturityRing({ score }: { score: number }) {
         />
       </svg>
       <div className="absolute inset-0 flex items-center justify-center">
-        <span className="font-serif-soft text-4xl text-zinc-50 leading-none tabular-nums">
+        <span
+          className={`font-serif-soft text-zinc-50 leading-none tabular-nums ${
+            compact ? "text-[1.7rem]" : "text-4xl"
+          }`}
+        >
           {score}
-          <span className="text-lg text-zinc-500">%</span>
+          <span className={compact ? "text-xs text-zinc-500" : "text-lg text-zinc-500"}>
+            %
+          </span>
         </span>
       </div>
     </div>
   );
+}
+
+function formatWarmUpdatedLabel(iso?: string): string {
+  if (!iso) return "Starting point";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return `Updated ${iso.slice(0, 10)}`;
+  const now = new Date();
+  const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const startThen = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const diffDays = Math.round((startToday - startThen) / 86_400_000);
+  if (diffDays === 0) return "Updated today";
+  if (diffDays === 1) return "Updated yesterday";
+  const formatted = d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  return `Updated ${formatted}`;
 }
 
 function getTimeOfDayGreeting(): string {
@@ -516,26 +539,28 @@ export function ScorecardView() {
   ).length;
 
   const emotionalAge = computeEmotionalMaturityAge(evaluation.overallScore);
+  const updatedLabel = formatWarmUpdatedLabel(latestAttempt?.createdAt);
+  const archetypeGuide = getArchetypeGuide(evaluation.archetype.name);
 
   return (
     <motion.div
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={TRANSITION_PAGE}
-      className="max-w-5xl mx-auto space-y-8 sm:space-y-12"
+      className="max-w-5xl mx-auto space-y-5 sm:space-y-12"
     >
       {/* 1. WARM ARRIVAL + SERENE HERO */}
-      <div className="space-y-5 sm:space-y-6 pb-7 sm:pb-9 border-b border-[var(--border-subtle)]">
+      <div className="space-y-4 sm:space-y-6 sm:pb-9 sm:border-b sm:border-[var(--border-subtle)]">
         {(greeting || presence.totalDaysPresent > 0) && (
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3">
             <div className="space-y-1">
               {greeting && (
-                <p className="font-serif-soft text-2xl sm:text-[26px] text-zinc-100/95 tracking-tight">
+                <p className="font-serif-soft text-[1.6rem] sm:text-[26px] text-zinc-100/95 tracking-tight leading-tight">
                   {myName ? `${greeting}, ${myName}.` : `${greeting}.`}
                 </p>
               )}
               {isWarmReturn && !presence.presentToday && (
-                <p className="text-sm text-zinc-400">
+                <p className="text-xs sm:text-sm text-zinc-400">
                   Good to see you again. No catching up needed - start right where today finds you.
                 </p>
               )}
@@ -549,17 +574,82 @@ export function ScorecardView() {
           </div>
         )}
 
-        <section className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-5 sm:gap-6">
-          <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 sm:gap-6 min-w-0">
+        {/* MOBILE HERO (< sm): Side-by-side Mirror Card + Balanced 2-Button Row */}
+        <section className="sm:hidden space-y-3">
+          <div className="mirror-card rounded-3xl p-4 flex items-center gap-4">
+            <button
+              type="button"
+              onClick={() => {
+                sfx.tick(540);
+                setArchetypeModalOpen(true);
+              }}
+              aria-label={`View maturity scale (${evaluation.overallScore}%)`}
+              className="shrink-0 cursor-pointer focus:outline-none active:scale-[0.98] transition-transform"
+            >
+              <MaturityRing score={evaluation.overallScore} compact />
+            </button>
+
+            <div className="min-w-0 flex-1 space-y-1">
+              <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-zinc-400">
+                <Link
+                  href="/emotional-age"
+                  onClick={() => sfx.tick(540)}
+                  className="underline decoration-dotted underline-offset-[3px] decoration-zinc-500/70 hover:text-zinc-100 transition"
+                >
+                  Age {emotionalAge.display}
+                </Link>
+                <span aria-hidden className="text-zinc-600">·</span>
+                <span className="text-zinc-500">{updatedLabel}</span>
+              </div>
+
+              <h1 className="font-serif-soft text-[1.45rem] text-zinc-50 leading-tight">
+                <button
+                  type="button"
+                  onClick={() => {
+                    sfx.tick(540);
+                    setArchetypeModalOpen(true);
+                  }}
+                  className="text-left text-zinc-50 active:opacity-80 transition cursor-pointer focus:outline-none"
+                >
+                  {evaluation.archetype.name}
+                </button>
+              </h1>
+
+              <div className="text-xs text-zinc-400 truncate">
+                Focus · <span className="text-zinc-200">{evaluation.focusHeadline}</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5">
+            <Link
+              href="/check-in"
+              onClick={() => sfx.tick(560)}
+              className="inline-flex items-center justify-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 active:scale-[0.99] px-4 py-2.5 text-sm font-medium transition"
+            >
+              <Plus className="h-4 w-4" />
+              <span>Pulse</span>
+            </Link>
+            <Link
+              href="/assessment"
+              onClick={() => sfx.tick(540)}
+              className="inline-flex items-center justify-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-white/[0.025] text-zinc-200 active:scale-[0.99] px-4 py-2.5 text-sm font-medium transition"
+            >
+              Deep Reflection
+            </Link>
+          </div>
+        </section>
+
+        {/* DESKTOP HERO (sm+) */}
+        <section className="hidden sm:flex flex-row flex-wrap items-center justify-between gap-6">
+          <div className="flex flex-row items-center gap-6 min-w-0">
             <MaturityRing score={evaluation.overallScore} />
 
-            <div className="space-y-1.5 sm:space-y-2 min-w-0">
+            <div className="space-y-2 min-w-0">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm text-zinc-500">
                 <span>
                   {!greeting && myName ? `${myName} · ` : ""}
-                  {latestAttempt
-                    ? `Updated ${latestAttempt.createdAt.slice(0, 10)}`
-                    : "Starting point"}
+                  {updatedLabel}
                 </span>
                 <span aria-hidden>·</span>
                 <TermTooltip
@@ -575,43 +665,38 @@ export function ScorecardView() {
                   </Link>
                 </TermTooltip>
               </div>
-              {(() => {
-                const guide = getArchetypeGuide(evaluation.archetype.name);
-                return (
-                  <h1 className="text-3xl sm:text-[34px] text-zinc-50 leading-tight">
-                    <TermTooltip
-                      title={
-                        guide
-                          ? `${guide.name} (${guide.ageRange})`
-                          : evaluation.archetype.name
-                      }
-                      definition={guide?.summary || evaluation.archetype.tagline}
-                      cue="Click to see all 7 archetypes & example behaviors"
-                      className="decoration-zinc-600/60 hover:decoration-zinc-300"
-                    >
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          sfx.tick(540);
-                          setArchetypeModalOpen(true);
-                        }}
-                        className="text-left text-zinc-50 hover:text-white transition-colors cursor-pointer focus:outline-none"
-                      >
-                        {evaluation.archetype.name}
-                      </button>
-                    </TermTooltip>
-                  </h1>
-                );
-              })()}
-              <div className="text-sm sm:text-[0.95rem] text-zinc-400">
+              <h1 className="text-[34px] text-zinc-50 leading-tight">
+                <TermTooltip
+                  title={
+                    archetypeGuide
+                      ? `${archetypeGuide.name} (${archetypeGuide.ageRange})`
+                      : evaluation.archetype.name
+                  }
+                  definition={archetypeGuide?.summary || evaluation.archetype.tagline}
+                  cue="Click to see all 7 archetypes & example behaviors"
+                  className="decoration-zinc-600/60 hover:decoration-zinc-300"
+                >
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      sfx.tick(540);
+                      setArchetypeModalOpen(true);
+                    }}
+                    className="text-left text-zinc-50 hover:text-white transition-colors cursor-pointer focus:outline-none"
+                  >
+                    {evaluation.archetype.name}
+                  </button>
+                </TermTooltip>
+              </h1>
+              <div className="text-[0.95rem] text-zinc-400">
                 Focus · <span className="text-zinc-200">{evaluation.focusHeadline}</span>
               </div>
             </div>
           </div>
 
           {/* Just 2 uncluttered actions */}
-          <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 shrink-0">
+          <div className="flex flex-wrap items-center gap-3 shrink-0">
             <Link
               href="/check-in"
               onClick={() => sfx.tick(560)}
@@ -640,11 +725,11 @@ export function ScorecardView() {
       </div>
 
       {/* 1.5 LIVING DAILY ANCHOR - Today's Pulse + Latest Small Win */}
-      <section className="grid grid-cols-1 sm:grid-cols-2 gap-4 -mt-4">
+      <section className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-4 sm:-mt-4">
         <Link
           href="/check-in"
           onClick={() => sfx.tick(520)}
-          className="group mirror-card rounded-2xl px-5 py-4 hover:border-[var(--border-strong)] transition flex items-center justify-between gap-4"
+          className="group mirror-card rounded-2xl px-4 py-3.5 sm:px-5 sm:py-4 hover:border-[var(--border-strong)] transition flex items-center justify-between gap-3.5 sm:gap-4"
         >
           <div className="flex items-center gap-3.5 min-w-0">
             <div
@@ -668,11 +753,11 @@ export function ScorecardView() {
                     ? "1 pulse today"
                     : "Ready for a 20s pulse"}
               </div>
-              <div className="text-sm text-zinc-400 line-clamp-2 sm:truncate">
+              <div className="text-xs sm:text-sm text-zinc-400 truncate">
                 {todayPulses.length >= 2 && firstTodayPulse && latestTodayPulse
-                  ? `Steadiness ${firstTodayPulse.moodScore ?? "-"} → ${latestTodayPulse.moodScore ?? "-"}/10 · See today's wave`
+                  ? `Steadiness ${firstTodayPulse.moodScore ?? "-"} → ${latestTodayPulse.moodScore ?? "-"}/10 · Today's wave`
                   : pulseLoggedToday
-                    ? `Steadiness ${latestTodayPulse?.moodScore ?? "-"}/10 · Check in again anytime`
+                    ? `Steadiness ${latestTodayPulse?.moodScore ?? "-"}/10 · Check in anytime`
                     : "Check in as often as you need to notice how you feel"}
               </div>
             </div>
@@ -683,7 +768,7 @@ export function ScorecardView() {
         <Link
           href="/wins"
           onClick={() => sfx.tick(520)}
-          className="group mirror-card rounded-2xl px-5 py-4 hover:border-[var(--border-strong)] transition flex items-center justify-between gap-4"
+          className="group mirror-card rounded-2xl px-4 py-3.5 sm:px-5 sm:py-4 hover:border-[var(--border-strong)] transition flex items-center justify-between gap-3.5 sm:gap-4"
         >
           <div className="flex items-center gap-3.5 min-w-0">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-400/12 shrink-0">
@@ -697,7 +782,7 @@ export function ScorecardView() {
               <div className="text-sm font-medium text-zinc-100">
                 {latestWin ? "Latest small win" : "My small wins"}
               </div>
-              <div className="text-sm text-zinc-400 line-clamp-2 sm:truncate">
+              <div className="text-xs sm:text-sm text-zinc-400 truncate">
                 {latestWin
                   ? latestWin.title
                   : "Save one tiny moment you're proud of today"}
