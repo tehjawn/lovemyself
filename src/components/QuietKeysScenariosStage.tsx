@@ -9,7 +9,6 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
-  MessageCircle,
   RotateCcw,
   Shuffle,
   Sparkles,
@@ -397,7 +396,12 @@ export function QuietKeysScenariosStage({
 
   // Begin a turn inside the current scenario thread
   const startNodeTurn = useCallback(
-    (node: ScenarioNode, style: PlayStyle, stepIdx: number) => {
+    (
+      node: ScenarioNode,
+      style: PlayStyle,
+      stepIdx: number,
+      sceneHook?: string
+    ) => {
       clearTimers();
       setActiveNode(node);
       setTurnIndex(stepIdx);
@@ -406,21 +410,21 @@ export function QuietKeysScenariosStage({
       setTypedIndex(0);
       setMistypedChar(null);
 
-      // Push scene context divider
-      if (node.context) {
+      // Show only a concise 1-line scene cue on Turn 1 (keeps live thread quiet and minimal)
+      if (stepIdx === 0 && sceneHook) {
         setThread((prev) => [
           ...prev,
           {
             id: `ctx-${node.id}-${Date.now()}`,
             kind: "context",
-            text: node.context,
+            text: sceneHook,
           },
         ]);
       }
 
       // Show brief natural typing indicator for the incoming message
       setPhase("incoming_typing");
-      const incomingDelay = reducedMotion ? 120 : 540;
+      const incomingDelay = reducedMotion ? 120 : 500;
 
       scheduleTimer(() => {
         const parsed = parseDialogueLine(node.speakerLine);
@@ -430,7 +434,7 @@ export function QuietKeysScenariosStage({
             ? {
                 id: `in-${node.id}-${Date.now()}`,
                 kind: "incoming",
-                cue: parsed.cue,
+                cue: null,
                 text: parsed.speech,
               }
             : {
@@ -453,7 +457,7 @@ export function QuietKeysScenariosStage({
               armChoiceForTyping(grounded);
             }
           }
-        }, reducedMotion ? 60 : 210);
+        }, reducedMotion ? 60 : 180);
       }, incomingDelay);
     },
     [armChoiceForTyping, clearTimers, reducedMotion, scheduleTimer, soundOn]
@@ -491,7 +495,7 @@ export function QuietKeysScenariosStage({
       const effectiveStyle = styleOverride ?? playStyle;
       const firstNode = resolved.nodes[0];
       if (firstNode) {
-        startNodeTurn(firstNode, effectiveStyle, 0);
+        startNodeTurn(firstNode, effectiveStyle, 0, resolved.hook);
       }
     },
     [catalog, clearTimers, playStyle, startNodeTurn]
@@ -566,7 +570,7 @@ export function QuietKeysScenariosStage({
 
     setPhase("reaction_typing");
 
-    const reactionDelay = reducedMotion ? 160 : 720;
+    const reactionDelay = reducedMotion ? 160 : 660;
     scheduleTimer(() => {
       const parsedReaction = parseDialogueLine(choice.partnerReaction);
       setThread((prev) => [
@@ -575,7 +579,7 @@ export function QuietKeysScenariosStage({
           ? {
               id: `rx-${node.id}-${Date.now()}`,
               kind: "incoming",
-              cue: parsedReaction.cue,
+              cue: null,
               text: parsedReaction.speech,
             }
           : {
@@ -583,12 +587,6 @@ export function QuietKeysScenariosStage({
               kind: "narrative",
               text: parsedReaction.cue ?? choice.partnerReaction,
             },
-        {
-          id: `ins-${node.id}-${Date.now()}`,
-          kind: "insight",
-          text: choice.insight,
-          quality: choice.quality,
-        },
       ]);
       if (soundOn) sfx.messageArrive();
 
@@ -600,7 +598,7 @@ export function QuietKeysScenariosStage({
         setPhase("turn_pause");
         scheduleTimer(() => {
           startNodeTurn(nextNode, playStyle, turnIndex + 1);
-        }, reducedMotion ? 220 : 1050);
+        }, reducedMotion ? 220 : 950);
       } else {
         // Scenario complete!
         scheduleTimer(() => {
@@ -1078,6 +1076,8 @@ export function QuietKeysScenariosStage({
 
   // ==================== MAIN QUIET THREAD CHAT STAGE ====================
   const totalTurns = 3;
+  // Keep only the most recent 3 items in the focal window so older turns dissolve softly upward
+  const visibleThread = thread.slice(-3);
 
   return (
     <div
@@ -1086,7 +1086,7 @@ export function QuietKeysScenariosStage({
           mobileInputRef.current?.focus();
         }
       }}
-      className="w-full max-w-xl mx-auto h-full max-h-[780px] flex flex-col justify-between text-left"
+      className="w-full max-w-2xl mx-auto h-full flex flex-col justify-center gap-5 sm:gap-7 px-1 sm:px-2 text-left"
     >
       {/* Hidden input for smooth mobile touch typing */}
       <input
@@ -1118,77 +1118,57 @@ export function QuietKeysScenariosStage({
         className="pointer-events-none fixed opacity-0 h-0 w-0 -top-10"
       />
 
-      {/* ==================== COMPACT THREAD HEADER ==================== */}
+      {/* ==================== WHISPER-MINIMAL THREAD BAR (BORDERLESS) ==================== */}
       <div
         onClick={(e) => e.stopPropagation()}
-        className="shrink-0 flex items-center justify-between gap-2 rounded-2xl border border-[var(--border-subtle)] bg-white/[0.025] backdrop-blur-md px-3.5 py-2"
+        className="shrink-0 flex items-center justify-between gap-3 px-1"
       >
         <div className="flex items-center gap-2.5 min-w-0">
-          <span className="flex h-7 w-7 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-white/[0.03] text-emerald-200/80 shrink-0">
-            <MessageCircle className="h-3.5 w-3.5" />
+          <span className="text-xs sm:text-[13px] font-medium text-zinc-300/90 truncate">
+            {scenario?.title ?? "Loading..."}
           </span>
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-medium text-zinc-100 truncate">
-                {scenario?.title ?? "Loading thread..."}
-              </span>
-              {scenario && (
-                <span className="hidden sm:inline-flex items-center rounded-full border border-[var(--border-subtle)] bg-white/[0.03] px-2 py-0.5 text-[10px] text-zinc-400 shrink-0">
-                  {scenario.dimensionLabel}
-                </span>
-              )}
-            </div>
-            <div className="flex items-center gap-1.5 mt-0.5">
-              {Array.from({ length: totalTurns }).map((_, i) => {
-                const isDone =
-                  phase === "complete" || i < currentTurnsLog.length;
-                const isCurrent =
-                  phase !== "complete" && i === turnIndex;
-                return (
-                  <span
-                    key={i}
-                    className={`h-1.5 rounded-full transition-all duration-300 ${
-                      isDone
-                        ? "w-3 bg-emerald-300/75"
-                        : isCurrent
-                          ? "w-2.5 bg-zinc-300/80"
-                          : "w-1.5 bg-zinc-700"
-                    }`}
-                  />
-                );
-              })}
-              <span className="text-[10px] text-zinc-500 ml-1 whitespace-nowrap">
-                {phase === "complete" ? (
-                  "Complete"
-                ) : (
-                  <>
-                    <span className="sm:hidden">
-                      {Math.min(totalTurns, turnIndex + 1)}/{totalTurns}
-                    </span>
-                    <span className="hidden sm:inline">
-                      Turn {Math.min(totalTurns, turnIndex + 1)} of {totalTurns}
-                    </span>
-                  </>
-                )}
-              </span>
-            </div>
+          <div
+            className="flex items-center gap-1 shrink-0"
+            aria-label={
+              phase === "complete"
+                ? "Exchange complete"
+                : `Turn ${Math.min(totalTurns, turnIndex + 1)} of ${totalTurns}`
+            }
+          >
+            {Array.from({ length: totalTurns }).map((_, i) => {
+              const isDone =
+                phase === "complete" || i < currentTurnsLog.length;
+              const isCurrent = phase !== "complete" && i === turnIndex;
+              return (
+                <span
+                  key={i}
+                  className={`h-1 rounded-full transition-all duration-300 ${
+                    isDone
+                      ? "w-3 bg-emerald-300/70"
+                      : isCurrent
+                        ? "w-2.5 bg-zinc-300/75"
+                        : "w-1.5 bg-zinc-700/80"
+                  }`}
+                />
+              );
+            })}
           </div>
         </div>
 
-        {/* Right controls: Guided/Choose toggle + Next Scenario */}
+        {/* Quiet ghost controls */}
         <div className="flex items-center gap-1.5 shrink-0">
           <div
             role="group"
             aria-label="Reply style"
-            className="inline-flex items-center rounded-full border border-[var(--border-subtle)] bg-white/[0.02] p-0.5 text-[10.5px]"
+            className="inline-flex items-center rounded-full bg-white/[0.025] p-0.5 text-[10.5px]"
           >
             <button
               type="button"
               onClick={() => handleTogglePlayStyle("guided")}
-              title="Automatically cue the healthiest reply to practice typing"
+              title="Automatically cue the healthiest reply"
               className={`rounded-full px-2 py-0.5 transition cursor-pointer ${
                 playStyle === "guided"
-                  ? "bg-white/[0.12] text-zinc-100 font-medium"
+                  ? "bg-white/[0.1] text-zinc-200"
                   : "text-zinc-500 hover:text-zinc-300"
               }`}
             >
@@ -1197,10 +1177,10 @@ export function QuietKeysScenariosStage({
             <button
               type="button"
               onClick={() => handleTogglePlayStyle("choose")}
-              title="Pick between 3 responses before typing it out"
+              title="Pick between 3 responses before typing"
               className={`rounded-full px-2 py-0.5 transition cursor-pointer ${
                 playStyle === "choose"
-                  ? "bg-white/[0.12] text-zinc-100 font-medium"
+                  ? "bg-white/[0.1] text-zinc-200"
                   : "text-zinc-500 hover:text-zinc-300"
               }`}
             >
@@ -1217,9 +1197,9 @@ export function QuietKeysScenariosStage({
                 setReviewOpen(true);
               }}
               title="Review completed exchanges"
-              className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-white/[0.025] hover:bg-white/[0.07] px-2 py-1 text-[10.5px] text-zinc-300 transition cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-[10.5px] text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.05] transition cursor-pointer"
             >
-              <BookOpen className="h-3 w-3 text-emerald-300/80" />
+              <BookOpen className="h-3 w-3 text-emerald-300/75" />
               <span className="font-mono">{completedScenarios.length}</span>
             </button>
           )}
@@ -1227,431 +1207,441 @@ export function QuietKeysScenariosStage({
           <button
             type="button"
             onClick={handleNextScenario}
-            title="Switch to another scenario"
+            title="Next scenario"
             aria-label="Next scenario"
-            className="flex h-7 w-7 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-white/[0.025] hover:bg-white/[0.08] text-zinc-400 hover:text-zinc-100 transition cursor-pointer"
+            className="flex h-6 w-6 items-center justify-center rounded-full text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.05] transition cursor-pointer"
           >
             <Shuffle className="h-3.5 w-3.5" />
           </button>
         </div>
       </div>
 
-      {/* ==================== SCROLLABLE CHAT THREAD ==================== */}
-      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar px-1 py-4 space-y-3 [mask-image:linear-gradient(to_bottom,transparent,black_18px,black_calc(100%-18px),transparent)]">
-        <AnimatePresence initial={false}>
-          {thread.map((item) => {
-            if (item.kind === "context") {
-              return (
-                <motion.div
-                  key={item.id}
-                  initial={{ opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.35, ease: EASE_PEACE }}
-                  className="mx-auto max-w-md pt-1 pb-0.5 text-center text-[11px] leading-relaxed text-zinc-500"
-                >
-                  {item.text}
-                </motion.div>
-              );
-            }
-
-            if (item.kind === "narrative") {
-              return (
-                <motion.div
-                  key={item.id}
-                  initial={{ opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.35, ease: EASE_PEACE }}
-                  className="flex justify-center"
-                >
-                  <div className="rounded-2xl border border-[var(--border-subtle)] bg-white/[0.025] px-3.5 py-2 text-center text-xs italic text-zinc-400 max-w-[88%] leading-relaxed">
-                    {item.text}
-                  </div>
-                </motion.div>
-              );
-            }
-
-            if (item.kind === "incoming") {
-              return (
-                <motion.div
-                  key={item.id}
-                  initial={{ opacity: 0, y: 8, scale: 0.985 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  transition={{ duration: 0.34, ease: EASE_PEACE }}
-                  className="flex flex-col items-start max-w-[86%]"
-                >
-                  {item.cue && (
-                    <span className="mb-1 ml-1.5 text-[10.5px] italic text-zinc-500">
-                      {item.cue}
-                    </span>
-                  )}
-                  <div className="rounded-2xl rounded-bl-md border border-[var(--border-subtle)] bg-white/[0.045] px-4 py-2.5 text-[14px] sm:text-[14.5px] leading-relaxed text-zinc-100/95">
-                    {item.text}
-                  </div>
-                </motion.div>
-              );
-            }
-
-            if (item.kind === "outgoing") {
-              const qMeta = QUALITY_META[item.quality ?? "grounded"];
-              return (
-                <motion.div
-                  key={item.id}
-                  initial={{ opacity: 0, y: 12, scale: 0.97 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  transition={{ duration: 0.32, ease: EASE_PEACE }}
-                  className="flex flex-col items-end"
-                >
-                  <div
-                    className={`max-w-[86%] rounded-2xl rounded-br-md border px-4 py-2.5 text-[14px] sm:text-[14.5px] leading-relaxed ${qMeta.bubbleClass}`}
-                  >
-                    {item.text}
-                  </div>
-                </motion.div>
-              );
-            }
-
-            // Quiet 1-line coaching insight whisper
-            const qMeta = QUALITY_META[item.quality ?? "grounded"];
-            return (
-              <motion.div
-                key={item.id}
-                initial={{ opacity: 0, y: 4 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.4, ease: EASE_PEACE }}
-                className="flex items-start gap-2 pl-1.5 pt-0.5 max-w-[90%]"
-              >
-                <span
-                  className={`mt-1.5 h-1.5 w-1.5 rounded-full shrink-0 ${qMeta.dotClass}`}
-                />
-                <p className="text-[11.5px] leading-relaxed text-zinc-400/90">
-                  {item.text}
-                </p>
-              </motion.div>
-            );
-          })}
-
-          {/* Gentle left-aligned "..." typing indicator */}
-          {(phase === "incoming_typing" || phase === "reaction_typing") && (
-            <motion.div
-              key="typing-indicator"
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -4 }}
-              transition={{ duration: 0.25, ease: EASE_PEACE }}
-              className="flex items-start"
-            >
-              <div className="inline-flex items-center gap-1.5 rounded-2xl rounded-bl-md border border-[var(--border-subtle)] bg-white/[0.035] px-3.5 py-2.5">
-                {[0, 1, 2].map((dot) => (
-                  <motion.span
-                    key={dot}
-                    animate={
-                      reducedMotion
-                        ? { opacity: 0.55 }
-                        : { opacity: [0.28, 0.78, 0.28] }
-                    }
-                    transition={{
-                      duration: 1.4,
-                      repeat: Infinity,
-                      delay: dot * 0.22,
-                      ease: "easeInOut",
-                    }}
-                    className="h-1.5 w-1.5 rounded-full bg-zinc-400"
-                  />
-                ))}
-              </div>
-            </motion.div>
-          )}
-
-          {/* Inline Thread Complete Reflection Card */}
-          {phase === "complete" && scenario && (
-            <motion.div
-              key="thread-complete-card"
-              initial={{ opacity: 0, y: 12, scale: 0.985 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              transition={{ duration: 0.4, ease: EASE_PEACE }}
-              onClick={(e) => e.stopPropagation()}
-              className="mt-4 rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-card-solid)]/88 backdrop-blur-xl p-4 sm:p-5 space-y-3.5"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <div className="inline-flex items-center gap-1.5 text-[11px] uppercase tracking-[0.14em] text-emerald-200/85">
-                  <Check className="h-3.5 w-3.5" />
-                  <span>Exchange Complete</span>
-                </div>
-                <span className="text-[11px] font-mono text-zinc-500">
-                  {sessionWpm > 0 ? `${sessionWpm} wpm · ` : ""}
-                  {sessionAccuracy}% steady
-                </span>
-              </div>
-
-              <div className="space-y-1">
-                <h3 className="font-serif-soft text-lg text-zinc-50">
-                  {scenario.title}
-                </h3>
-                <p className="text-xs text-zinc-400 leading-relaxed">
-                  You practiced three calm replies in{" "}
-                  <span className="text-zinc-200">{scenario.dimensionLabel}</span>.
-                  Rehearsing grounded wording makes it easier to reach for when
-                  tension rises in real life.
-                </p>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={handleNextScenario}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 hover:bg-white text-zinc-950 px-4 py-2 text-xs font-medium transition cursor-pointer"
-                >
-                  <span>Next scenario</span>
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={handleReplayScenario}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.03] hover:bg-white/[0.07] px-3.5 py-2 text-xs text-zinc-300 hover:text-zinc-100 transition cursor-pointer"
-                >
-                  <RotateCcw className="h-3 w-3" />
-                  <span>Replay</span>
-                </button>
-                {completedScenarios.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (soundOn) sfx.tick(520);
-                      setSelectedReviewId(completedScenarios[0]?.id ?? null);
-                      setReviewOpen(true);
-                    }}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] hover:bg-white/[0.07] px-3.5 py-2 text-xs text-zinc-400 hover:text-zinc-100 transition cursor-pointer"
-                  >
-                    <BookOpen className="h-3 w-3 text-emerald-300/80" />
-                    <span>Review ({completedScenarios.length})</span>
-                  </button>
-                )}
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        <div ref={threadEndRef} className="h-1" />
-      </div>
-
-      {/* ==================== ANCHORED GHOST-TEXT COMPOSER ==================== */}
-      <div
-        onClick={(e) => {
-          e.stopPropagation();
-          if (phase === "typing" || phase === "ready_to_send") {
-            mobileInputRef.current?.focus();
-          }
-        }}
-        className="shrink-0 pt-2 space-y-2"
-      >
-        {/* Optional "Choose" Mode Draft Picker */}
-        <AnimatePresence>
-          {phase === "choosing" && shuffledOptions.length > 0 && (
-            <motion.div
-              key="choose-drafts"
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: 6 }}
-              transition={{ duration: 0.26, ease: EASE_PEACE }}
-              className="space-y-1.5"
-            >
-              <div className="flex items-center justify-between px-1 text-[10.5px] uppercase tracking-[0.13em] text-zinc-500">
-                <span>Pick a reply to type</span>
-                <span className="hidden sm:inline font-mono">press 1, 2, or 3</span>
-              </div>
-              <div className="space-y-1.5">
-                {shuffledOptions.map((opt, idx) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => {
-                      if (soundOn) sfx.tick(540);
-                      armChoiceForTyping(opt);
-                      mobileInputRef.current?.focus();
-                    }}
-                    className="w-full flex items-start gap-2.5 rounded-2xl border border-[var(--border-subtle)] bg-white/[0.03] hover:bg-white/[0.07] hover:border-[var(--border-strong)] px-3.5 py-2.5 text-left transition cursor-pointer group"
-                  >
-                    <span className="mt-0.5 flex h-5 w-5 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-white/[0.03] text-[10px] font-mono text-zinc-400 group-hover:text-zinc-100 shrink-0">
-                      {idx + 1}
-                    </span>
-                    <span className="text-xs sm:text-[13px] leading-relaxed text-zinc-200/95">
-                      {cleanReplyText(opt.label)}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        {/* Ghost-Text Reply Capsule */}
-        {(phase === "typing" || phase === "ready_to_send") && targetText && (
-          <motion.div
-            key={`composer-${activeNode?.id}-${activeChoice?.id}`}
-            initial={{ opacity: 0, y: 8 }}
-            animate={
-              missNudgeKey > 0
-                ? { opacity: 1, y: 0, x: [0, -3.5, 3, -1.5, 0] }
-                : { opacity: 1, y: 0, x: 0 }
-            }
-            transition={{ duration: 0.24, ease: EASE_PEACE }}
-            className={`relative rounded-[22px] border backdrop-blur-xl px-4 py-3 transition-colors duration-300 ${
-              phase === "ready_to_send"
-                ? "border-emerald-300/35 bg-[var(--bg-card-solid)]/92"
-                : mistypedChar
-                  ? "border-rose-300/28 bg-[var(--bg-card-solid)]/90"
-                  : "border-[var(--border-strong)] bg-[var(--bg-card-solid)]/86"
-            }`}
-          >
-            {/* Ultra-subtle 1.5px progress line along the top edge of composer */}
-            <div
-              aria-hidden
-              className="pointer-events-none absolute top-0 left-5 right-5 h-[1.5px] overflow-hidden rounded-full bg-white/[0.04]"
-            >
-              <div
-                style={{
-                  transform: `scaleX(${progressRatio})`,
-                  transformOrigin: "left",
-                }}
-                className="h-full w-full bg-emerald-300/45 transition-transform duration-150 ease-out"
-              />
+      {/* ==================== FOCUSED FADE-MASKED CONVERSATION WINDOW ==================== */}
+      {phase === "complete" && scenario ? (
+        /* Calm End-of-Exchange Reflection Card */
+        <motion.div
+          key="thread-complete-card"
+          initial={{ opacity: 0, y: 12, scale: 0.985 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ duration: 0.4, ease: EASE_PEACE }}
+          onClick={(e) => e.stopPropagation()}
+          className="rounded-3xl border border-[var(--border-subtle)] bg-white/[0.025] backdrop-blur-xl p-5 sm:p-7 space-y-5"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div className="inline-flex items-center gap-1.5 text-[11px] uppercase tracking-[0.15em] text-emerald-200/80">
+              <Check className="h-3.5 w-3.5" />
+              <span>{scenario.dimensionLabel}</span>
             </div>
+            <span className="text-[11px] font-mono text-zinc-500">
+              {sessionWpm > 0 ? `${sessionWpm} wpm · ` : ""}
+              {sessionAccuracy}% steady
+            </span>
+          </div>
 
-            <div className="flex items-end gap-3">
-              {/* Flowing Ghost-Text Sentence (3 continuous inline spans so serif overhangs like 'f' never clip) */}
-              {(() => {
-                const typedPrefix = targetText.slice(0, typedIndex);
-                const currentChar =
-                  phase === "typing" ? (targetText[typedIndex] ?? "") : "";
-                const remainingSuffix =
-                  phase === "typing" && typedIndex < targetText.length
-                    ? targetText.slice(typedIndex + 1)
-                    : "";
-                const isMiss =
-                  currentChar.length > 0 &&
-                  mistypedChar !== null &&
-                  mistypedChar.index === typedIndex;
+          <h3 className="font-serif-soft text-2xl sm:text-[1.75rem] text-zinc-50 leading-snug">
+            {scenario.title}
+          </h3>
 
-                return (
-                  <div
-                    aria-live="polite"
-                    className="flex-1 min-w-0 px-0.5 py-0.5 font-serif-soft text-[16px] sm:text-[17.5px] leading-[1.62] tracking-[-0.005em] whitespace-pre-wrap break-words [font-variant-ligatures:none]"
-                  >
-                    {typedPrefix && (
-                      <span className="text-zinc-50 transition-colors duration-100">
-                        {typedPrefix}
-                      </span>
-                    )}
-                    {currentChar && (
-                      <span
-                        className={
-                          isMiss
-                            ? "rounded-[3px] bg-rose-400/22 text-rose-100 shadow-[inset_0_-1.5px_0_rgba(207,163,151,0.85)] transition-colors duration-100"
-                            : "text-zinc-300/95 shadow-[inset_0_-1.5px_0_rgba(212,202,189,0.7)]"
-                        }
-                      >
-                        {currentChar === " "
-                          ? isMiss
-                            ? "␣"
-                            : "\u00A0"
-                          : currentChar}
-                      </span>
-                    )}
-                    {remainingSuffix && (
-                      <span className="text-zinc-500/75">
-                        {remainingSuffix}
-                      </span>
-                    )}
-                  </div>
-                );
-              })()}
+          {currentTurnsLog.length > 0 && (
+            <div className="space-y-2.5 border-t border-[var(--border-subtle)] pt-4">
+              {currentTurnsLog.map((t, i) => (
+                <div key={i} className="flex items-start gap-2.5">
+                  <span
+                    className={`mt-2 h-1.5 w-1.5 rounded-full shrink-0 ${
+                      QUALITY_META[t.quality].dotClass
+                    }`}
+                  />
+                  <p className="text-xs sm:text-[13px] leading-relaxed text-zinc-300/90">
+                    {t.insight}
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
 
-              {/* Send Arrow Button */}
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            <button
+              type="button"
+              onClick={handleNextScenario}
+              className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 hover:bg-white text-zinc-950 px-4 py-2 text-xs font-medium transition cursor-pointer"
+            >
+              <span>Next scenario</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={handleReplayScenario}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.03] hover:bg-white/[0.07] px-3.5 py-2 text-xs text-zinc-300 hover:text-zinc-100 transition cursor-pointer"
+            >
+              <RotateCcw className="h-3 w-3" />
+              <span>Replay</span>
+            </button>
+            {completedScenarios.length > 0 && (
               <button
                 type="button"
-                disabled={phase !== "ready_to_send"}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  sendCurrentReply();
+                onClick={() => {
+                  if (soundOn) sfx.tick(520);
+                  setSelectedReviewId(completedScenarios[0]?.id ?? null);
+                  setReviewOpen(true);
                 }}
-                aria-label="Send grounded reply"
-                title={
-                  phase === "ready_to_send"
-                    ? "Send reply (Enter)"
-                    : "Finish typing to send"
-                }
-                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border transition-all duration-300 ${
-                  phase === "ready_to_send"
-                    ? "border-emerald-200/40 bg-zinc-100 text-zinc-950 hover:bg-white cursor-pointer shadow-sm"
-                    : "border-[var(--border-subtle)] bg-white/[0.03] text-zinc-600 cursor-default"
-                }`}
+                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] hover:bg-white/[0.07] px-3.5 py-2 text-xs text-zinc-400 hover:text-zinc-100 transition cursor-pointer"
               >
-                <ArrowUp className="h-4 w-4" />
+                <BookOpen className="h-3 w-3 text-emerald-300/80" />
+                <span>Review ({completedScenarios.length})</span>
               </button>
-            </div>
-          </motion.div>
-        )}
+            )}
+          </div>
+        </motion.div>
+      ) : (
+        <>
+          {/* Compact Soft-Faded Recent Bubbles (only latest 2-3 lines, deep top/bottom fade) */}
+          <div className="relative max-h-[250px] sm:max-h-[280px] overflow-y-auto no-scrollbar py-6 space-y-3.5 [mask-image:linear-gradient(to_bottom,transparent_0%,rgba(0,0,0,0.45)_22%,black_44%,black_84%,transparent_100%)]">
+            <AnimatePresence initial={false} mode="popLayout">
+              {visibleThread.map((item, idx) => {
+                const ageFromEnd = visibleThread.length - 1 - idx;
+                const isTypingNow =
+                  phase === "incoming_typing" || phase === "reaction_typing";
+                const effectiveAge = isTypingNow ? ageFromEnd + 1 : ageFromEnd;
+                const recencyOpacity =
+                  effectiveAge === 0
+                    ? 1
+                    : effectiveAge === 1
+                      ? 0.5
+                      : 0.24;
 
-        {/* Quiet Helper Whisper Below Composer */}
-        <div className="min-h-[20px] flex items-center justify-center px-2">
-          <AnimatePresence mode="wait">
-            {mistypedChar && phase === "typing" && targetText[mistypedChar.index] ? (
-              <motion.span
-                key={`miss-${mistypedChar.index}-${mistypedChar.wrongKey}`}
-                initial={{ opacity: 0, y: 3 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -3 }}
-                transition={{ duration: 0.16, ease: EASE_PEACE }}
-                className="inline-flex items-center gap-1.5 text-[11px] font-mono text-rose-200/80"
+                if (item.kind === "context") {
+                  return (
+                    <motion.div
+                      key={item.id}
+                      layout
+                      initial={{ opacity: 0, y: 8 }}
+                      animate={{ opacity: Math.min(0.65, recencyOpacity), y: 0 }}
+                      exit={{ opacity: 0, y: -10 }}
+                      transition={{ duration: 0.4, ease: EASE_PEACE }}
+                      className="max-w-lg text-[12.5px] sm:text-[13.5px] leading-relaxed text-zinc-400 px-1"
+                    >
+                      {item.text}
+                    </motion.div>
+                  );
+                }
+
+                if (item.kind === "narrative") {
+                  return (
+                    <motion.div
+                      key={item.id}
+                      layout
+                      initial={{ opacity: 0, y: 8 }}
+                      animate={{ opacity: recencyOpacity * 0.85, y: 0 }}
+                      exit={{ opacity: 0, y: -10 }}
+                      transition={{ duration: 0.4, ease: EASE_PEACE }}
+                      className="flex justify-start"
+                    >
+                      <div className="rounded-2xl bg-white/[0.03] px-4 py-2.5 text-[15px] sm:text-[16.5px] italic text-zinc-300/90 max-w-[90%] leading-relaxed">
+                        {item.text}
+                      </div>
+                    </motion.div>
+                  );
+                }
+
+                if (item.kind === "incoming") {
+                  return (
+                    <motion.div
+                      key={item.id}
+                      layout
+                      initial={{ opacity: 0, y: 10, scale: 0.985 }}
+                      animate={{ opacity: recencyOpacity, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: -12 }}
+                      transition={{ duration: 0.38, ease: EASE_PEACE }}
+                      className="flex flex-col items-start max-w-[90%]"
+                    >
+                      <div className="rounded-2xl rounded-bl-sm bg-white/[0.045] px-4 sm:px-5 py-3 text-[16.5px] sm:text-[19px] leading-[1.52] text-zinc-100/95">
+                        {item.text}
+                      </div>
+                    </motion.div>
+                  );
+                }
+
+                if (item.kind === "outgoing") {
+                  return (
+                    <motion.div
+                      key={item.id}
+                      layout
+                      initial={{ opacity: 0, y: 12, scale: 0.98 }}
+                      animate={{ opacity: recencyOpacity, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: -12 }}
+                      transition={{ duration: 0.36, ease: EASE_PEACE }}
+                      className="flex flex-col items-end"
+                    >
+                      <div className="max-w-[88%] rounded-2xl rounded-br-sm bg-emerald-400/[0.08] px-4 sm:px-5 py-2.5 text-[15.5px] sm:text-[17px] leading-[1.52] text-zinc-200">
+                        {item.text}
+                      </div>
+                    </motion.div>
+                  );
+                }
+
+                return null;
+              })}
+
+              {/* Gentle "..." typing indicator */}
+              {(phase === "incoming_typing" || phase === "reaction_typing") && (
+                <motion.div
+                  key="typing-indicator"
+                  layout
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -4 }}
+                  transition={{ duration: 0.25, ease: EASE_PEACE }}
+                  className="flex items-start"
+                >
+                  <div className="inline-flex items-center gap-1.5 rounded-2xl rounded-bl-sm bg-white/[0.035] px-4 py-3">
+                    {[0, 1, 2].map((dot) => (
+                      <motion.span
+                        key={dot}
+                        animate={
+                          reducedMotion
+                            ? { opacity: 0.55 }
+                            : { opacity: [0.25, 0.75, 0.25] }
+                        }
+                        transition={{
+                          duration: 1.4,
+                          repeat: Infinity,
+                          delay: dot * 0.22,
+                          ease: "easeInOut",
+                        }}
+                        className="h-1.5 w-1.5 rounded-full bg-zinc-400"
+                      />
+                    ))}
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            <div ref={threadEndRef} className="h-1" />
+          </div>
+
+          {/* ==================== OPEN LARGE-TYPE GHOST REPLY STAGE ==================== */}
+          <div
+            onClick={(e) => {
+              e.stopPropagation();
+              if (phase === "typing" || phase === "ready_to_send") {
+                mobileInputRef.current?.focus();
+              }
+            }}
+            className="shrink-0 space-y-3"
+          >
+            {/* Optional "Choose" Mode Draft Picker (clean, minimal) */}
+            <AnimatePresence>
+              {phase === "choosing" && shuffledOptions.length > 0 && (
+                <motion.div
+                  key="choose-drafts"
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: 6 }}
+                  transition={{ duration: 0.28, ease: EASE_PEACE }}
+                  className="space-y-2 border-t border-[var(--border-subtle)] pt-4"
+                >
+                  {shuffledOptions.map((opt, idx) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => {
+                        if (soundOn) sfx.tick(540);
+                        armChoiceForTyping(opt);
+                        mobileInputRef.current?.focus();
+                      }}
+                      className="w-full flex items-baseline gap-3 rounded-2xl bg-white/[0.02] hover:bg-white/[0.06] px-4 py-3 text-left transition cursor-pointer group"
+                    >
+                      <span className="text-xs font-mono text-zinc-500 group-hover:text-zinc-200 shrink-0">
+                        {idx + 1}
+                      </span>
+                      <span className="font-serif-soft text-[17px] sm:text-[19px] leading-relaxed text-zinc-200/95">
+                        {cleanReplyText(opt.label)}
+                      </span>
+                    </button>
+                  ))}
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            {/* Open, Spacious Large-Type Ghost-Text Reply */}
+            {(phase === "typing" || phase === "ready_to_send") && targetText && (
+              <motion.div
+                key={`composer-${activeNode?.id}-${activeChoice?.id}`}
+                initial={{ opacity: 0, y: 10 }}
+                animate={
+                  missNudgeKey > 0
+                    ? { opacity: 1, y: 0, x: [0, -3.5, 3, -1.5, 0] }
+                    : { opacity: 1, y: 0, x: 0 }
+                }
+                transition={{ duration: 0.24, ease: EASE_PEACE }}
+                className="relative border-t border-[var(--border-subtle)] pt-5 pb-1"
               >
-                <span>next</span>
-                <kbd className="rounded-md border border-rose-300/35 bg-rose-400/12 px-1.5 py-0.5 text-[10.5px] text-rose-100">
-                  {targetText[mistypedChar.index] === " "
-                    ? "space"
-                    : targetText[mistypedChar.index].toLowerCase()}
-                </kbd>
-              </motion.span>
-            ) : phase === "ready_to_send" ? (
-              <motion.span
-                key="ready-hint"
-                initial={{ opacity: 0, y: 4 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -3 }}
-                transition={{ duration: 0.22, ease: EASE_PEACE }}
-                className="inline-flex items-center gap-1.5 text-[11px] text-emerald-200/85"
-              >
-                <span>Press</span>
-                <kbd className="rounded-md border border-emerald-300/30 bg-emerald-400/10 px-1.5 py-0.5 font-mono text-[10.5px] text-emerald-100">
-                  Enter
-                </kbd>
-                <span>or tap ↑ to send</span>
-              </motion.span>
-            ) : phase === "typing" && turnsSentTotal === 0 && typedIndex === 0 ? (
-              <motion.span
-                key="intro-hint"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                className="text-[11px] text-zinc-500 text-center"
-              >
-                {mobileFocused
-                  ? "Type the healthy reply softly · punctuation glides automatically"
-                  : "Type the reply softly · casing & punctuation glide automatically"}
-              </motion.span>
-            ) : phase === "complete" ? (
-              <motion.span
-                key="complete-hint"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                className="text-[11px] text-zinc-500"
-              >
-                Press Enter for the next scenario
-              </motion.span>
-            ) : null}
-          </AnimatePresence>
-        </div>
-      </div>
+                {/* Hair-thin progress gleam resting cleanly along the hairline divider */}
+                <div
+                  aria-hidden
+                  className="pointer-events-none absolute -top-[1px] left-0 right-0 h-[1.5px] overflow-hidden"
+                >
+                  <div
+                    style={{
+                      transform: `scaleX(${progressRatio})`,
+                      transformOrigin: "left",
+                    }}
+                    className={`h-full w-full transition-transform duration-150 ease-out ${
+                      phase === "ready_to_send"
+                        ? "bg-emerald-300/65"
+                        : "bg-zinc-300/30"
+                    }`}
+                  />
+                </div>
+
+                <div className="flex items-end gap-4">
+                  {/* Large Editorial Ghost-Text (with soft distance fade so only a few upcoming words draw focus) */}
+                  {(() => {
+                    const typedPrefix = targetText.slice(0, typedIndex);
+                    const currentChar =
+                      phase === "typing" ? (targetText[typedIndex] ?? "") : "";
+                    const remainingAll =
+                      phase === "typing" && typedIndex < targetText.length
+                        ? targetText.slice(typedIndex + 1)
+                        : "";
+
+                    // Keep the next ~26 characters (rounded to word end) softly readable, hushed beyond
+                    let nearEnd = Math.min(remainingAll.length, 26);
+                    while (
+                      nearEnd < remainingAll.length &&
+                      remainingAll[nearEnd] !== " "
+                    ) {
+                      nearEnd++;
+                    }
+                    const nearAhead = remainingAll.slice(0, nearEnd);
+                    const farAhead = remainingAll.slice(nearEnd);
+
+                    const isMiss =
+                      currentChar.length > 0 &&
+                      mistypedChar !== null &&
+                      mistypedChar.index === typedIndex;
+
+                    return (
+                      <div
+                        aria-live="polite"
+                        className="flex-1 min-w-0 px-0.5 py-0.5 font-serif-soft text-[1.35rem] sm:text-[1.75rem] leading-[1.52] tracking-[-0.005em] whitespace-pre-wrap break-words [font-variant-ligatures:none]"
+                      >
+                        {typedPrefix && (
+                          <span className="text-zinc-50 transition-colors duration-100">
+                            {typedPrefix}
+                          </span>
+                        )}
+                        {currentChar && (
+                          <span
+                            className={
+                              isMiss
+                                ? "rounded-[4px] bg-rose-400/22 text-rose-100 shadow-[inset_0_-2px_0_rgba(207,163,151,0.85)] transition-colors duration-100"
+                                : "text-zinc-200 shadow-[inset_0_-2px_0_rgba(212,202,189,0.72)]"
+                            }
+                          >
+                            {currentChar === " "
+                              ? isMiss
+                                ? "␣"
+                                : "\u00A0"
+                              : currentChar}
+                          </span>
+                        )}
+                        {nearAhead && (
+                          <span className="text-zinc-400/75 transition-colors duration-200">
+                            {nearAhead}
+                          </span>
+                        )}
+                        {farAhead && (
+                          <span className="text-zinc-600/42 transition-colors duration-200">
+                            {farAhead}
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })()}
+
+                  {/* Subtle Send Arrow (quiet while typing, illuminates warmly when complete) */}
+                  <button
+                    type="button"
+                    disabled={phase !== "ready_to_send"}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      sendCurrentReply();
+                    }}
+                    aria-label="Send grounded reply"
+                    title={
+                      phase === "ready_to_send"
+                        ? "Send reply (Enter)"
+                        : "Finish typing to send"
+                    }
+                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border transition-all duration-300 ${
+                      phase === "ready_to_send"
+                        ? "border-emerald-200/40 bg-zinc-100 text-zinc-950 hover:bg-white cursor-pointer opacity-100 scale-100"
+                        : "border-transparent bg-transparent text-zinc-600/50 cursor-default opacity-40 scale-95"
+                    }`}
+                  >
+                    <ArrowUp className="h-4 w-4" />
+                  </button>
+                </div>
+              </motion.div>
+            )}
+
+            {/* Quiet Helper Whisper */}
+            <div className="min-h-[20px] flex items-center justify-start px-0.5">
+              <AnimatePresence mode="wait">
+                {mistypedChar &&
+                phase === "typing" &&
+                targetText[mistypedChar.index] ? (
+                  <motion.span
+                    key={`miss-${mistypedChar.index}-${mistypedChar.wrongKey}`}
+                    initial={{ opacity: 0, y: 3 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -3 }}
+                    transition={{ duration: 0.16, ease: EASE_PEACE }}
+                    className="inline-flex items-center gap-1.5 text-[11px] font-mono text-rose-200/80"
+                  >
+                    <span>next</span>
+                    <kbd className="rounded-md border border-rose-300/35 bg-rose-400/12 px-1.5 py-0.5 text-[10.5px] text-rose-100">
+                      {targetText[mistypedChar.index] === " "
+                        ? "space"
+                        : targetText[mistypedChar.index].toLowerCase()}
+                    </kbd>
+                  </motion.span>
+                ) : phase === "ready_to_send" ? (
+                  <motion.span
+                    key="ready-hint"
+                    initial={{ opacity: 0, y: 4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -3 }}
+                    transition={{ duration: 0.22, ease: EASE_PEACE }}
+                    className="inline-flex items-center gap-1.5 text-[11px] text-emerald-200/85"
+                  >
+                    <span>Press</span>
+                    <kbd className="rounded-md border border-emerald-300/30 bg-emerald-400/10 px-1.5 py-0.5 font-mono text-[10.5px] text-emerald-100">
+                      Enter
+                    </kbd>
+                    <span>to send</span>
+                  </motion.span>
+                ) : phase === "typing" &&
+                  turnsSentTotal === 0 &&
+                  typedIndex === 0 ? (
+                  <motion.span
+                    key="intro-hint"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    className="text-[11px] text-zinc-500"
+                  >
+                    {mobileFocused
+                      ? "Type softly · punctuation glides automatically"
+                      : "Start typing · casing & punctuation glide automatically"}
+                  </motion.span>
+                ) : null}
+              </AnimatePresence>
+            </div>
+          </div>
+        </>
+      )}
     </div>
   );
 }
