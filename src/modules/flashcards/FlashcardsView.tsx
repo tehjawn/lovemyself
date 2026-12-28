@@ -376,7 +376,7 @@ export function FlashcardsView() {
   // Beat 1 ("sweep"): top card stays strictly ON TOP (zIndex 40) while clearing the edge of the deck.
   // Beat 2 ("tuck"): top card drops BEHIND the stack (zIndex 5) and tucks to the bottom; ONLY then does the next card rise to top.
   const triggerCardTransition = useCallback(
-    (dir: 1 | -1, fromDrag = false) => {
+    (dir: 1 | -1, fromDrag = false, sweepSide?: -1 | 1) => {
       const n = visibleCards.length;
       if (n <= 1 || !activeCard) return;
 
@@ -433,8 +433,9 @@ export function FlashcardsView() {
         return;
       }
 
-      // Beat 1: Sweep current card clear of the stack while staying strictly on top
-      const sweepTargetX = dir === 1 ? -255 : 255;
+      // Beat 1: Sweep current card clear of the stack along the drag side (or left on Next / right on Prev)
+      const resolvedSide = sweepSide ?? (dir === 1 ? -1 : 1);
+      const sweepTargetX = resolvedSide * 255;
       const sweepDur = fromDrag ? 0.16 : 0.21;
       setTucking({
         dir,
@@ -620,14 +621,22 @@ export function FlashcardsView() {
       }, 240);
 
       const dx = dragX.get();
+      const dy = dragY.get();
       const vx = g.vx;
       const canNavigate = !cancelled && visibleCards.length > 1;
       const isQuickFlick = Math.abs(vx) >= 320 && Math.abs(dx) >= 20;
-      const isLongerDrag = Math.abs(dx) >= 60;
+      const isLongerDrag = Math.abs(dx) >= 60 || Math.hypot(dx, dy) >= 85;
 
       if (canNavigate && (isQuickFlick || isLongerDrag)) {
-        const goingNext = isQuickFlick ? vx < 0 : dx < 0;
-        triggerCardTransition(goingNext ? 1 : -1, true);
+        // Peeling the top card off to either side naturally reveals the next card and tucks this one to the bottom
+        const sweepSide: -1 | 1 = isQuickFlick
+          ? vx < 0
+            ? -1
+            : 1
+          : dx <= 0
+            ? -1
+            : 1;
+        triggerCardTransition(1, true, sweepSide);
       } else {
         // Short drag: elastic linen spring-back cleanly onto the stack
         animate(dragScale, 1, {
@@ -1729,10 +1738,10 @@ export function FlashcardsView() {
                                       <motion.div
                                         aria-hidden
                                         style={{ opacity: prevCueOpacity }}
-                                        className="pointer-events-none absolute bottom-5 left-5 z-20 inline-flex items-center gap-1 rounded-full border border-[var(--border-strong)] bg-white/[0.06] px-2.5 py-0.5 text-[11px] font-medium text-zinc-200"
+                                        className="pointer-events-none absolute bottom-5 left-5 z-20 inline-flex items-center gap-1 rounded-full border border-emerald-400/30 bg-emerald-500/12 px-2.5 py-0.5 text-[11px] font-medium text-emerald-200"
                                       >
-                                        <ArrowLeft className="h-3 w-3" />
-                                        <span>Prev</span>
+                                        <span>Next</span>
+                                        <ArrowRight className="h-3 w-3" />
                                       </motion.div>
                                     </>
                                   )}
@@ -1817,10 +1826,10 @@ export function FlashcardsView() {
                                       <motion.div
                                         aria-hidden
                                         style={{ opacity: prevCueOpacity }}
-                                        className="pointer-events-none absolute bottom-5 left-5 z-20 inline-flex items-center gap-1 rounded-full border border-[var(--border-strong)] bg-white/[0.06] px-2.5 py-0.5 text-[11px] font-medium text-zinc-200"
+                                        className="pointer-events-none absolute bottom-5 left-5 z-20 inline-flex items-center gap-1 rounded-full border border-emerald-400/30 bg-emerald-500/12 px-2.5 py-0.5 text-[11px] font-medium text-emerald-200"
                                       >
-                                        <ArrowLeft className="h-3 w-3" />
-                                        <span>Prev</span>
+                                        <span>Next</span>
+                                        <ArrowRight className="h-3 w-3" />
                                       </motion.div>
                                     </>
                                   )}
