@@ -43,10 +43,94 @@ interface QuietKeysStats {
   totalWords: number;
 }
 
-interface RippleWave {
+interface RippleMote {
   id: number;
-  tone: string;
-  scale: number;
+  dx: number;
+  dy: number;
+  size: number;
+  delay: number;
+}
+
+interface CelebrationBurst {
+  id: number;
+  ringClass: string;
+  moteColor: string;
+  glowColor: string;
+  tier: 1 | 2 | 3 | 4;
+  motes: RippleMote[];
+}
+
+const FLOW_TIERS: Record<
+  1 | 2 | 3 | 4,
+  {
+    name: string;
+    badgeClass: string;
+    dotClass: string;
+    ringClass: string;
+    moteColor: string;
+    glowColor: string;
+    whisper: string;
+  }
+> = {
+  1: {
+    name: "Quiet",
+    badgeClass: "border-white/10 bg-white/[0.03] text-zinc-400",
+    dotClass: "bg-emerald-300/80",
+    ringClass: "border-emerald-300/45",
+    moteColor: "rgba(167, 210, 178, 0.75)",
+    glowColor: "rgba(153, 167, 141, 0.24)",
+    whisper: "",
+  },
+  2: {
+    name: "Steady",
+    badgeClass: "border-emerald-400/30 bg-emerald-500/12 text-emerald-200",
+    dotClass: "bg-emerald-300",
+    ringClass: "border-emerald-300/55",
+    moteColor: "rgba(167, 226, 188, 0.85)",
+    glowColor: "rgba(148, 196, 162, 0.28)",
+    whisper: "steady flow · x2",
+  },
+  3: {
+    name: "Warm Flow",
+    badgeClass: "border-amber-300/35 bg-amber-400/12 text-amber-200",
+    dotClass: "bg-amber-300",
+    ringClass: "border-amber-300/55",
+    moteColor: "rgba(235, 206, 152, 0.88)",
+    glowColor: "rgba(222, 192, 144, 0.30)",
+    whisper: "warm resonance · x3",
+  },
+  4: {
+    name: "Luminous",
+    badgeClass: "border-amber-200/45 bg-amber-300/16 text-amber-100",
+    dotClass: "bg-amber-200",
+    ringClass: "border-amber-200/65",
+    moteColor: "rgba(246, 224, 178, 0.92)",
+    glowColor: "rgba(234, 202, 152, 0.34)",
+    whisper: "luminous flow · x4",
+  },
+};
+
+function computeResonanceTier(streakCount: number, wpm: number): 1 | 2 | 3 | 4 {
+  if (streakCount >= 10 || (streakCount >= 7 && wpm >= 75)) return 4;
+  if (streakCount >= 6 || (streakCount >= 4 && wpm >= 60)) return 3;
+  if (streakCount >= 3 || (streakCount >= 2 && wpm >= 45)) return 2;
+  return 1;
+}
+
+function createBurstMotes(tier: 1 | 2 | 3 | 4): RippleMote[] {
+  const count = tier === 1 ? 3 : tier === 2 ? 5 : tier === 3 ? 6 : 8;
+  const baseRadius = 88 + tier * 20;
+  return Array.from({ length: count }, (_, i) => {
+    const angle = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.42;
+    const dist = baseRadius + Math.random() * 44;
+    return {
+      id: i,
+      dx: Math.round(Math.cos(angle) * dist),
+      dy: Math.round(Math.sin(angle) * dist - 14),
+      size: tier >= 3 && i % 2 === 0 ? 4 : 3,
+      delay: (i % 3) * 0.045,
+    };
+  });
 }
 
 const STATS_STORAGE_KEY = "lovemyself_quiet_keys_stats_v1";
@@ -286,7 +370,7 @@ export function QuietKeysGame({
     id: number;
     text: string;
   } | null>(null);
-  const [ripples, setRipples] = useState<RippleWave[]>([]);
+  const [bursts, setBursts] = useState<CelebrationBurst[]>([]);
 
   // Session & progression state
   const [wordsCleared, setWordsCleared] = useState(0);
@@ -311,18 +395,25 @@ export function QuietKeysGame({
   const rippleIdRef = useRef(0);
   const whisperIdRef = useRef(0);
   const consumedInitialRef = useRef<string | null>(null);
+  const celebratedWpmRef = useRef<Set<number>>(new Set());
 
   const bpm = useMemo(() => {
     if (mode === "calm") return CALM_BPM;
     return Math.min(TEMPO_MAX_BPM, Math.round(TEMPO_START_BPM + wordsCleared * 2.5));
   }, [mode, wordsCleared]);
 
-  const flowLevel = useMemo(() => {
-    if (streak >= 9) return 4;
-    if (streak >= 6) return 3;
-    if (streak >= 3) return 2;
-    return 1;
-  }, [streak]);
+  const flowLevel = useMemo(
+    () => computeResonanceTier(streak, sessionWpm),
+    [streak, sessionWpm]
+  );
+
+  // Subtle 3-pip progress toward the next capped flow tier (like a calm Guitar Hero meter)
+  const tierProgressPips = useMemo(() => {
+    if (flowLevel === 4) return 3;
+    if (flowLevel === 3) return Math.min(3, Math.max(0, streak - 6));
+    if (flowLevel === 2) return Math.min(3, Math.max(0, streak - 3));
+    return Math.min(3, streak);
+  }, [flowLevel, streak]);
 
   const triggerMistakeShake = useCallback(() => {
     setMistakeShake(true);
@@ -334,21 +425,34 @@ export function QuietKeysGame({
     setStats(loadStats());
   }, []);
 
-  const spawnRipple = useCallback((tone: string, scale = 2.15) => {
-    if (prefersReducedMotion) return;
-    const id = ++rippleIdRef.current;
-    setRipples((prev) => [...prev.slice(-3), { id, tone, scale }]);
-    setTimeout(() => {
-      setRipples((prev) => prev.filter((r) => r.id !== id));
-    }, 760);
-  }, [prefersReducedMotion]);
+  const spawnCelebrationBurst = useCallback(
+    (tier: 1 | 2 | 3 | 4, group: ConceptGroup) => {
+      if (prefersReducedMotion) return;
+      const id = ++rippleIdRef.current;
+      const tierStyle = FLOW_TIERS[tier];
+      const groupStyle = GROUP_ACCENTS[group];
+      const burst: CelebrationBurst = {
+        id,
+        ringClass: tier >= 3 ? tierStyle.ringClass : groupStyle.ring,
+        moteColor: tierStyle.moteColor,
+        glowColor: tier >= 3 ? tierStyle.glowColor : groupStyle.glow,
+        tier,
+        motes: createBurstMotes(tier),
+      };
+      setBursts((prev) => [...prev.slice(-2), burst]);
+      setTimeout(() => {
+        setBursts((prev) => prev.filter((b) => b.id !== id));
+      }, 1450);
+    },
+    [prefersReducedMotion]
+  );
 
   const showWhisper = useCallback((text: string) => {
     const id = ++whisperIdRef.current;
     setCadenceWhisper({ id, text });
     setTimeout(() => {
       setCadenceWhisper((curr) => (curr?.id === id ? null : curr));
-    }, 950);
+    }, 1300);
   }, []);
 
   const resetSession = useCallback(
@@ -356,6 +460,7 @@ export function QuietKeysGame({
       recentIdsRef.current = [];
       sessionStartRef.current = null;
       charsTypedRef.current = 0;
+      celebratedWpmRef.current = new Set();
       const first = pickNextPrompt(0, nextMode, [], launchChar || undefined);
       recentIdsRef.current = [first.id];
       setPrompt(first);
@@ -369,6 +474,7 @@ export function QuietKeysGame({
       setClearedHistory([]);
       setLastCompleted(null);
       setCadenceWhisper(null);
+      setBursts([]);
       setTempoProgress(1);
 
       const now = performance.now();
@@ -521,7 +627,8 @@ export function QuietKeysGame({
 
       if (!matches) {
         triggerMistakeShake();
-        setStreak(0);
+        // Gentle, forgiving step-down in Calm mode; clean reset in Tempo mode
+        setStreak((prev) => (mode === "calm" ? Math.max(0, prev - 2) : 0));
         if (soundOn) sfx.keyMiss();
         if (typeof navigator !== "undefined" && "vibrate" in navigator) {
           try {
@@ -563,11 +670,19 @@ export function QuietKeysGame({
       if (nextIndex >= prompt.text.length) {
         const nextWords = wordsCleared + 1;
         const nextStreak = streak + 1;
-        const nextFlow =
-          nextStreak >= 9 ? 4 : nextStreak >= 6 ? 3 : nextStreak >= 3 ? 2 : 1;
+        const elapsedMin = sessionStartRef.current
+          ? Math.max(0.08, (Date.now() - sessionStartRef.current) / 60000)
+          : 1;
+        const wpmNow =
+          charsTypedRef.current >= 5
+            ? Math.round(charsTypedRef.current / 5 / elapsedMin)
+            : 0;
+        const prevFlow = computeResonanceTier(streak, sessionWpm);
+        const nextFlow = computeResonanceTier(nextStreak, wpmNow);
 
         setWordsCleared(nextWords);
         setStreak(nextStreak);
+        setSessionWpm(wpmNow);
         setBestSessionFlow((prev) => Math.max(prev, nextFlow));
         setClearedHistory((prev) => [prompt.label, ...prev.slice(0, 7)]);
         setLastCompleted({
@@ -577,29 +692,41 @@ export function QuietKeysGame({
         });
         setStageThud((n) => n + 1);
 
-        const tone = GROUP_ACCENTS[prompt.group].ring;
-        spawnRipple(tone, nextFlow >= 3 ? 2.55 : 2.15);
+        // Celebratory water-ripple + luminous floating motes (scales gracefully up to Tier 4 cap)
+        spawnCelebrationBurst(nextFlow, prompt.group);
 
         if (soundOn) {
           sfx.wordBloom(nextFlow);
+          if (nextFlow > prevFlow && nextFlow >= 2) {
+            sfx.tierLift(nextFlow as 2 | 3 | 4);
+          }
         }
 
-        if (nextStreak === 3 || nextStreak === 6 || nextStreak === 9) {
-          showWhisper(`flow x${nextFlow}`);
-        } else if (onBeat) {
-          showWhisper("in cadence");
+        // Encouraging tier-up or WPM milestone whispers (calm, never manic)
+        const wpmMilestones: [number, string][] = [
+          [90, "effortless · 90 wpm"],
+          [75, "gliding · 75 wpm"],
+          [60, "smooth · 60 wpm"],
+          [45, "finding rhythm · 45 wpm"],
+        ];
+        const hitMilestone =
+          nextWords >= 2
+            ? wpmMilestones.find(
+                ([m]) => wpmNow >= m && !celebratedWpmRef.current.has(m)
+              )
+            : undefined;
+
+        if (nextFlow > prevFlow && FLOW_TIERS[nextFlow].whisper) {
+          showWhisper(FLOW_TIERS[nextFlow].whisper);
+        } else if (hitMilestone) {
+          celebratedWpmRef.current.add(hitMilestone[0]);
+          showWhisper(hitMilestone[1]);
+        } else if (nextStreak >= 12 && nextStreak % 5 === 0) {
+          showWhisper(`${nextStreak} in flow`);
         }
 
         // Persist lifetime total & WPM quietly
         const currentStats = loadStats();
-        const elapsedMin = sessionStartRef.current
-          ? Math.max(0.08, (Date.now() - sessionStartRef.current) / 60000)
-          : 1;
-        const wpmNow =
-          charsTypedRef.current >= 5
-            ? Math.round(charsTypedRef.current / 5 / elapsedMin)
-            : 0;
-        setSessionWpm(wpmNow);
         const updated: QuietKeysStats = {
           bestTempoWords:
             mode === "tempo"
@@ -628,9 +755,6 @@ export function QuietKeysGame({
       }
 
       setTypedCount(nextIndex);
-      if (onBeat && nextIndex % 4 === 0) {
-        spawnRipple(GROUP_ACCENTS[prompt.group].ring, 1.45);
-      }
     },
     [
       bpm,
@@ -638,9 +762,10 @@ export function QuietKeysGame({
       open,
       prompt,
       runEnded,
+      sessionWpm,
       showWhisper,
       soundOn,
-      spawnRipple,
+      spawnCelebrationBurst,
       streak,
       triggerMistakeShake,
       typedCount,
@@ -707,13 +832,10 @@ export function QuietKeysGame({
   const ringCircumference = 2 * Math.PI * ringRadius;
   const ringOffset = ringCircumference * (1 - tempoProgress);
 
-  // Ambient aura intensifies warmly with Flow level
-  const ambientGlow =
-    flowLevel >= 4
-      ? "rgba(218, 168, 152, 0.34)"
-      : flowLevel === 3
-        ? "rgba(217, 194, 165, 0.32)"
-        : accent.glow;
+  const tierMeta = FLOW_TIERS[flowLevel];
+
+  // Ambient aura intensifies warmly with Resonance Tier (capped gracefully at Tier 4)
+  const ambientGlow = flowLevel >= 2 ? tierMeta.glowColor : accent.glow;
 
   return createPortal(
     <AnimatePresence>
@@ -755,17 +877,37 @@ export function QuietKeysGame({
             className="pointer-events-none fixed opacity-0 h-0 w-0 -top-10"
           />
 
-          {/* Soft, Ultra-Slow Atmospheric Radial Glow (smooth, low-energy, never pulsing abruptly) */}
+          {/* Soft, Ultra-Slow Atmospheric Radial Glow (smooth, low-energy, warms gently with Resonance tier) */}
           <motion.div
             aria-hidden
             animate={
               prefersReducedMotion
-                ? { opacity: 0.42 }
-                : { opacity: [0.34, 0.46, 0.34] }
+                ? { opacity: 0.38 + flowLevel * 0.05 }
+                : {
+                    opacity: [
+                      0.32 + flowLevel * 0.04,
+                      0.44 + flowLevel * 0.05,
+                      0.32 + flowLevel * 0.04,
+                    ],
+                  }
             }
             transition={{ duration: 9, repeat: Infinity, ease: "easeInOut" }}
             style={{
-              background: `radial-gradient(circle at 50% 46%, ${ambientGlow} 0%, transparent 64%)`,
+              background: `radial-gradient(circle at 50% 46%, ${ambientGlow} 0%, transparent ${
+                58 + flowLevel * 4
+              }%)`,
+            }}
+            className="pointer-events-none absolute inset-0 transition-[background] duration-1000"
+          />
+
+          {/* Calm "Star Power" Warm Perimeter Vignette Glow at Luminous Tier 4 Cap */}
+          <motion.div
+            aria-hidden
+            animate={{ opacity: flowLevel >= 4 ? 1 : 0 }}
+            transition={{ duration: 1.2, ease: EASE_PEACE }}
+            style={{
+              boxShadow:
+                "inset 0 0 120px rgba(234, 202, 152, 0.12), inset 0 0 44px rgba(153, 167, 141, 0.08)",
             }}
             className="pointer-events-none absolute inset-0"
           />
@@ -984,22 +1126,59 @@ export function QuietKeysGame({
               <div className="relative flex flex-col items-center justify-center w-full max-w-2xl">
                 {/* Concentric Completion Ripples & Cadence Ring */}
                 <div className="relative flex items-center justify-center w-full min-h-[250px] sm:min-h-[280px]">
-                  {/* Still, Serene Halo Ring (gentle 8s slow breath, never snapping on a beat) */}
+                  {/* Still, Serene Halo Rings & Celebratory Word-Completion Ripples */}
                   <div
                     aria-hidden
                     className="pointer-events-none absolute flex items-center justify-center"
                   >
+                    {/* Base inner halo ring */}
                     <motion.div
                       animate={
                         prefersReducedMotion
                           ? { opacity: 0.22 }
                           : {
                               scale: [0.992, 1.012, 0.992],
-                              opacity: [0.18, 0.28, 0.18],
+                              opacity: [
+                                0.18 + flowLevel * 0.03,
+                                0.26 + flowLevel * 0.04,
+                                0.18 + flowLevel * 0.03,
+                              ],
                             }
                       }
                       transition={{ duration: 8.5, repeat: Infinity, ease: "easeInOut" }}
-                      className={`h-[224px] w-[224px] sm:h-[252px] sm:w-[252px] rounded-full border ${accent.ring}`}
+                      className={`h-[224px] w-[224px] sm:h-[252px] sm:w-[252px] rounded-full border transition-colors duration-700 ${
+                        flowLevel >= 3 ? tierMeta.ringClass : accent.ring
+                      }`}
+                    />
+
+                    {/* Tier 2+ Outer Quiet Orbital Ring (fades in smoothly as Resonance rises) */}
+                    <motion.div
+                      animate={{
+                        opacity: flowLevel >= 2 ? (flowLevel >= 4 ? 0.34 : 0.2) : 0,
+                        scale: flowLevel >= 2 ? 1 : 0.92,
+                        rotate: flowLevel >= 3 && !prefersReducedMotion ? 360 : 0,
+                      }}
+                      transition={{
+                        opacity: { duration: 0.9, ease: EASE_PEACE },
+                        scale: { duration: 0.9, ease: EASE_PEACE },
+                        rotate: { duration: 48, repeat: Infinity, ease: "linear" },
+                      }}
+                      className={`absolute h-[274px] w-[274px] sm:h-[312px] sm:w-[312px] rounded-full border border-dashed ${tierMeta.ringClass}`}
+                    />
+
+                    {/* Tier 4 Capped Luminous Outer Arc (ultra-slow counter-drift) */}
+                    <motion.div
+                      animate={{
+                        opacity: flowLevel >= 4 ? 0.26 : 0,
+                        scale: flowLevel >= 4 ? 1 : 0.94,
+                        rotate: flowLevel >= 4 && !prefersReducedMotion ? -360 : 0,
+                      }}
+                      transition={{
+                        opacity: { duration: 1.1, ease: EASE_PEACE },
+                        scale: { duration: 1.1, ease: EASE_PEACE },
+                        rotate: { duration: 64, repeat: Infinity, ease: "linear" },
+                      }}
+                      className="absolute h-[324px] w-[324px] sm:h-[368px] sm:w-[368px] rounded-full border border-amber-200/35"
                     />
 
                     {/* Tempo Countdown Arc SVG */}
@@ -1035,15 +1214,80 @@ export function QuietKeysGame({
                       </svg>
                     )}
 
-                    {/* Expanding Completion Ripples (soft, slow, GPU-only transform/opacity) */}
-                    {ripples.map((r) => (
-                      <motion.span
-                        key={r.id}
-                        initial={{ scale: 0.78, opacity: 0.38 }}
-                        animate={{ scale: r.scale * 0.88, opacity: 0 }}
-                        transition={{ duration: 0.95, ease: EASE_PEACE }}
-                        className={`pointer-events-none absolute h-36 w-36 rounded-full border ${r.tone}`}
-                      />
+                    {/* Celebratory Word-Completion Water Ripples + Center Bloom + Floating Motes */}
+                    {bursts.map((burst) => (
+                      <React.Fragment key={burst.id}>
+                        {/* Soft luminous center bloom */}
+                        <motion.span
+                          initial={{ scale: 0.55, opacity: 0.42 }}
+                          animate={{ scale: 1.85 + burst.tier * 0.18, opacity: 0 }}
+                          transition={{ duration: 0.95, ease: EASE_PEACE }}
+                          style={{
+                            background: `radial-gradient(circle, ${burst.glowColor} 0%, transparent 68%)`,
+                          }}
+                          className="pointer-events-none absolute h-44 w-44 rounded-full"
+                        />
+
+                        {/* Primary celebratory ripple */}
+                        <motion.span
+                          initial={{ scale: 0.72, opacity: 0.62 }}
+                          animate={{ scale: 2.35 + burst.tier * 0.24, opacity: 0 }}
+                          transition={{ duration: 1.15, ease: EASE_PEACE }}
+                          className={`pointer-events-none absolute h-40 w-40 rounded-full border-[1.5px] ${burst.ringClass}`}
+                        />
+
+                        {/* Secondary trailing echo ripple */}
+                        <motion.span
+                          initial={{ scale: 0.82, opacity: 0.36 }}
+                          animate={{ scale: 2.85 + burst.tier * 0.28, opacity: 0 }}
+                          transition={{
+                            duration: 1.35,
+                            delay: 0.11,
+                            ease: EASE_PEACE,
+                          }}
+                          className={`pointer-events-none absolute h-40 w-40 rounded-full border ${burst.ringClass}`}
+                        />
+
+                        {/* Extra 3rd singing-bowl halo ripple at Tier 4 Luminous cap */}
+                        {burst.tier >= 4 && (
+                          <motion.span
+                            initial={{ scale: 0.88, opacity: 0.26 }}
+                            animate={{ scale: 3.55, opacity: 0 }}
+                            transition={{
+                              duration: 1.45,
+                              delay: 0.22,
+                              ease: EASE_PEACE,
+                            }}
+                            className="pointer-events-none absolute h-40 w-40 rounded-full border border-amber-200/45"
+                          />
+                        )}
+
+                        {/* Gentle drifting firefly / ink motes */}
+                        {burst.motes.map((mote) => (
+                          <motion.span
+                            key={`${burst.id}-m-${mote.id}`}
+                            initial={{ x: 0, y: 0, scale: 0.6, opacity: 0.82 }}
+                            animate={{
+                              x: mote.dx,
+                              y: mote.dy,
+                              scale: 0.15,
+                              opacity: 0,
+                            }}
+                            transition={{
+                              duration: 1.15,
+                              delay: mote.delay,
+                              ease: EASE_PEACE,
+                            }}
+                            style={{
+                              width: mote.size,
+                              height: mote.size,
+                              backgroundColor: burst.moteColor,
+                              boxShadow: `0 0 8px ${burst.moteColor}`,
+                            }}
+                            className="pointer-events-none absolute rounded-full"
+                          />
+                        ))}
+                      </React.Fragment>
                     ))}
                   </div>
 
@@ -1060,8 +1304,8 @@ export function QuietKeysGame({
                     transition={{ duration: 0.18, ease: "easeOut" }}
                     className="relative z-10 flex flex-col items-center space-y-4 w-full"
                   >
-                    {/* Concept Category Pill + Tempo Lives */}
-                    <div className="flex items-center gap-2.5">
+                    {/* Concept Category Pill + Calm Guitar-Hero Resonance Meter + Tempo Lives */}
+                    <div className="flex items-center gap-2">
                       <span
                         className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] ${accent.badge}`}
                       >
@@ -1069,9 +1313,30 @@ export function QuietKeysGame({
                         {groupMeta?.label.split("&")[0].trim() || "Grounding"}
                       </span>
 
-                      {flowLevel > 1 && (
-                        <span className="rounded-full border border-amber-400/30 bg-amber-500/12 px-2 py-0.5 font-mono text-[10.5px] text-amber-200">
-                          flow x{flowLevel}
+                      {(streak > 0 || flowLevel > 1) && (
+                        <span
+                          className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10.5px] transition-colors duration-500 ${tierMeta.badgeClass}`}
+                        >
+                          <span className="inline-flex items-center gap-1">
+                            {[0, 1, 2].map((pip) => (
+                              <span
+                                key={pip}
+                                className={`h-1.5 w-1.5 rounded-full transition-all duration-300 ${
+                                  pip < tierProgressPips
+                                    ? `${tierMeta.dotClass} scale-100`
+                                    : "bg-white/15 scale-75"
+                                }`}
+                              />
+                            ))}
+                          </span>
+                          <span className="font-mono">
+                            {flowLevel > 1 ? `x${flowLevel}` : `${streak}`}
+                          </span>
+                          {flowLevel > 1 && (
+                            <span className="hidden sm:inline font-sans opacity-90">
+                              · {tierMeta.name}
+                            </span>
+                          )}
                         </span>
                       )}
 
@@ -1125,7 +1390,11 @@ export function QuietKeysGame({
                               isSpace ? "w-3 sm:w-4" : ""
                             } ${
                               isTyped
-                                ? "text-zinc-50 [text-shadow:0_0_18px_var(--theme-accent-soft)] translate-y-[0.5px]"
+                                ? flowLevel >= 4
+                                  ? "text-amber-50 [text-shadow:0_0_24px_rgba(240,210,158,0.55)] translate-y-[0.5px]"
+                                  : flowLevel === 3
+                                    ? "text-zinc-50 [text-shadow:0_0_20px_rgba(222,192,144,0.45)] translate-y-[0.5px]"
+                                    : "text-zinc-50 [text-shadow:0_0_16px_var(--theme-accent-soft)] translate-y-[0.5px]"
                                 : isCurrent
                                   ? "text-zinc-200"
                                   : "text-zinc-600"

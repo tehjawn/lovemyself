@@ -563,6 +563,33 @@ class MirrorSfxEngine {
     });
   }
 
+  /** Warm, pillowy ascending singing-bowl shimmer when reaching a new calm flow tier */
+  tierLift(tier: 2 | 3 | 4) {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const intervals: Record<2 | 3 | 4, number[]> = {
+      2: [392.0, 587.33], // G4 -> D5 open fifth
+      3: [440.0, 587.33, 659.25], // A4 -> D5 -> E5 warm sus
+      4: [523.25, 659.25, 783.99, 987.77], // Cmaj7 luminous cap
+    };
+    const notes = intervals[tier];
+    notes.forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const start = now + 0.08 + i * 0.075;
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, start);
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.linearRampToValueAtTime(0.018, start + 0.045);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.72);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start + 0.76);
+    });
+  }
+
   /** Ultra-soft, low-energy warm sine swell for optional Tempo pulse (off by default) */
   cadenceBeat(accent = false) {
     const ctx = this.ensureContext();
