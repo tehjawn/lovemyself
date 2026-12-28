@@ -67,6 +67,15 @@ export const EXTRA_SCENARIO_CATALOG: ExtraScenarioMeta[] = [
     chunk: "a",
   },
   {
+    id: "post-boundary-guilt",
+    title: "Holding a Boundary Through Guilt",
+    dimension: "autonomy",
+    dimensionLabel: "Autonomy",
+    durationLabel: "3 turns · ~1 min",
+    hook: "You politely declined hosting a family gathering, and now a guilt-laced text makes you want to backtrack.",
+    chunk: "a",
+  },
+  {
     id: "wrong-turn-traffic",
     title: "Wrong Turn in Traffic",
     dimension: "deescalation",
@@ -118,6 +127,15 @@ export const EXTRA_SCENARIO_CATALOG: ExtraScenarioMeta[] = [
     dimensionLabel: "Non-Reactive",
     durationLabel: "3 turns · ~1 min",
     hook: "A close friend cancels Friday dinner two hours before because they're wiped out.",
+    chunk: "b",
+  },
+  {
+    id: "parent-wont-change",
+    title: "When Someone Won't Hear You",
+    dimension: "non_reactive",
+    dimensionLabel: "Non-Reactive",
+    durationLabel: "3 turns · ~1 min",
+    hook: "You calmly share a hurt feeling with a parent, and they immediately flip into 'I guess I'm just terrible then.'",
     chunk: "b",
   },
   {

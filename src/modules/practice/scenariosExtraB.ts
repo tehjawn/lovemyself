@@ -1445,4 +1445,220 @@ export const EXTRA_SCENARIOS_B: ScenarioChain[] = [
       },
     ],
   },
+
+  {
+    id: "parent-wont-change",
+    title: "When Someone Won't Hear You",
+    dimension: "non_reactive",
+    dimensionLabel: "Non-Reactive",
+    durationLabel: "3 turns · ~1 min",
+    hook: "You calmly share a hurt feeling with a parent, and they immediately flip into 'I guess I'm just terrible then.'",
+    nodes: [
+      {
+        id: "t1",
+        stepNumber: 1,
+        context:
+          "Over coffee, you gently mention that it hurts when your parent brings up your career choices in front of extended family. Their posture stiffens immediately.",
+        speakerLine:
+          '"Well, I guess I can\'t say anything right anymore! Sorry for being such a terrible parent."',
+        choices: [
+          {
+            id: "a",
+            label:
+              '"No, no, you\'re a great parent! Forget I said anything, it wasn\'t a big deal."',
+            quality: "mixed",
+            points: 50,
+            partnerReaction:
+              "They calm down immediately, while your original feeling gets swept right back under the rug.",
+            insight:
+              "Rushing to soothe their shame erases your valid point and keeps the exact same cycle running.",
+            nextNodeId: "t2-soothed",
+          },
+          {
+            id: "b",
+            label:
+              '"I\'m not calling you a terrible parent. I love you, and I\'m just asking that we keep career talk between us."',
+            quality: "grounded",
+            points: 100,
+            partnerReaction:
+              'They still look uncomfortable, muttering "I only ask because I care," but the dramatic spiral slows down.',
+            insight:
+              "Refusing the guilt bait while repeating your simple request keeps you steady without attacking.",
+            nextNodeId: "t2-steady",
+          },
+          {
+            id: "c",
+            label:
+              '"You ALWAYS turn it around on yourself whenever I try to talk honestly with you!"',
+            quality: "reactive",
+            points: 0,
+            partnerReaction:
+              "Now the conversation is about your tone instead of your request, and both of you feel exhausted.",
+            insight:
+              "Fighting to force someone to be self-aware rarely works when they're already defensive.",
+            nextNodeId: "t2-heated",
+          },
+        ],
+      },
+      {
+        id: "t2-steady",
+        stepNumber: 2,
+        context:
+          "They clearly aren't ready to give you the warm apology or deep validation you wish you could get from them.",
+        speakerLine: '"You\'re just too sensitive about it. Everyone in this family teases each other."',
+        choices: [
+          {
+            id: "a",
+            label:
+              '"We see it differently, and that\'s okay. If it comes up at dinner, I\'ll just change the subject or step out for air."',
+            quality: "grounded",
+            points: 100,
+            partnerReaction:
+              "They shrug, slightly surprised you didn't argue back. The tension drops.",
+            insight:
+              "Accepting someone's current limits means stopping the persuasion loop and focusing on what *you* will do.",
+            nextNodeId: "t3",
+          },
+          {
+            id: "b",
+            label:
+              "Spend twenty minutes listing five past holidays to prove it isn't harmless teasing.",
+            quality: "mixed",
+            points: 50,
+            partnerReaction:
+              "They counter every single memory, and you leave feeling unheard and drained.",
+            insight:
+              "When someone isn't willing to hear you, better evidence won't open the door - boundaries will.",
+            nextNodeId: "t3",
+          },
+          {
+            id: "c",
+            label: '"Fine, maybe I just won\'t come to family dinners at all anymore."',
+            quality: "reactive",
+            points: 0,
+            partnerReaction:
+              "An all-or-nothing threat escalates the hurt on both sides.",
+            insight: "A calm, specific boundary protects you far better than an ultimatum.",
+            nextNodeId: "t3",
+          },
+        ],
+      },
+      {
+        id: "t2-soothed",
+        stepNumber: 2,
+        context:
+          "You notice you just abandoned your own feeling to keep the peace - a pattern you know well.",
+        speakerLine: '"Good. Anyway, did you hear your cousin just got promoted?"',
+        choices: [
+          {
+            id: "a",
+            label:
+              '"Happy for them! And just to circle back cleanly - I really do care about you, and I\'d still appreciate keeping my work off the group table."',
+            quality: "grounded",
+            points: 100,
+            partnerReaction:
+              'They pause: "Alright, alright, I heard you." You stayed respectful and didn\'t vanish.',
+            insight: "Catching a people-pleasing reflex in real time is real emotional maturity.",
+            nextNodeId: "t3",
+          },
+          {
+            id: "b",
+            label: "Smile stiffly and carry quiet frustration for the rest of the visit.",
+            quality: "reactive",
+            points: 0,
+            partnerReaction: "The visit feels hollow and you leave wondering why you're so drained.",
+            insight: "Keeping surface peace by erasing yourself always has a hidden cost.",
+            nextNodeId: "t3",
+          },
+          {
+            id: "c",
+            label: "Make a subtle sarcastic jab about your cousin.",
+            quality: "mixed",
+            points: 50,
+            partnerReaction: "Sideways resentment leaks out without solving the real issue.",
+            insight: "Plain honesty is lighter than sarcasm.",
+            nextNodeId: "t3",
+          },
+        ],
+      },
+      {
+        id: "t2-heated",
+        stepNumber: 2,
+        context:
+          "Voices are tighter now. You feel the familiar ache of wanting them to finally get it.",
+        speakerLine: '"I don\'t know why you always look for a fight when we see each other."',
+        choices: [
+          {
+            id: "a",
+            label:
+              '"I don\'t want a fight, and I raised my voice too. Let\'s pause this topic - I love you, and I\'m just going to step away if work gets brought up at dinner."',
+            quality: "grounded",
+            points: 100,
+            partnerReaction:
+              "They exhale and nod quietly. You stepped out of the tug-of-war with your self-respect intact.",
+            insight: "You can drop the rope mid-argument without dropping your boundary.",
+            nextNodeId: "t3",
+          },
+          {
+            id: "b",
+            label: '"I\'m NOT looking for a fight, you just refuse to listen!"',
+            quality: "reactive",
+            points: 0,
+            partnerReaction: "The exact same loop plays out for another painful half hour.",
+            insight: "Trying harder to be understood by someone who is shut down only drains you.",
+            nextNodeId: "t3",
+          },
+          {
+            id: "c",
+            label: "Go completely silent and stare at your cup for ten minutes.",
+            quality: "mixed",
+            points: 50,
+            partnerReaction: "The air stays heavy and unresolved.",
+            insight: "A brief verbal reset beats icy silence.",
+            nextNodeId: "t3",
+          },
+        ],
+      },
+      {
+        id: "t3",
+        stepNumber: 3,
+        context:
+          "Walking back to your car afterward, you feel a quiet mix of relief and a little grief that they can't meet you more deeply.",
+        speakerLine: "(Your mind asks: 'Should I text them later to explain it one more time?')",
+        choices: [
+          {
+            id: "a",
+            label:
+              "Let the quiet sadness be there without sending a follow-up essay. Accept who they are today and stay proud of how steady you stayed.",
+            quality: "grounded",
+            points: 100,
+            partnerReaction:
+              "You drive home grounded - no longer waiting for their permission to feel clear.",
+            insight:
+              "Accepting someone's limitations isn't giving up on yourself; it's how you stop exhausting yourself chasing change you can't control.",
+            nextNodeId: null,
+          },
+          {
+            id: "b",
+            label: "Send a long text explaining your childhood feelings hoping this time it clicks.",
+            quality: "mixed",
+            points: 50,
+            partnerReaction:
+              "It usually pulls you straight back into the same defensive exchange.",
+            insight: "Check whether sending more words serves real clarity or the hope they'll suddenly be different.",
+            nextNodeId: null,
+          },
+          {
+            id: "c",
+            label: "Replay the whole coffee in your head for hours beating yourself up.",
+            quality: "reactive",
+            points: 0,
+            partnerReaction: "Rumination steals the rest of your afternoon.",
+            insight: "You showed up honestly - let your nervous system put the conversation down.",
+            nextNodeId: null,
+          },
+        ],
+      },
+    ],
+  },
 ];

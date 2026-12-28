@@ -90,9 +90,9 @@ export const CARD_STARTER_TEMPLATES = [
 ] as const;
 
 /**
- * 30 curated index cards (5 per Emotional Maturity dimension).
+ * 36 curated index cards (6 per Emotional Maturity dimension).
  * The default active Practice Deck starts with the 10 core cards (em-1..em-10);
- * all 30 are browsable and toggleable inside the Index Card Library.
+ * all 36 are browsable and toggleable inside the Index Card Library.
  */
 export const EMOTIONAL_MATURITY_DECK: EmotionalMaturityCard[] = [
   // ==================== 10 DEFAULT STARTER CARDS (em-1 .. em-10) ====================
@@ -334,6 +334,56 @@ export const EMOTIONAL_MATURITY_DECK: EmotionalMaturityCard[] = [
     tag: "Repair",
     front: "What makes a repair attempt actually land instead of restarting the argument?",
     back: "Owning your part first without a 'but', keeping your tone steady and plain, and leaving room for the other person's pace.",
+  },
+
+  // ==================== PRACTICAL ACTION & DISCOMFORT CARDS (1 MORE PER DIMENSION -> 6 EACH) ====================
+  {
+    id: "em-31",
+    dimension: "autonomy",
+    tag: "Boundaries",
+    front:
+      "You held a clear boundary and now feel a heavy wave of guilt tempting you to soften or backtrack. Mature move?",
+    back: "Let the guilt sit there without fixing it. Feeling guilty after saying no is an old habit firing, not proof you did something wrong.",
+  },
+  {
+    id: "em-32",
+    dimension: "ownership",
+    tag: "Self-Awareness",
+    front:
+      "You already understand *why* you fall into an old pattern, yet you still repeat it in the moment. What bridges the gap?",
+    back: "Insight opens the door, but behavior rewires the habit. Pick one uncomfortable 10-second action today and tolerate feeling awkward while doing it.",
+  },
+  {
+    id: "em-33",
+    dimension: "deescalation",
+    tag: "Regulation",
+    front:
+      "A relative or parent refuses to hear your perspective or change a recurring hurtful habit. What protects your peace?",
+    back: "Stop auditioning for a version of them that isn't showing up. Accept their current limits and choose a level of contact that stays steady for you.",
+  },
+  {
+    id: "em-34",
+    dimension: "non_reactive",
+    tag: "Boundaries",
+    front:
+      "You say no to a request and immediately feel pulled to list five excuses so they won't be upset. Grounded shift?",
+    back: "Keep your no kind and brief without justifying, arguing, defending, or explaining. Over-explaining invites negotiation over your own limit.",
+  },
+  {
+    id: "em-35",
+    dimension: "direct_expression",
+    tag: "Communication",
+    front:
+      "You keep saying 'it's fine' to avoid awkwardness, yet quiet resentment is building underneath. Honest move?",
+    back: "Trade short-term comfort for long-term honesty. Say what doesn't work while it's still small, before resentment starts speaking for you.",
+  },
+  {
+    id: "em-36",
+    dimension: "repair",
+    tag: "Boundaries & Space",
+    front:
+      "You realize you're always the one smoothing things over and chasing repair after tension. Grounded recalibration?",
+    back: "Step back from over-functioning and notice whether the other person meets you halfway. Real repair is shared, not carried by one person alone.",
   },
 ];
 

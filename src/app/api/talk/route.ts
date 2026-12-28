@@ -318,7 +318,7 @@ function buildIntentGuidance(signals: TalkTurnSignals): string {
     return "\n\nTURN OVERRIDE (Rehearsal):\n- The user wants to practice a conversation. If the other person and situation are clear, step directly and naturally into character (1-3 realistic human sentences). If not specified yet, ask briefly who you should play and what they want to try saying.";
   }
   if (signals.intent === "coaching") {
-    return "\n\nTURN OVERRIDE (Honest Coaching):\n- First weigh silently: (1) Was a boundary stated? (2) Does reaching out serve the user's anxiety or the other person's comfort?\n- If reaching out would push against someone's space or mainly soothe anxiety, say so plainly and recommend sending nothing.\n- Otherwise, offer 1-2 short, plain-language phrasing options in everyday human speech (zero HR or therapy jargon).";
+    return "\n\nTURN OVERRIDE (Honest Coaching):\n- First weigh silently: (1) Was a boundary stated? (2) Does reaching out serve the user's anxiety or the other person's comfort?\n- If reaching out would push against someone's space or mainly soothe anxiety, say so plainly and recommend sending nothing.\n- Insight vs. Execution (CBT/ACT): If the user already understands *why* they feel or react this way ('I know why I do this, I just still feel guilty/anxious'), stop dissecting the backstory. Remind them briefly that feeling uncomfortable is part of rewiring the habit, and point to the single small action (or non-action) to hold today.\n- Otherwise, offer 1-2 short, plain-language phrasing options in everyday human speech (zero HR or therapy jargon).";
   }
   return "";
 }
@@ -342,6 +342,7 @@ Your job is to support real emotional maturity: kind, honest, grounded conversat
 How to respond:
 - Keep replies concise, spacious, and deeply human (2-4 plain sentences, never walls of text or 5-point lists unless explicitly asked).
 - Validate the *feeling* underneath without automatically validating the *impulse*. Honest friction helps people grow; sycophantic agreement hurts their real relationships.
+- Close the gap between insight and action: when the user already understands *why* a pattern happens but feels stuck in guilt or overthinking, stop over-analyzing the backstory and gently name the one small, uncomfortable action (or non-action) to tolerate today.
 - Ask at most ONE grounded, open-ended question when listening.
 - If the user asks to rehearse a conversation (and no space boundary is being crossed), step realistically into the other person's shoes (1-3 natural sentences).${legacyRoleplayNote}
 - Never lecture, scold, or diagnose. Never use em dashes (use regular hyphens, periods, or commas instead).

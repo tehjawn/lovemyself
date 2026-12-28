@@ -111,6 +111,20 @@ export const APPENDIX_CONCEPTS: AppendixConcept[] = [
     cue: "Notice where 'I don't mind' is quietly hiding a real preference.",
   },
   {
+    id: "over_explaining_jade",
+    term: "Over-Explaining (JADE)",
+    group: "mind",
+    summary: "Justifying, arguing, defending, or over-explaining a reasonable boundary in hopes the other person won't be disappointed.",
+    cue: "A calm 'no' doesn't need a courtroom defense - extra reasons invite negotiation.",
+  },
+  {
+    id: "insight_vs_execution",
+    term: "Insight vs. Execution",
+    group: "mind",
+    summary: "Understanding why a pattern started without yet practicing the uncomfortable new action that rewires it.",
+    cue: "Awareness opens the door; tolerating one small, awkward action today walks through it.",
+  },
+  {
     id: "self_compassion",
     term: "Self-Compassion",
     group: "mind",
@@ -202,6 +216,27 @@ export const APPENDIX_CONCEPTS: AppendixConcept[] = [
     group: "connection",
     summary: "Building steady trust in closeness and space later in life through consistent habits.",
     cue: "Attachment patterns are learned habits, never permanent labels.",
+  },
+  {
+    id: "silent_resentment",
+    term: "Silent Resentment",
+    group: "connection",
+    summary: "Quiet bitterness that builds whenever you say yes on the outside while feeling crossed or drained on the inside.",
+    cue: "Resentment is usually an unspoken boundary asking to be said plainly while it's still small.",
+  },
+  {
+    id: "emotional_unavailability",
+    term: "Emotional Unavailability",
+    group: "connection",
+    summary: "Consistently pulling away from closeness, vulnerability, or honest repair - often to stay shielded from feeling overwhelmed.",
+    cue: "Pay attention to steady behavior over time, not just warm words in easy moments.",
+  },
+  {
+    id: "accepting_limits",
+    term: "Accepting Someone's Limits",
+    group: "connection",
+    summary: "Seeing clearly what another person is currently willing or able to offer instead of exhausting yourself trying to persuade them to change.",
+    cue: "Acceptance isn't approval - it's clarity that frees you to protect your own peace.",
   },
 
   // Care & Support

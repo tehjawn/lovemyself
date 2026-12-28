@@ -1425,4 +1425,221 @@ export const EXTRA_SCENARIOS_A: ScenarioChain[] = [
       },
     ],
   },
+
+  {
+    id: "post-boundary-guilt",
+    title: "Holding a Boundary Through Guilt",
+    dimension: "autonomy",
+    dimensionLabel: "Autonomy",
+    durationLabel: "3 turns · ~1 min",
+    hook: "You politely declined hosting a family gathering, and now a guilt-laced text makes you want to backtrack.",
+    nodes: [
+      {
+        id: "t1",
+        stepNumber: 1,
+        context:
+          "Sunday evening. You already told your sister kindly that you don't have the bandwidth to host next weekend's family dinner. Ten minutes later, your phone buzzes.",
+        speakerLine:
+          '"Oh... okay. Mom is going to be really disappointed since everyone always loves your place, but I guess we\'ll figure something out somehow."',
+        choices: [
+          {
+            id: "a",
+            label:
+              '"Ugh, okay fine - if it\'s that big a deal I can just make it work, don\'t worry about it."',
+            quality: "reactive",
+            points: 0,
+            partnerReaction:
+              '"Oh amazing, thank you! You\'re a lifesaver." Meanwhile your stomach drops and quiet resentment sets in.',
+            insight:
+              "Trading your boundary to make guilt go away teaches others that a sigh overrides your no.",
+            nextNodeId: "t2-backtracked",
+          },
+          {
+            id: "b",
+            label:
+              '"I hear you - I love seeing everyone too, and I\'m happy to bring a dish wherever we end up."',
+            quality: "grounded",
+            points: 100,
+            partnerReaction:
+              "There's a brief pause before she replies: \"Okay, maybe we'll try that new place near Mom's.\"",
+            insight:
+              "Warmth without backtracking or over-explaining lets their disappointment belong to them.",
+            nextNodeId: "t2-steady",
+          },
+          {
+            id: "c",
+            label:
+              "Send a three-paragraph breakdown of your work deadlines, sleep schedule, and budget to prove you really can't.",
+            quality: "mixed",
+            points: 50,
+            partnerReaction:
+              '"Well if it\'s just cooking, we can all bring food and you won\'t even have to clean!"',
+            insight:
+              "Over-explaining (JADE) accidentally hands the other person a list of points to negotiate around.",
+            nextNodeId: "t2-negotiating",
+          },
+        ],
+      },
+      {
+        id: "t2-steady",
+        stepNumber: 2,
+        context:
+          "She doesn't push back anymore, yet a nagging wave of guilt still sits in your chest: 'Am I being selfish?'",
+        speakerLine: "(Your phone is quiet. Your thumb hovers over the chat to add an apology.)",
+        choices: [
+          {
+            id: "a",
+            label:
+              "Put the phone down, take one slow exhale, and remind yourself: guilt is an old habit firing, not a verdict.",
+            quality: "grounded",
+            points: 100,
+            partnerReaction:
+              "Within ten minutes the tight feeling fades, and you feel noticeably lighter for keeping your word to yourself.",
+            insight:
+              "The real work of a boundary happens *after* you say it - tolerating the discomfort without undoing it.",
+            nextNodeId: "t3",
+          },
+          {
+            id: "b",
+            label:
+              'Text again: "Sorry again!! I feel really bad about saying no, please tell Mom I\'m sorry."',
+            quality: "mixed",
+            points: 50,
+            partnerReaction:
+              "Apologizing repeatedly keeps framing your normal limit as something you owe repair for.",
+            insight: "You don't need to apologize for having finite energy.",
+            nextNodeId: "t3",
+          },
+          {
+            id: "c",
+            label:
+              'Send a sharp follow-up: "Honestly I always host and nobody notices how exhausting it is."',
+            quality: "reactive",
+            points: 0,
+            partnerReaction:
+              "A settled moment suddenly turns into a defensive family argument.",
+            insight: "Once your boundary worked, there is no need to fight for justification.",
+            nextNodeId: "t3",
+          },
+        ],
+      },
+      {
+        id: "t2-backtracked",
+        stepNumber: 2,
+        context:
+          "Twenty minutes later you're staring at your calendar realizing you genuinely do not have the energy to host.",
+        speakerLine: '"Great! So should I tell everyone 5 PM at yours?"',
+        choices: [
+          {
+            id: "a",
+            label:
+              '"Actually, I jumped the gun out of guilt - I really do need to stick to not hosting this time. I\'d still love to bring dessert somewhere else."',
+            quality: "grounded",
+            points: 100,
+            partnerReaction:
+              '"Got it, no worries - let\'s do the restaurant near Mom\'s instead."',
+            insight:
+              "You're always allowed to correct an anxious yes with a calm, honest no.",
+            nextNodeId: "t3",
+          },
+          {
+            id: "b",
+            label: '"Sure, 5 PM is fine." (and quietly fume all week)',
+            quality: "reactive",
+            points: 0,
+            partnerReaction:
+              "You spend the whole week drained and snippy around everyone at dinner.",
+            insight: "An unspoken boundary almost always shows up later as resentment.",
+            nextNodeId: "t3",
+          },
+          {
+            id: "c",
+            label: "Leave the message on read until Thursday hoping plans change on their own.",
+            quality: "mixed",
+            points: 50,
+            partnerReaction: "Uncertainty builds stress for both of you.",
+            insight: "Clear, early discomfort beats dragged-out avoidance every time.",
+            nextNodeId: "t3",
+          },
+        ],
+      },
+      {
+        id: "t2-negotiating",
+        stepNumber: 2,
+        context:
+          "Your detailed explanation invited problem-solving instead of acceptance.",
+        speakerLine:
+          '"See, problem solved! We\'ll bring takeout so you don\'t even have to cook. Works?"',
+        choices: [
+          {
+            id: "a",
+            label:
+              '"That\'s thoughtful, though hosting still isn\'t in the cards for me this weekend. Happy to meet up at a restaurant or Mom\'s!"',
+            quality: "grounded",
+            points: 100,
+            partnerReaction:
+              '"Fair enough - I\'ll book a table near Mom\'s." The back-and-forth stops cleanly.',
+            insight: "Repeating your limit plainly without adding new reasons closes the loop.",
+            nextNodeId: "t3",
+          },
+          {
+            id: "b",
+            label: "List three more reasons why takeout still won't work.",
+            quality: "mixed",
+            points: 50,
+            partnerReaction: "She keeps offering workarounds for each new reason you share.",
+            insight: "More reasons rarely convince - a simple, kind repeat does.",
+            nextNodeId: "t3",
+          },
+          {
+            id: "c",
+            label: '"Why can\'t you just accept no for an answer?!"',
+            quality: "reactive",
+            points: 0,
+            partnerReaction: '"Whoa, I was just trying to help!" Tension spikes.',
+            insight: "Firm doesn't need to be harsh; calm repetition carries far more weight.",
+            nextNodeId: "t3",
+          },
+        ],
+      },
+      {
+        id: "t3",
+        stepNumber: 3,
+        context:
+          "Sunday afternoon arrives. Everyone meets at a cozy spot near your mom's house, and the energy is warm.",
+        speakerLine: '"Honestly, not having to clean up after dinner is kind of nice."',
+        choices: [
+          {
+            id: "a",
+            label: '"Right? So glad we\'re all here together." (and notice quietly that holding your limit didn\'t break anything)',
+            quality: "grounded",
+            points: 100,
+            partnerReaction:
+              "You enjoy the whole evening genuinely present instead of exhausted.",
+            insight:
+              "Every time you tolerate boundary guilt without backtracking, your nervous system learns you're safe to be honest.",
+            nextNodeId: null,
+          },
+          {
+            id: "b",
+            label: '"See, I told you it would work out fine!"',
+            quality: "mixed",
+            points: 50,
+            partnerReaction: "Lands a tiny bit pointed, though everyone laughs it off.",
+            insight: "Letting the good outcome speak for itself feels warmest.",
+            nextNodeId: null,
+          },
+          {
+            id: "c",
+            label: '"I\'ll definitely host the next three to make up for it."',
+            quality: "reactive",
+            points: 0,
+            partnerReaction: "You accidentally over-promise right after succeeding.",
+            insight: "No need to pay a guilt tax for taking care of your energy.",
+            nextNodeId: null,
+          },
+        ],
+      },
+    ],
+  },
 ];

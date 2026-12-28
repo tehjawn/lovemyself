@@ -141,6 +141,14 @@ export const STARTER_BOOKMARKS: StarterBookmarkItem[] = [
     note: "Warm 20-minute talk on how honest vulnerability and shame resilience unlock deeper connection.",
   },
   {
+    id: "starter-therapy-to-the-point",
+    kind: "video",
+    title: "Therapy to the Point",
+    author: "Jeffrey Meltzer, LMHC (YouTube)",
+    url: "https://www.youtube.com/@therapytothepoint",
+    note: "Brief, plain-spoken CBT and ACT videos on holding boundaries through guilt, breaking people-pleasing, and closing the gap between insight and action.",
+  },
+  {
     id: "starter-esther-podcast",
     kind: "podcast",
     title: "Where Should We Begin?",
