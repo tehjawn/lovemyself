@@ -10,6 +10,7 @@ import {
   BookMarked,
   Calendar,
   Check,
+  ChevronDown,
   Compass,
   Layers,
   Search,
@@ -289,6 +290,7 @@ export function AppendixView() {
   const [mounted, setMounted] = useState(false);
   const [reviewedAt, setReviewedAt] = useState<Record<string, string>>({});
   const [openPickerKey, setOpenPickerKey] = useState<string | null>(null);
+  const [expandedMobileKey, setExpandedMobileKey] = useState<string | null>(null);
   const skipNextSyncRef = useRef(false);
 
   const hydrateReviews = useCallback((isSyncReload = false) => {
@@ -482,12 +484,12 @@ export function AppendixView() {
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={TRANSITION_PAGE}
-      className="max-w-5xl mx-auto space-y-8 pb-8"
+      className="max-w-5xl mx-auto space-y-5 sm:space-y-8 pb-8"
     >
       {/* Quiet Header + Compact Search */}
-      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6 border-b border-[var(--border-subtle)]">
+      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 sm:gap-4 pb-4 sm:pb-6 border-b border-[var(--border-subtle)]">
         <div className="flex items-start gap-3.5">
-          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white/[0.05] border border-[var(--border-subtle)] text-zinc-300 shrink-0">
+          <div className="hidden sm:flex h-11 w-11 items-center justify-center rounded-2xl bg-white/[0.05] border border-[var(--border-subtle)] text-zinc-300 shrink-0">
             <BookMarked className="h-5 w-5" />
           </div>
           <div className="space-y-1">
@@ -501,7 +503,7 @@ export function AppendixView() {
                 </span>
               )}
             </div>
-            <p className="text-xs sm:text-sm text-zinc-400">
+            <p className="hidden sm:block text-xs sm:text-sm text-zinc-400">
               A quiet pocket glossary of concepts, lenses, and visual cues used across the app.
             </p>
           </div>
@@ -694,8 +696,8 @@ export function AppendixView() {
       ) : (
         <>
           {/* Calm 4-Tab Pill Switcher + Compact Freshness Filter & Sort */}
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] p-1 text-xs w-fit">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 sm:gap-3">
+            <div className="flex flex-nowrap overflow-x-auto no-scrollbar items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] p-1 text-xs max-w-full sm:w-fit">
               {TABS.map((t) => {
                 const Icon = t.icon;
                 const active = tab === t.id;
@@ -708,7 +710,7 @@ export function AppendixView() {
                       setOpenPickerKey(null);
                       sfx.tick(520);
                     }}
-                    className={`relative inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 font-medium transition-colors cursor-pointer ${
+                    className={`relative shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 rounded-full px-3 sm:px-4 py-1.5 font-medium transition-colors cursor-pointer ${
                       active ? "text-zinc-950" : "text-zinc-400 hover:text-zinc-100"
                     }`}
                   >
@@ -727,9 +729,9 @@ export function AppendixView() {
             </div>
 
             {supportsReviewControls && (
-              <div className="flex flex-wrap items-center gap-2 text-xs">
+              <div className="flex flex-nowrap overflow-x-auto no-scrollbar sm:flex-wrap items-center gap-2 text-xs pb-0.5 sm:pb-0">
                 {/* Compact Freshness Filter */}
-                <div className="inline-flex items-center rounded-full border border-[var(--border-subtle)] bg-white/[0.02] p-0.5">
+                <div className="inline-flex shrink-0 items-center rounded-full border border-[var(--border-subtle)] bg-white/[0.02] p-0.5">
                   {(
                     [
                       { id: "all", label: "All" },
@@ -746,7 +748,7 @@ export function AppendixView() {
                           setFreshnessFilter(opt.id);
                           sfx.tick(500);
                         }}
-                        className={`rounded-full px-2.5 py-1 text-[11px] transition-colors cursor-pointer ${
+                        className={`whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] transition-colors cursor-pointer ${
                           active
                             ? "bg-white/[0.11] text-zinc-100 font-medium"
                             : "text-zinc-400 hover:text-zinc-200"
@@ -763,7 +765,7 @@ export function AppendixView() {
                   type="button"
                   onClick={cycleSortMode}
                   title="Cycle review freshness sort order"
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] transition-colors cursor-pointer ${
+                  className={`shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] transition-colors cursor-pointer ${
                     sortMode !== "default"
                       ? "border-emerald-400/35 bg-emerald-500/12 text-emerald-200 font-medium"
                       : "border-[var(--border-subtle)] bg-white/[0.02] text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.05]"
@@ -785,16 +787,16 @@ export function AppendixView() {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -6 }}
                 transition={TRANSITION_TAB}
-                className="space-y-5"
+                className="space-y-4 sm:space-y-5"
               >
-                <div className="flex flex-wrap items-center gap-1.5">
+                <div className="flex flex-nowrap overflow-x-auto no-scrollbar -mx-1 px-1 pb-0.5 sm:mx-0 sm:px-0 sm:pb-0 sm:flex-wrap items-center gap-1.5">
                   <button
                     type="button"
                     onClick={() => {
                       setConceptGroup("all");
                       sfx.tick(490);
                     }}
-                    className={`rounded-full px-3 py-1 text-xs transition cursor-pointer ${
+                    className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-xs transition cursor-pointer ${
                       conceptGroup === "all"
                         ? "bg-white/[0.1] text-zinc-100 font-medium"
                         : "border border-[var(--border-subtle)] text-zinc-400 hover:text-zinc-200"
@@ -810,7 +812,7 @@ export function AppendixView() {
                         setConceptGroup(g.id);
                         sfx.tick(520);
                       }}
-                      className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs transition cursor-pointer ${
+                      className={`shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs transition cursor-pointer ${
                         conceptGroup === g.id
                           ? "bg-white/[0.1] text-zinc-100 font-medium"
                           : "border border-[var(--border-subtle)] text-zinc-400 hover:text-zinc-200"
@@ -838,50 +840,133 @@ export function AppendixView() {
                     </button>
                   </div>
                 ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {matchedConcepts.map((c) => {
-                      const g = CONCEPT_GROUPS.find((x) => x.id === c.group);
-                      const key = `concept:${c.id}`;
-                      return (
-                        <div
-                          key={c.id}
-                          className="mirror-card rounded-2xl p-4 sm:p-5 space-y-2.5 flex flex-col justify-between"
-                        >
-                          <div className="space-y-2">
-                            <div className="flex items-center justify-between gap-2">
-                              <h2 className="font-serif-soft text-base text-zinc-100">
-                                {c.term}
-                              </h2>
-                              {g && (
-                                <span
-                                  className="inline-flex items-center gap-1.5 text-[10px] text-zinc-500 shrink-0"
-                                  title={g.label}
-                                >
-                                  <span className={`h-1.5 w-1.5 rounded-full ${g.dot}`} />
-                                  {g.label.split(" ")[0]}
+                  <>
+                    {/* Mobile Compact Accordion List (< sm) */}
+                    <div className="sm:hidden mirror-card rounded-2xl divide-y divide-[var(--border-subtle)] overflow-hidden">
+                      {matchedConcepts.map((c) => {
+                        const g = CONCEPT_GROUPS.find((x) => x.id === c.group);
+                        const key = `concept:${c.id}`;
+                        const isOpen = expandedMobileKey === key;
+                        const freshness = describeReviewFreshness(reviewedAt[key]);
+                        return (
+                          <div key={c.id} className="transition-colors">
+                            <button
+                              type="button"
+                              aria-expanded={isOpen}
+                              onClick={() => {
+                                setExpandedMobileKey((curr) => (curr === key ? null : key));
+                                sfx.tick(isOpen ? 460 : 540);
+                              }}
+                              className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left cursor-pointer active:bg-white/[0.03]"
+                            >
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                {g && (
+                                  <span
+                                    className={`h-1.5 w-1.5 rounded-full shrink-0 ${g.dot}`}
+                                    aria-hidden
+                                  />
+                                )}
+                                <span className="font-serif-soft text-[15px] text-zinc-100 truncate">
+                                  {c.term}
                                 </span>
+                              </div>
+                              <div className="flex items-center gap-2 shrink-0">
+                                {reviewedAt[key] && (
+                                  <span
+                                    title={freshness.shortLabel}
+                                    className={`h-1.5 w-1.5 rounded-full ${
+                                      freshness.needsReview
+                                        ? "bg-amber-400/75"
+                                        : "bg-emerald-400/80"
+                                    }`}
+                                  />
+                                )}
+                                <ChevronDown
+                                  className={`h-4 w-4 text-zinc-500 transition-transform duration-200 ${
+                                    isOpen ? "rotate-180 text-zinc-200" : ""
+                                  }`}
+                                />
+                              </div>
+                            </button>
+                            <AnimatePresence initial={false}>
+                              {isOpen && (
+                                <motion.div
+                                  initial={{ opacity: 0, height: 0 }}
+                                  animate={{ opacity: 1, height: "auto" }}
+                                  exit={{ opacity: 0, height: 0 }}
+                                  transition={{ duration: 0.24, ease: EASE_PEACE }}
+                                  className="overflow-hidden"
+                                >
+                                  <div className="px-4 pb-4 pt-0.5 space-y-2.5">
+                                    <p className="text-xs text-zinc-300 leading-relaxed">
+                                      {c.summary}
+                                    </p>
+                                    <p className="text-[11px] text-zinc-500 pt-1.5 border-t border-[var(--border-subtle)]/60">
+                                      {c.cue}
+                                    </p>
+                                    <AppendixReviewBar
+                                      itemKey={key}
+                                      itemLabel={c.term}
+                                      reviewedIso={reviewedAt[key]}
+                                      isPickerOpen={openPickerKey === key}
+                                      onTogglePicker={handleTogglePicker}
+                                      onSetReviewDate={handleSetReviewDate}
+                                    />
+                                  </div>
+                                </motion.div>
                               )}
-                            </div>
-                            <p className="text-xs text-zinc-300 leading-relaxed">
-                              {c.summary}
-                            </p>
-                            <p className="text-[11px] text-zinc-500 pt-1 border-t border-[var(--border-subtle)]/60">
-                              {c.cue}
-                            </p>
+                            </AnimatePresence>
                           </div>
+                        );
+                      })}
+                    </div>
 
-                          <AppendixReviewBar
-                            itemKey={key}
-                            itemLabel={c.term}
-                            reviewedIso={reviewedAt[key]}
-                            isPickerOpen={openPickerKey === key}
-                            onTogglePicker={handleTogglePicker}
-                            onSetReviewDate={handleSetReviewDate}
-                          />
-                        </div>
-                      );
-                    })}
-                  </div>
+                    {/* Desktop 2-Column Concept Cards (sm+) */}
+                    <div className="hidden sm:grid sm:grid-cols-2 gap-3">
+                      {matchedConcepts.map((c) => {
+                        const g = CONCEPT_GROUPS.find((x) => x.id === c.group);
+                        const key = `concept:${c.id}`;
+                        return (
+                          <div
+                            key={c.id}
+                            className="mirror-card rounded-2xl p-5 space-y-2.5 flex flex-col justify-between"
+                          >
+                            <div className="space-y-2">
+                              <div className="flex items-center justify-between gap-2">
+                                <h2 className="font-serif-soft text-base text-zinc-100">
+                                  {c.term}
+                                </h2>
+                                {g && (
+                                  <span
+                                    className="inline-flex items-center gap-1.5 text-[10px] text-zinc-500 shrink-0"
+                                    title={g.label}
+                                  >
+                                    <span className={`h-1.5 w-1.5 rounded-full ${g.dot}`} />
+                                    {g.label.split(" ")[0]}
+                                  </span>
+                                )}
+                              </div>
+                              <p className="text-xs text-zinc-300 leading-relaxed">
+                                {c.summary}
+                              </p>
+                              <p className="text-[11px] text-zinc-500 pt-1 border-t border-[var(--border-subtle)]/60">
+                                {c.cue}
+                              </p>
+                            </div>
+
+                            <AppendixReviewBar
+                              itemKey={key}
+                              itemLabel={c.term}
+                              reviewedIso={reviewedAt[key]}
+                              isPickerOpen={openPickerKey === key}
+                              onTogglePicker={handleTogglePicker}
+                              onSetReviewDate={handleSetReviewDate}
+                            />
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </>
                 )}
               </motion.section>
             )}

@@ -50,6 +50,7 @@ export function SmallWinsView() {
   const [sticker, setSticker] = useState<WinStickerId>("daisy");
   const [winDate, setWinDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [showDetails, setShowDetails] = useState(false);
+  const [mobileComposerOpen, setMobileComposerOpen] = useState(false);
   const [filterSticker, setFilterSticker] = useState<WinStickerId | "all">("all");
   const [saving, setSaving] = useState(false);
 
@@ -278,39 +279,64 @@ export function SmallWinsView() {
       initial={{ opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
       transition={TRANSITION_PAGE}
-      className="max-w-5xl mx-auto space-y-10"
+      className="max-w-5xl mx-auto space-y-5 sm:space-y-10"
     >
-      {/* 1. Calm Visual Header */}
-      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div className="flex items-center gap-3.5">
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-400/10 border border-[var(--border-subtle)] shrink-0">
+      {/* 1. Calm Visual Header (compact single row on mobile) */}
+      <header className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3.5 min-w-0">
+          <div className="hidden sm:flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-400/10 border border-[var(--border-subtle)] shrink-0">
             <WinSticker id="daisy" className="h-9 w-9" />
           </div>
-          <div className="space-y-0.5">
-            <h1 className="text-2xl sm:text-3xl text-zinc-50 leading-tight">
-              My small wins
-            </h1>
-            <p className="text-sm text-zinc-400">
+          <div className="space-y-0.5 min-w-0">
+            <div className="flex items-baseline gap-2">
+              <h1 className="text-xl sm:text-3xl text-zinc-50 leading-tight">
+                Small Wins
+              </h1>
+              {wins.length > 0 && (
+                <span className="sm:hidden text-xs text-zinc-500">
+                  {wins.length} kept
+                </span>
+              )}
+            </div>
+            <p className="hidden sm:block text-sm text-zinc-400">
               Big or tiny - every quiet step counts.
             </p>
           </div>
         </div>
 
-        {wins.length > 0 && (
-          <div className="inline-flex items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] px-3.5 py-1.5 text-xs text-zinc-400 self-start sm:self-auto">
-            <WinSticker id="smiley" className="h-4 w-4" />
-            <span>
-              {wins.length} {wins.length === 1 ? "win" : "wins"} kept
-            </span>
-          </div>
-        )}
+        <div className="flex items-center gap-2 shrink-0">
+          {wins.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                setMobileComposerOpen((v) => !v);
+                sfx.tick(520);
+              }}
+              className="sm:hidden inline-flex items-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-3.5 py-2 text-xs font-medium transition cursor-pointer"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>{mobileComposerOpen ? "Close" : "Keep win"}</span>
+            </button>
+          )}
+
+          {wins.length > 0 && (
+            <div className="hidden sm:inline-flex items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] px-3.5 py-1.5 text-xs text-zinc-400">
+              <WinSticker id="smiley" className="h-4 w-4" />
+              <span>
+                {wins.length} {wins.length === 1 ? "win" : "wins"} kept
+              </span>
+            </div>
+          )}
+        </div>
       </header>
 
-      {/* 2. Cozy 1-Field Sticker Capture */}
+      {/* 2. Cozy 1-Field Sticker Capture (collapsed behind "+ Keep win" on mobile once wins exist) */}
       <form
         onSubmit={handleAdd}
         onKeyDown={handleFormModEnter}
-        className="mirror-card rounded-3xl p-5 sm:p-6 space-y-5"
+        className={`${
+          wins.length > 0 && !mobileComposerOpen && !title.trim() ? "hidden sm:block" : "block"
+        } mirror-card rounded-3xl p-4 sm:p-6 space-y-4 sm:space-y-5`}
       >
         {winDraft.restoredAt && (title.trim() || note.trim()) && (
           <DraftRestoredPill
@@ -431,16 +457,16 @@ export function SmallWinsView() {
         </AnimatePresence>
       </form>
 
-      {/* 3. Subtle Sticker Filter (only shown when you have 3+ wins across 2+ stickers) */}
+      {/* 3. Subtle Sticker Filter (single scrollable row on mobile) */}
       {wins.length >= 3 && usedStickers.length >= 2 && (
-        <div className="flex flex-wrap items-center gap-1.5 py-1">
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar sm:flex-wrap py-0.5">
           <button
             type="button"
             onClick={() => {
               setFilterSticker("all");
               sfx.tick(480);
             }}
-            className={`rounded-full px-3 py-1 text-xs transition cursor-pointer ${
+            className={`shrink-0 rounded-full px-3 py-1.5 text-xs transition cursor-pointer ${
               filterSticker === "all"
                 ? "bg-zinc-100 text-zinc-950 font-medium"
                 : "bg-white/[0.03] text-zinc-500 hover:text-zinc-200"
@@ -459,7 +485,7 @@ export function SmallWinsView() {
                   setFilterSticker(stId);
                   sfx.tick(520);
                 }}
-                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs transition cursor-pointer ${
+                className={`shrink-0 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs transition cursor-pointer ${
                   active
                     ? "bg-white/[0.1] text-zinc-100 border border-[var(--border-strong)]"
                     : "bg-white/[0.02] text-zinc-500 hover:text-zinc-200 border border-transparent"

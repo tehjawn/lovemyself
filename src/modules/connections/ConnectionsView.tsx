@@ -1168,7 +1168,7 @@ export function ConnectionsView() {
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={TRANSITION_PAGE}
-      className="max-w-4xl mx-auto space-y-9"
+      className="max-w-4xl mx-auto space-y-6 sm:space-y-9"
     >
       {/* ==================== ACTIVE SUB-SECTION (switched via sidebar / mobile sheet) ==================== */}
       <AnimatePresence mode="wait">
@@ -1180,18 +1180,18 @@ export function ConnectionsView() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -4 }}
             transition={TRANSITION_TAB}
-            className="space-y-8"
+            className="space-y-6 sm:space-y-8"
           >
             {/* My Care Team Header */}
-            <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[var(--border-subtle)] pb-6">
-              <div className="space-y-1.5">
-                <div className="text-[11px] uppercase tracking-[0.15em] text-zinc-500">
+            <header className="flex items-center sm:items-end justify-between gap-3 sm:gap-4 border-b border-[var(--border-subtle)] pb-4 sm:pb-6">
+              <div className="space-y-1.5 min-w-0">
+                <div className="hidden sm:block text-[11px] uppercase tracking-[0.15em] text-zinc-500">
                   Connections
                 </div>
-                <h1 className="font-serif-soft text-3xl sm:text-4xl text-zinc-50 leading-tight">
+                <h1 className="font-serif-soft text-2xl sm:text-4xl text-zinc-50 leading-tight">
                   Care &amp; Therapy
                 </h1>
-                <p className="text-sm sm:text-base text-zinc-400 leading-relaxed max-w-xl">
+                <p className="hidden sm:block text-sm sm:text-base text-zinc-400 leading-relaxed max-w-xl">
                   Keep session times, portal links, and notes for your{" "}
                   <GlossaryTerm id="therapy_vs_coaching">therapist or coach</GlossaryTerm>.
                 </p>
@@ -1204,10 +1204,11 @@ export function ConnectionsView() {
                     ? resetConnComposer()
                     : openNewConnection("care_team")
                 }
-                className="inline-flex items-center gap-2 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-5 py-2.5 text-sm font-medium transition cursor-pointer self-start sm:self-auto shrink-0"
+                className="inline-flex items-center gap-1.5 sm:gap-2 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-3.5 py-2 sm:px-5 sm:py-2.5 text-xs sm:text-sm font-medium transition cursor-pointer shrink-0"
               >
-                <Plus className="h-4 w-4" />
-                Add therapist or coach
+                <Plus className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                <span className="sm:hidden">Add</span>
+                <span className="hidden sm:inline">Add therapist or coach</span>
               </button>
             </header>
 
@@ -1604,17 +1605,17 @@ export function ConnectionsView() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -4 }}
             transition={TRANSITION_TAB}
-            className="space-y-7"
+            className="space-y-5 sm:space-y-7"
           >
-            <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[var(--border-subtle)] pb-6">
-              <div className="space-y-1.5">
-                <div className="text-[11px] uppercase tracking-[0.15em] text-zinc-500">
+            <header className="flex items-center sm:items-end justify-between gap-3 sm:gap-4 border-b border-[var(--border-subtle)] pb-4 sm:pb-6">
+              <div className="space-y-1.5 min-w-0">
+                <div className="hidden sm:block text-[11px] uppercase tracking-[0.15em] text-zinc-500">
                   Connections
                 </div>
-                <h1 className="font-serif-soft text-3xl sm:text-4xl text-zinc-50 leading-tight">
+                <h1 className="font-serif-soft text-2xl sm:text-4xl text-zinc-50 leading-tight">
                   Support Circle
                 </h1>
-                <p className="text-sm sm:text-base text-zinc-400 leading-relaxed max-w-xl">
+                <p className="hidden sm:block text-sm sm:text-base text-zinc-400 leading-relaxed max-w-xl">
                   Friends, family, mentors, or{" "}
                   <GlossaryTerm id="support_group">support groups</GlossaryTerm> you feel
                   safe leaning on - practicing quiet{" "}
@@ -1629,10 +1630,11 @@ export function ConnectionsView() {
                     ? resetConnComposer()
                     : openNewConnection("support_circle")
                 }
-                className="inline-flex items-center gap-2 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-5 py-2.5 text-sm font-medium transition cursor-pointer self-start sm:self-auto shrink-0"
+                className="inline-flex items-center gap-1.5 sm:gap-2 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-3.5 py-2 sm:px-5 sm:py-2.5 text-xs sm:text-sm font-medium transition cursor-pointer shrink-0"
               >
-                <Plus className="h-4 w-4" />
-                Add person or group
+                <Plus className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                <span className="sm:hidden">Add</span>
+                <span className="hidden sm:inline">Add person or group</span>
               </button>
             </header>
 
@@ -1847,14 +1849,14 @@ export function ConnectionsView() {
               <div className="space-y-4">
                 {/* Quiet friend-group filter pills (only shown once groups exist) */}
                 {circleGroups.groups.length > 0 && (
-                  <div className="flex flex-wrap items-center gap-1.5">
+                  <div className="flex flex-nowrap overflow-x-auto no-scrollbar -mx-1 px-1 pb-0.5 sm:mx-0 sm:px-0 sm:pb-0 sm:flex-wrap items-center gap-1.5">
                     <button
                       type="button"
                       onClick={() => {
                         setCircleGroupFilter("all");
                         sfx.tick(480);
                       }}
-                      className={`rounded-full border px-3 py-1 text-xs transition cursor-pointer ${
+                      className={`shrink-0 whitespace-nowrap rounded-full border px-3 py-1 text-xs transition cursor-pointer ${
                         circleGroupFilter === "all"
                           ? "border-[var(--border-strong)] bg-white/[0.1] text-zinc-100 font-medium"
                           : "border-[var(--border-subtle)] bg-white/[0.02] text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.05]"
@@ -1874,7 +1876,7 @@ export function ConnectionsView() {
                             setCircleGroupFilter(active ? "all" : grp.label);
                             sfx.tick(500);
                           }}
-                          className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs transition cursor-pointer ${
+                          className={`shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs transition cursor-pointer ${
                             active
                               ? getCircleTagTone(grp.label) + " font-medium"
                               : "border-[var(--border-subtle)] bg-white/[0.02] text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.05]"
@@ -1895,7 +1897,7 @@ export function ConnectionsView() {
                           );
                           sfx.tick(480);
                         }}
-                        className={`rounded-full border px-3 py-1 text-xs transition cursor-pointer ${
+                        className={`shrink-0 whitespace-nowrap rounded-full border px-3 py-1 text-xs transition cursor-pointer ${
                           circleGroupFilter === "__untagged__"
                             ? "border-[var(--border-strong)] bg-white/[0.1] text-zinc-100 font-medium"
                             : "border-[var(--border-subtle)] bg-white/[0.02] text-zinc-500 hover:text-zinc-200"
@@ -2140,17 +2142,17 @@ export function ConnectionsView() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -4 }}
             transition={TRANSITION_TAB}
-            className="space-y-7"
+            className="space-y-5 sm:space-y-7"
           >
-            <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[var(--border-subtle)] pb-6">
-              <div className="space-y-1.5">
-                <div className="text-[11px] uppercase tracking-[0.15em] text-zinc-500">
+            <header className="flex items-center sm:items-end justify-between gap-3 sm:gap-4 border-b border-[var(--border-subtle)] pb-4 sm:pb-6">
+              <div className="space-y-1.5 min-w-0">
+                <div className="hidden sm:block text-[11px] uppercase tracking-[0.15em] text-zinc-500">
                   Remember
                 </div>
-                <h1 className="font-serif-soft text-3xl sm:text-4xl text-zinc-50 leading-tight">
+                <h1 className="font-serif-soft text-2xl sm:text-4xl text-zinc-50 leading-tight">
                   Library
                 </h1>
-                <p className="text-sm sm:text-base text-zinc-400 leading-relaxed max-w-xl">
+                <p className="hidden sm:block text-sm sm:text-base text-zinc-400 leading-relaxed max-w-xl">
                   Bookmark books, articles, videos, and podcasts that help you stay grounded.
                 </p>
               </div>
@@ -2164,10 +2166,11 @@ export function ConnectionsView() {
                     setBmComposerOpen(true);
                   }
                 }}
-                className="inline-flex items-center gap-2 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-5 py-2.5 text-sm font-medium transition cursor-pointer self-start sm:self-auto shrink-0"
+                className="inline-flex items-center gap-1.5 sm:gap-2 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-3.5 py-2 sm:px-5 sm:py-2.5 text-xs sm:text-sm font-medium transition cursor-pointer shrink-0"
               >
-                <Plus className="h-4 w-4" />
-                Add bookmark
+                <Plus className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                <span className="sm:hidden">Add</span>
+                <span className="hidden sm:inline">Add bookmark</span>
               </button>
             </header>
 
@@ -2298,8 +2301,8 @@ export function ConnectionsView() {
 
             {/* Filter Pills + Search */}
             {bookmarks.length > 0 && (
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex flex-wrap items-center gap-1.5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
+                <div className="flex flex-nowrap overflow-x-auto no-scrollbar -mx-1 px-1 pb-0.5 sm:mx-0 sm:px-0 sm:pb-0 sm:flex-wrap items-center gap-1.5">
                   {(["all", "book", "article", "video", "podcast"] as const).map((k) => {
                     const active = bmFilter === k;
                     const label = k === "all" ? `All (${bookmarks.length})` : BOOKMARK_KIND_META[k].plural;
@@ -2311,7 +2314,7 @@ export function ConnectionsView() {
                           setBmFilter(k);
                           sfx.tick(500);
                         }}
-                        className={`rounded-full border px-3.5 py-1.5 text-xs transition cursor-pointer ${
+                        className={`shrink-0 whitespace-nowrap rounded-full border px-3.5 py-1.5 text-xs transition cursor-pointer ${
                           active
                             ? "border-zinc-100 bg-zinc-100 text-zinc-950 font-medium"
                             : "border-[var(--border-subtle)] bg-white/[0.02] text-zinc-400 hover:text-zinc-100"
@@ -2338,7 +2341,7 @@ export function ConnectionsView() {
 
             {/* Bookmark Cards */}
             {filteredBookmarks.length === 0 ? (
-              <div className="rounded-3xl border border-[var(--border-subtle)] bg-white/[0.015] p-8 text-center space-y-2.5">
+              <div className="rounded-3xl border border-[var(--border-subtle)] bg-white/[0.015] p-5 sm:p-8 text-center space-y-2">
                 <p className="font-serif-soft text-xl text-zinc-100">
                   {bookmarks.length === 0
                     ? "Your reading & media shelf is open"

@@ -1003,19 +1003,19 @@ export function SoftSpotsView() {
       initial={{ opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
       transition={TRANSITION_PAGE}
-      className="max-w-5xl mx-auto space-y-8"
+      className="max-w-5xl mx-auto space-y-5 sm:space-y-8"
     >
-      {/* 1. Calm Visual Header + Add + Soft Veil */}
-      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div className="flex items-center gap-3.5">
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-400/10 border border-[var(--border-subtle)] shrink-0">
+      {/* 1. Calm Visual Header (ultra-compact single row on mobile; full editorial header on sm+) */}
+      <header className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3.5 min-w-0">
+          <div className="hidden sm:flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-400/10 border border-[var(--border-subtle)] shrink-0">
             <SoftSpotEmblem id="pebble" className="h-9 w-9" />
           </div>
-          <div className="space-y-0.5">
-            <h1 className="text-2xl sm:text-3xl text-zinc-50 leading-tight">
+          <div className="space-y-0.5 min-w-0">
+            <h1 className="text-xl sm:text-3xl text-zinc-50 leading-tight">
               Patterns
             </h1>
-            <p className="text-sm text-zinc-400">
+            <p className="hidden sm:block text-sm text-zinc-400">
               Recurring loops and{" "}
               <GlossaryTerm id="triggers_soft_spots">soft spots</GlossaryTerm> you&apos;re
               untangling - tap any one to open its note card.
@@ -1023,11 +1023,11 @@ export function SoftSpotsView() {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <div className="flex items-center gap-2 shrink-0">
           <Link
             href="/flashcards"
             onClick={() => sfx.tick(520)}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] px-3.5 py-2 text-xs text-zinc-300 hover:text-zinc-100 hover:border-[var(--border-strong)] transition"
+            className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] px-3.5 py-2 text-xs text-zinc-300 hover:text-zinc-100 hover:border-[var(--border-strong)] transition"
             title="Practice Deck: Emotional Maturity"
           >
             <Layers className="h-3.5 w-3.5 text-emerald-300/85" />
@@ -1037,7 +1037,8 @@ export function SoftSpotsView() {
           <button
             type="button"
             onClick={toggleVeil}
-            className={`inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-xs transition cursor-pointer ${
+            aria-label={veilOn ? "Turn off privacy blur" : "Turn on privacy blur"}
+            className={`inline-flex items-center gap-2 rounded-full p-2 sm:px-3.5 sm:py-2 text-xs transition cursor-pointer ${
               veilOn
                 ? "border border-amber-400/40 bg-amber-500/12 text-amber-200"
                 : "border border-[var(--border-subtle)] bg-white/[0.02] text-zinc-400 hover:text-zinc-200 hover:border-[var(--border-strong)]"
@@ -1045,7 +1046,9 @@ export function SoftSpotsView() {
             title="Blur pattern titles until hovered"
           >
             {veilOn ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-            {veilOn ? "Privacy blur on" : "Privacy blur"}
+            <span className="hidden sm:inline">
+              {veilOn ? "Privacy blur on" : "Privacy blur"}
+            </span>
           </button>
 
           {spots.length > 0 && (
@@ -1060,10 +1063,13 @@ export function SoftSpotsView() {
                 }
                 sfx.tick(540);
               }}
-              className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-4 py-2 text-xs font-medium transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-3.5 sm:px-4 py-2 text-xs font-medium transition cursor-pointer"
             >
               <Plus className="h-3.5 w-3.5" />
-              {composerOpen && !editingId ? "Close form" : "Add Pattern"}
+              <span>{composerOpen && !editingId ? "Close" : "Add"}</span>
+              <span className="hidden sm:inline">
+                {composerOpen && !editingId ? "form" : "Pattern"}
+              </span>
             </button>
           )}
         </div>
@@ -1359,15 +1365,15 @@ export function SoftSpotsView() {
       {/* 4. Master View: Compact Titles Only + Filter Pills + Grid/List Toggle */}
       {activeSpots.length > 0 && (
         <section className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar sm:flex-wrap py-0.5 min-w-0">
               <button
                 type="button"
                 onClick={() => {
                   setStageFilter("all");
                   sfx.tick(500);
                 }}
-                className={`rounded-full px-3 py-1.5 text-xs transition cursor-pointer ${
+                className={`shrink-0 rounded-full px-3 py-1.5 text-xs transition cursor-pointer ${
                   stageFilter === "all"
                     ? "bg-zinc-100 text-zinc-950 font-medium"
                     : "border border-[var(--border-subtle)] text-zinc-400 hover:text-zinc-200"
@@ -1382,7 +1388,7 @@ export function SoftSpotsView() {
                     setStageFilter(stageFilter === "quiet" ? "all" : "quiet");
                     sfx.tick(510);
                   }}
-                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs transition cursor-pointer ${
+                  className={`shrink-0 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs transition cursor-pointer ${
                     stageFilter === "quiet"
                       ? "border border-amber-300/45 bg-amber-500/18 text-amber-100 font-medium"
                       : "border border-[var(--border-subtle)] text-zinc-400 hover:text-zinc-200"
@@ -1404,7 +1410,9 @@ export function SoftSpotsView() {
                       setStageFilter(s.id);
                       sfx.tick(520);
                     }}
-                    className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs transition cursor-pointer ${
+                    className={`${
+                      count === 0 && !active ? "hidden sm:inline-flex" : "inline-flex"
+                    } shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs transition cursor-pointer ${
                       active
                         ? "bg-zinc-100 text-zinc-950 font-medium"
                         : "border border-[var(--border-subtle)] text-zinc-400 hover:text-zinc-200"
@@ -1423,7 +1431,7 @@ export function SoftSpotsView() {
               })}
             </div>
 
-            <div className="flex items-center gap-2.5">
+            <div className="flex items-center gap-2 shrink-0">
               {activeSpots.length >= 3 && (
                 <button
                   type="button"
@@ -1432,10 +1440,10 @@ export function SoftSpotsView() {
                     setDistillOpen(true);
                   }}
                   title="Gently weave overlapping patterns into a shorter list"
-                  className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.025] hover:bg-white/[0.07] hover:border-[var(--border-strong)] px-3 py-1.5 text-xs text-zinc-300 hover:text-zinc-100 transition cursor-pointer shrink-0"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.025] hover:bg-white/[0.07] hover:border-[var(--border-strong)] p-2 sm:px-3 sm:py-1.5 text-xs text-zinc-300 hover:text-zinc-100 transition cursor-pointer shrink-0"
                 >
                   <Layers className="h-3.5 w-3.5 text-emerald-300/85" />
-                  Distill
+                  <span className="hidden sm:inline">Distill</span>
                 </button>
               )}
 
@@ -1446,8 +1454,8 @@ export function SoftSpotsView() {
                 </div>
               )}
 
-              {/* List / Grid View Toggle (List first as default) */}
-              <div className="inline-flex items-center rounded-full border border-[var(--border-subtle)] bg-white/[0.02] p-0.5">
+              {/* List / Grid View Toggle (desktop only - mobile stays in clean list flow) */}
+              <div className="hidden sm:inline-flex items-center rounded-full border border-[var(--border-subtle)] bg-white/[0.02] p-0.5">
                 <button
                   type="button"
                   onClick={() => changeViewMode("list")}
@@ -1479,9 +1487,9 @@ export function SoftSpotsView() {
           </div>
 
           {visibleSpots.length >= 2 && (
-            <div className="flex items-center justify-between px-1 text-[11px] text-zinc-500">
+            <div className="hidden sm:flex items-center justify-between px-1 text-[11px] text-zinc-500">
               <span>Drag to order by what feels most present to focus on</span>
-              <span className="hidden sm:inline">Top = most present</span>
+              <span>Top = most present</span>
             </div>
           )}
 
@@ -1609,7 +1617,7 @@ export function SoftSpotsView() {
                     }}
                     role="button"
                     tabIndex={0}
-                    className={`group group/veil w-full pl-2 pr-3.5 sm:pl-2.5 sm:pr-5 py-3.5 text-left transition flex items-center justify-between gap-4 select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--focus-ring)] ${
+                    className={`group group/veil w-full px-3.5 sm:pl-2.5 sm:pr-5 py-3.5 text-left transition flex items-center justify-between gap-3 sm:gap-4 select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--focus-ring)] ${
                       isDragging
                         ? "opacity-50 bg-white/[0.05] cursor-grabbing"
                         : isDropTarget
@@ -1617,10 +1625,10 @@ export function SoftSpotsView() {
                           : "hover:bg-white/[0.03] cursor-pointer"
                     }`}
                   >
-                    <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
+                    <div className="flex items-center gap-2.5 min-w-0">
                       <GripVertical
                         aria-hidden
-                        className={`h-3.5 w-3.5 transition-all duration-200 shrink-0 cursor-grab ${
+                        className={`hidden sm:block h-3.5 w-3.5 transition-all duration-200 shrink-0 cursor-grab ${
                           isDragging
                             ? "opacity-95 text-emerald-300"
                             : "opacity-15 text-zinc-500 group-hover:opacity-75 group-hover:text-zinc-300"

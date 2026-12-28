@@ -740,22 +740,22 @@ export function EpiphaniesView() {
   }
 
   return (
-    <div className="max-w-4xl mx-auto space-y-8">
-      {/* Header + Tucked-Away Library Switcher */}
-      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[var(--border-subtle)] pb-6">
-        <div className="space-y-1.5">
-          <h1 className="text-2xl sm:text-3xl text-zinc-50 leading-tight">
+    <div className="max-w-4xl mx-auto space-y-5 sm:space-y-8">
+      {/* Header + Tucked-Away Library Switcher (compact single row on mobile) */}
+      <header className="flex items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-4 sm:pb-6">
+        <div className="space-y-1.5 min-w-0">
+          <h1 className="text-xl sm:text-3xl text-zinc-50 leading-tight">
             Epiphanies
           </h1>
-          <p className="text-sm text-zinc-400">
+          <p className="hidden sm:block text-sm text-zinc-400">
             Keep what clicks for you - and explore timeless realizations whenever you&apos;re curious.
           </p>
         </div>
 
-        <div className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] p-1 text-xs self-start sm:self-auto shrink-0">
+        <div className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] p-1 text-xs shrink-0">
           {[
-            { id: "mine" as const, label: `My Epiphanies (${activeEpiphanies.length})` },
-            { id: "library" as const, label: "Library" },
+            { id: "mine" as const, label: `Mine (${activeEpiphanies.length})`, fullLabel: `My Epiphanies (${activeEpiphanies.length})` },
+            { id: "library" as const, label: "Library", fullLabel: "Library" },
           ].map((item) => {
             const active = tab === item.id;
             return (
@@ -766,7 +766,7 @@ export function EpiphaniesView() {
                   setTab(item.id);
                   sfx.tick(item.id === "library" ? 580 : 520);
                 }}
-                className={`relative rounded-full px-4 py-1.5 font-medium transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
+                className={`relative rounded-full px-3 sm:px-4 py-1.5 font-medium transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
                   active ? "text-zinc-950" : "text-zinc-400 hover:text-zinc-100"
                 }`}
               >
@@ -780,7 +780,8 @@ export function EpiphaniesView() {
                 {item.id === "library" && (
                   <BookOpen className="relative z-10 h-3.5 w-3.5" />
                 )}
-                <span className="relative z-10">{item.label}</span>
+                <span className="relative z-10 sm:hidden">{item.label}</span>
+                <span className="relative z-10 hidden sm:inline">{item.fullLabel}</span>
               </button>
             );
           })}
@@ -812,12 +813,12 @@ export function EpiphaniesView() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}
             transition={TRANSITION_TAB}
-            className="space-y-8"
+            className="space-y-5 sm:space-y-8"
           >
             {/* 1. Zero-Friction Personal Capture Box */}
             <form
               onSubmit={handleAdd}
-              className="mirror-card composer-shell rounded-3xl p-5 sm:p-6 space-y-4"
+              className="mirror-card composer-shell rounded-3xl p-4 sm:p-6 space-y-3 sm:space-y-4"
             >
               {epiphanyDraft.restoredAt && (insight.trim() || context.trim()) && (
                 <DraftRestoredPill
@@ -983,15 +984,15 @@ export function EpiphaniesView() {
             {/* 3. Filter & Running List */}
             {activeEpiphanies.length > 0 ? (
               <section className="space-y-4">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="flex flex-wrap gap-1.5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
+                  <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar sm:flex-wrap py-0.5">
                     <button
                       type="button"
                       onClick={() => {
                         sfx.tick(500);
                         setThemeFilter("all");
                       }}
-                      className={`rounded-full px-3 py-1 text-xs border transition cursor-pointer ${
+                      className={`shrink-0 rounded-full px-3 py-1.5 text-xs border transition cursor-pointer ${
                         themeFilter === "all"
                           ? "border-zinc-200/40 bg-zinc-100 text-zinc-950 font-medium"
                           : "border-[var(--border-subtle)] text-zinc-400 hover:text-zinc-100"
@@ -1006,7 +1007,7 @@ export function EpiphaniesView() {
                           sfx.tick(510);
                           setThemeFilter(themeFilter === "quiet" ? "all" : "quiet");
                         }}
-                        className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs border transition cursor-pointer ${
+                        className={`shrink-0 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs border transition cursor-pointer ${
                           themeFilter === "quiet"
                             ? "border-amber-300/45 bg-amber-500/18 text-amber-100 font-medium"
                             : "border-[var(--border-subtle)] text-zinc-400 hover:text-zinc-100"
@@ -1029,7 +1030,7 @@ export function EpiphaniesView() {
                             sfx.tick(520);
                             setThemeFilter(t.id);
                           }}
-                          className={`rounded-full px-3 py-1 text-xs border transition cursor-pointer ${
+                          className={`shrink-0 rounded-full px-3 py-1.5 text-xs border transition cursor-pointer ${
                             active
                               ? "border-zinc-200/40 bg-zinc-100 text-zinc-950 font-medium"
                               : "border-[var(--border-subtle)] text-zinc-400 hover:text-zinc-100"

@@ -174,27 +174,27 @@ export default function MarkersPage() {
   );
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 sm:gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-zinc-50">
+          <h1 className="font-serif-soft text-2xl sm:font-sans sm:font-semibold tracking-tight text-zinc-50">
             20 Signs of Emotional Maturity
           </h1>
-          <p className="text-xs text-zinc-400 mt-1">
+          <p className="hidden sm:block text-xs text-zinc-400 mt-1">
             Click any sign to update where you are today or jot down a quick reflection.
           </p>
         </div>
 
         {/* Status Filter Pills */}
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-nowrap overflow-x-auto no-scrollbar -mx-1 px-1 pb-0.5 sm:mx-0 sm:px-0 sm:pb-0 sm:flex-wrap items-center gap-1.5">
           <button
             type="button"
             onClick={() => {
               setFilter("all");
               sfx.tick(460);
             }}
-            className={`rounded-full px-3 py-1.5 text-xs font-medium border transition cursor-pointer ${
+            className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-medium border transition cursor-pointer ${
               filter === "all"
                 ? "border-zinc-100 bg-zinc-100 text-zinc-950"
                 : "border-white/[0.07] bg-white/[0.02] text-zinc-400 hover:text-zinc-200"
@@ -213,7 +213,7 @@ export default function MarkersPage() {
                   setFilter(st);
                   sfx.tick(540);
                 }}
-                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium border transition cursor-pointer ${
+                className={`shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium border transition cursor-pointer ${
                   active
                     ? meta.pillClass
                     : "border-white/[0.07] bg-white/[0.02] text-zinc-400 hover:text-zinc-200"
@@ -228,16 +228,16 @@ export default function MarkersPage() {
       </div>
 
       {/* Mobile Card List (< sm) + Crisp Dark Table (sm+) */}
-      <div className="sm:hidden space-y-2.5">
+      <div className="sm:hidden space-y-2">
         {filtered.map((m) => (
           <button
             key={m.id}
             type="button"
             onClick={() => openEditor(m)}
-            className="mirror-card cv-auto w-full rounded-2xl p-4 text-left space-y-2.5 active:scale-[0.99] transition cursor-pointer"
+            className="mirror-card cv-auto w-full rounded-2xl p-3.5 text-left space-y-1.5 active:scale-[0.99] transition cursor-pointer"
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="font-mono text-[11px] text-zinc-500">
+              <span className="font-mono text-[11px] text-zinc-500 truncate">
                 #{m.number} · {m.category}
               </span>
               <StatusPill status={m.status} />
@@ -245,7 +245,9 @@ export default function MarkersPage() {
             <div className="text-sm font-medium text-zinc-100 leading-snug">
               {m.sign}
             </div>
-            <p className="text-xs text-zinc-400 leading-relaxed">{m.takeaway}</p>
+            <p className="text-xs text-zinc-400 leading-relaxed line-clamp-2">
+              {m.takeaway}
+            </p>
           </button>
         ))}
       </div>
