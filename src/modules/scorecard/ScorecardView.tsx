@@ -41,15 +41,27 @@ import {
   isWebMode,
   webComputeAnalytics,
   webListCheckIns,
+  webListEpiphanies,
   webListPractice,
   webListWins,
 } from "@/lib/webStore";
+import {
+  buildGentleEchoPool,
+  checkWarmReturnState,
+  computeGentlePresence,
+  isEchoDismissedToday,
+} from "@/lib/gentlePresence";
 import { ArchetypeGuideModal } from "@/components/ArchetypeGuideModal";
+import { GentleEchoCard, WeeklyRhythmStrip } from "@/components/GentlePresence";
 import { LensesGrid } from "@/components/LensesGrid";
 import { DimensionIcon } from "@/components/SemanticIcons";
 import { TermTooltip } from "@/components/TermTooltip";
 import { WinSticker } from "@/components/WinStickers";
-import type { CheckInRecord, SmallWinRecord } from "@/types/mirror";
+import type {
+  CheckInRecord,
+  EpiphanyRecord,
+  SmallWinRecord,
+} from "@/types/mirror";
 import { getArchetypeGuide } from "@/modules/assessment/archetypes";
 import {
   computeEmotionalMaturityAge,
@@ -133,10 +145,13 @@ export function ScorecardView() {
   const [analytics, setAnalytics] = useState<AnalyticsSnapshot | null>(null);
   const [practiceSessions, setPracticeSessions] = useState<PracticeSessionRecord[]>([]);
   const [recentCheckIns, setRecentCheckIns] = useState<CheckInRecord[]>([]);
-  const [latestWin, setLatestWin] = useState<SmallWinRecord | null>(null);
+  const [wins, setWins] = useState<SmallWinRecord[]>([]);
+  const [epiphanies, setEpiphanies] = useState<EpiphanyRecord[]>([]);
   const [selectedDim, setSelectedDim] = useState<DimensionId | null>(null);
   const [myName, setMyName] = useState("");
   const [greeting, setGreeting] = useState("");
+  const [isWarmReturn, setIsWarmReturn] = useState(false);
+  const [echoDismissedToday, setEchoDismissedToday] = useState(false);
   const [showDeepLenses, setShowDeepLenses] = useState(false);
   const [archetypeModalOpen, setArchetypeModalOpen] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -146,6 +161,8 @@ export function ScorecardView() {
     let cancelled = false;
     setMyName(getPersonalNames().myName);
     setGreeting(getTimeOfDayGreeting());
+    setIsWarmReturn(checkWarmReturnState());
+    setEchoDismissedToday(isEchoDismissedToday());
     const unsubNames = subscribePersonalNames((n) => setMyName(n.myName));
 
     if (isWebMode()) {
@@ -155,9 +172,9 @@ export function ScorecardView() {
           setAttempts(att);
           setAnalytics(webComputeAnalytics());
           setPracticeSessions(webListPractice());
-          setRecentCheckIns(webListCheckIns(15));
-          const wins = webListWins();
-          setLatestWin(wins[0] ?? null);
+          setRecentCheckIns(webListCheckIns(60));
+          setWins(webListWins());
+          setEpiphanies(webListEpiphanies());
         })
         .finally(() => {
           if (!cancelled) setLoading(false);
@@ -172,16 +189,18 @@ export function ScorecardView() {
       loadAssessmentAttempts(),
       fetch("/api/analytics").then((r) => (r.ok ? r.json() : null)),
       fetch("/api/practice").then((r) => (r.ok ? r.json() : { sessions: [] })),
-      fetch("/api/check-ins?limit=15").then((r) => (r.ok ? r.json() : { checkIns: [] })),
+      fetch("/api/check-ins?limit=60").then((r) => (r.ok ? r.json() : { checkIns: [] })),
       fetch("/api/wins").then((r) => (r.ok ? r.json() : { wins: [] })),
+      fetch("/api/epiphanies").then((r) => (r.ok ? r.json() : { epiphanies: [] })),
     ])
-      .then(([att, aData, pData, cData, wData]) => {
+      .then(([att, aData, pData, cData, wData, eData]) => {
         if (cancelled) return;
         setAttempts(att);
         setAnalytics(aData);
         setPracticeSessions(pData.sessions || []);
         setRecentCheckIns(cData?.checkIns || []);
-        setLatestWin((wData?.wins || [])[0] ?? null);
+        setWins(wData?.wins || []);
+        setEpiphanies(eData?.epiphanies || []);
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -192,6 +211,25 @@ export function ScorecardView() {
       unsubNames();
     };
   }, []);
+
+  const latestWin = wins[0] ?? null;
+
+  const presence = useMemo(
+    () =>
+      computeGentlePresence({
+        checkIns: recentCheckIns,
+        wins,
+        epiphanies,
+        attempts,
+        practiceSessions,
+      }),
+    [recentCheckIns, wins, epiphanies, attempts, practiceSessions]
+  );
+
+  const echoPool = useMemo(
+    () => buildGentleEchoPool(wins, epiphanies),
+    [wins, epiphanies]
+  );
 
   const latestAttempt = attempts[0] ?? null;
   const previousAttempt = attempts[1] ?? null;
@@ -279,8 +317,15 @@ export function ScorecardView() {
                     : "Welcome to your quiet space"}
               </h1>
               <p className="text-base text-zinc-400 max-w-lg leading-relaxed">
-                Start wherever feels easiest today. Everything stays 100% private on your device.
+                {isWarmReturn && !presence.presentToday
+                  ? "Good to see you again. No catching up needed - start right where today finds you."
+                  : "Start wherever feels easiest today. Everything stays 100% private on your device."}
               </p>
+              {presence.totalDaysPresent > 0 && (
+                <div className="pt-1">
+                  <WeeklyRhythmStrip presence={presence} />
+                </div>
+              )}
             </div>
           </div>
 
@@ -480,10 +525,27 @@ export function ScorecardView() {
     >
       {/* 1. WARM ARRIVAL + SERENE HERO */}
       <div className="space-y-5 sm:space-y-6 pb-7 sm:pb-9 border-b border-[var(--border-subtle)]">
-        {greeting && (
-          <p className="font-serif-soft text-2xl sm:text-[26px] text-zinc-100/95 tracking-tight">
-            {myName ? `${greeting}, ${myName}.` : `${greeting}.`}
-          </p>
+        {(greeting || presence.totalDaysPresent > 0) && (
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="space-y-1">
+              {greeting && (
+                <p className="font-serif-soft text-2xl sm:text-[26px] text-zinc-100/95 tracking-tight">
+                  {myName ? `${greeting}, ${myName}.` : `${greeting}.`}
+                </p>
+              )}
+              {isWarmReturn && !presence.presentToday && (
+                <p className="text-sm text-zinc-400">
+                  Good to see you again. No catching up needed - start right where today finds you.
+                </p>
+              )}
+            </div>
+
+            {presence.totalDaysPresent > 0 && (
+              <div className="self-start sm:self-auto shrink-0">
+                <WeeklyRhythmStrip presence={presence} />
+              </div>
+            )}
+          </div>
         )}
 
         <section className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-5 sm:gap-6">
@@ -822,6 +884,14 @@ export function ScorecardView() {
           </div>
         </div>
       </section>
+
+      {/* 3.5 GENTLE ECHO - Quiet personal memory from earlier */}
+      {echoPool.length > 0 && (
+        <GentleEchoCard
+          pool={echoPool}
+          initiallyDismissed={echoDismissedToday}
+        />
+      )}
 
       {/* 4. QUIET EXPANDABLE DRAWER: 14 Lenses + Scripts */}
       <section className="border-t border-[var(--border-subtle)] pt-6">

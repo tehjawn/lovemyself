@@ -55,6 +55,7 @@ const SteadinessCheckModal = dynamic(
 import { getPersonalNames, subscribePersonalNames } from "@/lib/appSpace";
 import { audioSanctuary } from "@/lib/audioController";
 import { formatLocalTime, getLocalDateKey, isTodayEntry } from "@/lib/dateUtils";
+import { checkWarmReturnState } from "@/lib/gentlePresence";
 import { readDraft, useAutoDraft } from "@/lib/draftStore";
 import {
   handleActionModEnter,
@@ -208,6 +209,7 @@ function DailyContent() {
   const [steadinessOpen, setSteadinessOpen] = useState(false);
   const [stepDirection, setStepDirection] = useState(1);
   const [greeting, setGreeting] = useState("Take a quiet breath");
+  const [isWarmReturn, setIsWarmReturn] = useState(false);
   const [feelingId, setFeelingId] = useState<
     (typeof FEELING_STATES)[number]["id"] | null
   >(null);
@@ -351,6 +353,10 @@ function DailyContent() {
     setAnxietyScore(5);
     sfx.tick(440);
   };
+
+  useEffect(() => {
+    setIsWarmReturn(checkWarmReturnState());
+  }, []);
 
   const todayPulses = recentLogs.filter((log) => isTodayEntry(log.entryDate));
   const todayWave = [...todayPulses].reverse();
@@ -1331,7 +1337,9 @@ function DailyContent() {
                           ? "You've checked in a few times while things feel heavy. You can log another pulse anytime, or pause tracking for a 60-second breath."
                           : latestTodayPulse
                             ? "Check in as often as you need today. Watching how your mood moves helps remind you that hard waves pass."
-                            : "Take one slow breath. Check in as often as you need today - five quiet taps to notice how you feel right now."}
+                            : isWarmReturn
+                              ? "Good to see you again. No catching up needed - five quiet taps to notice how you feel right now."
+                              : "Take one slow breath. Check in as often as you need today - five quiet taps to notice how you feel right now."}
                       </p>
                     </div>
 
