@@ -51,21 +51,10 @@ interface QuietKeysStats {
   totalWords: number;
 }
 
-interface RippleMote {
-  id: number;
-  dx: number;
-  dy: number;
-  size: number;
-  delay: number;
-}
-
 interface CelebrationBurst {
   id: number;
   ringClass: string;
-  moteColor: string;
-  glowColor: string;
   tier: 1 | 2 | 3 | 4;
-  motes: RippleMote[];
 }
 
 const FLOW_TIERS: Record<
@@ -77,43 +66,48 @@ const FLOW_TIERS: Record<
     ringClass: string;
     moteColor: string;
     glowColor: string;
+    edgeGlow: string;
     whisper: string;
   }
 > = {
   1: {
     name: "Quiet",
-    badgeClass: "border-white/10 bg-white/[0.03] text-zinc-400",
-    dotClass: "bg-emerald-300/80",
-    ringClass: "border-emerald-300/45",
-    moteColor: "rgba(167, 210, 178, 0.75)",
-    glowColor: "rgba(153, 167, 141, 0.24)",
+    badgeClass: "border-white/10 bg-white/[0.025] text-zinc-400",
+    dotClass: "bg-emerald-300/65",
+    ringClass: "border-zinc-400/25",
+    moteColor: "rgba(154, 172, 156, 0.55)",
+    glowColor: "rgba(154, 172, 156, 0.13)",
+    edgeGlow: "rgba(154, 172, 156, 0.05)",
     whisper: "",
   },
   2: {
     name: "Steady",
-    badgeClass: "border-emerald-400/30 bg-emerald-500/12 text-emerald-200",
-    dotClass: "bg-emerald-300",
-    ringClass: "border-emerald-300/55",
-    moteColor: "rgba(167, 226, 188, 0.85)",
-    glowColor: "rgba(148, 196, 162, 0.28)",
+    badgeClass: "border-emerald-400/20 bg-emerald-500/[0.07] text-emerald-200/85",
+    dotClass: "bg-emerald-300/80",
+    ringClass: "border-emerald-300/30",
+    moteColor: "rgba(162, 190, 168, 0.62)",
+    glowColor: "rgba(154, 178, 160, 0.16)",
+    edgeGlow: "rgba(154, 178, 160, 0.08)",
     whisper: "steady flow · x2",
   },
   3: {
     name: "Warm Flow",
-    badgeClass: "border-amber-300/35 bg-amber-400/12 text-amber-200",
-    dotClass: "bg-amber-300",
-    ringClass: "border-amber-300/55",
-    moteColor: "rgba(235, 206, 152, 0.88)",
-    glowColor: "rgba(222, 192, 144, 0.30)",
+    badgeClass: "border-amber-300/22 bg-amber-300/[0.07] text-amber-200/85",
+    dotClass: "bg-amber-200/80",
+    ringClass: "border-amber-200/32",
+    moteColor: "rgba(202, 188, 162, 0.66)",
+    glowColor: "rgba(202, 188, 162, 0.17)",
+    edgeGlow: "rgba(202, 188, 162, 0.1)",
     whisper: "warm resonance · x3",
   },
   4: {
     name: "Luminous",
-    badgeClass: "border-amber-200/45 bg-amber-300/16 text-amber-100",
-    dotClass: "bg-amber-200",
-    ringClass: "border-amber-200/65",
-    moteColor: "rgba(246, 224, 178, 0.92)",
-    glowColor: "rgba(234, 202, 152, 0.34)",
+    badgeClass: "border-amber-200/28 bg-amber-200/[0.09] text-amber-100/90",
+    dotClass: "bg-amber-100/85",
+    ringClass: "border-amber-200/38",
+    moteColor: "rgba(216, 206, 186, 0.72)",
+    glowColor: "rgba(212, 196, 168, 0.2)",
+    edgeGlow: "rgba(212, 196, 168, 0.13)",
     whisper: "luminous flow · x4",
   },
 };
@@ -123,22 +117,6 @@ function computeResonanceTier(streakCount: number, wpm: number): 1 | 2 | 3 | 4 {
   if (streakCount >= 6 || (streakCount >= 4 && wpm >= 60)) return 3;
   if (streakCount >= 3 || (streakCount >= 2 && wpm >= 45)) return 2;
   return 1;
-}
-
-function createBurstMotes(tier: 1 | 2 | 3 | 4): RippleMote[] {
-  const count = tier === 1 ? 3 : tier === 2 ? 5 : tier === 3 ? 6 : 8;
-  const baseRadius = 88 + tier * 20;
-  return Array.from({ length: count }, (_, i) => {
-    const angle = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.42;
-    const dist = baseRadius + Math.random() * 44;
-    return {
-      id: i,
-      dx: Math.round(Math.cos(angle) * dist),
-      dy: Math.round(Math.sin(angle) * dist - 14),
-      size: tier >= 3 && i % 2 === 0 ? 4 : 3,
-      delay: (i % 3) * 0.045,
-    };
-  });
 }
 
 const STATS_STORAGE_KEY = "lovemyself_quiet_keys_stats_v1";
@@ -152,32 +130,32 @@ const GROUP_ACCENTS: Record<
   { glow: string; ring: string; dot: string; text: string; badge: string }
 > = {
   body: {
-    glow: "rgba(153, 167, 141, 0.28)",
-    ring: "border-emerald-400/45",
-    dot: "bg-emerald-400",
-    text: "text-emerald-300",
-    badge: "border-emerald-400/25 bg-emerald-500/10 text-emerald-200",
+    glow: "rgba(154, 172, 156, 0.14)",
+    ring: "border-emerald-300/25",
+    dot: "bg-emerald-300/75",
+    text: "text-emerald-200/85",
+    badge: "border-emerald-300/18 bg-emerald-400/[0.06] text-emerald-200/85",
   },
   mind: {
-    glow: "rgba(217, 194, 165, 0.28)",
-    ring: "border-amber-300/45",
-    dot: "bg-amber-300",
-    text: "text-amber-200",
-    badge: "border-amber-400/25 bg-amber-500/10 text-amber-200",
+    glow: "rgba(202, 188, 162, 0.14)",
+    ring: "border-amber-200/25",
+    dot: "bg-amber-200/75",
+    text: "text-amber-200/85",
+    badge: "border-amber-200/18 bg-amber-300/[0.06] text-amber-200/85",
   },
   connection: {
-    glow: "rgba(212, 162, 156, 0.28)",
-    ring: "border-rose-300/45",
-    dot: "bg-rose-300",
-    text: "text-rose-200",
-    badge: "border-rose-400/25 bg-rose-500/10 text-rose-200",
+    glow: "rgba(192, 166, 160, 0.14)",
+    ring: "border-rose-200/25",
+    dot: "bg-rose-200/75",
+    text: "text-rose-200/85",
+    badge: "border-rose-200/18 bg-rose-300/[0.06] text-rose-200/85",
   },
   support: {
-    glow: "rgba(163, 194, 212, 0.28)",
-    ring: "border-sky-300/45",
-    dot: "bg-sky-300",
-    text: "text-sky-200",
-    badge: "border-sky-400/25 bg-sky-500/10 text-sky-200",
+    glow: "rgba(166, 186, 198, 0.14)",
+    ring: "border-sky-200/25",
+    dot: "bg-sky-200/75",
+    text: "text-sky-200/85",
+    badge: "border-sky-200/18 bg-sky-300/[0.06] text-sky-200/85",
   },
 };
 
@@ -462,10 +440,7 @@ export function QuietKeysGame({
       const burst: CelebrationBurst = {
         id,
         ringClass: tier >= 3 ? tierStyle.ringClass : groupStyle.ring,
-        moteColor: tierStyle.moteColor,
-        glowColor: tier >= 3 ? tierStyle.glowColor : groupStyle.glow,
         tier,
-        motes: createBurstMotes(tier),
       };
       setBursts((prev) => [...prev.slice(-2), burst]);
       setTimeout(() => {
@@ -961,37 +936,34 @@ export function QuietKeysGame({
             className="pointer-events-none fixed opacity-0 h-0 w-0 -top-10"
           />
 
-          {/* Soft, Ultra-Slow Atmospheric Radial Glow (smooth, low-energy, warms gently with Resonance tier) */}
+          {/* Soft Edge-Weighted Atmospheric Wash (keeps center dark & quiet, glows gently near the outer edges) */}
           <motion.div
             aria-hidden
             animate={
               prefersReducedMotion
-                ? { opacity: 0.38 + flowLevel * 0.05 }
+                ? { opacity: 0.45 }
                 : {
                     opacity: [
-                      0.32 + flowLevel * 0.04,
-                      0.44 + flowLevel * 0.05,
-                      0.32 + flowLevel * 0.04,
+                      0.35 + flowLevel * 0.05,
+                      0.48 + flowLevel * 0.05,
+                      0.35 + flowLevel * 0.05,
                     ],
                   }
             }
-            transition={{ duration: 9, repeat: Infinity, ease: "easeInOut" }}
+            transition={{ duration: 10, repeat: Infinity, ease: "easeInOut" }}
             style={{
-              background: `radial-gradient(circle at 50% 46%, ${ambientGlow} 0%, transparent ${
-                58 + flowLevel * 4
-              }%)`,
+              background: `radial-gradient(ellipse 38% 60% at 6% 52%, ${ambientGlow} 0%, transparent 72%), radial-gradient(ellipse 38% 60% at 94% 52%, ${ambientGlow} 0%, transparent 72%), radial-gradient(ellipse 55% 28% at 50% 98%, ${tierMeta.edgeGlow} 0%, transparent 70%)`,
             }}
             className="pointer-events-none absolute inset-0 transition-[background] duration-1000"
           />
 
-          {/* Calm "Star Power" Warm Perimeter Vignette Glow at Luminous Tier 4 Cap */}
+          {/* Calm Perimeter Vignette Glow (softly warms along the edges as Flow climbs toward Tier 4) */}
           <motion.div
             aria-hidden
-            animate={{ opacity: flowLevel >= 4 ? 1 : 0 }}
-            transition={{ duration: 1.2, ease: EASE_PEACE }}
+            animate={{ opacity: flowLevel >= 2 ? (flowLevel >= 4 ? 1 : flowLevel === 3 ? 0.65 : 0.35) : 0 }}
+            transition={{ duration: 1.3, ease: EASE_PEACE }}
             style={{
-              boxShadow:
-                "inset 0 0 120px rgba(234, 202, 152, 0.14), inset 0 0 44px rgba(153, 167, 141, 0.09)",
+              boxShadow: `inset 0 0 130px ${tierMeta.edgeGlow}, inset 0 0 42px ${tierMeta.edgeGlow}`,
             }}
             className="pointer-events-none absolute inset-0"
           />
@@ -1401,7 +1373,7 @@ export function QuietKeysGame({
               <div className="relative flex flex-col items-center justify-center w-full max-w-2xl">
                 {/* Concentric Completion Ripples & Cadence Ring */}
                 <div className="relative flex items-center justify-center w-full min-h-[250px] sm:min-h-[280px]">
-                  {/* Wide, Whisper-Soft Framing Halos (never slice across words) + Celebratory Ripples */}
+                  {/* Wide, Whisper-Soft Perimeter Halos & Outward Celebratory Ripples (keeps center crystal clear) */}
                   <div
                     aria-hidden
                     className="pointer-events-none absolute flex items-center justify-center"
@@ -1410,125 +1382,85 @@ export function QuietKeysGame({
                     <motion.div
                       animate={
                         prefersReducedMotion
-                          ? { opacity: 0.12 }
+                          ? { opacity: 0.07 }
                           : {
-                              scale: [0.994, 1.01, 0.994],
+                              scale: [0.995, 1.008, 0.995],
                               opacity: [
-                                0.08 + flowLevel * 0.02,
-                                0.13 + flowLevel * 0.025,
-                                0.08 + flowLevel * 0.02,
+                                0.045 + flowLevel * 0.012,
+                                0.075 + flowLevel * 0.015,
+                                0.045 + flowLevel * 0.012,
                               ],
                             }
                       }
-                      transition={{ duration: 9, repeat: Infinity, ease: "easeInOut" }}
-                      className={`h-[330px] w-[330px] sm:h-[430px] sm:w-[430px] rounded-full border transition-colors duration-700 ${
+                      transition={{ duration: 10, repeat: Infinity, ease: "easeInOut" }}
+                      className={`h-[360px] w-[360px] sm:h-[470px] sm:w-[470px] rounded-full border transition-colors duration-700 ${
                         flowLevel >= 3 ? tierMeta.ringClass : accent.ring
                       }`}
                     />
 
-                    {/* Tier 2+ Outer Quiet Orbital Ring (fades in smoothly wide outside the text) */}
+                    {/* Tier 2+ Outer Quiet Orbital Ring (far toward the outer edges) */}
                     <motion.div
                       animate={{
-                        opacity: flowLevel >= 2 ? (flowLevel >= 4 ? 0.22 : 0.13) : 0,
-                        scale: flowLevel >= 2 ? 1 : 0.94,
+                        opacity: flowLevel >= 2 ? (flowLevel >= 4 ? 0.15 : 0.09) : 0,
+                        scale: flowLevel >= 2 ? 1 : 0.95,
                         rotate: flowLevel >= 3 && !prefersReducedMotion ? 360 : 0,
                       }}
                       transition={{
-                        opacity: { duration: 0.9, ease: EASE_PEACE },
-                        scale: { duration: 0.9, ease: EASE_PEACE },
-                        rotate: { duration: 54, repeat: Infinity, ease: "linear" },
+                        opacity: { duration: 1.0, ease: EASE_PEACE },
+                        scale: { duration: 1.0, ease: EASE_PEACE },
+                        rotate: { duration: 60, repeat: Infinity, ease: "linear" },
                       }}
-                      className={`absolute h-[390px] w-[390px] sm:h-[510px] sm:w-[510px] rounded-full border border-dashed ${tierMeta.ringClass}`}
+                      className={`absolute h-[430px] w-[430px] sm:h-[570px] sm:w-[570px] rounded-full border border-dashed ${tierMeta.ringClass}`}
                     />
 
-                    {/* Tier 4 Capped Luminous Outer Arc (ultra-slow counter-drift) */}
+                    {/* Tier 4 Capped Luminous Outer Arc (ultra-slow peripheral drift) */}
                     <motion.div
                       animate={{
-                        opacity: flowLevel >= 4 ? 0.16 : 0,
-                        scale: flowLevel >= 4 ? 1 : 0.95,
+                        opacity: flowLevel >= 4 ? 0.12 : 0,
+                        scale: flowLevel >= 4 ? 1 : 0.96,
                         rotate: flowLevel >= 4 && !prefersReducedMotion ? -360 : 0,
                       }}
                       transition={{
-                        opacity: { duration: 1.1, ease: EASE_PEACE },
-                        scale: { duration: 1.1, ease: EASE_PEACE },
-                        rotate: { duration: 68, repeat: Infinity, ease: "linear" },
+                        opacity: { duration: 1.2, ease: EASE_PEACE },
+                        scale: { duration: 1.2, ease: EASE_PEACE },
+                        rotate: { duration: 76, repeat: Infinity, ease: "linear" },
                       }}
-                      className="absolute h-[450px] w-[450px] sm:h-[580px] sm:w-[580px] rounded-full border border-amber-200/35"
+                      className="absolute h-[500px] w-[500px] sm:h-[660px] sm:w-[660px] rounded-full border border-amber-200/30"
                     />
 
-                    {/* Celebratory Word-Completion Water Ripples + Center Bloom + Floating Motes */}
+                    {/* Celebratory Outward Perimeter Water Ripples (start wide outside text, drift softly to edges) */}
                     {bursts.map((burst) => (
                       <React.Fragment key={burst.id}>
-                        {/* Soft luminous center bloom */}
                         <motion.span
-                          initial={{ scale: 0.55, opacity: 0.42 }}
-                          animate={{ scale: 1.85 + burst.tier * 0.18, opacity: 0 }}
-                          transition={{ duration: 0.95, ease: EASE_PEACE }}
-                          style={{
-                            background: `radial-gradient(circle, ${burst.glowColor} 0%, transparent 68%)`,
-                          }}
-                          className="pointer-events-none absolute h-44 w-44 rounded-full"
+                          initial={{ scale: 0.92, opacity: 0.34 }}
+                          animate={{ scale: 1.65 + burst.tier * 0.14, opacity: 0 }}
+                          transition={{ duration: 1.25, ease: EASE_PEACE }}
+                          className={`pointer-events-none absolute h-72 w-72 sm:h-96 sm:w-96 rounded-full border ${burst.ringClass}`}
                         />
 
-                        {/* Primary celebratory ripple */}
                         <motion.span
-                          initial={{ scale: 0.72, opacity: 0.62 }}
-                          animate={{ scale: 2.35 + burst.tier * 0.24, opacity: 0 }}
-                          transition={{ duration: 1.15, ease: EASE_PEACE }}
-                          className={`pointer-events-none absolute h-40 w-40 rounded-full border-[1.5px] ${burst.ringClass}`}
-                        />
-
-                        {/* Secondary trailing echo ripple */}
-                        <motion.span
-                          initial={{ scale: 0.82, opacity: 0.36 }}
-                          animate={{ scale: 2.85 + burst.tier * 0.28, opacity: 0 }}
+                          initial={{ scale: 0.98, opacity: 0.18 }}
+                          animate={{ scale: 1.95 + burst.tier * 0.16, opacity: 0 }}
                           transition={{
-                            duration: 1.35,
-                            delay: 0.11,
+                            duration: 1.45,
+                            delay: 0.14,
                             ease: EASE_PEACE,
                           }}
-                          className={`pointer-events-none absolute h-40 w-40 rounded-full border ${burst.ringClass}`}
+                          className={`pointer-events-none absolute h-72 w-72 sm:h-96 sm:w-96 rounded-full border ${burst.ringClass}`}
                         />
 
-                        {/* Extra 3rd singing-bowl halo ripple at Tier 4 Luminous cap */}
                         {burst.tier >= 4 && (
                           <motion.span
-                            initial={{ scale: 0.88, opacity: 0.26 }}
-                            animate={{ scale: 3.55, opacity: 0 }}
+                            initial={{ scale: 1.04, opacity: 0.13 }}
+                            animate={{ scale: 2.35, opacity: 0 }}
                             transition={{
-                              duration: 1.45,
-                              delay: 0.22,
+                              duration: 1.6,
+                              delay: 0.26,
                               ease: EASE_PEACE,
                             }}
-                            className="pointer-events-none absolute h-40 w-40 rounded-full border border-amber-200/45"
+                            className="pointer-events-none absolute h-72 w-72 sm:h-96 sm:w-96 rounded-full border border-amber-200/35"
                           />
                         )}
-
-                        {/* Gentle drifting firefly / ink motes */}
-                        {burst.motes.map((mote) => (
-                          <motion.span
-                            key={`${burst.id}-m-${mote.id}`}
-                            initial={{ x: 0, y: 0, scale: 0.6, opacity: 0.82 }}
-                            animate={{
-                              x: mote.dx,
-                              y: mote.dy,
-                              scale: 0.15,
-                              opacity: 0,
-                            }}
-                            transition={{
-                              duration: 1.15,
-                              delay: mote.delay,
-                              ease: EASE_PEACE,
-                            }}
-                            style={{
-                              width: mote.size,
-                              height: mote.size,
-                              backgroundColor: burst.moteColor,
-                              boxShadow: `0 0 8px ${burst.moteColor}`,
-                            }}
-                            className="pointer-events-none absolute rounded-full"
-                          />
-                        ))}
                       </React.Fragment>
                     ))}
                   </div>
@@ -1651,10 +1583,10 @@ export function QuietKeysGame({
                             } ${
                               isTyped
                                 ? flowLevel >= 4
-                                  ? "text-amber-50 [text-shadow:0_0_24px_rgba(240,210,158,0.55)] translate-y-[0.5px]"
+                                  ? "text-zinc-50 [text-shadow:0_0_16px_rgba(224,208,180,0.32)] translate-y-[0.5px]"
                                   : flowLevel === 3
-                                    ? "text-zinc-50 [text-shadow:0_0_20px_rgba(222,192,144,0.45)] translate-y-[0.5px]"
-                                    : "text-zinc-50 [text-shadow:0_0_16px_var(--theme-accent-soft)] translate-y-[0.5px]"
+                                    ? "text-zinc-50 [text-shadow:0_0_14px_rgba(210,196,172,0.24)] translate-y-[0.5px]"
+                                    : "text-zinc-50 [text-shadow:0_0_12px_rgba(196,208,192,0.18)] translate-y-[0.5px]"
                                 : isCurrentMistyped
                                   ? "rounded-lg bg-rose-400/15 px-1 -mx-0.5 text-rose-200 [text-shadow:0_0_14px_rgba(218,148,140,0.38)]"
                                   : isCurrent
