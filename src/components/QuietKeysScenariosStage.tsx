@@ -34,6 +34,7 @@ interface QuietKeysScenariosStageProps {
   active: boolean;
   soundOn: boolean;
   reducedMotion: boolean;
+  keyboardOpen?: boolean;
   particleRef: React.RefObject<FireflyCanvasHandle | null>;
   onClose: () => void;
   onTelemetryChange?: (info: ScenarioTelemetry) => void;
@@ -168,6 +169,7 @@ export function QuietKeysScenariosStage({
   active,
   soundOn,
   reducedMotion,
+  keyboardOpen = false,
   particleRef,
   onClose,
   onTelemetryChange,
@@ -223,6 +225,11 @@ export function QuietKeysScenariosStage({
   const threadEndRef = useRef<HTMLDivElement | null>(null);
   const mobileInputRef = useRef<HTMLInputElement | null>(null);
   const initializedThreadRef = useRef<string | null>(null);
+  const lastSubmitAtRef = useRef<number>(0);
+
+  const focusMobileInput = useCallback(() => {
+    mobileInputRef.current?.focus({ preventScroll: true });
+  }, []);
 
   const clearTimers = useCallback(() => {
     for (const id of timersRef.current) {
@@ -237,7 +244,7 @@ export function QuietKeysScenariosStage({
     return id;
   }, []);
 
-  // Keep conversation scrolled smoothly to the bottom of the fixed window
+  // Keep conversation scrolled smoothly to the bottom of the window (and re-settle when mobile keyboard opens)
   useEffect(() => {
     if (!active || reviewOpen) return;
     const id = window.setTimeout(() => {
@@ -245,9 +252,16 @@ export function QuietKeysScenariosStage({
         behavior: reducedMotion ? "auto" : "smooth",
         block: "end",
       });
-    }, 40);
+    }, 45);
     return () => window.clearTimeout(id);
-  }, [active, bubbles.length, phase, reducedMotion, reviewOpen]);
+  }, [active, bubbles.length, keyboardOpen, phase, reducedMotion, reviewOpen]);
+
+  // Dismiss mobile keyboard gracefully when an exchange completes or Review opens
+  useEffect(() => {
+    if (phase === "complete" || reviewOpen) {
+      mobileInputRef.current?.blur();
+    }
+  }, [phase, reviewOpen]);
 
   // Report subtle telemetry to Quiet Keys footer
   useEffect(() => {
@@ -464,7 +478,7 @@ export function QuietKeysScenariosStage({
       if (opt.quality === "grounded") {
         if (soundOn) sfx.tick(560);
         armTextForTyping(opt.text);
-        mobileInputRef.current?.focus();
+        focusMobileInput();
       } else {
         if (soundOn) sfx.keyMiss();
         setDismissedOptionIds((prev) =>
@@ -654,6 +668,9 @@ export function QuietKeysScenariosStage({
       if (document.activeElement === mobileInputRef.current) {
         if (e.key === "Enter") {
           e.preventDefault();
+          const now = Date.now();
+          if (now - lastSubmitAtRef.current < 140) return;
+          lastSubmitAtRef.current = now;
           if (phase === "ready_to_send") sendCurrentReply();
           else if (phase === "complete") handleNextScenario();
         } else if (e.key === " ") {
@@ -884,45 +901,21 @@ export function QuietKeysScenariosStage({
   const totalTurns = activeThread.turns.length;
   // Keep only the most recent 3 items in the focal window so older turns dissolve softly upward
   const visibleBubbles = bubbles.slice(-3);
+  const isCompactKb = keyboardOpen;
 
   return (
     <div
       onClick={() => {
         if (phase === "typing" || phase === "ready_to_send") {
-          mobileInputRef.current?.focus();
+          focusMobileInput();
         }
       }}
-      className="w-full max-w-2xl mx-auto h-full flex flex-col justify-center gap-5 sm:gap-7 px-1 sm:px-2 text-left"
+      className={`w-full max-w-2xl mx-auto h-full flex flex-col px-1 sm:px-2 text-left ${
+        isCompactKb
+          ? "justify-between gap-2 pb-1"
+          : "justify-center gap-5 sm:gap-7"
+      }`}
     >
-      {/* Hidden input for smooth mobile touch typing */}
-      <input
-        ref={mobileInputRef}
-        type="text"
-        inputMode="text"
-        autoComplete="off"
-        autoCorrect="off"
-        autoCapitalize="off"
-        spellCheck={false}
-        aria-label="Type your grounded reply"
-        value=""
-        onFocus={() => setMobileFocused(true)}
-        onBlur={() => setMobileFocused(false)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") {
-            e.preventDefault();
-            if (phase === "ready_to_send") sendCurrentReply();
-            else if (phase === "complete") handleNextScenario();
-          }
-        }}
-        onChange={(e) => {
-          const val = e.target.value;
-          if (!val) return;
-          for (const ch of val) {
-            processChar(ch);
-          }
-        }}
-        className="pointer-events-none fixed opacity-0 h-0 w-0 -top-10"
-      />
 
       {/* ==================== WHISPER-MINIMAL THREAD BAR (BORDERLESS) ==================== */}
       <div
@@ -1096,9 +1089,25 @@ export function QuietKeysScenariosStage({
         </motion.div>
       ) : (
         <>
-          {/* Fixed-Height Soft-Faded Conversation Window (anchored bottom-up so hairline never shifts) */}
-          <div className="relative h-[225px] sm:h-[260px] shrink-0 overflow-hidden [mask-image:linear-gradient(to_bottom,transparent_0%,rgba(0,0,0,0.45)_22%,black_44%,black_88%,transparent_100%)]">
-            <div className="h-full overflow-y-auto no-scrollbar flex flex-col justify-end py-5 space-y-3.5">
+          {/* Soft-Faded Conversation Window (flexes cleanly above mobile keyboard; fixed height on full viewport) */}
+          <div
+            onClick={(e) => {
+              if (isCompactKb) {
+                e.stopPropagation();
+                mobileInputRef.current?.blur();
+              }
+            }}
+            className={`relative overflow-hidden ${
+              isCompactKb
+                ? "flex-1 min-h-[72px] [mask-image:linear-gradient(to_bottom,transparent_0%,rgba(0,0,0,0.5)_18%,black_38%,black_90%,transparent_100%)]"
+                : "h-[225px] sm:h-[260px] shrink-0 [mask-image:linear-gradient(to_bottom,transparent_0%,rgba(0,0,0,0.45)_22%,black_44%,black_88%,transparent_100%)]"
+            }`}
+          >
+            <div
+              className={`h-full overflow-y-auto no-scrollbar flex flex-col justify-end ${
+                isCompactKb ? "py-2 space-y-2" : "py-5 space-y-3.5"
+              }`}
+            >
               <AnimatePresence initial={false} mode="popLayout">
                 {visibleBubbles.map((item, idx) => {
                   const ageFromEnd = visibleBubbles.length - 1 - idx;
@@ -1204,16 +1213,63 @@ export function QuietKeysScenariosStage({
             </div>
           </div>
 
-          {/* ==================== OPEN LARGE-TYPE GHOST REPLY STAGE (FIXED RESERVED HEIGHT) ==================== */}
+          {/* ==================== OPEN LARGE-TYPE GHOST REPLY STAGE (ANCHORED ABOVE MOBILE KEYBOARD) ==================== */}
           <div
             onClick={(e) => {
               e.stopPropagation();
               if (phase === "typing" || phase === "ready_to_send") {
-                mobileInputRef.current?.focus();
+                focusMobileInput();
               }
             }}
-            className="relative shrink-0 min-h-[152px] sm:min-h-[176px] border-t border-[var(--border-subtle)] pt-5 flex flex-col justify-between gap-3"
+            className={`relative shrink-0 border-t border-[var(--border-subtle)] flex flex-col justify-between ${
+              isCompactKb
+                ? "min-h-[88px] pt-2.5 gap-1.5"
+                : "min-h-[152px] sm:min-h-[176px] pt-5 gap-3"
+            }`}
           >
+            {/* Mobile-safe invisible form + input anchored directly inside the reply area (prevents iOS jump-scroll and makes Gboard Send key work reliably) */}
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const now = Date.now();
+                if (now - lastSubmitAtRef.current < 140) return;
+                lastSubmitAtRef.current = now;
+                if (phase === "ready_to_send") sendCurrentReply();
+              }}
+              className="pointer-events-none absolute inset-0 overflow-hidden"
+            >
+              <input
+                ref={mobileInputRef}
+                type="text"
+                inputMode="text"
+                enterKeyHint="send"
+                autoComplete="off"
+                autoCorrect="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                aria-label="Type your grounded reply"
+                value=""
+                onFocus={() => setMobileFocused(true)}
+                onBlur={() => setMobileFocused(false)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    const now = Date.now();
+                    if (now - lastSubmitAtRef.current < 140) return;
+                    lastSubmitAtRef.current = now;
+                    if (phase === "ready_to_send") sendCurrentReply();
+                  }
+                }}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  if (!val) return;
+                  for (const ch of val) {
+                    processChar(ch);
+                  }
+                }}
+                className="opacity-0 h-px w-px"
+              />
+            </form>
             {/* Persistent Hair-Thin Progress Gleam resting along the anchored hairline */}
             <div
               aria-hidden
@@ -1311,7 +1367,11 @@ export function QuietKeysScenariosStage({
                   return (
                     <div
                       aria-live="polite"
-                      className="flex-1 min-w-0 px-0.5 py-0.5 font-serif-soft text-[1.22rem] sm:text-[1.52rem] leading-[1.52] tracking-[-0.005em] whitespace-pre-wrap break-words [font-kerning:none] [font-variant-ligatures:none]"
+                      className={`flex-1 min-w-0 px-0.5 py-0.5 font-serif-soft tracking-[-0.005em] whitespace-pre-wrap break-words [font-kerning:none] [font-variant-ligatures:none] ${
+                        isCompactKb
+                          ? "text-[1.1rem] leading-[1.42]"
+                          : "text-[1.22rem] sm:text-[1.52rem] leading-[1.52]"
+                      }`}
                     >
                       {typedPrefix && (
                         <span className="text-zinc-50 transition-colors duration-100">

@@ -381,6 +381,11 @@ export function QuietKeysGame({
   const [stats, setStats] = useState<QuietKeysStats>(loadStats);
   const [tempoProgress, setTempoProgress] = useState(1); // 1 -> 0 ring remaining
   const [mobileFocused, setMobileFocused] = useState(false);
+  const [viewportMetrics, setViewportMetrics] = useState<{
+    height: number | null;
+    offsetTop: number;
+    keyboardOpen: boolean;
+  }>({ height: null, offsetTop: 0, keyboardOpen: false });
   const [scenarioTelemetry, setScenarioTelemetry] = useState<ScenarioTelemetry>({
     scenariosCleared: 0,
     turnsSent: 0,
@@ -389,6 +394,10 @@ export function QuietKeysGame({
   });
 
   // Refs for low-latency audio/timing without React re-render lag
+  const baselineHeightRef = useRef<{ width: number; maxHeight: number }>({
+    width: 0,
+    maxHeight: 0,
+  });
   const recentIdsRef = useRef<string[]>([]);
   const sessionStartRef = useRef<number | null>(null);
   const charsTypedRef = useRef<number>(0);
@@ -430,6 +439,51 @@ export function QuietKeysGame({
     setMounted(true);
     setStats(loadStats());
   }, []);
+
+  // Track visualViewport so Quiet Keys lifts cleanly above Android Gboard & iOS soft keyboards
+  useEffect(() => {
+    if (!open || typeof window === "undefined") return;
+
+    const updateViewport = () => {
+      const vv = window.visualViewport;
+      const width = Math.round(vv?.width ?? window.innerWidth);
+      const height = Math.round(vv?.height ?? window.innerHeight);
+      const offsetTop = Math.max(0, Math.round(vv?.offsetTop ?? 0));
+
+      // Reset baseline max height if orientation/width changed noticeably
+      if (Math.abs(baselineHeightRef.current.width - width) > 40) {
+        baselineHeightRef.current = {
+          width,
+          maxHeight: Math.max(window.innerHeight, height),
+        };
+      } else {
+        baselineHeightRef.current.maxHeight = Math.max(
+          baselineHeightRef.current.maxHeight,
+          window.innerHeight,
+          height
+        );
+      }
+
+      const heightDelta = baselineHeightRef.current.maxHeight - height;
+      const isNarrow = width < 768;
+      const keyboardOpen =
+        isNarrow && (heightDelta > 120 || height < 540);
+
+      setViewportMetrics({ height, offsetTop, keyboardOpen });
+    };
+
+    updateViewport();
+    const vv = window.visualViewport;
+    vv?.addEventListener("resize", updateViewport);
+    vv?.addEventListener("scroll", updateViewport);
+    window.addEventListener("resize", updateViewport);
+
+    return () => {
+      vv?.removeEventListener("resize", updateViewport);
+      vv?.removeEventListener("scroll", updateViewport);
+      window.removeEventListener("resize", updateViewport);
+    };
+  }, [open]);
 
   // Keep the ambient firefly & silk-wisp particle energy smoothly synced with Flow + WPM
   // (softens gently to serene Tier 1 during the post-session reflection)
@@ -916,24 +970,33 @@ export function QuietKeysGame({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={TRANSITION_BACKDROP}
+          style={
+            viewportMetrics.height
+              ? {
+                  height: `${viewportMetrics.height}px`,
+                  top: `${viewportMetrics.offsetTop}px`,
+                  bottom: "auto",
+                }
+              : undefined
+          }
           onClick={() => {
             if (mode !== "scenarios") {
-              mobileInputRef.current?.focus();
+              mobileInputRef.current?.focus({ preventScroll: true });
             }
           }}
-          className="fixed inset-0 z-[140] flex flex-col justify-between bg-[var(--bg-obsidian)]/96 backdrop-blur-2xl overflow-hidden select-none"
+          className="fixed inset-x-0 top-0 h-[100dvh] z-[140] flex flex-col justify-between bg-[var(--bg-obsidian)]/96 backdrop-blur-2xl overflow-hidden select-none"
           role="dialog"
           aria-modal="true"
           aria-label="Quiet Keys rhythm typing easter egg"
         >
-          {/* Hidden input for smooth mobile / touch keyboard support */}
+          {/* Hidden input for smooth mobile / touch keyboard support (kept inside visible bounds to prevent iOS jump-scroll) */}
           <input
             ref={mobileInputRef}
             type="text"
             inputMode="text"
             autoComplete="off"
             autoCorrect="off"
-            autoCapitalize="off"
+            autoCapitalize="none"
             spellCheck={false}
             aria-label="Type the displayed word"
             value=""
@@ -946,7 +1009,7 @@ export function QuietKeysGame({
                 processChar(ch);
               }
             }}
-            className="pointer-events-none fixed opacity-0 h-0 w-0 -top-10"
+            className="pointer-events-none absolute bottom-4 left-1/2 opacity-0 h-px w-px"
           />
 
           {/* Soft Edge-Weighted Atmospheric Wash (keeps center dark & quiet, glows gently near the outer edges) */}
@@ -991,7 +1054,9 @@ export function QuietKeysGame({
           {/* ==================== TOP MINIMAL BAR ==================== */}
           <header
             onClick={(e) => e.stopPropagation()}
-            className="relative z-10 flex items-center justify-between gap-2 px-4 sm:px-8 pt-[max(1rem,env(safe-area-inset-top))] pb-3"
+            className={`relative z-10 flex items-center justify-between gap-2 px-4 sm:px-8 pt-[max(0.75rem,env(safe-area-inset-top))] ${
+              viewportMetrics.keyboardOpen ? "pb-1" : "pb-3"
+            }`}
           >
             <div className="flex items-center gap-2 min-w-0">
               <span className="flex h-7 w-7 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-white/[0.03] text-zinc-300 shrink-0">
@@ -1141,6 +1206,7 @@ export function QuietKeysGame({
                 active={open && mode === "scenarios"}
                 soundOn={soundOn}
                 reducedMotion={prefersReducedMotion}
+                keyboardOpen={viewportMetrics.keyboardOpen}
                 particleRef={particleRef}
                 onClose={onClose}
                 onTelemetryChange={setScenarioTelemetry}
@@ -1747,33 +1813,36 @@ export function QuietKeysGame({
                   </motion.div>
                 </div>
 
-                {/* Gentle Educational Echo of the Last Completed Concept */}
-                <div className="min-h-[68px] max-w-md mt-2 flex items-center justify-center">
-                  <AnimatePresence mode="wait">
-                    {lastCompleted && (
-                      <motion.div
-                        key={lastCompleted.label}
-                        initial={{ opacity: 0, y: 8 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: -4 }}
-                        transition={{ duration: 0.35, ease: EASE_PEACE }}
-                        className="rounded-2xl border border-[var(--border-subtle)] bg-white/[0.025] px-4 py-2.5 text-center space-y-0.5"
-                      >
-                        <div className="text-[11px] font-medium text-zinc-200">
-                          {lastCompleted.label}
-                        </div>
-                        <p className="text-[11.5px] text-zinc-400 leading-relaxed">
-                          {lastCompleted.cue}
-                        </p>
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
-                </div>
+                {/* Gentle Educational Echo of the Last Completed Concept (hidden while mobile keyboard is open to keep word centered) */}
+                {!viewportMetrics.keyboardOpen && (
+                  <div className="min-h-[68px] max-w-md mt-2 flex items-center justify-center">
+                    <AnimatePresence mode="wait">
+                      {lastCompleted && (
+                        <motion.div
+                          key={lastCompleted.label}
+                          initial={{ opacity: 0, y: 8 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: -4 }}
+                          transition={{ duration: 0.35, ease: EASE_PEACE }}
+                          className="rounded-2xl border border-[var(--border-subtle)] bg-white/[0.025] px-4 py-2.5 text-center space-y-0.5"
+                        >
+                          <div className="text-[11px] font-medium text-zinc-200">
+                            {lastCompleted.label}
+                          </div>
+                          <p className="text-[11.5px] text-zinc-400 leading-relaxed">
+                            {lastCompleted.cue}
+                          </p>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+                )}
               </div>
             )}
           </main>
 
-          {/* ==================== QUIET BOTTOM TELEMETRY BAR ==================== */}
+          {/* ==================== QUIET BOTTOM TELEMETRY BAR (hidden while mobile keyboard is up) ==================== */}
+          {!viewportMetrics.keyboardOpen && (
           <footer
             onClick={(e) => e.stopPropagation()}
             className="relative z-10 flex items-center justify-between gap-3 px-5 sm:px-8 pb-[max(1rem,env(safe-area-inset-bottom))] pt-2 text-[11px] font-mono text-zinc-500"
@@ -1859,6 +1928,7 @@ export function QuietKeysGame({
               </>
             )}
           </footer>
+          )}
         </motion.div>
       )}
     </AnimatePresence>,
