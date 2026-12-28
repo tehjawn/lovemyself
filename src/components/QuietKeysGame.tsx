@@ -359,6 +359,10 @@ export function QuietKeysGame({
   );
   const [typedCount, setTypedCount] = useState(0);
   const [mistakeShake, setMistakeShake] = useState(false);
+  const [mistypedChar, setMistypedChar] = useState<{
+    index: number;
+    wrongKey: string;
+  } | null>(null);
   const [stageThud, setStageThud] = useState(0);
   const [sessionWpm, setSessionWpm] = useState(0);
   const [lastCompleted, setLastCompleted] = useState<{
@@ -474,6 +478,7 @@ export function QuietKeysGame({
       setClearedHistory([]);
       setLastCompleted(null);
       setCadenceWhisper(null);
+      setMistypedChar(null);
       setBursts([]);
       setTempoProgress(1);
 
@@ -569,6 +574,7 @@ export function QuietKeysGame({
       recentIdsRef.current = [...recentIdsRef.current.slice(-10), next.id];
       setPrompt(next);
       setTypedCount(0);
+      setMistypedChar(null);
       wordStartAtRef.current = performance.now();
       wordWindowMsRef.current = computeTempoWindowMs(next.text.length, bpm);
       setTempoProgress(1);
@@ -627,6 +633,7 @@ export function QuietKeysGame({
 
       if (!matches) {
         triggerMistakeShake();
+        setMistypedChar({ index: typedCount, wrongKey: char });
         // Gentle, forgiving step-down in Calm mode; clean reset in Tempo mode
         setStreak((prev) => (mode === "calm" ? Math.max(0, prev - 2) : 0));
         if (soundOn) sfx.keyMiss();
@@ -638,6 +645,10 @@ export function QuietKeysGame({
           }
         }
         return;
+      }
+
+      if (mistypedChar) {
+        setMistypedChar(null);
       }
 
       // Check cadence alignment against current BPM pulse
@@ -758,6 +769,7 @@ export function QuietKeysGame({
     },
     [
       bpm,
+      mistypedChar,
       mode,
       open,
       prompt,
@@ -1359,7 +1371,7 @@ export function QuietKeysGame({
                       )}
                     </div>
 
-                    {/* Active Word with Character-by-Character Oreo Stamp Feedback */}
+                    {/* Active Word with Character-by-Character Oreo Stamp & Calm Mistype Highlight */}
                     <motion.div
                       key={prompt.id}
                       initial={{ opacity: 0, y: 8 }}
@@ -1368,12 +1380,12 @@ export function QuietKeysGame({
                         y: 0,
                         x:
                           mistakeShake && !prefersReducedMotion
-                            ? [-6, 6, -4, 2, 0]
+                            ? [-3.5, 3.5, -2, 0]
                             : 0,
                       }}
                       transition={
                         mistakeShake
-                          ? { duration: 0.22, ease: "easeOut" }
+                          ? { duration: 0.19, ease: "easeOut" }
                           : { duration: 0.24, ease: EASE_PEACE }
                       }
                       className="flex flex-wrap items-center justify-center px-2 font-serif-soft text-[2rem] sm:text-5xl tracking-[0.02em] leading-tight"
@@ -1382,6 +1394,24 @@ export function QuietKeysGame({
                         const isTyped = idx < typedCount;
                         const isCurrent = idx === typedCount;
                         const isSpace = char === " ";
+                        const isCurrentMistyped =
+                          isCurrent && mistypedChar?.index === idx;
+
+                        if (isSpace && isCurrentMistyped) {
+                          return (
+                            <span
+                              key={`${prompt.id}-${idx}`}
+                              aria-label="space"
+                              className="relative mx-1 inline-flex items-center justify-center rounded-lg border border-rose-300/45 bg-rose-400/15 px-2 py-0.5 font-mono text-sm sm:text-base text-rose-200/90 transition-all duration-150"
+                            >
+                              ␣
+                              <span
+                                aria-hidden
+                                className="absolute left-1 right-1 -bottom-1.5 h-[2px] rounded-full bg-rose-300/80"
+                              />
+                            </span>
+                          );
+                        }
 
                         return (
                           <span
@@ -1395,15 +1425,21 @@ export function QuietKeysGame({
                                   : flowLevel === 3
                                     ? "text-zinc-50 [text-shadow:0_0_20px_rgba(222,192,144,0.45)] translate-y-[0.5px]"
                                     : "text-zinc-50 [text-shadow:0_0_16px_var(--theme-accent-soft)] translate-y-[0.5px]"
-                                : isCurrent
-                                  ? "text-zinc-200"
-                                  : "text-zinc-600"
+                                : isCurrentMistyped
+                                  ? "rounded-lg bg-rose-400/15 px-1 -mx-0.5 text-rose-200 [text-shadow:0_0_14px_rgba(218,148,140,0.38)]"
+                                  : isCurrent
+                                    ? "text-zinc-200"
+                                    : "text-zinc-600"
                             }`}
                           >
                             {isCurrent && (
                               <span
                                 aria-hidden
-                                className="absolute left-0 right-0 -bottom-1 h-[2px] rounded-full bg-[var(--theme-accent)]/60"
+                                className={`absolute left-0 right-0 -bottom-1 h-[2px] rounded-full transition-colors duration-150 ${
+                                  isCurrentMistyped
+                                    ? "bg-rose-300/85"
+                                    : "bg-[var(--theme-accent)]/60"
+                                }`}
                               />
                             )}
                             {isSpace ? "\u00A0" : char}
@@ -1412,10 +1448,42 @@ export function QuietKeysGame({
                       })}
                     </motion.div>
 
-                    {/* Subtle Floating Cadence / Flow Whisper */}
-                    <div className="h-5 flex items-center justify-center">
+                    {/* Subtle Floating Cadence / Flow / Calm Key-Hint Whisper */}
+                    <div className="h-6 flex items-center justify-center">
                       <AnimatePresence mode="wait">
-                        {cadenceWhisper ? (
+                        {mistypedChar ? (
+                          <motion.span
+                            key={`hint-${mistypedChar.index}-${mistypedChar.wrongKey}`}
+                            initial={{ opacity: 0, y: 4 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={{ opacity: 0, y: -4 }}
+                            transition={{ duration: 0.18, ease: EASE_PEACE }}
+                            className="inline-flex items-center gap-1.5 text-[11px] font-mono text-rose-200/80"
+                          >
+                            {prompt.text[mistypedChar.index] === " " ? (
+                              <>
+                                <span>next</span>
+                                <kbd className="rounded-md border border-rose-300/35 bg-rose-400/12 px-1.5 py-0.5 text-[10.5px] text-rose-100">
+                                  space
+                                </kbd>
+                              </>
+                            ) : prompt.text[mistypedChar.index] === "-" ? (
+                              <>
+                                <span>next</span>
+                                <kbd className="rounded-md border border-rose-300/35 bg-rose-400/12 px-1.5 py-0.5 text-[10.5px] text-rose-100">
+                                  - or space
+                                </kbd>
+                              </>
+                            ) : (
+                              <>
+                                <span>next</span>
+                                <kbd className="rounded-md border border-rose-300/35 bg-rose-400/12 px-1.5 py-0.5 text-[10.5px] text-rose-100">
+                                  {prompt.text[mistypedChar.index]}
+                                </kbd>
+                              </>
+                            )}
+                          </motion.span>
+                        ) : cadenceWhisper ? (
                           <motion.span
                             key={cadenceWhisper.id}
                             initial={{ opacity: 0, y: 6 }}
