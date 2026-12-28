@@ -176,12 +176,12 @@ export default function MarkersPage() {
   return (
     <div className="space-y-4 sm:space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 sm:gap-4">
-        <div>
-          <h1 className="font-serif-soft text-2xl sm:font-sans sm:font-semibold tracking-tight text-zinc-50">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2.5 sm:gap-4">
+        <div className="hidden sm:block">
+          <h1 className="font-sans text-2xl font-semibold tracking-tight text-zinc-50">
             20 Signs of Emotional Maturity
           </h1>
-          <p className="hidden sm:block text-xs text-zinc-400 mt-1">
+          <p className="text-xs text-zinc-400 mt-1">
             Click any sign to update where you are today or jot down a quick reflection.
           </p>
         </div>

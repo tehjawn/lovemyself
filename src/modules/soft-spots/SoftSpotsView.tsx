@@ -1012,7 +1012,12 @@ export function SoftSpotsView() {
             <SoftSpotEmblem id="pebble" className="h-9 w-9" />
           </div>
           <div className="space-y-0.5 min-w-0">
-            <h1 className="text-xl sm:text-3xl text-zinc-50 leading-tight">
+            <span className="sm:hidden text-xs text-zinc-400">
+              {activeSpots.length > 0
+                ? `${activeSpots.length} active · ${totalHandled} tended`
+                : "Recurring loops & soft spots"}
+            </span>
+            <h1 className="hidden sm:block text-3xl text-zinc-50 leading-tight">
               Patterns
             </h1>
             <p className="hidden sm:block text-sm text-zinc-400">

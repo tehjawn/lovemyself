@@ -288,16 +288,12 @@ export function SmallWinsView() {
             <WinSticker id="daisy" className="h-9 w-9" />
           </div>
           <div className="space-y-0.5 min-w-0">
-            <div className="flex items-baseline gap-2">
-              <h1 className="text-xl sm:text-3xl text-zinc-50 leading-tight">
-                Small Wins
-              </h1>
-              {wins.length > 0 && (
-                <span className="sm:hidden text-xs text-zinc-500">
-                  {wins.length} kept
-                </span>
-              )}
-            </div>
+            <span className="sm:hidden text-xs text-zinc-400">
+              {wins.length > 0 ? `${wins.length} wins kept` : "Every quiet step counts"}
+            </span>
+            <h1 className="hidden sm:block text-3xl text-zinc-50 leading-tight">
+              Small Wins
+            </h1>
             <p className="hidden sm:block text-sm text-zinc-400">
               Big or tiny - every quiet step counts.
             </p>

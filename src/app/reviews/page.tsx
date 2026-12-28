@@ -26,6 +26,9 @@ export default function PatternReviewPage() {
   const [generating, setGenerating] = useState<"weekly" | "monthly" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [ouraEnabled, setOuraEnabled] = useState(false);
+  const [mobileSection, setMobileSection] = useState<
+    "blindSpots" | "growth" | "practices"
+  >("blindSpots");
 
   const load = async () => {
     if (isWebMode()) {
@@ -88,14 +91,14 @@ export default function PatternReviewPage() {
   );
 
   return (
-    <div className="space-y-5 sm:space-y-7">
+    <div className="space-y-4 sm:space-y-7">
       {/* Header & Trigger Buttons */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-3 sm:gap-4">
-        <div>
-          <h1 className="font-serif-soft text-2xl sm:font-sans sm:font-semibold tracking-tight text-zinc-50">
+        <div className="hidden sm:block">
+          <h1 className="font-sans text-2xl font-semibold tracking-tight text-zinc-50">
             Pattern Review
           </h1>
-          <p className="hidden sm:block text-xs text-zinc-400 mt-1">
+          <p className="text-xs text-zinc-400 mt-1">
             A gentle local summary of your recent patterns, signs of growth, and small practices to
             try next.
           </p>
@@ -198,10 +201,50 @@ export default function PatternReviewPage() {
             )}
           </div>
 
+          {/* Mobile 3-Tab Switcher for Synthesis Pillars (keeps phones uncluttered; desktop stays 3-col) */}
+          <div
+            role="tablist"
+            aria-label="Review pillars"
+            className="lg:hidden grid grid-cols-3 gap-1 rounded-full border border-[var(--border-subtle)] bg-white/[0.025] p-1"
+          >
+            {(
+              [
+                { id: "blindSpots", label: `Blind Spots (${active.blindSpots.length})` },
+                { id: "growth", label: `Growth (${active.progressMarkers.length})` },
+                { id: "practices", label: `Practices (${active.skillReps.length})` },
+              ] as const
+            ).map((tab) => {
+              const isSelected = mobileSection === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isSelected}
+                  onClick={() => {
+                    setMobileSection(tab.id);
+                    sfx.tick(500);
+                  }}
+                  className={`rounded-full py-1.5 px-2 text-[11px] font-medium transition cursor-pointer truncate ${
+                    isSelected
+                      ? "bg-zinc-100 text-zinc-950"
+                      : "text-zinc-400 hover:text-zinc-200"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+
           {/* 3-Column Structured Synthesis */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 cv-auto">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-5 cv-auto">
             {/* Blind Spots */}
-            <div className="mirror-card rounded-2xl p-5 space-y-3.5">
+            <div
+              className={`${
+                mobileSection === "blindSpots" ? "block" : "hidden lg:block"
+              } mirror-card rounded-2xl p-4 sm:p-5 space-y-3 sm:space-y-3.5`}
+            >
               <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-rose-300">
                 <AlertTriangle className="h-4 w-4" />
                 Blind Spots
@@ -226,7 +269,11 @@ export default function PatternReviewPage() {
             </div>
 
             {/* Progress Markers */}
-            <div className="mirror-card rounded-2xl p-5 space-y-3.5">
+            <div
+              className={`${
+                mobileSection === "growth" ? "block" : "hidden lg:block"
+              } mirror-card rounded-2xl p-4 sm:p-5 space-y-3 sm:space-y-3.5`}
+            >
               <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-emerald-300">
                 <TrendingUp className="h-4 w-4" />
                 Signs of Growth
@@ -254,7 +301,11 @@ export default function PatternReviewPage() {
             </div>
 
             {/* Concrete Skill-Building Reps */}
-            <div className="mirror-card rounded-2xl p-5 space-y-3.5">
+            <div
+              className={`${
+                mobileSection === "practices" ? "block" : "hidden lg:block"
+              } mirror-card rounded-2xl p-4 sm:p-5 space-y-3 sm:space-y-3.5`}
+            >
               <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-amber-300">
                 <Dumbbell className="h-4 w-4" />
                 Small Practices to Try

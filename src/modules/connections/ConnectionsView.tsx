@@ -1183,12 +1183,17 @@ export function ConnectionsView() {
             className="space-y-6 sm:space-y-8"
           >
             {/* My Care Team Header */}
-            <header className="flex items-center sm:items-end justify-between gap-3 sm:gap-4 border-b border-[var(--border-subtle)] pb-4 sm:pb-6">
+            <header className="flex items-center sm:items-end justify-between gap-3 sm:gap-4 sm:border-b sm:border-[var(--border-subtle)] sm:pb-6">
               <div className="space-y-1.5 min-w-0">
                 <div className="hidden sm:block text-[11px] uppercase tracking-[0.15em] text-zinc-500">
                   Connections
                 </div>
-                <h1 className="font-serif-soft text-2xl sm:text-4xl text-zinc-50 leading-tight">
+                <span className="sm:hidden text-xs text-zinc-400">
+                  {careTeam.length > 0
+                    ? `${careTeam.length} in your care team`
+                    : "Therapists & coaches"}
+                </span>
+                <h1 className="hidden sm:block font-serif-soft text-4xl text-zinc-50 leading-tight">
                   Care &amp; Therapy
                 </h1>
                 <p className="hidden sm:block text-sm sm:text-base text-zinc-400 leading-relaxed max-w-xl">
@@ -1607,12 +1612,17 @@ export function ConnectionsView() {
             transition={TRANSITION_TAB}
             className="space-y-5 sm:space-y-7"
           >
-            <header className="flex items-center sm:items-end justify-between gap-3 sm:gap-4 border-b border-[var(--border-subtle)] pb-4 sm:pb-6">
+            <header className="flex items-center sm:items-end justify-between gap-3 sm:gap-4 sm:border-b sm:border-[var(--border-subtle)] sm:pb-6">
               <div className="space-y-1.5 min-w-0">
                 <div className="hidden sm:block text-[11px] uppercase tracking-[0.15em] text-zinc-500">
                   Connections
                 </div>
-                <h1 className="font-serif-soft text-2xl sm:text-4xl text-zinc-50 leading-tight">
+                <span className="sm:hidden text-xs text-zinc-400">
+                  {supportCircle.length > 0
+                    ? `${supportCircle.length} ${supportCircle.length === 1 ? "person" : "people"} in your circle`
+                    : "Friends, family & mentors"}
+                </span>
+                <h1 className="hidden sm:block font-serif-soft text-4xl text-zinc-50 leading-tight">
                   Support Circle
                 </h1>
                 <p className="hidden sm:block text-sm sm:text-base text-zinc-400 leading-relaxed max-w-xl">
@@ -2144,12 +2154,17 @@ export function ConnectionsView() {
             transition={TRANSITION_TAB}
             className="space-y-5 sm:space-y-7"
           >
-            <header className="flex items-center sm:items-end justify-between gap-3 sm:gap-4 border-b border-[var(--border-subtle)] pb-4 sm:pb-6">
+            <header className="flex items-center sm:items-end justify-between gap-3 sm:gap-4 sm:border-b sm:border-[var(--border-subtle)] sm:pb-6">
               <div className="space-y-1.5 min-w-0">
                 <div className="hidden sm:block text-[11px] uppercase tracking-[0.15em] text-zinc-500">
                   Remember
                 </div>
-                <h1 className="font-serif-soft text-2xl sm:text-4xl text-zinc-50 leading-tight">
+                <span className="sm:hidden text-xs text-zinc-400">
+                  {bookmarks.length > 0
+                    ? `${bookmarks.length} saved ${bookmarks.length === 1 ? "resource" : "resources"}`
+                    : "Books, videos & articles"}
+                </span>
+                <h1 className="hidden sm:block font-serif-soft text-4xl text-zinc-50 leading-tight">
                   Library
                 </h1>
                 <p className="hidden sm:block text-sm sm:text-base text-zinc-400 leading-relaxed max-w-xl">

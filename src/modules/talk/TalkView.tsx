@@ -795,18 +795,18 @@ export function TalkView() {
   // ==================== HOSTED WEB MODE PREVIEW ====================
   if (webMode) {
     return (
-      <div className="flex-1 min-h-0 overflow-y-auto -mx-3 px-4 sm:-mx-4 sm:px-6 py-6">
+      <div className="flex-1 min-h-0 overflow-y-auto -mx-3 px-4 sm:-mx-4 sm:px-6 py-3 sm:py-6">
         <motion.div
           initial={{ opacity: 0, y: 6 }}
           animate={{ opacity: 1, y: 0 }}
-          className="max-w-3xl mx-auto space-y-8"
+          className="max-w-3xl mx-auto space-y-5 sm:space-y-8"
         >
-          <div className="text-center space-y-4">
-            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-emerald-400/30 bg-emerald-500/10 text-emerald-300">
-              <MessageCircleHeart className="h-6 w-6" />
+          <div className="text-center space-y-3 sm:space-y-4">
+            <div className="mx-auto flex h-12 w-12 sm:h-14 sm:w-14 items-center justify-center rounded-full border border-emerald-400/30 bg-emerald-500/10 text-emerald-300">
+              <MessageCircleHeart className="h-5 w-5 sm:h-6 sm:w-6" />
             </div>
-            <div className="space-y-2">
-              <h1 className="text-3xl text-zinc-50">Talk</h1>
+            <div className="space-y-1.5 sm:space-y-2">
+              <h1 className="hidden sm:block text-3xl text-zinc-50">Talk</h1>
               <p className="text-sm text-zinc-400 max-w-lg mx-auto leading-relaxed">
                 A quiet, private conversation space powered 100% locally on your Mac via Ollama,
                 with offline voice input (whisper.cpp) and warm voice replies (Kokoro-82M).
@@ -814,11 +814,11 @@ export function TalkView() {
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+            <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3 pt-1">
               <Link
                 href="/practice"
                 onClick={() => sfx.tick(540)}
-                className="inline-flex items-center gap-2 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-5 py-2.5 text-xs font-medium transition"
+                className="inline-flex items-center gap-2 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-4 sm:px-5 py-2.5 text-xs font-medium transition"
               >
                 Practice Scenarios instead <ArrowUpRight className="h-3.5 w-3.5" />
               </Link>
@@ -826,15 +826,15 @@ export function TalkView() {
                 href="https://github.com/tehjawn/lovemyself/releases/latest/download/LoveMyself-macOS.dmg"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 rounded-full border border-[var(--border-strong)] bg-white/[0.04] hover:bg-white/[0.09] px-5 py-2.5 text-xs font-medium text-zinc-100 transition"
+                className="inline-flex items-center gap-2 rounded-full border border-[var(--border-strong)] bg-white/[0.04] hover:bg-white/[0.09] px-4 sm:px-5 py-2.5 text-xs font-medium text-zinc-100 transition"
               >
-                <Download className="h-3.5 w-3.5" /> Download Mac App (.dmg)
+                <Download className="h-3.5 w-3.5" /> Mac App (.dmg)
               </a>
               <a
                 href="https://github.com/tehjawn/lovemyself#run-fully-offline-on-apple-silicon-mac-full-local-ai-stack"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] px-4 py-2.5 text-xs text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04] transition"
+                className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] px-4 py-2.5 text-xs text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04] transition"
               >
                 GitHub <ArrowUpRight className="h-3.5 w-3.5" />
               </a>
@@ -842,7 +842,7 @@ export function TalkView() {
           </div>
 
           {/* Calm Preview Card */}
-          <div className="mirror-card rounded-3xl p-6 space-y-5 opacity-90">
+          <div className="mirror-card rounded-3xl p-4 sm:p-6 space-y-4 sm:space-y-5 opacity-90">
             <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-3 text-xs text-zinc-500">
               <span className="inline-flex items-center gap-2 text-zinc-300 font-medium">
                 <Sparkles className="h-3.5 w-3.5 text-emerald-400" />
@@ -1898,9 +1898,9 @@ export function TalkView() {
     <div className="flex flex-1 min-h-0 w-full">
       {/* ==================== MAIN CONVERSATION COLUMN ==================== */}
       <div className="flex flex-1 min-h-0 min-w-0 flex-col">
-        <div className="flex flex-1 min-h-0 flex-col w-full max-w-3xl mx-auto px-4 sm:px-8">
+        <div className="flex flex-1 min-h-0 flex-col w-full max-w-3xl mx-auto px-3 sm:px-8">
           {/* ==================== 1. CLEAN SPACIOUS HEADER ==================== */}
-          <div className="shrink-0 pt-3 sm:pt-5 pb-3 border-b border-[var(--border-subtle)] space-y-2.5">
+          <div className="shrink-0 pt-2 sm:pt-5 pb-2 sm:pb-3 border-b border-[var(--border-subtle)] space-y-2 sm:space-y-2.5">
             {headerEditing && activeSession ? (
               <form
                 onSubmit={(e) => void handleSaveSessionMeta(activeSession.id, e)}
@@ -2013,10 +2013,11 @@ export function TalkView() {
                   </button>
                 ) : (
                   <div className="flex items-center gap-2.5 flex-1 min-w-0">
-                    <span className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-500/12 text-emerald-300 shrink-0">
+                    <span className="hidden sm:flex h-8 w-8 items-center justify-center rounded-full bg-emerald-500/12 text-emerald-300 shrink-0">
                       <MessageCircleHeart className="h-4 w-4" />
                     </span>
-                    <h1 className="font-serif-soft text-lg sm:text-[1.2rem] text-zinc-100 truncate min-w-0 flex-1">
+                    <span className="sm:hidden text-xs text-zinc-500">New talk</span>
+                    <h1 className="hidden sm:block font-serif-soft text-[1.2rem] text-zinc-100 truncate min-w-0 flex-1">
                       Talk
                     </h1>
                   </div>
@@ -2119,43 +2120,43 @@ export function TalkView() {
             <div
               ref={scrollContainerRef}
               onScroll={handleScroll}
-              className="flex-1 min-h-0 overflow-y-auto -mx-3 px-4 sm:-mx-4 sm:px-6 py-6"
+              className="flex-1 min-h-0 overflow-y-auto -mx-2 px-3 sm:-mx-4 sm:px-6 py-4 sm:py-6"
             >
               {messages.length === 0 && !thinking ? (
                 <motion.div
                   initial={{ opacity: 0, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
-                  className="min-h-full flex flex-col items-center justify-center text-center space-y-6 sm:space-y-7 pt-4 pb-6"
+                  className="min-h-full flex flex-col items-center justify-center text-center space-y-4 sm:space-y-7 pt-2 sm:pt-4 pb-3 sm:pb-6"
                 >
                   {/* Calm Fixed-Size Presence Emblem (pure opacity breathe) */}
-                  <div className="relative flex h-16 w-16 sm:h-20 sm:w-20 items-center justify-center">
+                  <div className="relative flex h-12 w-12 sm:h-20 sm:w-20 items-center justify-center">
                     <span
                       aria-hidden
                       style={{
                         background:
                           "radial-gradient(circle, rgba(153,167,141,0.3) 0%, rgba(153,167,141,0.1) 44%, transparent 68%)",
                       }}
-                      className="pointer-events-none absolute -inset-7 rounded-full mirror-breathe"
+                      className="pointer-events-none absolute -inset-6 sm:-inset-7 rounded-full mirror-breathe"
                     />
-                    <span className="relative h-12 w-12 rounded-full border border-emerald-400/30 bg-emerald-400/10 flex items-center justify-center">
+                    <span className="relative h-10 w-10 sm:h-12 sm:w-12 rounded-full border border-emerald-400/30 bg-emerald-400/10 flex items-center justify-center">
                       <span className="h-2.5 w-2.5 rounded-full bg-emerald-300/85" />
                     </span>
                   </div>
 
-                  <div className="space-y-2 max-w-md mx-auto">
-                    <h1 className="font-serif-soft text-3xl sm:text-4xl text-zinc-50 leading-tight">
+                  <div className="space-y-1.5 sm:space-y-2 max-w-md mx-auto">
+                    <h1 className="font-serif-soft text-2xl sm:text-4xl text-zinc-50 leading-tight">
                       What&apos;s on your mind?
                     </h1>
-                    <p className="text-sm sm:text-base text-zinc-400 leading-relaxed">
+                    <p className="text-xs sm:text-base text-zinc-400 leading-relaxed">
                       Talk through a feeling, untangle a moment, or practice what you want to say - at your own pace.
                     </p>
                   </div>
 
                   {/* Saved Pattern Quick Starters */}
                   {softSpots.length > 0 && (
-                    <div className="space-y-2.5 max-w-xl mx-auto">
-                      <div className="text-xs text-zinc-500">From your Patterns</div>
-                      <div className="flex flex-wrap justify-center gap-2">
+                    <div className="space-y-2 max-w-full sm:max-w-xl mx-auto">
+                      <div className="text-[11px] sm:text-xs text-zinc-500">From your Patterns</div>
+                      <div className="flex flex-wrap justify-center gap-1.5 sm:gap-2">
                         {softSpots.slice(0, 3).map((spot) => (
                           <button
                             key={spot.id}
@@ -2165,9 +2166,9 @@ export function TalkView() {
                                 `A pattern I'm working on ("${spot.title}") has been coming up lately. Can we talk through it?`
                               )
                             }
-                            className="inline-flex items-center gap-2 rounded-full border border-amber-400/25 bg-amber-500/[0.08] hover:bg-amber-500/[0.15] px-4 py-2 text-sm text-amber-200 transition cursor-pointer max-w-[340px] sm:max-w-[420px]"
+                            className="inline-flex items-center gap-1.5 sm:gap-2 rounded-full border border-amber-400/25 bg-amber-500/[0.08] hover:bg-amber-500/[0.15] px-3 sm:px-4 py-1.5 sm:py-2 text-xs sm:text-sm text-amber-200 transition cursor-pointer max-w-[85vw] sm:max-w-[420px]"
                           >
-                            <Feather className="h-3.5 w-3.5 shrink-0" />
+                            <Feather className="h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0" />
                             <span className="truncate">{spot.title}</span>
                           </button>
                         ))}
@@ -2176,13 +2177,13 @@ export function TalkView() {
                   )}
 
                   {/* Universal Gentle Starters (Reflect + Rehearsal seamlessly unified) */}
-                  <div className="flex flex-wrap justify-center gap-2.5 max-w-2xl mx-auto">
+                  <div className="flex flex-wrap justify-center gap-1.5 sm:gap-2.5 max-w-2xl mx-auto">
                     {UNIVERSAL_STARTERS.map((st) => (
                       <button
                         key={st.label}
                         type="button"
                         onClick={() => void sendMessage(st.prompt)}
-                        className="rounded-full border border-[var(--border-subtle)] bg-white/[0.025] hover:bg-white/[0.06] hover:border-[var(--border-strong)] px-4 py-2 text-sm text-zinc-300 hover:text-zinc-50 transition cursor-pointer"
+                        className="rounded-full border border-[var(--border-subtle)] bg-white/[0.025] hover:bg-white/[0.06] hover:border-[var(--border-strong)] px-3 sm:px-4 py-1.5 sm:py-2 text-xs sm:text-sm text-zinc-300 hover:text-zinc-50 transition cursor-pointer"
                       >
                         {st.label}
                       </button>
@@ -2294,7 +2295,7 @@ export function TalkView() {
       </div>
 
       {/* ==================== 3. ANCHORED BOTTOM COMPOSER ==================== */}
-      <div className="shrink-0 pt-2 pb-4 sm:pb-6 space-y-2.5 border-t border-[var(--border-subtle)]/60">
+      <div className="shrink-0 pt-2 pb-2.5 sm:pb-6 space-y-2 sm:space-y-2.5 border-t border-[var(--border-subtle)]/60">
         {error && (
           <div className="rounded-2xl border border-rose-500/25 bg-rose-500/10 px-4 py-2.5 text-xs text-rose-200 flex items-center justify-between gap-2">
             <span>{error}</span>
@@ -2520,7 +2521,7 @@ export function TalkView() {
             e.preventDefault();
             void sendMessage();
           }}
-          className={`mirror-card composer-shell rounded-3xl px-4 pt-3 pb-2.5 sm:px-5 sm:pt-3.5 sm:pb-2.5 ${
+          className={`mirror-card composer-shell rounded-3xl px-3.5 pt-2.5 pb-2 sm:px-5 sm:pt-3.5 sm:pb-2.5 ${
             isRecording
               ? "border-rose-400/45 bg-rose-500/[0.06]"
               : ""

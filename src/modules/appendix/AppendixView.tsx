@@ -487,14 +487,14 @@ export function AppendixView() {
       className="max-w-5xl mx-auto space-y-5 sm:space-y-8 pb-8"
     >
       {/* Quiet Header + Compact Search */}
-      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 sm:gap-4 pb-4 sm:pb-6 border-b border-[var(--border-subtle)]">
+      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-2.5 sm:gap-4 pb-3 sm:pb-6 border-b border-[var(--border-subtle)]">
         <div className="flex items-start gap-3.5">
           <div className="hidden sm:flex h-11 w-11 items-center justify-center rounded-2xl bg-white/[0.05] border border-[var(--border-subtle)] text-zinc-300 shrink-0">
             <BookMarked className="h-5 w-5" />
           </div>
           <div className="space-y-1">
             <div className="flex flex-wrap items-baseline gap-2.5">
-              <h1 className="font-serif-soft text-2xl sm:text-3xl text-zinc-50 leading-tight">
+              <h1 className="hidden sm:block font-serif-soft text-3xl text-zinc-50 leading-tight">
                 Appendix
               </h1>
               {reviewedCountSummary.fresh > 0 && (

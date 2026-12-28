@@ -166,6 +166,9 @@ export function AssessmentFlow() {
 
   // Results state
   const [activeAttemptId, setActiveAttemptId] = useState<string | null>(null);
+  const [resultsTab, setResultsTab] = useState<
+    "overview" | "lenses" | "scripts" | "growth"
+  >("overview");
   const [showPastAttempts, setShowPastAttempts] = useState(false);
   const [archetypeModalOpen, setArchetypeModalOpen] = useState(false);
   const [copiedMd, setCopiedMd] = useState(false);
@@ -544,33 +547,33 @@ export function AssessmentFlow() {
         initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
         transition={TRANSITION_PAGE}
-        className="max-w-2xl mx-auto py-4 sm:py-8 space-y-12"
+        className="max-w-2xl mx-auto py-2 sm:py-8 space-y-6 sm:space-y-12"
       >
         {/* Focused Narrative Sanctuary Invitation */}
-        <section className="flex flex-col items-center text-center space-y-6">
+        <section className="flex flex-col items-center text-center space-y-4 sm:space-y-6">
           {/* Calm fixed-size luminous mirror emblem (pure opacity breathe, zero scaling) */}
-          <div className="relative flex h-16 w-16 items-center justify-center">
+          <div className="relative flex h-12 w-12 sm:h-16 sm:w-16 items-center justify-center">
             <span
               aria-hidden
               style={{
                 background:
                   "radial-gradient(circle, rgba(153,167,141,0.28) 0%, rgba(223,201,174,0.1) 42%, transparent 66%)",
               }}
-              className="pointer-events-none absolute -inset-8 rounded-full mirror-breathe"
+              className="pointer-events-none absolute -inset-6 sm:-inset-8 rounded-full mirror-breathe"
             />
-            <span className="relative flex h-13 w-13 items-center justify-center rounded-full border border-emerald-300/25 bg-emerald-500/[0.08]">
-              <span className="flex h-7 w-7 items-center justify-center rounded-full border border-emerald-200/25 bg-white/[0.03]">
+            <span className="relative flex h-11 w-11 sm:h-13 sm:w-13 items-center justify-center rounded-full border border-emerald-300/25 bg-emerald-500/[0.08]">
+              <span className="flex h-6 w-6 sm:h-7 sm:w-7 items-center justify-center rounded-full border border-emerald-200/25 bg-white/[0.03]">
                 <span className="h-2 w-2 rounded-full bg-emerald-200/85" />
               </span>
             </span>
           </div>
 
           {/* Personal narrative prompt */}
-          <div className="space-y-3 max-w-lg">
-            <div className="text-xs uppercase tracking-[0.16em] text-zinc-500">
+          <div className="space-y-2 sm:space-y-3 max-w-lg">
+            <div className="hidden sm:block text-xs uppercase tracking-[0.16em] text-zinc-500">
               Deep Reflection
             </div>
-            <h1 className="font-serif-soft text-3xl sm:text-4xl text-zinc-50 leading-snug tracking-[-0.01em]">
+            <h1 className="font-serif-soft text-2xl sm:text-4xl text-zinc-50 leading-snug tracking-[-0.01em]">
               {latestAttempt
                 ? firstName
                   ? `Take a quiet look inward, ${firstName}.`
@@ -579,13 +582,13 @@ export function AssessmentFlow() {
                   ? `How have you been moving lately, ${firstName}?`
                   : "How have you been moving lately?"}
             </h1>
-            <p className="text-base text-zinc-400 leading-relaxed">
+            <p className="text-sm sm:text-base text-zinc-400 leading-relaxed">
               No schedule, no right answers - just an honest, unhurried reflection.
             </p>
           </div>
 
           {/* Single Clear Primary Focal CTA */}
-          <div className="pt-2">
+          <div className="pt-1 sm:pt-2">
             <button
               type="button"
               onClick={() => {
@@ -593,10 +596,10 @@ export function AssessmentFlow() {
                 setFeelingCareOpen(false);
                 setStage("feeling");
               }}
-              className="inline-flex items-center gap-2.5 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-8 py-3.5 text-base font-medium shadow-[0_12px_32px_-12px_rgba(255,255,255,0.22)] transition cursor-pointer"
+              className="inline-flex items-center gap-2 sm:gap-2.5 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-6 sm:px-8 py-3 sm:py-3.5 text-sm sm:text-base font-medium shadow-[0_12px_32px_-12px_rgba(255,255,255,0.22)] transition cursor-pointer"
             >
               Begin Deep Reflection
-              <ArrowRight className="h-4.5 w-4.5" />
+              <ArrowRight className="h-4 w-4 sm:h-4.5 sm:w-4.5" />
             </button>
           </div>
         </section>
@@ -609,16 +612,15 @@ export function AssessmentFlow() {
             animate={{ opacity: 1 }}
             transition={{ duration: 0.45, ease: EASE_PEACE }}
             onClick={viewLastResults}
-            className="group w-full rounded-3xl border border-[var(--border-subtle)] bg-white/[0.02] hover:bg-white/[0.038] hover:border-[var(--border-strong)] p-6 sm:p-7 text-left transition-colors duration-300 cursor-pointer space-y-5"
+            className="group w-full rounded-3xl border border-[var(--border-subtle)] bg-white/[0.02] hover:bg-white/[0.038] hover:border-[var(--border-strong)] p-4 sm:p-7 text-left transition-colors duration-300 cursor-pointer space-y-4 sm:space-y-5"
           >
-            {/* Header Row: Clean Score Ring (zero +%) + Archetype + View Mirror */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div className="flex items-center gap-5 min-w-0">
-                <div className="relative flex h-[78px] w-[78px] shrink-0 items-center justify-center">
+            {/* Header Row: Clean Score Ring (zero +%) + Archetype + See reflection */}
+            <div className="flex items-center justify-between gap-3 sm:gap-4">
+              <div className="flex items-center gap-3.5 sm:gap-5 min-w-0 flex-1">
+                <div className="relative flex h-[66px] w-[66px] sm:h-[78px] sm:w-[78px] shrink-0 items-center justify-center">
                   <svg
-                    width={ringSize}
-                    height={ringSize}
-                    className="-rotate-90"
+                    viewBox={`0 0 ${ringSize} ${ringSize}`}
+                    className="h-full w-full -rotate-90"
                     aria-hidden
                   >
                     <circle
@@ -644,45 +646,45 @@ export function AssessmentFlow() {
                     />
                   </svg>
                   <div className="absolute inset-0 flex items-center justify-center">
-                    <span className="font-serif-soft text-2xl text-zinc-50 tabular-nums leading-none">
+                    <span className="font-serif-soft text-xl sm:text-2xl text-zinc-50 tabular-nums leading-none">
                       {latestAttempt.overallScore}%
                     </span>
                   </div>
                 </div>
 
-                <div className="min-w-0 space-y-1.5">
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-zinc-500">
+                <div className="min-w-0 space-y-0.5 sm:space-y-1.5 flex-1">
+                  <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] sm:text-xs text-zinc-500">
                     <span>
-                      Last reflection · {formatRelativeReflectionDate(latestAttempt.createdAt)}
+                      {formatRelativeReflectionDate(latestAttempt.createdAt)}
                     </span>
                     <span aria-hidden>·</span>
                     <span>
                       {inferAttemptModeLabel(Object.keys(latestAttempt.answers).length)}
                     </span>
                   </div>
-                  <div className="font-serif-soft text-xl sm:text-2xl text-zinc-100 leading-snug">
+                  <div className="font-serif-soft text-lg sm:text-2xl text-zinc-100 leading-snug truncate">
                     {latestAttempt.archetypeName}
                   </div>
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm text-zinc-400">
-                    {latestAge && <span>Emotional age {latestAge.display}</span>}
+                  <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs sm:text-sm text-zinc-400">
+                    {latestAge && <span>Age {latestAge.display}</span>}
                     {latestFocusDim && (
                       <>
                         <span aria-hidden className="text-zinc-600">·</span>
-                        <span>Gentle edge: {latestFocusDim.shortLabel}</span>
+                        <span className="truncate">Focus: {latestFocusDim.shortLabel}</span>
                       </>
                     )}
                   </div>
                 </div>
               </div>
 
-              <span className="inline-flex items-center gap-1.5 text-sm text-zinc-400 group-hover:text-zinc-100 transition shrink-0 self-end sm:self-center">
-                See reflection
+              <span className="inline-flex items-center gap-1 text-xs sm:text-sm text-zinc-400 group-hover:text-zinc-100 transition shrink-0">
+                <span className="hidden sm:inline">See reflection</span>
                 <ArrowRight className="h-4 w-4 transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:translate-x-0.5" />
               </span>
             </div>
 
-            {/* Spacious 6-Strength Visual Hairline Grid (1-col on mobile so every skill label reads in full) */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-x-6 gap-y-3.5 sm:gap-y-4 border-t border-[var(--border-subtle)] pt-5">
+            {/* Compact 6-Strength Visual Hairline Grid (2-col on mobile, 3-col on desktop) */}
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-4 sm:gap-x-6 gap-y-2.5 sm:gap-y-4 border-t border-[var(--border-subtle)] pt-3.5 sm:pt-5">
               {ASSESSMENT_DIMENSIONS.map((dim) => {
                 const score = latestAttempt.dimensionScores[dim.id] ?? 0;
                 const barTone =
@@ -699,20 +701,20 @@ export function AssessmentFlow() {
                       : "text-amber-300/90";
 
                 return (
-                  <div key={dim.id} className="space-y-2">
-                    <div className="flex items-center justify-between gap-2 text-sm">
-                      <span className="inline-flex items-center gap-2 text-zinc-300 truncate">
+                  <div key={dim.id} className="space-y-1.5 sm:space-y-2">
+                    <div className="flex items-center justify-between gap-1.5 text-xs sm:text-sm">
+                      <span className="inline-flex items-center gap-1.5 sm:gap-2 text-zinc-300 truncate min-w-0">
                         <DimensionIcon
                           dimension={dim.id}
-                          className={`h-3.5 w-3.5 shrink-0 ${iconTone}`}
+                          className={`h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0 ${iconTone}`}
                         />
                         <span className="truncate">{dim.shortLabel}</span>
                       </span>
-                      <span className="text-zinc-400 tabular-nums shrink-0">
+                      <span className="text-zinc-400 tabular-nums shrink-0 text-[11px] sm:text-sm">
                         {score}%
                       </span>
                     </div>
-                    <div className="h-[4px] w-full overflow-hidden rounded-full bg-white/[0.06]">
+                    <div className="h-[3.5px] sm:h-[4px] w-full overflow-hidden rounded-full bg-white/[0.06]">
                       <div
                         style={{ width: `${Math.max(4, score)}%` }}
                         className={`h-full rounded-full ${barTone}`}
@@ -762,16 +764,16 @@ export function AssessmentFlow() {
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={TRANSITION_PAGE}
-        className="max-w-xl mx-auto py-6 sm:py-10 space-y-8"
+        className="max-w-xl mx-auto py-2 sm:py-10 space-y-5 sm:space-y-8"
       >
-        <div className="text-center space-y-3">
-          <div className="text-xs uppercase tracking-[0.16em] text-zinc-500">
+        <div className="text-center space-y-2 sm:space-y-3">
+          <div className="text-[11px] sm:text-xs uppercase tracking-[0.16em] text-zinc-500">
             Before we begin
           </div>
-          <h1 className="font-serif-soft text-3xl sm:text-4xl text-zinc-50 leading-snug">
+          <h1 className="font-serif-soft text-2xl sm:text-4xl text-zinc-50 leading-snug">
             How are you feeling right now?
           </h1>
-          <p className="text-base text-zinc-400 leading-relaxed max-w-md mx-auto">
+          <p className="text-sm sm:text-base text-zinc-400 leading-relaxed max-w-md mx-auto">
             Deep reflections feel clearest when your body is relatively settled.
           </p>
         </div>
@@ -784,7 +786,7 @@ export function AssessmentFlow() {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               transition={{ duration: 0.3, ease: EASE_PEACE }}
-              className="space-y-3.5"
+              className="space-y-2.5 sm:space-y-3.5"
             >
               <button
                 type="button"
@@ -792,24 +794,24 @@ export function AssessmentFlow() {
                   sfx.tick(560);
                   setStage("depth");
                 }}
-                className="group w-full flex items-center justify-between gap-4 rounded-2xl border border-[var(--border-subtle)] bg-white/[0.025] hover:bg-white/[0.055] hover:border-[var(--border-strong)] px-5 py-4.5 text-left transition cursor-pointer"
+                className="group w-full flex items-center justify-between gap-3 sm:gap-4 rounded-2xl border border-[var(--border-subtle)] bg-white/[0.025] hover:bg-white/[0.055] hover:border-[var(--border-strong)] px-4 sm:px-5 py-3.5 sm:py-4.5 text-left transition cursor-pointer"
               >
-                <div className="flex items-center gap-4 min-w-0">
+                <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
                   <PatternStatusGlyph
                     stage="softening"
-                    className="h-6 w-6 shrink-0"
+                    className="h-5 w-5 sm:h-6 sm:w-6 shrink-0"
                     showTooltip={false}
                   />
                   <div className="space-y-0.5 min-w-0">
-                    <div className="text-base font-medium text-zinc-100">
+                    <div className="text-sm sm:text-base font-medium text-zinc-100">
                       Feeling steady
                     </div>
-                    <div className="text-sm text-zinc-400">
+                    <div className="text-xs sm:text-sm text-zinc-400">
                       Ready for a clear, honest snapshot
                     </div>
                   </div>
                 </div>
-                <ArrowRight className="h-4.5 w-4.5 text-zinc-500 group-hover:text-zinc-200 group-hover:translate-x-0.5 transition shrink-0" />
+                <ArrowRight className="h-4 w-4 sm:h-4.5 sm:w-4.5 text-zinc-500 group-hover:text-zinc-200 group-hover:translate-x-0.5 transition shrink-0" />
               </button>
 
               <button
@@ -818,24 +820,24 @@ export function AssessmentFlow() {
                   sfx.tick(540);
                   setStage("depth");
                 }}
-                className="group w-full flex items-center justify-between gap-4 rounded-2xl border border-[var(--border-subtle)] bg-white/[0.025] hover:bg-white/[0.055] hover:border-[var(--border-strong)] px-5 py-4.5 text-left transition cursor-pointer"
+                className="group w-full flex items-center justify-between gap-3 sm:gap-4 rounded-2xl border border-[var(--border-subtle)] bg-white/[0.025] hover:bg-white/[0.055] hover:border-[var(--border-strong)] px-4 sm:px-5 py-3.5 sm:py-4.5 text-left transition cursor-pointer"
               >
-                <div className="flex items-center gap-4 min-w-0">
+                <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
                   <PatternStatusGlyph
                     stage="noticing"
-                    className="h-6 w-6 shrink-0"
+                    className="h-5 w-5 sm:h-6 sm:w-6 shrink-0"
                     showTooltip={false}
                   />
                   <div className="space-y-0.5 min-w-0">
-                    <div className="text-base font-medium text-zinc-100">
+                    <div className="text-sm sm:text-base font-medium text-zinc-100">
                       A little stirred, still okay
                     </div>
-                    <div className="text-sm text-zinc-400">
+                    <div className="text-xs sm:text-sm text-zinc-400">
                       Able to reflect kindly without being hard on myself
                     </div>
                   </div>
                 </div>
-                <ArrowRight className="h-4.5 w-4.5 text-zinc-500 group-hover:text-zinc-200 group-hover:translate-x-0.5 transition shrink-0" />
+                <ArrowRight className="h-4 w-4 sm:h-4.5 sm:w-4.5 text-zinc-500 group-hover:text-zinc-200 group-hover:translate-x-0.5 transition shrink-0" />
               </button>
 
               <button
@@ -844,24 +846,24 @@ export function AssessmentFlow() {
                   sfx.tick(480);
                   setFeelingCareOpen(true);
                 }}
-                className="group w-full flex items-center justify-between gap-4 rounded-2xl border border-[var(--border-subtle)] bg-white/[0.025] hover:bg-white/[0.055] hover:border-[var(--border-strong)] px-5 py-4.5 text-left transition cursor-pointer"
+                className="group w-full flex items-center justify-between gap-3 sm:gap-4 rounded-2xl border border-[var(--border-subtle)] bg-white/[0.025] hover:bg-white/[0.055] hover:border-[var(--border-strong)] px-4 sm:px-5 py-3.5 sm:py-4.5 text-left transition cursor-pointer"
               >
-                <div className="flex items-center gap-4 min-w-0">
+                <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
                   <PatternStatusGlyph
                     stage="tender"
-                    className="h-6 w-6 shrink-0"
+                    className="h-5 w-5 sm:h-6 sm:w-6 shrink-0"
                     showTooltip={false}
                   />
                   <div className="space-y-0.5 min-w-0">
-                    <div className="text-base font-medium text-zinc-100">
+                    <div className="text-sm sm:text-base font-medium text-zinc-100">
                       Anxious or overwhelmed right now
                     </div>
-                    <div className="text-sm text-zinc-400">
+                    <div className="text-xs sm:text-sm text-zinc-400">
                       Might feel kinder to ground first
                     </div>
                   </div>
                 </div>
-                <ArrowRight className="h-4.5 w-4.5 text-zinc-500 group-hover:text-zinc-200 group-hover:translate-x-0.5 transition shrink-0" />
+                <ArrowRight className="h-4 w-4 sm:h-4.5 sm:w-4.5 text-zinc-500 group-hover:text-zinc-200 group-hover:translate-x-0.5 transition shrink-0" />
               </button>
             </motion.div>
           ) : (
@@ -943,72 +945,72 @@ export function AssessmentFlow() {
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={TRANSITION_PAGE}
-        className="max-w-2xl mx-auto py-6 sm:py-10 space-y-9"
+        className="max-w-2xl mx-auto py-2 sm:py-10 space-y-5 sm:space-y-9"
       >
-        <div className="text-center space-y-3">
-          <div className="text-xs uppercase tracking-[0.16em] text-zinc-500">
+        <div className="text-center space-y-2 sm:space-y-3">
+          <div className="text-[11px] sm:text-xs uppercase tracking-[0.16em] text-zinc-500">
             Choose your pace
           </div>
-          <h1 className="font-serif-soft text-3xl sm:text-4xl text-zinc-50 leading-snug">
+          <h1 className="font-serif-soft text-2xl sm:text-4xl text-zinc-50 leading-snug">
             Short or Extended Reflection?
           </h1>
-          <p className="text-base text-zinc-400 leading-relaxed max-w-md mx-auto">
+          <p className="text-sm sm:text-base text-zinc-400 leading-relaxed max-w-md mx-auto">
             Both cover all 6 emotional strengths - pick whichever feels lighter right now.
           </p>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-5">
           <button
             type="button"
             onClick={() => startNewQuiz("quick")}
-            className="group rounded-3xl border border-emerald-400/30 bg-emerald-500/[0.06] hover:bg-emerald-500/[0.11] hover:border-emerald-400/50 p-6 sm:p-7 text-left transition cursor-pointer flex flex-col justify-between gap-6"
+            className="group rounded-2xl sm:rounded-3xl border border-emerald-400/30 bg-emerald-500/[0.06] hover:bg-emerald-500/[0.11] hover:border-emerald-400/50 p-4 sm:p-7 text-left transition cursor-pointer flex flex-col justify-between gap-3 sm:gap-6"
           >
-            <div className="space-y-3">
+            <div className="space-y-2 sm:space-y-3">
               <div className="flex items-center justify-between gap-2">
-                <span className="rounded-full bg-emerald-500/18 text-emerald-200 px-3 py-0.5 text-xs font-medium">
+                <span className="rounded-full bg-emerald-500/18 text-emerald-200 px-2.5 sm:px-3 py-0.5 text-[11px] sm:text-xs font-medium">
                   Recommended
                 </span>
-                <span className="text-sm text-zinc-400">
+                <span className="text-xs sm:text-sm text-zinc-400">
                   ~2 min · {QUICK_ASSESSMENT_QUESTIONS.length} Qs
                 </span>
               </div>
-              <h2 className="font-serif-soft text-2xl text-zinc-50">
+              <h2 className="font-serif-soft text-xl sm:text-2xl text-zinc-50">
                 Short Reflection
               </h2>
-              <p className="text-sm sm:text-[0.95rem] text-zinc-300 leading-relaxed">
+              <p className="text-xs sm:text-[0.95rem] text-zinc-300 leading-relaxed">
                 3 core questions per strength. Fast, honest, and easy to revisit anytime.
               </p>
             </div>
-            <span className="inline-flex items-center gap-1.5 text-sm font-medium text-emerald-200 group-hover:text-emerald-100">
+            <span className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium text-emerald-200 group-hover:text-emerald-100">
               Begin Short
-              <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+              <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4 transition-transform group-hover:translate-x-0.5" />
             </span>
           </button>
 
           <button
             type="button"
             onClick={() => startNewQuiz("thorough")}
-            className="group rounded-3xl border border-[var(--border-subtle)] bg-white/[0.025] hover:bg-white/[0.055] hover:border-[var(--border-strong)] p-6 sm:p-7 text-left transition cursor-pointer flex flex-col justify-between gap-6"
+            className="group rounded-2xl sm:rounded-3xl border border-[var(--border-subtle)] bg-white/[0.025] hover:bg-white/[0.055] hover:border-[var(--border-strong)] p-4 sm:p-7 text-left transition cursor-pointer flex flex-col justify-between gap-3 sm:gap-6"
           >
-            <div className="space-y-3">
+            <div className="space-y-2 sm:space-y-3">
               <div className="flex items-center justify-between gap-2">
-                <span className="rounded-full bg-white/[0.06] text-zinc-300 px-3 py-0.5 text-xs font-medium">
+                <span className="rounded-full bg-white/[0.06] text-zinc-300 px-2.5 sm:px-3 py-0.5 text-[11px] sm:text-xs font-medium">
                   Deeper view
                 </span>
-                <span className="text-sm text-zinc-400">
+                <span className="text-xs sm:text-sm text-zinc-400">
                   ~5 min · {ASSESSMENT_QUESTIONS.length} Qs
                 </span>
               </div>
-              <h2 className="font-serif-soft text-2xl text-zinc-50">
+              <h2 className="font-serif-soft text-xl sm:text-2xl text-zinc-50">
                 Extended Reflection
               </h2>
-              <p className="text-sm sm:text-[0.95rem] text-zinc-400 leading-relaxed">
+              <p className="text-xs sm:text-[0.95rem] text-zinc-400 leading-relaxed">
                 6 balanced questions per strength for finer nuance across all 14 lenses.
               </p>
             </div>
-            <span className="inline-flex items-center gap-1.5 text-sm font-medium text-zinc-200 group-hover:text-zinc-50">
+            <span className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium text-zinc-200 group-hover:text-zinc-50">
               Begin Extended
-              <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+              <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4 transition-transform group-hover:translate-x-0.5" />
             </span>
           </button>
         </div>
@@ -1211,11 +1213,11 @@ export function AssessmentFlow() {
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={TRANSITION_PAGE}
-      className="max-w-5xl mx-auto space-y-10 pb-6"
+      className="max-w-5xl mx-auto space-y-5 sm:space-y-10 pb-6"
     >
       {/* Subdued Past Reflections Disclosure (keeps focus on the current reflection) */}
       {attempts.length > 1 && (
-        <div className="space-y-2.5">
+        <div className="space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
             <button
               type="button"
@@ -1259,7 +1261,7 @@ export function AssessmentFlow() {
                 transition={{ duration: 0.22, ease: EASE_PEACE }}
                 className="overflow-hidden"
               >
-                <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                <div className="flex flex-nowrap overflow-x-auto no-scrollbar sm:flex-wrap items-center gap-1.5 pt-0.5">
                   {attempts.slice(0, 6).map((a, idx) => {
                     const isCurrent = a.id === activeAttempt.id;
                     return (
@@ -1294,14 +1296,17 @@ export function AssessmentFlow() {
       )}
 
       {/* Overall Score & Archetype */}
-      <section className="flex flex-col sm:flex-row sm:items-end justify-between gap-6 border-b border-white/[0.06] pb-8">
-        <div className="space-y-3">
+      <section className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 sm:gap-6 border-b border-white/[0.06] pb-5 sm:pb-8">
+        <div className="space-y-2.5 sm:space-y-3">
           {(() => {
             const age = computeEmotionalMaturityAge(activeEvaluation.overallScore);
             return (
               <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-mono text-zinc-500">
-                <span>
+                <span className="hidden sm:inline">
                   DEEP REFLECTION · {inferAttemptModeLabel(Object.keys(activeAttempt.answers).length).toUpperCase()} · {formatShortDate(activeAttempt.createdAt).toUpperCase()}
+                </span>
+                <span className="sm:hidden">
+                  {formatShortDate(activeAttempt.createdAt)}
                 </span>
                 <span aria-hidden>·</span>
                 <TermTooltip
@@ -1322,8 +1327,8 @@ export function AssessmentFlow() {
               </div>
             );
           })()}
-          <div className="flex flex-wrap items-baseline gap-4">
-            <span className="font-serif-soft text-5xl font-medium tracking-tight text-zinc-50 tabular-nums">
+          <div className="flex flex-wrap items-center sm:items-baseline gap-3 sm:gap-4">
+            <span className="font-serif-soft text-4xl sm:text-5xl font-medium tracking-tight text-zinc-50 tabular-nums">
               {activeEvaluation.overallScore}%
             </span>
             {(() => {
@@ -1342,7 +1347,7 @@ export function AssessmentFlow() {
                       sfx.tick(540);
                       setArchetypeModalOpen(true);
                     }}
-                    className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1 text-sm font-medium transition hover:brightness-115 cursor-pointer ${archetypeBadgeClass}`}
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-3 sm:px-3.5 py-1 text-xs sm:text-sm font-medium transition hover:brightness-115 cursor-pointer ${archetypeBadgeClass}`}
                   >
                     <Sparkles className="h-3.5 w-3.5" />
                     <span>{activeEvaluation.archetype.name}</span>
@@ -1351,15 +1356,56 @@ export function AssessmentFlow() {
               );
             })()}
           </div>
-          <p className="text-base text-zinc-400 max-w-xl leading-relaxed">
+          <p className="text-sm sm:text-base text-zinc-400 max-w-xl leading-relaxed">
             {activeEvaluation.archetype.tagline}
           </p>
         </div>
       </section>
 
+      {/* Mobile Segmented Layer Switcher (eliminates 7-screen scroll marathon on phones; desktop keeps full editorial flow) */}
+      <div
+        role="tablist"
+        aria-label="Reflection sections"
+        className="sm:hidden grid grid-cols-4 gap-1 rounded-full border border-[var(--border-subtle)] bg-white/[0.025] p-1"
+      >
+        {(
+          [
+            { id: "overview", label: "Overview" },
+            { id: "lenses", label: "Lenses" },
+            { id: "scripts", label: "Scripts" },
+            { id: "growth", label: "Growth" },
+          ] as const
+        ).map((tab) => {
+          const active = resultsTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => {
+                setResultsTab(tab.id);
+                sfx.tick(520);
+              }}
+              className={`rounded-full py-1.5 text-xs font-medium transition cursor-pointer ${
+                active
+                  ? "bg-zinc-100 text-zinc-950"
+                  : "text-zinc-400 hover:text-zinc-200"
+              }`}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
+      </div>
+
       {/* 6 Dimensions: Radar + Horizontal Bars with Delta Comparison */}
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-        <div className="lg:col-span-5 h-64">
+      <section
+        className={`${
+          resultsTab === "overview" ? "grid" : "hidden sm:grid"
+        } grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-8 items-center`}
+      >
+        <div className="lg:col-span-5 h-56 sm:h-64">
           <CalmRadarChart
             data={radarData}
             angleKey="dimension"
@@ -1369,23 +1415,23 @@ export function AssessmentFlow() {
           />
         </div>
 
-        <div className="lg:col-span-7 space-y-5">
+        <div className="lg:col-span-7 space-y-3.5 sm:space-y-5">
           {activeEvaluation.dimensions.map((dim) => {
             const isLowest = activeEvaluation.lowestDimensions.some(
               (l) => l.dimension === dim.dimension
             );
 
             return (
-              <div key={dim.dimension} className="space-y-2">
-                <div className="flex items-center justify-between gap-2 text-sm">
+              <div key={dim.dimension} className="space-y-1.5 sm:space-y-2">
+                <div className="flex items-center justify-between gap-2 text-xs sm:text-sm">
                   <span
-                    className={`inline-flex items-center gap-2.5 ${
+                    className={`inline-flex items-center gap-2 sm:gap-2.5 ${
                       isLowest ? "text-zinc-100 font-medium" : "text-zinc-300"
                     }`}
                   >
                     <DimensionIcon
                       dimension={dim.dimension}
-                      className={`h-4 w-4 ${
+                      className={`h-3.5 w-3.5 sm:h-4 sm:w-4 ${
                         dim.percent >= 75
                           ? "text-emerald-400"
                           : dim.percent >= 50
@@ -1425,7 +1471,11 @@ export function AssessmentFlow() {
       </section>
 
       {/* 14 Lenses */}
-      <section className="space-y-4 border-t border-white/[0.06] pt-8">
+      <section
+        className={`${
+          resultsTab === "lenses" ? "block" : "hidden sm:block"
+        } space-y-4 sm:border-t sm:border-white/[0.06] sm:pt-8`}
+      >
         <div>
           <h2 className="text-sm font-medium text-zinc-200">
             14 Lenses
@@ -1439,7 +1489,11 @@ export function AssessmentFlow() {
       </section>
 
       {/* Patterns */}
-      <section className="space-y-4 border-t border-white/[0.06] pt-8">
+      <section
+        className={`${
+          resultsTab === "overview" ? "block" : "hidden sm:block"
+        } space-y-3.5 sm:space-y-4 border-t border-white/[0.06] pt-5 sm:pt-8`}
+      >
         <div>
           <h2 className="text-sm font-medium text-zinc-200">Patterns</h2>
           <p className="text-xs text-zinc-500 mt-0.5">
@@ -1447,11 +1501,11 @@ export function AssessmentFlow() {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
           {activeEvaluation.patterns.map((pattern) => (
             <div
               key={pattern.id}
-              className="rounded-2xl border border-white/[0.07] bg-white/[0.02] p-5 space-y-2"
+              className="rounded-2xl border border-white/[0.07] bg-white/[0.02] p-4 sm:p-5 space-y-1.5 sm:space-y-2"
             >
               <div className="flex items-center justify-between gap-2 text-[11px] font-mono text-zinc-500">
                 <span>{pattern.dimensionLabel}</span>
@@ -1467,7 +1521,11 @@ export function AssessmentFlow() {
       </section>
 
       {/* Scripts to try */}
-      <section className="space-y-4 border-t border-white/[0.06] pt-8">
+      <section
+        className={`${
+          resultsTab === "scripts" ? "block" : "hidden sm:block"
+        } space-y-4 sm:border-t sm:border-white/[0.06] sm:pt-8`}
+      >
         <div>
           <h2 className="text-sm font-medium text-zinc-200">Scripts to try</h2>
           <p className="text-xs text-zinc-500 mt-0.5">
@@ -1477,7 +1535,7 @@ export function AssessmentFlow() {
 
         <div className="divide-y divide-white/[0.06]">
           {activeEvaluation.playbook.map((item, idx) => (
-            <div key={item.id} className="py-5 first:pt-1 space-y-2">
+            <div key={item.id} className="py-4 sm:py-5 first:pt-1 space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <div className="text-xs text-zinc-400">
                   <span className="font-mono text-zinc-600 mr-2">0{idx + 1}</span>
@@ -1490,7 +1548,7 @@ export function AssessmentFlow() {
                 <button
                   type="button"
                   onClick={() => handleCopyScript(item.id, item.script)}
-                  className="inline-flex items-center gap-1 text-[11px] text-zinc-500 hover:text-zinc-200 transition cursor-pointer shrink-0"
+                  className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] sm:border-0 px-2.5 py-1 sm:p-0 text-[11px] text-zinc-400 hover:text-zinc-200 transition cursor-pointer shrink-0"
                 >
                   {copiedScriptId === item.id ? (
                     <>
@@ -1503,10 +1561,10 @@ export function AssessmentFlow() {
                   )}
                 </button>
               </div>
-              <p className="text-sm text-zinc-100 leading-relaxed pl-6 border-l border-emerald-400/35">
+              <p className="text-sm text-zinc-100 leading-relaxed pl-3.5 sm:pl-6 border-l border-emerald-400/35">
                 {item.script}
               </p>
-              <p className="text-[11px] text-zinc-500 pl-6">{item.whyItWorks}</p>
+              <p className="text-[11px] text-zinc-500 pl-3.5 sm:pl-6">{item.whyItWorks}</p>
             </div>
           ))}
         </div>
@@ -1514,12 +1572,16 @@ export function AssessmentFlow() {
 
       {/* Over time (when 2+ check-ins saved) */}
       {trendData.length >= 2 && (
-        <section className="space-y-4 border-t border-white/[0.06] pt-8">
+        <section
+          className={`${
+            resultsTab === "growth" ? "block" : "hidden sm:block"
+          } space-y-4 sm:border-t sm:border-white/[0.06] sm:pt-8`}
+        >
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-sm font-medium text-zinc-200">Over time</h2>
               <p className="text-xs text-zinc-500 mt-0.5">
-                {trendData.length} saved check-ins stored privately on your device
+                {trendData.length} saved reflections stored privately
               </p>
             </div>
             <Link
@@ -1545,15 +1607,18 @@ export function AssessmentFlow() {
 
       {/* Alignment with the 20 Signs of Emotional Maturity */}
       {markerAlignments.length > 0 && (
-        <section className="space-y-4 border-t border-white/[0.06] pt-8">
+        <section
+          className={`${
+            resultsTab === "growth" ? "block" : "hidden sm:block"
+          } space-y-4 border-t border-white/[0.06] pt-5 sm:pt-8`}
+        >
           <div className="flex items-center justify-between gap-2">
             <div>
               <h2 className="text-sm font-medium text-zinc-200">
                 Aligned with Your 20 Markers
               </h2>
               <p className="text-xs text-zinc-500 mt-0.5">
-                How today&apos;s check-in lines up with your live marker statuses - sync any shift in
-                one click
+                Sync any shift in one tap
               </p>
             </div>
             <Link
@@ -1571,7 +1636,7 @@ export function AssessmentFlow() {
               return (
                 <div
                   key={rec.marker.id}
-                  className="py-3.5 first:pt-1 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  className="py-3.5 first:pt-1 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3"
                 >
                   <div className="space-y-1 min-w-0">
                     <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -1579,7 +1644,7 @@ export function AssessmentFlow() {
                       <span className="font-medium text-zinc-200">{rec.marker.sign}</span>
                       <StatusPill status={rec.marker.status} compact />
                     </div>
-                    <p className="text-[11px] text-zinc-500 pl-6">{rec.rationale}</p>
+                    <p className="text-[11px] text-zinc-500 pl-0 sm:pl-6">{rec.rationale}</p>
                   </div>
 
                   {rec.suggestedStatus && !justSynced ? (
@@ -1615,9 +1680,16 @@ export function AssessmentFlow() {
         </section>
       )}
 
+      {/* Empty state on mobile Growth tab when first attempt & no marker shifts */}
+      {resultsTab === "growth" && trendData.length < 2 && markerAlignments.length === 0 && (
+        <div className="sm:hidden rounded-2xl border border-[var(--border-subtle)] bg-white/[0.02] p-5 text-center text-xs text-zinc-400">
+          Your growth chart will appear here once you save a second reflection.
+        </div>
+      )}
+
       {/* Actions */}
-      <section className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.06] pt-6">
-        <div className="flex flex-wrap items-center gap-2.5">
+      <section className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 border-t border-white/[0.06] pt-5 sm:pt-6">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
           <button
             type="button"
             onClick={() => {
@@ -1625,7 +1697,7 @@ export function AssessmentFlow() {
               setFeelingCareOpen(false);
               setStage("feeling");
             }}
-            className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-4 py-2 text-xs text-zinc-200 hover:bg-white/[0.05] transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-3.5 sm:px-4 py-2 text-xs text-zinc-200 hover:bg-white/[0.05] transition cursor-pointer"
           >
             <RotateCcw className="h-3.5 w-3.5" /> Check in again
           </button>
@@ -1633,11 +1705,11 @@ export function AssessmentFlow() {
           <button
             type="button"
             onClick={handleCopyMarkdown}
-            className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-4 py-2 text-xs text-zinc-200 hover:bg-white/[0.05] transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-3.5 sm:px-4 py-2 text-xs text-zinc-200 hover:bg-white/[0.05] transition cursor-pointer"
           >
             {copiedMd ? (
               <>
-                <Check className="h-3.5 w-3.5 text-emerald-400" /> Copied Markdown
+                <Check className="h-3.5 w-3.5 text-emerald-400" /> Copied
               </>
             ) : (
               <>

@@ -741,18 +741,18 @@ export function EpiphaniesView() {
 
   return (
     <div className="max-w-4xl mx-auto space-y-5 sm:space-y-8">
-      {/* Header + Tucked-Away Library Switcher (compact single row on mobile) */}
-      <header className="flex items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-4 sm:pb-6">
-        <div className="space-y-1.5 min-w-0">
-          <h1 className="text-xl sm:text-3xl text-zinc-50 leading-tight">
+      {/* Header + Tucked-Away Library Switcher (clean segmented pill on mobile; editorial header on sm+) */}
+      <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:border-b sm:border-[var(--border-subtle)] sm:pb-6">
+        <div className="hidden sm:block space-y-1.5 min-w-0">
+          <h1 className="text-3xl text-zinc-50 leading-tight">
             Epiphanies
           </h1>
-          <p className="hidden sm:block text-sm text-zinc-400">
+          <p className="text-sm text-zinc-400">
             Keep what clicks for you - and explore timeless realizations whenever you&apos;re curious.
           </p>
         </div>
 
-        <div className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] p-1 text-xs shrink-0">
+        <div className="grid grid-cols-2 sm:inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] p-1 text-xs shrink-0 w-full sm:w-auto">
           {[
             { id: "mine" as const, label: `Mine (${activeEpiphanies.length})`, fullLabel: `My Epiphanies (${activeEpiphanies.length})` },
             { id: "library" as const, label: "Library", fullLabel: "Library" },
@@ -766,7 +766,7 @@ export function EpiphaniesView() {
                   setTab(item.id);
                   sfx.tick(item.id === "library" ? 580 : 520);
                 }}
-                className={`relative rounded-full px-3 sm:px-4 py-1.5 font-medium transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
+                className={`relative rounded-full px-3 sm:px-4 py-1.5 font-medium transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5 ${
                   active ? "text-zinc-950" : "text-zinc-400 hover:text-zinc-100"
                 }`}
               >

@@ -134,6 +134,7 @@ const REGION_LABEL_MAP = new Map<string, string>(
 export default function AnalyticsPage() {
   const [data, setData] = useState<AnalyticsData | null>(null);
   const [ouraEnabled, setOuraEnabled] = useState(false);
+  const [mobileTab, setMobileTab] = useState<"trends" | "triggers" | "words">("trends");
 
   useEffect(() => {
     setOuraEnabled(getOuraEnabled());
@@ -179,24 +180,61 @@ export default function AnalyticsPage() {
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
-      className="space-y-5 sm:space-y-7"
+      className="space-y-4 sm:space-y-7"
     >
-      <div>
-        <h1 className="font-serif-soft text-2xl sm:font-sans sm:text-3xl sm:font-semibold tracking-tight text-zinc-50">
+      <div className="hidden sm:block">
+        <h1 className="font-sans text-3xl font-semibold tracking-tight text-zinc-50">
           Your Growth Over Time
         </h1>
-        <p className="hidden sm:block text-sm text-zinc-400 mt-1.5">
+        <p className="text-sm text-zinc-400 mt-1.5">
           {ouraEnabled
             ? "Private trends from your check-ins, weekly reflections, and sleep data - all computed locally."
             : "Private trends from your check-ins and weekly reflections - all computed locally on your device."}
         </p>
       </div>
 
+      {/* Mobile Focused Tab Bar (keeps each screen calm instead of a 6-chart wall) */}
+      <div
+        role="tablist"
+        aria-label="Chart sections"
+        className="sm:hidden grid grid-cols-3 gap-1 rounded-full border border-[var(--border-subtle)] bg-white/[0.025] p-1"
+      >
+        {(
+          [
+            { id: "trends", label: "Trends" },
+            { id: "triggers", label: "Triggers" },
+            { id: "words", label: "Words" },
+          ] as const
+        ).map((tab) => {
+          const active = mobileTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setMobileTab(tab.id)}
+              className={`rounded-full py-1.5 text-xs font-medium transition cursor-pointer ${
+                active
+                  ? "bg-zinc-100 text-zinc-950"
+                  : "text-zinc-400 hover:text-zinc-200"
+              }`}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
+      </div>
+
       {/* Row 0: Self-Check Trajectory Over Time */}
-      <div className="mirror-card rounded-3xl p-4 sm:p-6 space-y-4 sm:space-y-5">
+      <div
+        className={`${
+          mobileTab === "trends" ? "block" : "hidden sm:block"
+        } mirror-card rounded-3xl p-4 sm:p-6 space-y-4 sm:space-y-5`}
+      >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-base font-medium text-zinc-100">
+            <h2 className="text-sm sm:text-base font-medium text-zinc-100">
               Deep Reflection
             </h2>
             <p className="text-xs text-zinc-500 mt-0.5">
@@ -205,16 +243,16 @@ export default function AnalyticsPage() {
           </div>
           <Link
             href="/assessment"
-            className="rounded-full border border-[var(--border-strong)] px-3.5 py-1.5 text-xs text-zinc-200 hover:bg-white/[0.06] transition"
+            className="rounded-full border border-[var(--border-strong)] px-3 sm:px-3.5 py-1.5 text-xs text-zinc-200 hover:bg-white/[0.06] transition"
           >
             {data.assessmentTimeline && data.assessmentTimeline.length > 0
-              ? `${data.assessmentTimeline.length} snapshot${data.assessmentTimeline.length === 1 ? "" : "s"} · Deep Reflection →`
+              ? `${data.assessmentTimeline.length} snapshot${data.assessmentTimeline.length === 1 ? "" : "s"} →`
               : "Deep Reflection →"}
           </Link>
         </div>
 
         {data.assessmentTimeline && data.assessmentTimeline.length > 0 ? (
-          <div className="h-60 sm:h-72">
+          <div className="h-56 sm:h-72">
             <AssessmentTrajectoryChart data={data.assessmentTimeline} />
           </div>
         ) : (
@@ -225,31 +263,35 @@ export default function AnalyticsPage() {
       </div>
 
       {/* Row 1: Calm vs Tension + Expression */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
+      <div
+        className={`${
+          mobileTab === "trends" ? "grid" : "hidden sm:grid"
+        } grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6`}
+      >
         <div className="mirror-card rounded-3xl p-4 sm:p-6 space-y-4 sm:space-y-5">
           <div>
-            <h2 className="text-base font-medium text-zinc-100">
+            <h2 className="text-sm sm:text-base font-medium text-zinc-100">
               Calm vs. Tension
             </h2>
             <p className="text-xs text-zinc-500 mt-0.5">
               Watch your steadiness rise as tension eases
             </p>
           </div>
-          <div className="h-60 sm:h-72">
+          <div className="h-56 sm:h-72">
             <CalmVsTensionChart data={data.timeline} />
           </div>
         </div>
 
         <div className="mirror-card rounded-3xl p-4 sm:p-6 space-y-4 sm:space-y-5">
           <div>
-            <h2 className="text-base font-medium text-zinc-100">
+            <h2 className="text-sm sm:text-base font-medium text-zinc-100">
               Expression
             </h2>
             <p className="text-xs text-zinc-500 mt-0.5">
               Defensiveness, hedging, over-explaining, blame-shifting vs. steadiness
             </p>
           </div>
-          <div className="h-72">
+          <div className="h-56 sm:h-72">
             <ExpressionChart data={data.timeline} />
           </div>
         </div>
@@ -257,7 +299,11 @@ export default function AnalyticsPage() {
 
       {/* Row 2: Sleep & HRV vs Reactivity Correlation (only shown when Oura is enabled in Vault) */}
       {ouraEnabled && (
-      <div className="mirror-card rounded-3xl p-6 space-y-5">
+      <div
+        className={`${
+          mobileTab === "trends" ? "block" : "hidden sm:block"
+        } mirror-card rounded-3xl p-4 sm:p-6 space-y-4 sm:space-y-5`}
+      >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-base font-medium text-zinc-100">
@@ -285,9 +331,13 @@ export default function AnalyticsPage() {
       )}
 
       {/* Row 3: Trigger/Context Heatmap + Somatic Tension Heatmap */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5">
         {/* Context Tag Reactivity Heatmap */}
-        <div className="lg:col-span-7 mirror-card rounded-2xl p-5 space-y-4">
+        <div
+          className={`${
+            mobileTab === "triggers" ? "block" : "hidden sm:block"
+          } lg:col-span-7 mirror-card rounded-2xl p-4 sm:p-5 space-y-3.5 sm:space-y-4`}
+        >
           <div>
             <h2 className="text-sm font-semibold text-zinc-100">
               Context &amp; Triggers
@@ -348,8 +398,12 @@ export default function AnalyticsPage() {
         </div>
 
         {/* Somatic Body Tension Frequency + Practiced Markers */}
-        <div className="lg:col-span-5 space-y-5">
-          <div className="mirror-card rounded-2xl p-5 space-y-3">
+        <div className="lg:col-span-5 space-y-4 sm:space-y-5">
+          <div
+            className={`${
+              mobileTab === "triggers" ? "block" : "hidden sm:block"
+            } mirror-card rounded-2xl p-4 sm:p-5 space-y-3`}
+          >
             <div>
               <h2 className="text-sm font-semibold text-zinc-100">
                 Somatic Tension Hotspots
@@ -369,7 +423,11 @@ export default function AnalyticsPage() {
             </div>
           </div>
 
-          <div className="mirror-card rounded-2xl p-5 space-y-3">
+          <div
+            className={`${
+              mobileTab === "words" ? "block" : "hidden sm:block"
+            } mirror-card rounded-2xl p-4 sm:p-5 space-y-3`}
+          >
             <div className="flex items-center justify-between gap-2">
               <div>
                 <h2 className="text-sm font-semibold text-zinc-100">
@@ -407,7 +465,11 @@ export default function AnalyticsPage() {
             )}
           </div>
 
-          <div className="mirror-card rounded-2xl p-5 space-y-3">
+          <div
+            className={`${
+              mobileTab === "words" ? "block" : "hidden sm:block"
+            } mirror-card rounded-2xl p-4 sm:p-5 space-y-3`}
+          >
             <h2 className="text-sm font-semibold text-zinc-100">
               Most Practiced Markers
             </h2>

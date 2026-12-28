@@ -888,11 +888,11 @@ function DailyContent() {
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.35, ease: STEP_EASE }}
-        className="max-w-xl mx-auto space-y-8 py-6"
+        className="max-w-xl mx-auto space-y-5 sm:space-y-8 py-2 sm:py-6"
       >
         {/* 1. Emotion-Matched Breathing Halo + Warm Human Acknowledgment */}
-        <div className="flex flex-col items-center text-center space-y-4">
-          <div className="relative flex h-20 w-20 items-center justify-center">
+        <div className="flex flex-col items-center text-center space-y-3 sm:space-y-4">
+          <div className="relative flex h-16 w-16 sm:h-20 sm:w-20 items-center justify-center">
             <motion.div
               aria-hidden
               animate={{ scale: [1, 1.16, 1], opacity: [0.45, 0.85, 0.45] }}
@@ -926,7 +926,7 @@ function DailyContent() {
 
         {/* 2. Visual Centerpiece: Today's Wave Timeline + Quiet Chips of What You Named */}
         {(todayWave.length > 0 || hasUserNamedChips) && (
-          <div className="mirror-card rounded-3xl p-5 sm:p-6 space-y-5">
+          <div className="mirror-card rounded-3xl p-4 sm:p-6 space-y-4 sm:space-y-5">
             {todayWave.length > 0 && (
               <TodayWaveTimeline entries={todayWave} showCount />
             )}
@@ -1155,9 +1155,9 @@ function DailyContent() {
   }
 
   return (
-    <div className="max-w-3xl mx-auto space-y-9">
+    <div className="max-w-3xl mx-auto space-y-5 sm:space-y-9">
       {/* Header + Clean 2-Mode Switcher */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="flex items-center justify-between gap-2 sm:gap-4">
         <div className="inline-flex items-center gap-1 rounded-full border border-white/[0.07] bg-white/[0.02] p-1 text-xs">
           <button
             type="button"
@@ -1172,7 +1172,8 @@ function DailyContent() {
             }`}
           >
             <Activity className="h-3.5 w-3.5" />
-            Pulse · 20s
+            <span className="sm:hidden">Pulse</span>
+            <span className="hidden sm:inline">Pulse · 20s</span>
           </button>
           <button
             type="button"
@@ -1262,7 +1263,7 @@ function DailyContent() {
             )}
 
             {/* Centered Calming Step Stage */}
-            <div className="min-h-[300px] sm:min-h-[370px] flex flex-col justify-center py-2 sm:py-4">
+            <div className="min-h-0 sm:min-h-[370px] flex flex-col justify-center py-1 sm:py-4">
               <AnimatePresence mode="wait" custom={stepDirection}>
                 {/* STEP 0: CALMING BREATHING ARRIVAL INTRO */}
                 {pulseStep === 0 && (
@@ -1273,10 +1274,10 @@ function DailyContent() {
                     initial="enter"
                     animate="center"
                     exit="exit"
-                    className="flex flex-col items-center text-center space-y-4 sm:space-y-7 py-2 sm:py-6"
+                    className="flex flex-col items-center text-center space-y-3.5 sm:space-y-7 py-1 sm:py-6"
                   >
                     {/* Softly Breathing Halo Orb */}
-                    <div className="relative flex h-16 w-16 sm:h-24 sm:w-24 items-center justify-center">
+                    <div className="relative flex h-14 w-14 sm:h-24 sm:w-24 items-center justify-center">
                       <motion.div
                         aria-hidden
                         animate={{
@@ -1329,7 +1330,7 @@ function DailyContent() {
                           Pulse · 20 seconds
                         </div>
                       )}
-                      <h1 className="text-3xl sm:text-4xl text-zinc-50 leading-tight">
+                      <h1 className="text-2xl sm:text-4xl text-zinc-50 leading-tight">
                         {greeting}.
                       </h1>
                       <p className="text-sm text-zinc-400 leading-relaxed">
@@ -1403,11 +1404,11 @@ function DailyContent() {
                     initial="enter"
                     animate="center"
                     exit="exit"
-                    className="space-y-8 text-center py-4"
+                    className="space-y-5 sm:space-y-8 text-center py-2 sm:py-4"
                   >
-                    <div className="space-y-2">
+                    <div className="space-y-1.5 sm:space-y-2">
                       <div className="text-xs text-zinc-500">Step 1 of 5</div>
-                      <h1 className="text-3xl sm:text-4xl text-zinc-50 leading-tight">
+                      <h1 className="text-2xl sm:text-4xl text-zinc-50 leading-tight">
                         How do you feel right now?
                       </h1>
                     </div>
@@ -1581,7 +1582,7 @@ function DailyContent() {
                       initial="enter"
                       animate="center"
                       exit="exit"
-                      className="space-y-9 text-center py-4 max-w-xl mx-auto w-full"
+                      className="space-y-6 sm:space-y-9 text-center py-2 sm:py-4 max-w-xl mx-auto w-full"
                     >
                       <div className="space-y-3">
                         <div className="text-xs text-zinc-500">
@@ -1659,11 +1660,11 @@ function DailyContent() {
                     initial="enter"
                     animate="center"
                     exit="exit"
-                    className="space-y-7 max-w-xl mx-auto w-full py-2"
+                    className="space-y-5 sm:space-y-7 max-w-xl mx-auto w-full py-1 sm:py-2"
                   >
-                    <div className="text-center space-y-2">
+                    <div className="text-center space-y-1.5 sm:space-y-2">
                       <div className="text-xs text-zinc-500">Step 5 of 5 · Optional</div>
-                      <h1 className="text-2xl sm:text-3xl text-zinc-50 leading-tight">
+                      <h1 className="text-xl sm:text-3xl text-zinc-50 leading-tight">
                         Anything you&apos;d like to leave here?
                       </h1>
                       <p className="text-xs text-zinc-500">
@@ -1671,7 +1672,7 @@ function DailyContent() {
                       </p>
                     </div>
 
-                    <div className="space-y-5">
+                    <div className="space-y-4 sm:space-y-5">
                       <input
                         type="text"
                         value={quickNote}
@@ -1776,11 +1777,11 @@ function DailyContent() {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -8 }}
                 transition={{ duration: 0.28, ease: STEP_EASE }}
-                className="space-y-7"
+                className="space-y-4 sm:space-y-7"
               >
-                {/* Warm Header + Soft 3-Way Mode Toggle */}
-                <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-                  <div className="space-y-1">
+                {/* Warm Header + Soft 3-Way Mode Toggle (full-width segmented bar on mobile) */}
+                <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 sm:gap-4">
+                  <div className="hidden sm:block space-y-1">
                     <h1 className="text-2xl sm:text-3xl text-zinc-50 leading-tight">
                       Mirror
                     </h1>
@@ -1789,14 +1790,14 @@ function DailyContent() {
                     </p>
                   </div>
 
-                  <div className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] p-1 text-xs shrink-0 self-start sm:self-auto">
+                  <div className="grid grid-cols-3 sm:inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] p-1 text-xs shrink-0 w-full sm:w-auto">
                     <button
                       type="button"
                       onClick={() => {
                         setDiveCaptureMode("camera");
                         sfx.tick(560);
                       }}
-                      className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 transition cursor-pointer ${
+                      className={`inline-flex items-center justify-center gap-1.5 rounded-full px-3 py-1.5 sm:py-1 transition cursor-pointer ${
                         diveCaptureMode === "camera"
                           ? "bg-white/12 text-zinc-100 font-medium"
                           : "text-zinc-500 hover:text-zinc-200"
@@ -1810,7 +1811,7 @@ function DailyContent() {
                         setDiveCaptureMode("voice");
                         sfx.tick(520);
                       }}
-                      className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 transition cursor-pointer ${
+                      className={`inline-flex items-center justify-center gap-1.5 rounded-full px-3 py-1.5 sm:py-1 transition cursor-pointer ${
                         diveCaptureMode === "voice"
                           ? "bg-white/12 text-zinc-100 font-medium"
                           : "text-zinc-500 hover:text-zinc-200"
@@ -1824,7 +1825,7 @@ function DailyContent() {
                         setDiveCaptureMode("write");
                         sfx.tick(490);
                       }}
-                      className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 transition cursor-pointer ${
+                      className={`inline-flex items-center justify-center gap-1.5 rounded-full px-3 py-1.5 sm:py-1 transition cursor-pointer ${
                         diveCaptureMode === "write"
                           ? "bg-white/12 text-zinc-100 font-medium"
                           : "text-zinc-500 hover:text-zinc-200"
@@ -1836,9 +1837,9 @@ function DailyContent() {
                 </div>
 
                 {/* Gentle Reflection Prompt Card */}
-                <div className="mirror-card rounded-3xl p-5 sm:p-6 space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-1.5">
+                <div className="mirror-card rounded-3xl p-4 sm:p-6 space-y-3 sm:space-y-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex flex-nowrap overflow-x-auto no-scrollbar sm:flex-wrap items-center gap-1.5 min-w-0">
                       {REFLECTION_MOODS.map((m) => {
                         const active = promptMood === m.id;
                         return (
@@ -1850,7 +1851,7 @@ function DailyContent() {
                               setPromptIdx(0);
                               sfx.tick(520);
                             }}
-                            className={`rounded-full px-3 py-1 text-xs transition cursor-pointer ${
+                            className={`shrink-0 whitespace-nowrap rounded-full px-2.5 sm:px-3 py-1 text-xs transition cursor-pointer ${
                               active
                                 ? "bg-amber-500/18 text-amber-200 border border-amber-400/40 font-medium"
                                 : "border border-transparent bg-white/[0.03] text-zinc-400 hover:text-zinc-200"
@@ -1862,7 +1863,7 @@ function DailyContent() {
                       })}
                     </div>
 
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
                       <SpeakButton
                         text={activePrompt}
                         variant="subtle"
@@ -1871,10 +1872,12 @@ function DailyContent() {
                       <button
                         type="button"
                         onClick={shufflePrompt}
-                        className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] hover:bg-white/[0.06] px-3 py-1 text-xs text-zinc-400 hover:text-zinc-100 transition cursor-pointer"
+                        aria-label="Another prompt"
+                        title="Another prompt"
+                        className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] hover:bg-white/[0.06] px-2.5 sm:px-3 py-1.5 sm:py-1 text-xs text-zinc-400 hover:text-zinc-100 transition cursor-pointer"
                       >
                         <Shuffle className="h-3 w-3" />
-                        Another prompt
+                        <span className="hidden sm:inline">Another prompt</span>
                       </button>
                     </div>
                   </div>
@@ -1886,7 +1889,7 @@ function DailyContent() {
                       animate={{ opacity: 1, y: 0 }}
                       exit={{ opacity: 0, y: -6 }}
                       transition={{ duration: 0.26, ease: STEP_EASE }}
-                      className="font-serif-soft text-lg sm:text-xl text-zinc-100 leading-snug"
+                      className="font-serif-soft text-base sm:text-xl text-zinc-100 leading-snug"
                     >
                       &ldquo;{activePrompt}&rdquo;
                     </motion.p>
@@ -1959,11 +1962,11 @@ function DailyContent() {
                       ? "Write freely at your own pace - nothing needs to be polished..."
                       : "Jot down whatever comes to mind - or simply speak above..."
                   }
-                  className="w-full rounded-3xl border border-[var(--border-subtle)] bg-white/[0.02] p-5 text-sm leading-relaxed text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-[var(--border-strong)]"
+                  className="w-full rounded-2xl sm:rounded-3xl border border-[var(--border-subtle)] bg-white/[0.02] p-4 sm:p-5 text-sm leading-relaxed text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-[var(--border-strong)]"
                 />
 
                 {/* Soft Heaviness Slider + Optional Body Tension Check */}
-                <div className="space-y-4 border-t border-[var(--border-subtle)] pt-6">
+                <div className="space-y-3.5 sm:space-y-4 border-t border-[var(--border-subtle)] pt-4 sm:pt-6">
                   <div className="flex items-center justify-between text-xs">
                     <span className="text-zinc-300">How heavy does today feel?</span>
                     <span className="text-zinc-200">
@@ -2011,12 +2014,12 @@ function DailyContent() {
 
                 {error && <div className="text-xs text-rose-300">{error}</div>}
 
-                <div className="flex justify-end border-t border-[var(--border-subtle)] pt-5">
+                <div className="flex justify-end border-t border-[var(--border-subtle)] pt-4 sm:pt-5">
                   <button
                     type="button"
                     disabled={saving}
                     onClick={handleSaveDeepDive}
-                    className="inline-flex items-center gap-2 rounded-full bg-zinc-100 text-zinc-950 px-7 py-2.5 text-sm font-medium hover:bg-white transition cursor-pointer disabled:opacity-60"
+                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-full bg-zinc-100 text-zinc-950 px-7 py-2.5 text-sm font-medium hover:bg-white transition cursor-pointer disabled:opacity-60"
                   >
                     {saving ? (
                       <>
