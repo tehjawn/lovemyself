@@ -866,13 +866,13 @@ export function PauseGroundModal({
             }`}
           />
 
-          {/* Pure opacity modal card (zero scale/zoom transitions!) */}
+          {/* Pure opacity modal card (3-zone pinned header / scrollable body / pinned footer) */}
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.42, ease: EASE_PEACE }}
-            className={`relative z-10 my-auto w-full max-w-lg max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-[28px] border p-6 sm:p-8 shadow-[0_32px_90px_-20px_rgba(0,0,0,0.65)] transition-colors duration-700 ${
+            className={`relative z-10 my-auto w-full max-w-lg max-h-[calc(100dvh-1.5rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] sm:max-h-[calc(100dvh-3rem)] flex flex-col overflow-hidden rounded-[28px] border shadow-[0_32px_90px_-20px_rgba(0,0,0,0.65)] transition-colors duration-700 ${
               isDimmedBreathing
                 ? "border-white/[0.06] bg-[#131210]"
                 : "border-[var(--border-strong)] bg-[var(--bg-surface)]"
@@ -906,8 +906,8 @@ export function PauseGroundModal({
               className="pointer-events-none absolute inset-0 rounded-[28px]"
             />
 
-            {/* Minimal Top Header: Title + Tucked-Away Settings Icon + Close */}
-            <div className="relative z-20 flex items-center justify-between gap-3 pb-4 border-b border-[var(--border-subtle)]">
+            {/* Pinned Top Header: Title + Tucked-Away Settings Icon + Close */}
+            <div className="relative z-20 shrink-0 flex items-center justify-between gap-3 px-5 sm:px-7 pt-4 sm:pt-6 pb-3.5 sm:pb-4 border-b border-[var(--border-subtle)]">
               <div className="flex items-center gap-2.5 min-w-0">
                 <span className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-500/12 text-emerald-300/90 shrink-0">
                   <Wind className="h-4 w-4" />
@@ -958,19 +958,19 @@ export function PauseGroundModal({
                   animate={{ opacity: 1, height: "auto" }}
                   exit={{ opacity: 0, height: 0 }}
                   transition={{ duration: 0.36, ease: EASE_PEACE }}
-                  className="relative z-20 overflow-hidden border-b border-[var(--border-subtle)]"
+                  className="relative z-20 shrink-0 overflow-hidden border-b border-[var(--border-subtle)] px-5 sm:px-7"
                 >
                   <div className="py-3 space-y-2.5 text-xs">
                     {/* Rhythm + Length */}
-                    <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-2">
                       <span className="text-[11px] text-zinc-500">Rhythm</span>
-                      <div className="inline-flex items-center gap-1">
+                      <div className="flex flex-nowrap overflow-x-auto no-scrollbar items-center gap-1">
                         {RHYTHMS.map((r) => (
                           <button
                             key={r.id}
                             type="button"
                             onClick={() => handleSelectRhythm(r.id)}
-                            className={`rounded-full px-2.5 py-1 text-[11px] border transition cursor-pointer ${
+                            className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] border transition cursor-pointer ${
                               r.id === rhythmId
                                 ? "border-emerald-400/35 bg-emerald-500/12 text-emerald-200"
                                 : "border-[var(--border-subtle)] text-zinc-400 hover:text-zinc-200"
@@ -1119,8 +1119,8 @@ export function PauseGroundModal({
               )}
             </AnimatePresence>
 
-            {/* Linear Single-Screen Body (Zero Tabs, Zero Scaling Animations) */}
-            <div className="relative z-10 pt-6 min-h-[380px] flex flex-col justify-between">
+            {/* Scrollable Center Body (Pinned header & action footer stay always reachable) */}
+            <div className="relative z-10 flex-1 min-h-0 overflow-y-auto overscroll-contain px-5 sm:px-7 py-4 sm:py-6 flex flex-col">
               <AnimatePresence mode="wait">
                 {/* ==================== 1. GENTLE INVITATION ==================== */}
                 {stage === "invite" && (
@@ -1130,7 +1130,7 @@ export function PauseGroundModal({
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0 }}
                     transition={PURE_FADE}
-                    className="flex flex-1 flex-col items-center justify-center text-center space-y-7 py-6"
+                    className="flex flex-1 min-h-[320px] sm:min-h-[360px] flex-col items-center justify-center text-center space-y-5 sm:space-y-7 py-3 sm:py-5"
                   >
                     {/* Fixed-size calm breathing glow emblem */}
                     <div className="relative flex h-24 w-24 items-center justify-center">
@@ -1193,7 +1193,7 @@ export function PauseGroundModal({
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0 }}
                     transition={PURE_FADE}
-                    className="flex flex-1 flex-col items-center justify-center text-center space-y-6 py-8"
+                    className="flex flex-1 min-h-[320px] sm:min-h-[360px] flex-col items-center justify-center text-center space-y-5 sm:space-y-6 py-4 sm:py-7"
                   >
                     {/* Fixed-size warm luminous circle settling in (shows soft 3..2..1 countdown once ready) */}
                     <div className="relative flex h-28 w-28 items-center justify-center">
@@ -1270,7 +1270,7 @@ export function PauseGroundModal({
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0 }}
                     transition={PURE_FADE}
-                    className="flex flex-1 flex-col items-center justify-between text-center space-y-6 py-2"
+                    className="flex flex-1 min-h-[320px] sm:min-h-[360px] flex-col items-center justify-between text-center space-y-4 sm:space-y-6 py-1 sm:py-2"
                   >
                     {/* Fixed-Size Sanctuary Orb: Pure Glow & Opacity Shifts (Zero Size Change) */}
                     <div className="relative flex h-56 w-56 items-center justify-center select-none">
@@ -1486,7 +1486,7 @@ export function PauseGroundModal({
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0 }}
                     transition={PURE_FADE}
-                    className="flex flex-1 flex-col items-center justify-center text-center space-y-6 py-6"
+                    className="flex flex-1 min-h-[320px] sm:min-h-[360px] flex-col items-center justify-center text-center space-y-5 sm:space-y-6 py-3 sm:py-5"
                   >
                     <div className="relative flex h-20 w-20 items-center justify-center">
                       <span
@@ -1582,13 +1582,13 @@ export function PauseGroundModal({
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0 }}
                     transition={PURE_FADE}
-                    className="space-y-6"
+                    className="space-y-4 sm:space-y-5"
                   >
-                    <div className="space-y-2.5">
+                    <div className="space-y-2">
                       <div className="text-xs text-zinc-400">
                         Soften your body (tap as you release each area)
                       </div>
-                      <div className="space-y-2">
+                      <div className="space-y-1.5 sm:space-y-2">
                         {BODY_RELEASES.map((cue, idx) => {
                           const done = checkedBody.includes(idx);
                           return (
@@ -1596,7 +1596,7 @@ export function PauseGroundModal({
                               key={cue}
                               type="button"
                               onClick={() => toggleBodyRelease(idx)}
-                              className={`w-full flex items-center gap-3 rounded-2xl border px-4 py-3 text-left text-xs transition cursor-pointer ${
+                              className={`w-full flex items-center gap-3 rounded-2xl border px-3.5 py-2.5 sm:px-4 sm:py-3 text-left text-xs transition cursor-pointer ${
                                 done
                                   ? "border-emerald-400/30 bg-emerald-500/10 text-emerald-100"
                                   : "border-[var(--border-subtle)] bg-white/[0.02] text-zinc-300 hover:border-[var(--border-strong)]"
@@ -1618,7 +1618,7 @@ export function PauseGroundModal({
                       </div>
                     </div>
 
-                    <div className="space-y-2.5">
+                    <div className="space-y-2">
                       <div className="text-xs text-zinc-400">
                         What feels closest right now?
                       </div>
@@ -1632,7 +1632,7 @@ export function PauseGroundModal({
                               setSelectedState(st.id);
                               setStage("words");
                             }}
-                            className="rounded-2xl border border-[var(--border-subtle)] bg-white/[0.02] hover:bg-white/[0.06] hover:border-[var(--border-strong)] px-3.5 py-3 text-left transition cursor-pointer"
+                            className="rounded-2xl border border-[var(--border-subtle)] bg-white/[0.02] hover:bg-white/[0.06] hover:border-[var(--border-strong)] px-3.5 py-2.5 sm:py-3 text-left transition cursor-pointer"
                           >
                             <div className="text-xs font-medium text-zinc-100">
                               {st.label}
@@ -1643,29 +1643,6 @@ export function PauseGroundModal({
                           </button>
                         ))}
                       </div>
-                    </div>
-
-                    <div className="flex items-center justify-between pt-1">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          sfx.tick(460);
-                          setStage("breathe");
-                        }}
-                        className="inline-flex items-center gap-1 text-xs text-zinc-500 hover:text-zinc-200 transition cursor-pointer"
-                      >
-                        <ArrowLeft className="h-3.5 w-3.5" /> Back
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          sfx.tick(540);
-                          setStage("words");
-                        }}
-                        className="inline-flex items-center gap-1 text-xs text-zinc-300 hover:text-zinc-50 transition cursor-pointer"
-                      >
-                        Calm words <ArrowRight className="h-3.5 w-3.5" />
-                      </button>
                     </div>
                   </motion.div>
                 )}
@@ -1678,9 +1655,9 @@ export function PauseGroundModal({
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0 }}
                     transition={PURE_FADE}
-                    className="space-y-4"
+                    className="space-y-3 sm:space-y-4"
                   >
-                    <div className="flex flex-wrap gap-1.5">
+                    <div className="flex flex-nowrap overflow-x-auto no-scrollbar -mx-1 px-1 pb-0.5 sm:mx-0 sm:px-0 sm:pb-0 sm:flex-wrap gap-1.5">
                       {GROUND_STATES.map((st) => {
                         const active = selectedState === st.id;
                         return (
@@ -1691,7 +1668,7 @@ export function PauseGroundModal({
                               sfx.tick(520);
                               setSelectedState(st.id);
                             }}
-                            className={`rounded-full px-3 py-1 text-[11px] border transition cursor-pointer ${
+                            className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 sm:py-1 text-[11px] border transition cursor-pointer ${
                               active
                                 ? "border-emerald-400/35 bg-emerald-500/12 text-emerald-200 font-medium"
                                 : "border-[var(--border-subtle)] text-zinc-400 hover:text-zinc-200"
@@ -1703,18 +1680,18 @@ export function PauseGroundModal({
                       })}
                     </div>
 
-                    <div className="space-y-2.5">
+                    <div className="space-y-2 sm:space-y-2.5">
                       {scripts.map((s, idx) => (
                         <div
                           key={s.label}
-                          className="rounded-2xl border border-[var(--border-subtle)] bg-white/[0.025] p-3.5 space-y-2"
+                          className="rounded-2xl border border-[var(--border-subtle)] bg-white/[0.025] p-3 sm:p-3.5 space-y-1.5 sm:space-y-2"
                         >
                           <div className="flex items-center justify-between gap-2">
                             <span className="text-[11px] text-zinc-500">{s.label}</span>
                             <button
                               type="button"
                               onClick={() => handleCopy(idx, s.text)}
-                              className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] px-2.5 py-1 text-[11px] text-zinc-300 hover:text-zinc-50 hover:bg-white/[0.06] transition cursor-pointer"
+                              className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] px-2.5 py-1 text-[11px] text-zinc-300 hover:text-zinc-50 hover:bg-white/[0.06] transition cursor-pointer shrink-0"
                             >
                               {copiedIdx === idx ? (
                                 <>
@@ -1733,58 +1710,95 @@ export function PauseGroundModal({
                         </div>
                       ))}
                     </div>
-
-                    <div className="flex flex-wrap items-center justify-between gap-2.5 pt-3 border-t border-[var(--border-subtle)]">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={handleSaveAsWin}
-                          disabled={savingWin || winSaved}
-                          className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-medium transition cursor-pointer ${
-                            winSaved
-                              ? "border border-emerald-400/30 bg-emerald-500/12 text-emerald-200"
-                              : "border border-[var(--border-strong)] bg-white/[0.03] text-zinc-200 hover:bg-white/[0.07]"
-                          }`}
-                        >
-                          {winSaved ? (
-                            <>
-                              <Check className="h-3.5 w-3.5 text-emerald-300" /> Saved to{" "}
-                              {space === "ourselves" ? "Appreciations" : "Small Wins"}
-                            </>
-                          ) : (
-                            <>
-                              <Sparkles className="h-3.5 w-3.5 text-amber-300" /> Save as a{" "}
-                              {space === "ourselves" ? "Win" : "Small Win"}
-                            </>
-                          )}
-                        </button>
-                        <Link
-                          href={space === "ourselves" ? "/us/talk" : "/talk"}
-                          onClick={() => {
-                            sfx.tick(540);
-                            onClose();
-                          }}
-                          className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] px-3.5 py-2 text-xs text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.05] transition"
-                        >
-                          <MessageCircleHeart className="h-3.5 w-3.5" /> Talk it through
-                        </Link>
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          sfx.tick(520);
-                          onClose();
-                        }}
-                        className="rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-4 py-2 text-xs font-medium transition cursor-pointer"
-                      >
-                        Done
-                      </button>
-                    </div>
                   </motion.div>
                 )}
               </AnimatePresence>
             </div>
+
+            {/* Pinned Bottom Action Footer for Body & Calm Words (Always Above the Fold) */}
+            {stage === "body" && (
+              <div className="relative z-20 shrink-0 flex items-center justify-between gap-3 px-5 sm:px-7 py-3.5 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]">
+                <button
+                  type="button"
+                  onClick={() => {
+                    sfx.tick(460);
+                    setStage("breathe");
+                  }}
+                  className="inline-flex items-center gap-1.5 text-xs text-zinc-400 hover:text-zinc-100 transition cursor-pointer py-1"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" /> Back
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    sfx.tick(540);
+                    setStage("words");
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-4 py-2 text-xs font-medium transition cursor-pointer"
+                >
+                  Calm words <ArrowRight className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            )}
+
+            {stage === "words" && (
+              <div className="relative z-20 shrink-0 flex items-center justify-between gap-2 px-5 sm:px-7 py-3.5 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]">
+                <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+                  <button
+                    type="button"
+                    onClick={handleSaveAsWin}
+                    disabled={savingWin || winSaved}
+                    className={`inline-flex items-center gap-1.5 rounded-full px-3 sm:px-3.5 py-2 text-xs font-medium transition cursor-pointer whitespace-nowrap ${
+                      winSaved
+                        ? "border border-emerald-400/30 bg-emerald-500/12 text-emerald-200"
+                        : "border border-[var(--border-strong)] bg-white/[0.03] text-zinc-200 hover:bg-white/[0.07]"
+                    }`}
+                  >
+                    {winSaved ? (
+                      <>
+                        <Check className="h-3.5 w-3.5 text-emerald-300 shrink-0" />
+                        <span className="sm:hidden">Saved</span>
+                        <span className="hidden sm:inline">
+                          Saved to {space === "ourselves" ? "Appreciations" : "Small Wins"}
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <Sparkles className="h-3.5 w-3.5 text-amber-300 shrink-0" />
+                        <span className="sm:hidden">Save win</span>
+                        <span className="hidden sm:inline">
+                          Save as a {space === "ourselves" ? "Win" : "Small Win"}
+                        </span>
+                      </>
+                    )}
+                  </button>
+                  <Link
+                    href={space === "ourselves" ? "/us/talk" : "/talk"}
+                    onClick={() => {
+                      sfx.tick(540);
+                      onClose();
+                    }}
+                    title="Talk it through"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] px-3 sm:px-3.5 py-2 text-xs text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.05] transition whitespace-nowrap"
+                  >
+                    <MessageCircleHeart className="h-3.5 w-3.5 shrink-0" />
+                    <span className="sm:hidden">Talk</span>
+                    <span className="hidden sm:inline">Talk it through</span>
+                  </Link>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    sfx.tick(520);
+                    onClose();
+                  }}
+                  className="shrink-0 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-4 py-2 text-xs font-medium transition cursor-pointer"
+                >
+                  Done
+                </button>
+              </div>
+            )}
           </motion.div>
         </div>
       )}
