@@ -1581,82 +1581,79 @@ export function QuietKeysGame({
                       )}
                     </div>
 
-                    {/* Active Word with Character-by-Character Oreo Stamp & Calm Mistype Highlight */}
-                    <motion.div
-                      key={prompt.id}
-                      initial={{ opacity: 0, y: 8 }}
-                      animate={{
-                        opacity: 1,
-                        y: 0,
-                        x:
-                          mistakeShake && !prefersReducedMotion
-                            ? [-3.5, 3.5, -2, 0]
-                            : 0,
-                      }}
-                      transition={
-                        mistakeShake
-                          ? { duration: 0.19, ease: "easeOut" }
-                          : { duration: 0.24, ease: EASE_PEACE }
-                      }
-                      className="flex flex-wrap items-center justify-center px-2 font-serif-soft text-[2rem] sm:text-5xl tracking-[0.02em] leading-tight"
-                    >
-                      {prompt.text.split("").map((char, idx) => {
-                        const isTyped = idx < typedCount;
-                        const isCurrent = idx === typedCount;
-                        const isSpace = char === " ";
-                        const isCurrentMistyped =
-                          isCurrent && mistypedChar?.index === idx;
+                    {/* Active Word with Continuous Inline Typography (prevents serif 'f'/descender overhang clipping) */}
+                    {(() => {
+                      const typedPrefix = prompt.text.slice(0, typedCount);
+                      const currentChar = prompt.text[typedCount] ?? "";
+                      const remainingSuffix =
+                        typedCount < prompt.text.length
+                          ? prompt.text.slice(typedCount + 1)
+                          : "";
+                      const isCurrentSpace = currentChar === " ";
+                      const isCurrentMistyped =
+                        currentChar.length > 0 &&
+                        mistypedChar?.index === typedCount;
 
-                        if (isSpace && isCurrentMistyped) {
-                          return (
+                      const typedGlowClass =
+                        flowLevel >= 4
+                          ? "text-zinc-50 [text-shadow:0_0_16px_rgba(224,208,180,0.32)]"
+                          : flowLevel === 3
+                            ? "text-zinc-50 [text-shadow:0_0_14px_rgba(210,196,172,0.24)]"
+                            : "text-zinc-50 [text-shadow:0_0_12px_rgba(196,208,192,0.18)]";
+
+                      return (
+                        <motion.div
+                          key={prompt.id}
+                          initial={{ opacity: 0, y: 8 }}
+                          animate={{
+                            opacity: 1,
+                            y: 0,
+                            x:
+                              mistakeShake && !prefersReducedMotion
+                                ? [-3.5, 3.5, -2, 0]
+                                : 0,
+                          }}
+                          transition={
+                            mistakeShake
+                              ? { duration: 0.19, ease: "easeOut" }
+                              : { duration: 0.24, ease: EASE_PEACE }
+                          }
+                          className="w-full max-w-3xl text-center px-6 py-2 font-serif-soft text-[2rem] sm:text-5xl tracking-[0.02em] leading-[1.32] whitespace-pre-wrap [font-variant-ligatures:none]"
+                        >
+                          {typedPrefix && (
                             <span
-                              key={`${prompt.id}-${idx}`}
-                              aria-label="space"
-                              className="relative mx-1 inline-flex items-center justify-center rounded-lg border border-rose-300/45 bg-rose-400/15 px-2 py-0.5 font-mono text-sm sm:text-base text-rose-200/90 transition-all duration-150"
+                              className={`transition-colors duration-150 ${typedGlowClass}`}
                             >
-                              ␣
-                              <span
-                                aria-hidden
-                                className="absolute left-1 right-1 -bottom-1.5 h-[2px] rounded-full bg-rose-300/80"
-                              />
+                              {typedPrefix}
                             </span>
-                          );
-                        }
-
-                        return (
-                          <span
-                            key={`${prompt.id}-${idx}`}
-                            className={`relative inline-block transition-all duration-150 ${
-                              isSpace ? "w-3 sm:w-4" : ""
-                            } ${
-                              isTyped
-                                ? flowLevel >= 4
-                                  ? "text-zinc-50 [text-shadow:0_0_16px_rgba(224,208,180,0.32)] translate-y-[0.5px]"
-                                  : flowLevel === 3
-                                    ? "text-zinc-50 [text-shadow:0_0_14px_rgba(210,196,172,0.24)] translate-y-[0.5px]"
-                                    : "text-zinc-50 [text-shadow:0_0_12px_rgba(196,208,192,0.18)] translate-y-[0.5px]"
-                                : isCurrentMistyped
-                                  ? "rounded-lg bg-rose-400/15 px-1 -mx-0.5 text-rose-200 [text-shadow:0_0_14px_rgba(218,148,140,0.38)]"
-                                  : isCurrent
-                                    ? "text-zinc-200"
-                                    : "text-zinc-600"
-                            }`}
-                          >
-                            {isCurrent && (
+                          )}
+                          {currentChar &&
+                            (isCurrentSpace && isCurrentMistyped ? (
                               <span
-                                aria-hidden
-                                className={`absolute left-0 right-0 -bottom-1 h-[2px] rounded-full transition-colors duration-150 ${
+                                aria-label="space"
+                                className="mx-1 inline-flex items-center justify-center align-middle rounded-lg border border-rose-300/45 bg-rose-400/15 px-2 py-0.5 font-mono text-sm sm:text-base text-rose-200/90"
+                              >
+                                ␣
+                              </span>
+                            ) : (
+                              <span
+                                className={`relative transition-colors duration-150 ${
                                   isCurrentMistyped
-                                    ? "bg-rose-300/85"
-                                    : "bg-[var(--theme-accent)]/60"
+                                    ? "rounded-md bg-rose-400/16 text-rose-200 [text-shadow:0_0_14px_rgba(218,148,140,0.38)] shadow-[inset_0_-2px_0_rgba(207,163,151,0.85)]"
+                                    : "text-zinc-200 shadow-[inset_0_-2px_0_color-mix(in_srgb,var(--theme-accent)_60%,transparent)]"
                                 }`}
-                              />
-                            )}
-                            {isSpace ? "\u00A0" : char}
-                          </span>
-                        );
-                      })}
-                    </motion.div>
+                              >
+                                {isCurrentSpace ? "\u00A0" : currentChar}
+                              </span>
+                            ))}
+                          {remainingSuffix && (
+                            <span className="text-zinc-600">
+                              {remainingSuffix}
+                            </span>
+                          )}
+                        </motion.div>
+                      );
+                    })()}
 
                     {/* Subdued Tempo Horizon Bar (sits cleanly beneath the word, never clashes with text) */}
                     {mode === "tempo" && (

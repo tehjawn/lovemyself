@@ -1518,60 +1518,53 @@ export function QuietKeysScenariosStage({
             </div>
 
             <div className="flex items-end gap-3">
-              {/* Flowing Ghost-Text Sentence */}
-              <div
-                aria-live="polite"
-                className="flex-1 min-w-0 font-serif-soft text-[16px] sm:text-[17.5px] leading-[1.6] tracking-[-0.005em] whitespace-pre-wrap break-words"
-              >
-                {targetText.split("").map((ch, idx) => {
-                  const isTyped = idx < typedIndex;
-                  const isCurrent =
-                    idx === typedIndex && phase === "typing";
-                  const isMiss =
-                    isCurrent &&
-                    mistypedChar !== null &&
-                    mistypedChar.index === idx;
+              {/* Flowing Ghost-Text Sentence (3 continuous inline spans so serif overhangs like 'f' never clip) */}
+              {(() => {
+                const typedPrefix = targetText.slice(0, typedIndex);
+                const currentChar =
+                  phase === "typing" ? (targetText[typedIndex] ?? "") : "";
+                const remainingSuffix =
+                  phase === "typing" && typedIndex < targetText.length
+                    ? targetText.slice(typedIndex + 1)
+                    : "";
+                const isMiss =
+                  currentChar.length > 0 &&
+                  mistypedChar !== null &&
+                  mistypedChar.index === typedIndex;
 
-                  if (isTyped) {
-                    return (
-                      <span
-                        key={idx}
-                        className="text-zinc-50 transition-colors duration-100"
-                      >
-                        {ch}
+                return (
+                  <div
+                    aria-live="polite"
+                    className="flex-1 min-w-0 px-0.5 py-0.5 font-serif-soft text-[16px] sm:text-[17.5px] leading-[1.62] tracking-[-0.005em] whitespace-pre-wrap break-words [font-variant-ligatures:none]"
+                  >
+                    {typedPrefix && (
+                      <span className="text-zinc-50 transition-colors duration-100">
+                        {typedPrefix}
                       </span>
-                    );
-                  }
-
-                  if (isMiss) {
-                    return (
+                    )}
+                    {currentChar && (
                       <span
-                        key={idx}
-                        className="rounded-[4px] bg-rose-400/22 text-rose-100 px-[2px] border-b border-rose-300/80 transition-colors duration-100"
+                        className={
+                          isMiss
+                            ? "rounded-[3px] bg-rose-400/22 text-rose-100 shadow-[inset_0_-1.5px_0_rgba(207,163,151,0.85)] transition-colors duration-100"
+                            : "text-zinc-300/95 shadow-[inset_0_-1.5px_0_rgba(212,202,189,0.7)]"
+                        }
                       >
-                        {ch === " " ? "␣" : ch}
+                        {currentChar === " "
+                          ? isMiss
+                            ? "␣"
+                            : "\u00A0"
+                          : currentChar}
                       </span>
-                    );
-                  }
-
-                  if (isCurrent) {
-                    return (
-                      <span
-                        key={idx}
-                        className="text-zinc-300/95 border-b border-zinc-300/70 pb-[1px]"
-                      >
-                        {ch === " " ? "\u00A0" : ch}
+                    )}
+                    {remainingSuffix && (
+                      <span className="text-zinc-500/75">
+                        {remainingSuffix}
                       </span>
-                    );
-                  }
-
-                  return (
-                    <span key={idx} className="text-zinc-500/75">
-                      {ch}
-                    </span>
-                  );
-                })}
-              </div>
+                    )}
+                  </div>
+                );
+              })()}
 
               {/* Send Arrow Button */}
               <button
