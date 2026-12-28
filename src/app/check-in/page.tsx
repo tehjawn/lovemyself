@@ -39,6 +39,7 @@ import { LinguisticScoreCard } from "@/components/LinguisticScoreCard";
 import { PatternStatusGlyph } from "@/components/PatternStatusGlyph";
 import { MirrorSparkleIcon } from "@/components/SemanticIcons";
 import { SpeakButton } from "@/components/SpeakButton";
+import { TodayWaveTimeline } from "@/components/TodayWaveTimeline";
 
 const PatternPicker = dynamic(
   () => import("@/components/PatternPicker").then((m) => m.PatternPicker),
@@ -917,49 +918,11 @@ function DailyContent() {
           </div>
         </div>
 
-        {/* 2. Visual Centerpiece: Today's Wave + Quiet Chips of What You Named */}
+        {/* 2. Visual Centerpiece: Today's Wave Timeline + Quiet Chips of What You Named */}
         {(todayWave.length > 0 || hasUserNamedChips) && (
           <div className="mirror-card rounded-3xl p-5 sm:p-6 space-y-5">
             {todayWave.length > 0 && (
-              <div className="space-y-2.5 text-center">
-                <div className="text-[11px] uppercase tracking-[0.14em] text-zinc-500">
-                  Today&apos;s wave ·{" "}
-                  {todayWave.length === 1
-                    ? "1 check-in"
-                    : `${todayWave.length} check-ins`}
-                </div>
-                <div className="flex flex-wrap items-center justify-center gap-1.5">
-                  {todayWave.map((p, idx) => {
-                    const meta = getPulseWaveMeta(p.anxietyScore);
-                    const t = formatLocalTime(p.createdAt);
-                    const isLatest = idx === todayWave.length - 1;
-                    return (
-                      <React.Fragment key={p.id}>
-                        <span
-                          className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs ${
-                            isLatest
-                              ? "border-[var(--border-strong)] bg-white/[0.05] text-zinc-100 font-medium"
-                              : "border-[var(--border-subtle)] bg-white/[0.02] text-zinc-400"
-                          }`}
-                        >
-                          <PatternStatusGlyph
-                            stage={meta.stage}
-                            className="h-3.5 w-3.5"
-                            showTooltip={false}
-                          />
-                          {t && <span className="text-zinc-500 font-normal">{t}</span>}
-                          <span>{meta.label}</span>
-                        </span>
-                        {idx < todayWave.length - 1 && (
-                          <span className="text-[11px] text-zinc-600" aria-hidden>
-                            →
-                          </span>
-                        )}
-                      </React.Fragment>
-                    );
-                  })}
-                </div>
-              </div>
+              <TodayWaveTimeline entries={todayWave} showCount />
             )}
 
             {hasUserNamedChips && savedPulseSummary && (
@@ -1372,32 +1335,10 @@ function DailyContent() {
                       </p>
                     </div>
 
-                    {/* Today's Wave - shows how feelings rose & settled across the day */}
+                    {/* Today's Wave Timeline - shows how feelings rose & settled across the day */}
                     {todayWave.length > 0 && (
-                      <div className="w-full max-w-lg rounded-2xl border border-[var(--border-subtle)] bg-white/[0.02] px-4 py-3 space-y-2">
-                        <div className="text-[11px] uppercase tracking-[0.14em] text-zinc-500">
-                          Today&apos;s wave
-                        </div>
-                        <div className="flex flex-wrap items-center justify-center gap-1.5">
-                          {todayWave.map((p, idx) => {
-                            const meta = getPulseWaveMeta(p.anxietyScore);
-                            const t = formatLocalTime(p.createdAt);
-                            return (
-                              <React.Fragment key={p.id}>
-                                <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.025] px-2.5 py-1 text-xs text-zinc-300">
-                                  <PatternStatusGlyph stage={meta.stage} className="h-3.5 w-3.5" showTooltip={false} />
-                                  {t && <span className="text-zinc-500">{t}</span>}
-                                  <span>{meta.label}</span>
-                                </span>
-                                {idx < todayWave.length - 1 && (
-                                  <span className="text-[11px] text-zinc-600" aria-hidden>
-                                    →
-                                  </span>
-                                )}
-                              </React.Fragment>
-                            );
-                          })}
-                        </div>
+                      <div className="w-full max-w-lg rounded-2xl border border-[var(--border-subtle)] bg-white/[0.02] px-4 py-3.5">
+                        <TodayWaveTimeline entries={todayWave} showCount={false} compact />
                       </div>
                     )}
 
