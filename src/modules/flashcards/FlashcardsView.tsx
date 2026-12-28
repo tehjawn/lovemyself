@@ -1282,7 +1282,7 @@ export function FlashcardsView() {
       </header>
 
       {/* ==================== PHYSICAL CYCLING CARD STACK ==================== */}
-      <div ref={deckStageRef} className="overflow-x-clip px-2 -mx-2 pt-2 -mt-2">
+      <div ref={deckStageRef} className="overflow-visible px-2 -mx-2 pt-2 -mt-2">
         {!activeCard ? (
           <div className="mirror-card rounded-3xl p-8 sm:p-10 text-center space-y-4">
             <p className="font-serif-soft text-2xl text-zinc-100">
