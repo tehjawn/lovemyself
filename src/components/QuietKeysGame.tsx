@@ -22,6 +22,10 @@ import {
 import { EASE_PEACE, TRANSITION_BACKDROP } from "@/lib/motion";
 import { sfx } from "@/lib/sfx";
 import { FEELING_WORD_PALETTE } from "@/types/mirror";
+import {
+  FireflySanctuaryCanvas,
+  type FireflyCanvasHandle,
+} from "./FireflySanctuaryCanvas";
 
 export type QuietKeysMode = "calm" | "tempo";
 
@@ -396,6 +400,7 @@ export function QuietKeysGame({
   const wordStartAtRef = useRef<number>(0);
   const wordWindowMsRef = useRef<number>(6000);
   const mobileInputRef = useRef<HTMLInputElement | null>(null);
+  const particleRef = useRef<FireflyCanvasHandle | null>(null);
   const rippleIdRef = useRef(0);
   const whisperIdRef = useRef(0);
   const consumedInitialRef = useRef<string | null>(null);
@@ -428,6 +433,12 @@ export function QuietKeysGame({
     setMounted(true);
     setStats(loadStats());
   }, []);
+
+  // Keep the ambient firefly & silk-wisp particle energy smoothly synced with Flow + WPM
+  useEffect(() => {
+    if (!open) return;
+    particleRef.current?.setEnergy(flowLevel, sessionWpm);
+  }, [open, flowLevel, sessionWpm]);
 
   const spawnCelebrationBurst = useCallback(
     (tier: 1 | 2 | 3 | 4, group: ConceptGroup) => {
@@ -548,6 +559,7 @@ export function QuietKeysGame({
       const nextLives = prevLives - 1;
       if (nextLives <= 0) {
         setRunEnded(true);
+        if (soundOn) sfx.tempoResolve();
         // Persist personal bests quietly
         const currentStats = loadStats();
         const elapsedMin = sessionStartRef.current
@@ -665,9 +677,12 @@ export function QuietKeysGame({
           spacebar: expected === " " || expected === "-",
           streakIndex: nextIndex - 1,
           onBeat,
-          intensity: mode === "tempo" ? 1.05 : 0.96,
+          intensity: mode === "tempo" ? 1.02 : 0.94,
+          flowLevel,
         });
       }
+
+      particleRef.current?.pulseKeystroke(flowLevel);
 
       if (typeof navigator !== "undefined" && "vibrate" in navigator) {
         try {
@@ -703,13 +718,17 @@ export function QuietKeysGame({
         });
         setStageThud((n) => n + 1);
 
-        // Celebratory water-ripple + luminous floating motes (scales gracefully up to Tier 4 cap)
+        // Celebratory water-ripple + firefly & silk-wisp particle bloom (scales gracefully up to Tier 4 cap)
         spawnCelebrationBurst(nextFlow, prompt.group);
+        particleRef.current?.burstWord(nextFlow);
 
         if (soundOn) {
           sfx.wordBloom(nextFlow);
           if (nextFlow > prevFlow && nextFlow >= 2) {
             sfx.tierLift(nextFlow as 2 | 3 | 4);
+            particleRef.current?.tierWave(nextFlow as 2 | 3 | 4);
+          } else if (nextFlow >= 4 && nextWords % 2 === 0) {
+            sfx.wispSpark();
           }
         }
 
@@ -732,6 +751,7 @@ export function QuietKeysGame({
         } else if (hitMilestone) {
           celebratedWpmRef.current.add(hitMilestone[0]);
           showWhisper(hitMilestone[1]);
+          if (soundOn) sfx.wispSpark();
         } else if (nextStreak >= 12 && nextStreak % 5 === 0) {
           showWhisper(`${nextStreak} in flow`);
         }
@@ -769,6 +789,7 @@ export function QuietKeysGame({
     },
     [
       bpm,
+      flowLevel,
       mistypedChar,
       mode,
       open,
@@ -840,9 +861,6 @@ export function QuietKeysGame({
 
   const accent = GROUP_ACCENTS[prompt.group];
   const groupMeta = CONCEPT_GROUPS.find((g) => g.id === prompt.group);
-  const ringRadius = 112;
-  const ringCircumference = 2 * Math.PI * ringRadius;
-  const ringOffset = ringCircumference * (1 - tempoProgress);
 
   const tierMeta = FLOW_TIERS[flowLevel];
 
@@ -919,9 +937,16 @@ export function QuietKeysGame({
             transition={{ duration: 1.2, ease: EASE_PEACE }}
             style={{
               boxShadow:
-                "inset 0 0 120px rgba(234, 202, 152, 0.12), inset 0 0 44px rgba(153, 167, 141, 0.08)",
+                "inset 0 0 120px rgba(234, 202, 152, 0.14), inset 0 0 44px rgba(153, 167, 141, 0.09)",
             }}
             className="pointer-events-none absolute inset-0"
+          />
+
+          {/* Featherlight 60fps Firefly, Wisp & Soft-Glow Canvas (ramps up gently with streak & WPM) */}
+          <FireflySanctuaryCanvas
+            ref={particleRef}
+            active={open && !runEnded}
+            reducedMotion={prefersReducedMotion}
           />
 
           {/* ==================== TOP MINIMAL BAR ==================== */}
@@ -1138,93 +1163,60 @@ export function QuietKeysGame({
               <div className="relative flex flex-col items-center justify-center w-full max-w-2xl">
                 {/* Concentric Completion Ripples & Cadence Ring */}
                 <div className="relative flex items-center justify-center w-full min-h-[250px] sm:min-h-[280px]">
-                  {/* Still, Serene Halo Rings & Celebratory Word-Completion Ripples */}
+                  {/* Wide, Whisper-Soft Framing Halos (never slice across words) + Celebratory Ripples */}
                   <div
                     aria-hidden
                     className="pointer-events-none absolute flex items-center justify-center"
                   >
-                    {/* Base inner halo ring */}
+                    {/* Wide subtle inner framing halo */}
                     <motion.div
                       animate={
                         prefersReducedMotion
-                          ? { opacity: 0.22 }
+                          ? { opacity: 0.12 }
                           : {
-                              scale: [0.992, 1.012, 0.992],
+                              scale: [0.994, 1.01, 0.994],
                               opacity: [
-                                0.18 + flowLevel * 0.03,
-                                0.26 + flowLevel * 0.04,
-                                0.18 + flowLevel * 0.03,
+                                0.08 + flowLevel * 0.02,
+                                0.13 + flowLevel * 0.025,
+                                0.08 + flowLevel * 0.02,
                               ],
                             }
                       }
-                      transition={{ duration: 8.5, repeat: Infinity, ease: "easeInOut" }}
-                      className={`h-[224px] w-[224px] sm:h-[252px] sm:w-[252px] rounded-full border transition-colors duration-700 ${
+                      transition={{ duration: 9, repeat: Infinity, ease: "easeInOut" }}
+                      className={`h-[330px] w-[330px] sm:h-[430px] sm:w-[430px] rounded-full border transition-colors duration-700 ${
                         flowLevel >= 3 ? tierMeta.ringClass : accent.ring
                       }`}
                     />
 
-                    {/* Tier 2+ Outer Quiet Orbital Ring (fades in smoothly as Resonance rises) */}
+                    {/* Tier 2+ Outer Quiet Orbital Ring (fades in smoothly wide outside the text) */}
                     <motion.div
                       animate={{
-                        opacity: flowLevel >= 2 ? (flowLevel >= 4 ? 0.34 : 0.2) : 0,
-                        scale: flowLevel >= 2 ? 1 : 0.92,
+                        opacity: flowLevel >= 2 ? (flowLevel >= 4 ? 0.22 : 0.13) : 0,
+                        scale: flowLevel >= 2 ? 1 : 0.94,
                         rotate: flowLevel >= 3 && !prefersReducedMotion ? 360 : 0,
                       }}
                       transition={{
                         opacity: { duration: 0.9, ease: EASE_PEACE },
                         scale: { duration: 0.9, ease: EASE_PEACE },
-                        rotate: { duration: 48, repeat: Infinity, ease: "linear" },
+                        rotate: { duration: 54, repeat: Infinity, ease: "linear" },
                       }}
-                      className={`absolute h-[274px] w-[274px] sm:h-[312px] sm:w-[312px] rounded-full border border-dashed ${tierMeta.ringClass}`}
+                      className={`absolute h-[390px] w-[390px] sm:h-[510px] sm:w-[510px] rounded-full border border-dashed ${tierMeta.ringClass}`}
                     />
 
                     {/* Tier 4 Capped Luminous Outer Arc (ultra-slow counter-drift) */}
                     <motion.div
                       animate={{
-                        opacity: flowLevel >= 4 ? 0.26 : 0,
-                        scale: flowLevel >= 4 ? 1 : 0.94,
+                        opacity: flowLevel >= 4 ? 0.16 : 0,
+                        scale: flowLevel >= 4 ? 1 : 0.95,
                         rotate: flowLevel >= 4 && !prefersReducedMotion ? -360 : 0,
                       }}
                       transition={{
                         opacity: { duration: 1.1, ease: EASE_PEACE },
                         scale: { duration: 1.1, ease: EASE_PEACE },
-                        rotate: { duration: 64, repeat: Infinity, ease: "linear" },
+                        rotate: { duration: 68, repeat: Infinity, ease: "linear" },
                       }}
-                      className="absolute h-[324px] w-[324px] sm:h-[368px] sm:w-[368px] rounded-full border border-amber-200/35"
+                      className="absolute h-[450px] w-[450px] sm:h-[580px] sm:w-[580px] rounded-full border border-amber-200/35"
                     />
-
-                    {/* Tempo Countdown Arc SVG */}
-                    {mode === "tempo" && (
-                      <svg
-                        viewBox="0 0 248 248"
-                        className="absolute h-[236px] w-[236px] sm:h-[264px] sm:w-[264px] -rotate-90"
-                      >
-                        <circle
-                          cx="124"
-                          cy="124"
-                          r={ringRadius}
-                          fill="none"
-                          stroke="var(--border-subtle)"
-                          strokeWidth="2"
-                        />
-                        <circle
-                          cx="124"
-                          cy="124"
-                          r={ringRadius}
-                          fill="none"
-                          stroke={
-                            tempoProgress < 0.28
-                              ? "#d99b8c"
-                              : "var(--theme-accent)"
-                          }
-                          strokeWidth="2.5"
-                          strokeLinecap="round"
-                          strokeDasharray={ringCircumference}
-                          strokeDashoffset={ringOffset}
-                          className="transition-[stroke] duration-200"
-                        />
-                      </svg>
-                    )}
 
                     {/* Celebratory Word-Completion Water Ripples + Center Bloom + Floating Motes */}
                     {bursts.map((burst) => (
@@ -1447,6 +1439,29 @@ export function QuietKeysGame({
                         );
                       })}
                     </motion.div>
+
+                    {/* Subdued Tempo Horizon Bar (sits cleanly beneath the word, never clashes with text) */}
+                    {mode === "tempo" && (
+                      <div
+                        aria-hidden
+                        className="w-[210px] sm:w-[280px] pt-1 flex flex-col items-center"
+                      >
+                        <div className="relative h-[2px] w-full overflow-hidden rounded-full bg-white/[0.06]">
+                          <div
+                            style={{
+                              transform: `scaleX(${Math.max(0, Math.min(1, tempoProgress))})`,
+                            }}
+                            className={`h-full w-full origin-center rounded-full transition-colors duration-300 ${
+                              tempoProgress < 0.25
+                                ? "bg-rose-300/60"
+                                : flowLevel >= 3
+                                  ? "bg-amber-200/50"
+                                  : "bg-[var(--theme-accent)]/48"
+                            }`}
+                          />
+                        </div>
+                      </div>
+                    )}
 
                     {/* Subtle Floating Cadence / Flow / Calm Key-Hint Whisper */}
                     <div className="h-6 flex items-center justify-center">

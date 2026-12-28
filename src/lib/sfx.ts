@@ -383,6 +383,7 @@ class MirrorSfxEngine {
     streakIndex?: number;
     onBeat?: boolean;
     intensity?: number;
+    flowLevel?: 1 | 2 | 3 | 4;
   }) {
     const ctx = this.ensureContext();
     if (!ctx) return;
@@ -390,6 +391,7 @@ class MirrorSfxEngine {
     const spacebar = Boolean(opts?.spacebar);
     const onBeat = Boolean(opts?.onBeat);
     const intensity = opts?.intensity ?? 1;
+    const flowLevel = opts?.flowLevel ?? 1;
     // Natural per-key pitch jitter (+/- 6%) so rapid typing feels physically alive
     const jitter = 0.94 + Math.random() * 0.12;
     const noiseBuf = this.getNoiseBuffer(ctx);
@@ -456,25 +458,41 @@ class MirrorSfxEngine {
     capGain.connect(ctx.destination);
     capSrc.start(now);
 
-    // 4. Optional whisper-quiet pentatonic kalimba resonance (warms when typing in cadence)
+    // 4. Optional whisper-quiet pentatonic kalimba resonance (warms gently with flow tier)
     if (opts?.streakIndex !== undefined && opts.streakIndex >= 0) {
       const pentatonic = [261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 587.33, 659.25];
       const baseNote = pentatonic[opts.streakIndex % pentatonic.length];
       const freq = onBeat ? baseNote * 1.5 : baseNote;
+      const flowBoost = 1 + (flowLevel - 1) * 0.14;
       const toneOsc = ctx.createOscillator();
       const toneGain = ctx.createGain();
       toneOsc.type = "sine";
       toneOsc.frequency.setValueAtTime(freq, now);
       toneGain.gain.setValueAtTime(0.0001, now);
       toneGain.gain.linearRampToValueAtTime(
-        (onBeat ? 0.026 : 0.015) * intensity,
-        now + 0.008
+        (onBeat ? 0.022 : 0.013) * intensity * flowBoost,
+        now + 0.009
       );
-      toneGain.gain.exponentialRampToValueAtTime(0.0001, now + (onBeat ? 0.24 : 0.14));
+      toneGain.gain.exponentialRampToValueAtTime(0.0001, now + (onBeat ? 0.25 : 0.16));
       toneOsc.connect(toneGain);
       toneGain.connect(ctx.destination);
       toneOsc.start(now);
-      toneOsc.stop(now + 0.26);
+      toneOsc.stop(now + 0.27);
+
+      // At Luminous Tier 4, add an ultra-soft airy octave shimmer on every 3rd keystroke
+      if (flowLevel >= 4 && opts.streakIndex % 3 === 2) {
+        const airOsc = ctx.createOscillator();
+        const airGain = ctx.createGain();
+        airOsc.type = "sine";
+        airOsc.frequency.setValueAtTime(baseNote * 2, now + 0.015);
+        airGain.gain.setValueAtTime(0.0001, now + 0.015);
+        airGain.gain.linearRampToValueAtTime(0.007 * intensity, now + 0.035);
+        airGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.28);
+        airOsc.connect(airGain);
+        airGain.connect(ctx.destination);
+        airOsc.start(now + 0.015);
+        airOsc.stop(now + 0.3);
+      }
     }
   }
 
@@ -587,6 +605,50 @@ class MirrorSfxEngine {
       gain.connect(ctx.destination);
       osc.start(start);
       osc.stop(start + 0.76);
+    });
+  }
+
+  /** Whisper-quiet firefly wind-chime glint for WPM milestones and Luminous blooms */
+  wispSpark() {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const notes = [1046.5, 1318.51, 1567.98]; // C6, E6, G6 airy chime glint
+    notes.forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const t = now + i * 0.055;
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, t);
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.linearRampToValueAtTime(0.009, t + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.45);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.48);
+    });
+  }
+
+  /** Peaceful warm descending resolution when a Tempo session gently concludes */
+  tempoResolve() {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const notes = [392.0, 329.63, 261.63]; // G4 -> E4 -> C4 restful cadence
+    notes.forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const t = now + i * 0.11;
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, t);
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.linearRampToValueAtTime(0.022, t + 0.04);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.65);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.7);
     });
   }
 
