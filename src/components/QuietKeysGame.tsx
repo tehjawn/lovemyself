@@ -4,6 +4,9 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
+  BookOpen,
+  ChevronLeft,
+  ChevronRight,
   Flame,
   Keyboard,
   RotateCcw,
@@ -36,6 +39,7 @@ interface TypingPrompt {
   /** Original editorial display label */
   label: string;
   group: ConceptGroup;
+  summary: string;
   cue: string;
   tier: 1 | 2 | 3;
 }
@@ -215,6 +219,7 @@ function buildPromptBank(): TypingPrompt[] {
       text: clean,
       label: c.term,
       group: c.group,
+      summary: c.summary,
       cue: c.cue,
       tier,
     });
@@ -228,7 +233,8 @@ function buildPromptBank(): TypingPrompt[] {
       text: clean,
       label: sig.label,
       group: "mind",
-      cue: sig.summary,
+      summary: sig.summary,
+      cue: "Noticing this pattern in real time creates breathing room to choose a steadier response.",
       tier: 1,
     });
   }
@@ -245,6 +251,7 @@ function buildPromptBank(): TypingPrompt[] {
       text: clean,
       label: w,
       group: "body",
+      summary: `A settled emotional state you can sense in your body - softer shoulders, unhurried breath, and room to choose how you respond.`,
       cue: "Naming a steady state helps your nervous system recognize and anchor it.",
       tier: 1,
     });
@@ -386,7 +393,8 @@ export function QuietKeysGame({
   const [bestSessionFlow, setBestSessionFlow] = useState(1);
   const [lives, setLives] = useState(MAX_LIVES);
   const [runEnded, setRunEnded] = useState(false);
-  const [clearedHistory, setClearedHistory] = useState<string[]>([]);
+  const [clearedPrompts, setClearedPrompts] = useState<TypingPrompt[]>([]);
+  const [selectedConceptId, setSelectedConceptId] = useState<string | null>(null);
   const [stats, setStats] = useState<QuietKeysStats>(loadStats);
   const [tempoProgress, setTempoProgress] = useState(1); // 1 -> 0 ring remaining
   const [mobileFocused, setMobileFocused] = useState(false);
@@ -435,10 +443,15 @@ export function QuietKeysGame({
   }, []);
 
   // Keep the ambient firefly & silk-wisp particle energy smoothly synced with Flow + WPM
+  // (softens gently to serene Tier 1 during the post-session reflection)
   useEffect(() => {
     if (!open) return;
+    if (runEnded) {
+      particleRef.current?.setEnergy(1, 0);
+      return;
+    }
     particleRef.current?.setEnergy(flowLevel, sessionWpm);
-  }, [open, flowLevel, sessionWpm]);
+  }, [open, runEnded, flowLevel, sessionWpm]);
 
   const spawnCelebrationBurst = useCallback(
     (tier: 1 | 2 | 3 | 4, group: ConceptGroup) => {
@@ -486,7 +499,8 @@ export function QuietKeysGame({
       setBestSessionFlow(1);
       setLives(MAX_LIVES);
       setRunEnded(false);
-      setClearedHistory([]);
+      setClearedPrompts([]);
+      setSelectedConceptId(null);
       setLastCompleted(null);
       setCadenceWhisper(null);
       setMistypedChar(null);
@@ -710,7 +724,11 @@ export function QuietKeysGame({
         setStreak(nextStreak);
         setSessionWpm(wpmNow);
         setBestSessionFlow((prev) => Math.max(prev, nextFlow));
-        setClearedHistory((prev) => [prompt.label, ...prev.slice(0, 7)]);
+        setClearedPrompts((prev) => {
+          const withoutDup = prev.filter((item) => item.id !== prompt.id);
+          return [prompt, ...withoutDup];
+        });
+        setSelectedConceptId((curr) => curr ?? prompt.id);
         setLastCompleted({
           label: prompt.label,
           cue: prompt.cue,
@@ -829,9 +847,35 @@ export function QuietKeysGame({
         return;
       }
 
-      if (runEnded && e.key === "Enter") {
-        e.preventDefault();
-        resetSession(mode);
+      if (runEnded) {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          if (mode === "calm") {
+            setRunEnded(false);
+          } else {
+            resetSession(mode);
+          }
+          return;
+        }
+        if (
+          clearedPrompts.length > 1 &&
+          (e.key === "ArrowDown" ||
+            e.key === "ArrowRight" ||
+            e.key === "ArrowUp" ||
+            e.key === "ArrowLeft")
+        ) {
+          e.preventDefault();
+          const curIdx = Math.max(
+            0,
+            clearedPrompts.findIndex((p) => p.id === selectedConceptId)
+          );
+          const delta = e.key === "ArrowDown" || e.key === "ArrowRight" ? 1 : -1;
+          const nextIdx =
+            (curIdx + delta + clearedPrompts.length) % clearedPrompts.length;
+          setSelectedConceptId(clearedPrompts[nextIdx].id);
+          if (soundOn) sfx.tick(500);
+          return;
+        }
         return;
       }
 
@@ -855,7 +899,17 @@ export function QuietKeysGame({
       window.removeEventListener("keydown", onKeyDown, true);
       window.removeEventListener("keyup", onKeyUp, true);
     };
-  }, [mode, onClose, open, processChar, resetSession, runEnded, soundOn]);
+  }, [
+    clearedPrompts,
+    mode,
+    onClose,
+    open,
+    processChar,
+    resetSession,
+    runEnded,
+    selectedConceptId,
+    soundOn,
+  ]);
 
   if (!mounted) return null;
 
@@ -942,10 +996,10 @@ export function QuietKeysGame({
             className="pointer-events-none absolute inset-0"
           />
 
-          {/* Featherlight 60fps Firefly, Wisp & Soft-Glow Canvas (ramps up gently with streak & WPM) */}
+          {/* Featherlight 60fps Firefly, Wisp & Soft-Glow Canvas (stays gently floating behind post-session reading) */}
           <FireflySanctuaryCanvas
             ref={particleRef}
-            active={open && !runEnded}
+            active={open}
             reducedMotion={prefersReducedMotion}
           />
 
@@ -1070,94 +1124,278 @@ export function QuietKeysGame({
           </header>
 
           {/* ==================== CENTER ATMOSPHERIC TYPING STAGE ==================== */}
-          <main className="relative z-10 flex-1 flex flex-col items-center justify-center px-5 text-center">
+          <main className="relative z-10 flex-1 min-h-0 flex flex-col items-center justify-center px-4 sm:px-6 text-center overflow-y-auto py-3">
             {runEnded ? (
-              /* Calm Tempo Summary Card */
-              <motion.div
-                key="tempo-summary"
-                initial={{ opacity: 0, y: 10, scale: 0.98 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                transition={{ duration: 0.35, ease: EASE_PEACE }}
-                onClick={(e) => e.stopPropagation()}
-                className="w-full max-w-md rounded-3xl border border-[var(--border-strong)] bg-[var(--bg-card-solid)]/95 p-6 sm:p-7 space-y-5 shadow-2xl"
-              >
-                <div className="space-y-1.5">
-                  <div className="inline-flex items-center gap-1.5 text-[11px] uppercase tracking-[0.16em] text-zinc-500">
-                    <Sparkles className="h-3 w-3 text-emerald-300" />
-                    Tempo Session Complete
-                  </div>
-                  <h2 className="font-serif-soft text-2xl sm:text-3xl text-zinc-50">
-                    {wordsCleared} {wordsCleared === 1 ? "concept" : "concepts"} grounded
-                  </h2>
-                </div>
+              /* Calm Post-Session Master/Detail Reflection & Concept Explorer */
+              (() => {
+                const activeConceptIndex = Math.max(
+                  0,
+                  clearedPrompts.findIndex((p) => p.id === selectedConceptId)
+                );
+                const selectedConcept =
+                  clearedPrompts[activeConceptIndex] ?? clearedPrompts[0] ?? null;
+                const selectedAccent = selectedConcept
+                  ? GROUP_ACCENTS[selectedConcept.group]
+                  : GROUP_ACCENTS.body;
+                const selectedGroupMeta = selectedConcept
+                  ? CONCEPT_GROUPS.find((g) => g.id === selectedConcept.group)
+                  : null;
 
-                <div className="grid grid-cols-3 gap-2.5">
-                  <div className="rounded-2xl border border-[var(--border-subtle)] bg-white/[0.02] p-3">
-                    <div className="text-[10px] uppercase tracking-wider text-zinc-500">
-                      Peak Tempo
-                    </div>
-                    <div className="font-mono text-lg text-zinc-100 mt-0.5 tabular-nums">
-                      {bpm}
-                      <span className="text-[11px] text-zinc-500 ml-0.5">bpm</span>
-                    </div>
-                  </div>
-                  <div className="rounded-2xl border border-[var(--border-subtle)] bg-white/[0.02] p-3">
-                    <div className="text-[10px] uppercase tracking-wider text-zinc-500">
-                      Peak Flow
-                    </div>
-                    <div className="font-mono text-lg text-emerald-300 mt-0.5 tabular-nums">
-                      x{bestSessionFlow}
-                    </div>
-                  </div>
-                  <div className="rounded-2xl border border-[var(--border-subtle)] bg-white/[0.02] p-3">
-                    <div className="text-[10px] uppercase tracking-wider text-zinc-500">
-                      Pace
-                    </div>
-                    <div className="font-mono text-lg text-zinc-100 mt-0.5 tabular-nums">
-                      {sessionWpm}
-                      <span className="text-[11px] text-zinc-500 ml-0.5">wpm</span>
-                    </div>
-                  </div>
-                </div>
+                return (
+                  <motion.div
+                    key="session-summary"
+                    initial={{ opacity: 0, y: 10, scale: 0.985 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    transition={{ duration: 0.36, ease: EASE_PEACE }}
+                    onClick={(e) => e.stopPropagation()}
+                    className={`w-full ${
+                      clearedPrompts.length > 0 ? "max-w-2xl" : "max-w-md"
+                    } rounded-3xl border border-[var(--border-strong)] bg-[var(--bg-card-solid)]/92 backdrop-blur-xl p-5 sm:p-6 space-y-5 shadow-2xl text-left my-auto`}
+                  >
+                    {/* Header: Serene Headline + Quiet Inline Stats */}
+                    <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2.5 border-b border-[var(--border-subtle)] pb-4">
+                      <div className="space-y-1">
+                        <div className="inline-flex items-center gap-1.5 text-[10.5px] uppercase tracking-[0.16em] text-zinc-500">
+                          <Sparkles className="h-3 w-3 text-emerald-300" />
+                          {mode === "tempo"
+                            ? "Tempo Session Complete"
+                            : "Quiet Keys Reflection"}
+                        </div>
+                        <h2 className="font-serif-soft text-2xl sm:text-[1.75rem] text-zinc-50 leading-tight">
+                          {wordsCleared}{" "}
+                          {wordsCleared === 1 ? "concept" : "concepts"} grounded
+                        </h2>
+                      </div>
 
-                {clearedHistory.length > 0 && (
-                  <div className="flex flex-wrap justify-center gap-1.5 pt-1">
-                    {clearedHistory.slice(0, 6).map((w, i) => (
-                      <span
-                        key={`${w}-${i}`}
-                        className="rounded-full border border-[var(--border-subtle)] bg-white/[0.03] px-2.5 py-0.5 text-[11px] text-zinc-300"
-                      >
-                        {w}
+                      <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono text-zinc-400">
+                        {mode === "tempo" && (
+                          <span className="rounded-full border border-[var(--border-subtle)] bg-white/[0.025] px-2.5 py-1">
+                            {bpm} bpm
+                          </span>
+                        )}
+                        <span className="rounded-full border border-[var(--border-subtle)] bg-white/[0.025] px-2.5 py-1 text-emerald-300">
+                          flow x{bestSessionFlow}
+                        </span>
+                        {sessionWpm > 0 && (
+                          <span className="rounded-full border border-[var(--border-subtle)] bg-white/[0.025] px-2.5 py-1">
+                            {sessionWpm} wpm
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Master / Detail Concept Explorer */}
+                    {clearedPrompts.length > 0 && selectedConcept ? (
+                      <div className="space-y-3 sm:space-y-0 sm:grid sm:grid-cols-12 sm:gap-4">
+                        {/* Mobile Horizontal Pill Master Strip */}
+                        <div className="sm:hidden space-y-1.5">
+                          <div className="text-[10.5px] uppercase tracking-[0.14em] text-zinc-500">
+                            Tap any concept to read ({clearedPrompts.length})
+                          </div>
+                          <div className="flex flex-nowrap overflow-x-auto no-scrollbar gap-1.5 pb-1">
+                            {clearedPrompts.map((item) => {
+                              const isSel = item.id === selectedConcept.id;
+                              const itemAccent = GROUP_ACCENTS[item.group];
+                              return (
+                                <button
+                                  key={item.id}
+                                  type="button"
+                                  onClick={() => {
+                                    setSelectedConceptId(item.id);
+                                    if (soundOn) sfx.tick(520);
+                                  }}
+                                  className={`shrink-0 inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs transition cursor-pointer ${
+                                    isSel
+                                      ? "border-[var(--border-strong)] bg-white/[0.09] text-zinc-50 font-medium"
+                                      : "border-[var(--border-subtle)] bg-white/[0.02] text-zinc-400 hover:text-zinc-200"
+                                  }`}
+                                >
+                                  <span
+                                    className={`h-1.5 w-1.5 rounded-full ${itemAccent.dot}`}
+                                  />
+                                  <span>{item.label}</span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        {/* Desktop Left Master List */}
+                        <div className="hidden sm:flex sm:col-span-5 flex-col space-y-2">
+                          <div className="flex items-center justify-between text-[10.5px] uppercase tracking-[0.14em] text-zinc-500 px-1">
+                            <span>Concepts explored</span>
+                            <span className="font-mono">{clearedPrompts.length}</span>
+                          </div>
+                          <div className="max-h-[236px] overflow-y-auto pr-1 space-y-1">
+                            {clearedPrompts.map((item) => {
+                              const isSel = item.id === selectedConcept.id;
+                              const itemAccent = GROUP_ACCENTS[item.group];
+                              return (
+                                <button
+                                  key={item.id}
+                                  type="button"
+                                  onClick={() => {
+                                    setSelectedConceptId(item.id);
+                                    if (soundOn) sfx.tick(520);
+                                  }}
+                                  className={`w-full flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-xs transition cursor-pointer ${
+                                    isSel
+                                      ? "border-[var(--border-strong)] bg-white/[0.07] text-zinc-50 font-medium"
+                                      : "border-transparent bg-white/[0.015] text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-200"
+                                  }`}
+                                >
+                                  <span className="inline-flex items-center gap-2 min-w-0">
+                                    <span
+                                      className={`h-1.5 w-1.5 rounded-full shrink-0 ${itemAccent.dot}`}
+                                    />
+                                    <span className="truncate">{item.label}</span>
+                                  </span>
+                                  {isSel && (
+                                    <ChevronRight className="h-3.5 w-3.5 text-zinc-400 shrink-0" />
+                                  )}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        {/* Right (or Below on Mobile) Detail Reading Pane */}
+                        <div className="sm:col-span-7 flex flex-col justify-between rounded-2xl border border-[var(--border-subtle)] bg-white/[0.025] p-4 sm:p-5 min-h-[210px] sm:min-h-[256px]">
+                          <AnimatePresence mode="wait">
+                            <motion.div
+                              key={selectedConcept.id}
+                              initial={{ opacity: 0, y: 5 }}
+                              animate={{ opacity: 1, y: 0 }}
+                              exit={{ opacity: 0, y: -4 }}
+                              transition={{ duration: 0.22, ease: EASE_PEACE }}
+                              className="space-y-3"
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <span
+                                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10.5px] ${selectedAccent.badge}`}
+                                >
+                                  <span
+                                    className={`h-1.5 w-1.5 rounded-full ${selectedAccent.dot}`}
+                                  />
+                                  {selectedGroupMeta?.label || "Emotional Maturity"}
+                                </span>
+                                {clearedPrompts.length > 1 && (
+                                  <span className="font-mono text-[10.5px] text-zinc-500 tabular-nums">
+                                    {activeConceptIndex + 1} / {clearedPrompts.length}
+                                  </span>
+                                )}
+                              </div>
+
+                              <h3 className="font-serif-soft text-xl sm:text-2xl text-zinc-50 leading-snug">
+                                {selectedConcept.label}
+                              </h3>
+
+                              <p className="text-xs sm:text-[13px] text-zinc-200 leading-relaxed">
+                                {selectedConcept.summary}
+                              </p>
+
+                              <div className="border-l-2 border-[var(--theme-accent)]/45 pl-3 py-0.5">
+                                <p className="text-xs text-zinc-400 leading-relaxed">
+                                  {selectedConcept.cue}
+                                </p>
+                              </div>
+                            </motion.div>
+                          </AnimatePresence>
+
+                          {clearedPrompts.length > 1 && (
+                            <div className="flex items-center justify-between gap-2 pt-4 mt-3 border-t border-[var(--border-subtle)]/70">
+                              <span className="text-[11px] text-zinc-500">
+                                Use arrows or click to explore
+                              </span>
+                              <div className="flex items-center gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const prevIdx =
+                                      (activeConceptIndex - 1 + clearedPrompts.length) %
+                                      clearedPrompts.length;
+                                    setSelectedConceptId(clearedPrompts[prevIdx].id);
+                                    if (soundOn) sfx.tick(480);
+                                  }}
+                                  aria-label="Previous concept"
+                                  className="flex h-7 w-7 items-center justify-center rounded-full border border-[var(--border-subtle)] text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] transition cursor-pointer"
+                                >
+                                  <ChevronLeft className="h-3.5 w-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const nextIdx =
+                                      (activeConceptIndex + 1) % clearedPrompts.length;
+                                    setSelectedConceptId(clearedPrompts[nextIdx].id);
+                                    if (soundOn) sfx.tick(520);
+                                  }}
+                                  aria-label="Next concept"
+                                  className="flex h-7 w-7 items-center justify-center rounded-full border border-[var(--border-subtle)] text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] transition cursor-pointer"
+                                >
+                                  <ChevronRight className="h-3.5 w-3.5" />
+                                </button>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    ) : (
+                      <p className="text-xs text-zinc-400 text-center py-2">
+                        Take a slow breath and jump right back in whenever you&apos;re ready.
+                      </p>
+                    )}
+
+                    {/* Calm Closing Footer */}
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-t border-[var(--border-subtle)] pt-4">
+                      <span className="text-[11px] text-zinc-500 text-center sm:text-left">
+                        Take one slow exhale before heading back.
                       </span>
-                    ))}
-                  </div>
-                )}
 
-                <div className="flex items-center justify-center gap-2.5 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      sfx.tick(560);
-                      resetSession("tempo");
-                    }}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-5 py-2.5 text-xs font-medium transition cursor-pointer"
-                  >
-                    <RotateCcw className="h-3.5 w-3.5" />
-                    Play Tempo again
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      sfx.tick(500);
-                      resetSession("calm");
-                    }}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] px-4 py-2.5 text-xs text-zinc-200 hover:bg-white/[0.05] transition cursor-pointer"
-                  >
-                    <Wind className="h-3.5 w-3.5" />
-                    Calm mode
-                  </button>
-                </div>
-              </motion.div>
+                      <div className="flex flex-wrap items-center justify-center sm:justify-end gap-2">
+                        {mode === "tempo" ? (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                sfx.tick(500);
+                                resetSession("calm");
+                              }}
+                              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] px-4 py-2 text-xs text-zinc-200 hover:bg-white/[0.05] transition cursor-pointer"
+                            >
+                              <Wind className="h-3.5 w-3.5" />
+                              Calm mode
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                sfx.tick(560);
+                                resetSession("tempo");
+                              }}
+                              className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-5 py-2 text-xs font-medium transition cursor-pointer"
+                            >
+                              <RotateCcw className="h-3.5 w-3.5" />
+                              Play Tempo again
+                            </button>
+                          </>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              sfx.tick(520);
+                              setRunEnded(false);
+                            }}
+                            className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-5 py-2 text-xs font-medium transition cursor-pointer"
+                          >
+                            <Wind className="h-3.5 w-3.5" />
+                            Continue typing
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </motion.div>
+                );
+              })()
             ) : (
               /* Active Rhythm-Typing Stage */
               <div className="relative flex flex-col items-center justify-center w-full max-w-2xl">
@@ -1569,6 +1807,20 @@ export function QuietKeysGame({
             </div>
 
             <div className="flex items-center gap-3">
+              {!runEnded && clearedPrompts.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (soundOn) sfx.tick(520);
+                    setSelectedConceptId(clearedPrompts[0]?.id ?? null);
+                    setRunEnded(true);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.025] hover:bg-white/[0.07] px-2.5 py-1 font-sans text-[11px] text-zinc-300 hover:text-zinc-100 transition cursor-pointer"
+                >
+                  <BookOpen className="h-3 w-3 text-emerald-300/90" />
+                  <span>Review {clearedPrompts.length}</span>
+                </button>
+              )}
               {stats.bestTempoWords > 0 && mode === "tempo" && (
                 <span>best {stats.bestTempoWords}</span>
               )}
