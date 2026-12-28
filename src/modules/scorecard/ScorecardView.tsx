@@ -153,6 +153,7 @@ export function ScorecardView() {
   const [isWarmReturn, setIsWarmReturn] = useState(false);
   const [echoDismissedToday, setEchoDismissedToday] = useState(false);
   const [showDeepLenses, setShowDeepLenses] = useState(false);
+  const [showMobileRadar, setShowMobileRadar] = useState(false);
   const [archetypeModalOpen, setArchetypeModalOpen] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -667,7 +668,7 @@ export function ScorecardView() {
                     ? "1 pulse today"
                     : "Ready for a 20s pulse"}
               </div>
-              <div className="text-sm text-zinc-400 truncate">
+              <div className="text-sm text-zinc-400 line-clamp-2 sm:truncate">
                 {todayPulses.length >= 2 && firstTodayPulse && latestTodayPulse
                   ? `Steadiness ${firstTodayPulse.moodScore ?? "-"} → ${latestTodayPulse.moodScore ?? "-"}/10 · See today's wave`
                   : pulseLoggedToday
@@ -696,7 +697,7 @@ export function ScorecardView() {
               <div className="text-sm font-medium text-zinc-100">
                 {latestWin ? "Latest small win" : "My small wins"}
               </div>
-              <div className="text-sm text-zinc-400 truncate">
+              <div className="text-sm text-zinc-400 line-clamp-2 sm:truncate">
                 {latestWin
                   ? latestWin.title
                   : "Save one tiny moment you're proud of today"}
@@ -707,10 +708,31 @@ export function ScorecardView() {
         </Link>
       </section>
 
-      {/* 2. VISUAL CORE - 6-Axis Radar + Clean Hairline Bars (Minimal Words!) */}
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+      {/* 2. VISUAL CORE - 6-Axis Radar + Clean Hairline Bars (On mobile, radar is opt-in to avoid duplicating the 6 bars) */}
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-center">
+        {/* Mobile toggle to reveal optional Radar Chart */}
+        <div className="lg:hidden flex items-center justify-between">
+          <span className="text-xs uppercase tracking-[0.14em] text-zinc-500">
+            6 Core Strengths
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              setShowMobileRadar((v) => !v);
+              sfx.tick(500);
+            }}
+            className="text-xs text-zinc-400 hover:text-zinc-100 transition cursor-pointer py-1 px-2 rounded-full border border-[var(--border-subtle)] bg-white/[0.02]"
+          >
+            {showMobileRadar ? "Hide radar" : "Show radar"}
+          </button>
+        </div>
+
         {/* Visual Radar */}
-        <div className="lg:col-span-5 h-72 sm:h-80">
+        <div
+          className={`${
+            showMobileRadar ? "block" : "hidden"
+          } lg:block lg:col-span-5 h-64 sm:h-72 lg:h-80`}
+        >
           <CalmRadarChart
             data={radarData}
             angleKey="dimension"

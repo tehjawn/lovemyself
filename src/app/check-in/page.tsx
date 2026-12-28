@@ -1273,10 +1273,10 @@ function DailyContent() {
                     initial="enter"
                     animate="center"
                     exit="exit"
-                    className="flex flex-col items-center text-center space-y-7 py-6"
+                    className="flex flex-col items-center text-center space-y-4 sm:space-y-7 py-2 sm:py-6"
                   >
                     {/* Softly Breathing Halo Orb */}
-                    <div className="relative flex h-24 w-24 items-center justify-center">
+                    <div className="relative flex h-16 w-16 sm:h-24 sm:w-24 items-center justify-center">
                       <motion.div
                         aria-hidden
                         animate={{
@@ -1424,8 +1424,8 @@ function DailyContent() {
                               idx === 0 || idx === 4
                                 ? "h-12 w-12 sm:h-14 sm:w-14"
                                 : idx === 1 || idx === 3
-                                  ? "h-10 w-10 sm:h-11 sm:w-11"
-                                  : "h-8 w-8";
+                                  ? "h-11 w-11"
+                                  : "h-10 w-10";
                             const activeTone =
                               idx <= 1
                                 ? "border-emerald-400 bg-emerald-400/85 scale-110"
@@ -1464,8 +1464,8 @@ function DailyContent() {
                         </span>
                       </div>
 
-                      {/* Mobile endpoint labels cleanly positioned beneath the 5 circles */}
-                      <div className="flex sm:hidden items-center justify-between max-w-[272px] mx-auto text-xs text-zinc-400 select-none px-1">
+                      {/* Mobile endpoint labels cleanly aligned beneath the 5 circles */}
+                      <div className="flex sm:hidden items-center justify-between max-w-[292px] mx-auto text-xs text-zinc-400 select-none px-2">
                         <span>Calm</span>
                         <span>Overwhelmed</span>
                       </div>
@@ -1544,7 +1544,7 @@ function DailyContent() {
                           sfx.tick(440);
                           goToStep(0);
                         }}
-                        className="inline-flex items-center gap-1.5 text-xs text-zinc-500 hover:text-zinc-200 transition cursor-pointer"
+                        className="inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-xs text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.05] transition cursor-pointer"
                       >
                         <ArrowLeft className="h-3.5 w-3.5" /> Back
                       </button>

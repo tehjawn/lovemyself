@@ -2579,10 +2579,10 @@ export function TalkView() {
                 className="composer-field w-full resize-none bg-transparent text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none max-h-[168px] leading-relaxed"
               />
 
-              {/* Single-Line Integrated Toolbar */}
-              <div className="flex items-center justify-between gap-2 pt-0.5">
+              {/* Single-Line Integrated Toolbar (gracefully wraps on extra-narrow phones, zero overlap) */}
+              <div className="flex flex-wrap items-center justify-between gap-x-1.5 gap-y-1.5 pt-0.5">
                 {/* Left: Contextual Save Menu + Coach + Grounding Breath */}
-                <div className="flex items-center gap-1 min-w-0">
+                <div className="flex items-center gap-1 min-w-0 shrink-0">
                   {messages.length >= 2 && !thinking && !streaming && (
                     <>
                       {/* Compact "+ Save" Popover Menu (Small Win / Pattern / Epiphany) */}
@@ -2807,7 +2807,7 @@ export function TalkView() {
                         }}
                         title="Tap to adjust voice speaking pace (0.5x - 2x)"
                         aria-label={`Voice speaking pace ${formatVoiceSpeed(voiceSpeed)} (click to change)`}
-                        className="border-l border-emerald-400/20 rounded-r-full pl-1.5 pr-2 py-1.5 font-mono text-[11px] text-emerald-200/90 hover:text-emerald-50 hover:bg-emerald-400/10 transition cursor-pointer"
+                        className="hidden sm:inline-flex border-l border-emerald-400/20 rounded-r-full pl-1.5 pr-2 py-1.5 font-mono text-[11px] text-emerald-200/90 hover:text-emerald-50 hover:bg-emerald-400/10 transition cursor-pointer"
                       >
                         {formatVoiceSpeed(voiceSpeed)}
                       </button>
@@ -2909,41 +2909,45 @@ export function TalkView() {
         </aside>
       </div>
 
-      {/* ==================== MOBILE / TABLET SLIDE-OVER DRAWER (< lg) ==================== */}
-      <AnimatePresence>
-        {mobileHistoryOpen && (
-          <div className="fixed inset-0 z-[95] lg:hidden">
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={TRANSITION_BACKDROP}
-              onClick={() => setMobileHistoryOpen(false)}
-              className="fixed inset-0 bg-black/55 backdrop-blur-sm"
-            />
-            <motion.aside
-              aria-label="Past private talks"
-              initial={{ x: "100%" }}
-              animate={{ x: 0 }}
-              exit={{ x: "100%" }}
-              drag="x"
-              dragDirectionLock
-              dragConstraints={{ left: 0, right: 320 }}
-              dragElastic={{ left: 0.04, right: 0.08 }}
-              onDragEnd={(_, info) => {
-                if (info.offset.x > 72 || info.velocity.x > 380) {
-                  setMobileHistoryOpen(false);
-                  sfx.tick(440);
-                }
-              }}
-              transition={{ duration: 0.36, ease: EASE_PEACE }}
-              className="fixed inset-y-0 right-0 w-[84vw] max-w-[300px] border-l border-[var(--border-strong)] bg-[var(--bg-sidebar)] shadow-2xl"
-            >
-              {renderPastTalksList(true)}
-            </motion.aside>
-          </div>
+      {/* ==================== MOBILE / TABLET SLIDE-OVER DRAWER (< lg, portaled above sticky header) ==================== */}
+      {typeof document !== "undefined" &&
+        createPortal(
+          <AnimatePresence>
+            {mobileHistoryOpen && (
+              <div className="fixed inset-0 z-[105] lg:hidden">
+                <motion.div
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={TRANSITION_BACKDROP}
+                  onClick={() => setMobileHistoryOpen(false)}
+                  className="fixed inset-0 bg-black/55 backdrop-blur-sm"
+                />
+                <motion.aside
+                  aria-label="Past private talks"
+                  initial={{ x: "100%" }}
+                  animate={{ x: 0 }}
+                  exit={{ x: "100%" }}
+                  drag="x"
+                  dragDirectionLock
+                  dragConstraints={{ left: 0, right: 320 }}
+                  dragElastic={{ left: 0.04, right: 0.08 }}
+                  onDragEnd={(_, info) => {
+                    if (info.offset.x > 72 || info.velocity.x > 380) {
+                      setMobileHistoryOpen(false);
+                      sfx.tick(440);
+                    }
+                  }}
+                  transition={{ duration: 0.36, ease: EASE_PEACE }}
+                  className="fixed inset-y-0 right-0 w-[84vw] max-w-[300px] border-l border-[var(--border-strong)] bg-[var(--bg-sidebar)] shadow-2xl pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"
+                >
+                  {renderPastTalksList(true)}
+                </motion.aside>
+              </div>
+            )}
+          </AnimatePresence>,
+          document.body
         )}
-      </AnimatePresence>
 
       {/* ==================== PORTALED 3-DOT CONVERSATION MENU ==================== */}
       {sessionMenu &&

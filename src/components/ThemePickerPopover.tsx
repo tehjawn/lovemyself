@@ -86,10 +86,14 @@ export function ThemePickerPopover({
     const btn = buttonRef.current;
     if (!btn) return;
     const rect = btn.getBoundingClientRect();
-    const panelWidth = Math.min(352, window.innerWidth - 24);
+    const panelWidth = Math.min(340, window.innerWidth - 24);
     const margin = 12;
     const preferredLeft =
-      align === "right" ? rect.right - panelWidth : rect.left;
+      window.innerWidth < 640
+        ? Math.round((window.innerWidth - panelWidth) / 2)
+        : align === "right"
+          ? rect.right - panelWidth
+          : rect.left;
     const left = Math.max(
       margin,
       Math.min(window.innerWidth - panelWidth - margin, preferredLeft)
@@ -187,9 +191,9 @@ export function ThemePickerPopover({
                   left: pos.left,
                   top: pos.top,
                   bottom: pos.bottom,
-                  width: "min(352px, calc(100vw - 24px))",
+                  width: "min(340px, calc(100vw - 24px))",
                 }}
-                className="z-[120] rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated)] p-3.5 shadow-2xl space-y-3"
+                className="z-[130] rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated)] p-3.5 shadow-2xl space-y-3"
               >
                 <div className="flex items-center justify-between px-1">
                   <span className="text-[11px] uppercase tracking-[0.14em] text-zinc-500">

@@ -634,7 +634,7 @@ export function AssessmentFlow() {
                       cy={ringSize / 2}
                       r={ringRadius}
                       fill="none"
-                      stroke="rgba(166, 180, 152, 0.88)"
+                      stroke="var(--theme-accent)"
                       strokeWidth={ringStroke}
                       strokeLinecap="round"
                       strokeDasharray={ringCircumference}
@@ -660,7 +660,7 @@ export function AssessmentFlow() {
                       {inferAttemptModeLabel(Object.keys(latestAttempt.answers).length)}
                     </span>
                   </div>
-                  <div className="font-serif-soft text-2xl text-zinc-100 truncate">
+                  <div className="font-serif-soft text-xl sm:text-2xl text-zinc-100 leading-snug">
                     {latestAttempt.archetypeName}
                   </div>
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm text-zinc-400">
@@ -681,8 +681,8 @@ export function AssessmentFlow() {
               </span>
             </div>
 
-            {/* Spacious 6-Strength Visual Hairline Grid */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-6 gap-y-4 border-t border-[var(--border-subtle)] pt-5">
+            {/* Spacious 6-Strength Visual Hairline Grid (1-col on mobile so every skill label reads in full) */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-x-6 gap-y-3.5 sm:gap-y-4 border-t border-[var(--border-subtle)] pt-5">
               {ASSESSMENT_DIMENSIONS.map((dim) => {
                 const score = latestAttempt.dimensionScores[dim.id] ?? 0;
                 const barTone =

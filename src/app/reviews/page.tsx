@@ -137,9 +137,9 @@ export default function PatternReviewPage() {
         </div>
       )}
 
-      {/* Review Selector Strip */}
+      {/* Review Selector Strip (wraps cleanly on mobile so cards never clip off-screen) */}
       {reviews.length > 0 && (
-        <div className="flex gap-2 overflow-x-auto py-1.5 px-1 -mx-1">
+        <div className="flex flex-wrap gap-2 py-1">
           {reviews.map((r) => (
             <button
               key={r.id}
@@ -148,7 +148,7 @@ export default function PatternReviewPage() {
                 setActiveId(r.id);
                 sfx.tick(500);
               }}
-              className={`shrink-0 rounded-xl border px-3.5 py-2 text-left transition cursor-pointer ${
+              className={`rounded-xl border px-3.5 py-2 text-left transition cursor-pointer ${
                 active?.id === r.id
                   ? "border-emerald-400/40 bg-emerald-500/10 text-zinc-100"
                   : "border-white/[0.07] bg-white/[0.02] text-zinc-400 hover:border-white/15"
@@ -307,7 +307,7 @@ export default function PatternReviewPage() {
           </a>
         </div>
       ) : (
-        <div className="mirror-card rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="hidden lg:flex mirror-card rounded-2xl p-4 items-center justify-between gap-3">
           <div className="flex items-start gap-3">
             <Terminal className="h-4 w-4 text-zinc-400 shrink-0 mt-0.5" />
             <div className="text-xs space-y-1">

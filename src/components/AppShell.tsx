@@ -1658,9 +1658,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <Search className="h-4 w-4 text-zinc-500" />
                 Search
               </span>
-              <kbd className="font-mono text-[0.72rem] text-zinc-500">
-                {isMac ? "⌘K" : "Ctrl+K"}
-              </kbd>
+              {!isMobile && (
+                <kbd className="font-mono text-[0.72rem] text-zinc-500">
+                  {isMac ? "⌘K" : "Ctrl+K"}
+                </kbd>
+              )}
             </button>
 
             <Link
@@ -1995,37 +1997,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     sfx.tick(520);
                     setPaletteOpen(true);
                   }}
-                  className="flex h-8 w-8 items-center justify-center rounded-xl text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] transition cursor-pointer"
+                  className="flex h-9 w-9 items-center justify-center rounded-xl text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] transition cursor-pointer"
                   aria-label="Open quick search"
                   title="Search"
                 >
                   <Search className="h-4 w-4" />
                 </button>
-                <AudioSanctuaryControl align="right" />
-                <Link
-                  href="/vault"
-                  onClick={() => sfx.tick(500)}
-                  title={settingsTitle}
-                  aria-label="Settings"
-                  className={`relative flex h-8 w-8 items-center justify-center rounded-xl transition ${
-                    isSettingsActive
-                      ? "bg-white/[0.09] text-zinc-100"
-                      : "text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06]"
-                  }`}
-                >
-                  <SlidersHorizontal className="h-4 w-4" />
-                  {settingsDotTone && (
-                    <span
-                      className={`absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full ${
-                        settingsDotTone === "amber-pulse"
-                          ? "bg-amber-400 mirror-breathe"
-                          : settingsDotTone === "amber"
-                            ? "bg-amber-400"
-                            : "bg-emerald-400"
-                      }`}
-                    />
-                  )}
-                </Link>
               </div>
             </header>
 
@@ -2102,7 +2079,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                             }`}
                           />
                         </span>
-                        <span className="relative z-10 text-[10px] font-medium leading-tight tracking-tight truncate max-w-full">
+                        <span className="relative z-10 mobile-nav-label font-medium tracking-tight whitespace-nowrap">
                           {shortLabel}
                         </span>
                       </button>

@@ -558,22 +558,33 @@ export function IndexCardLibrary({
                   transition={{ duration: 0.28, ease: EASE_PEACE }}
                   className="relative z-10 flex w-full max-w-4xl max-h-[86vh] flex-col overflow-hidden rounded-3xl border border-[var(--border-strong)] bg-[var(--bg-elevated)] shadow-2xl"
                 >
-                  {/* ---------- Calm 2-Row Sticky Header ---------- */}
-                  <div className="shrink-0 border-b border-[var(--border-subtle)] px-5 sm:px-7 pt-5 pb-4 space-y-3.5">
+                  {/* ---------- Calm 2-Row Sticky Header (stacks cleanly on mobile) ---------- */}
+                  <div className="shrink-0 border-b border-[var(--border-subtle)] px-4 sm:px-7 pt-4 sm:pt-5 pb-3.5 sm:pb-4 space-y-3">
                     {/* Row 1: Title + Deck Menu + New Card + Close */}
-                    <div className="flex items-center justify-between gap-3">
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-baseline gap-2.5">
-                          <h2
-                            id="index-card-library-title"
-                            className="font-serif-soft text-xl sm:text-2xl text-zinc-50 leading-tight"
-                          >
-                            Index Card Library
-                          </h2>
-                          <span className="text-xs text-zinc-500">
-                            {stats.inDeck} of {stats.total} in your deck
-                          </span>
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
+                      <div className="flex items-start justify-between gap-3 min-w-0">
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+                            <h2
+                              id="index-card-library-title"
+                              className="font-serif-soft text-xl sm:text-2xl text-zinc-50 leading-tight"
+                            >
+                              Index Card Library
+                            </h2>
+                            <span className="text-xs text-zinc-500 whitespace-nowrap">
+                              {stats.inDeck} of {stats.total} in deck
+                            </span>
+                          </div>
                         </div>
+
+                        <button
+                          type="button"
+                          onClick={closeModal}
+                          aria-label="Close Index Card Library"
+                          className="sm:hidden flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-white/[0.02] text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.08] transition-colors cursor-pointer"
+                        >
+                          <X className="h-4 w-4" />
+                        </button>
                       </div>
 
                       <div className="flex items-center gap-2 shrink-0">
@@ -719,7 +730,7 @@ export function IndexCardLibrary({
                           type="button"
                           onClick={closeModal}
                           aria-label="Close Index Card Library"
-                          className="flex h-8 w-8 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-white/[0.02] text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.08] transition-colors cursor-pointer"
+                          className="hidden sm:flex h-8 w-8 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-white/[0.02] text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.08] transition-colors cursor-pointer"
                         >
                           <X className="h-4 w-4" />
                         </button>

@@ -1632,7 +1632,7 @@ export function SoftSpotsView() {
                         <SoftSpotEmblem id={spot.emblem} className="h-6 w-6" />
                       </div>
                       <span
-                        className={`font-serif-soft text-base text-zinc-100 group-hover:text-zinc-50 truncate pl-0.5 ${veilTextClass}`}
+                        className={`font-serif-soft text-base text-zinc-100 group-hover:text-zinc-50 line-clamp-2 sm:truncate pl-0.5 ${veilTextClass}`}
                       >
                         {spot.title}
                       </span>
@@ -1687,7 +1687,7 @@ export function SoftSpotsView() {
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
                         <SoftSpotEmblem id={orig.emblem} className="h-6 w-6 shrink-0" />
-                        <span className="font-serif-soft text-sm text-zinc-300 truncate">
+                        <span className="font-serif-soft text-sm text-zinc-300 line-clamp-2 sm:truncate">
                           {orig.title}
                         </span>
                       </div>

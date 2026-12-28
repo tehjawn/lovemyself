@@ -95,12 +95,12 @@ export const AssessmentTrajectoryChart = React.memo(function AssessmentTrajector
   data: AssessmentTimelinePoint[];
 }) {
   const series = useMemo(() => downsampleSeries(data, 60), [data]);
-  const animate = series.length <= 50;
+  const animate = false;
   return (
     <ResponsiveContainer width="100%" height="100%">
       <LineChart data={series}>
         <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" />
-        <XAxis dataKey="label" stroke="var(--text-secondary)" fontSize={12.5} />
+        <XAxis dataKey="label" stroke="var(--text-secondary)" fontSize={12} minTickGap={24} />
         <YAxis domain={[0, 100]} stroke="var(--text-secondary)" fontSize={12.5} />
         <Tooltip contentStyle={TOOLTIP_STYLE} />
         <Legend wrapperStyle={{ fontSize: "12.5px", paddingTop: "8px" }} />
@@ -160,7 +160,7 @@ export const CalmVsTensionChart = React.memo(function CalmVsTensionChart({
   data: AnalyticsTimelinePoint[];
 }) {
   const series = useMemo(() => downsampleSeries(data), [data]);
-  const animate = series.length <= 60;
+  const animate = false;
   return (
     <ResponsiveContainer width="100%" height="100%">
       <AreaChart data={series}>
@@ -175,7 +175,7 @@ export const CalmVsTensionChart = React.memo(function CalmVsTensionChart({
           </linearGradient>
         </defs>
         <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" />
-        <XAxis dataKey="label" stroke="var(--text-secondary)" fontSize={12.5} />
+        <XAxis dataKey="label" stroke="var(--text-secondary)" fontSize={12} minTickGap={24} />
         <YAxis domain={[0, 100]} stroke="var(--text-secondary)" fontSize={12.5} />
         <Tooltip contentStyle={TOOLTIP_STYLE} />
         <Legend wrapperStyle={{ fontSize: "12.5px", paddingTop: "8px" }} />
@@ -208,12 +208,12 @@ export const ExpressionChart = React.memo(function ExpressionChart({
   data: AnalyticsTimelinePoint[];
 }) {
   const series = useMemo(() => downsampleSeries(data), [data]);
-  const animate = series.length <= 60;
+  const animate = false;
   return (
     <ResponsiveContainer width="100%" height="100%">
       <LineChart data={series}>
         <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" />
-        <XAxis dataKey="label" stroke="var(--text-secondary)" fontSize={12.5} />
+        <XAxis dataKey="label" stroke="var(--text-secondary)" fontSize={12} minTickGap={24} />
         <YAxis domain={[0, 100]} stroke="var(--text-secondary)" fontSize={12.5} />
         <Tooltip contentStyle={TOOLTIP_STYLE} />
         <Legend wrapperStyle={{ fontSize: "12.5px", paddingTop: "8px" }} />
@@ -233,7 +233,7 @@ export const OuraCorrelationChart = React.memo(function OuraCorrelationChart({
   data: SleepCorrelationPoint[];
 }) {
   const series = useMemo(() => downsampleSeries(data), [data]);
-  const animate = series.length <= 60;
+  const animate = false;
   return (
     <ResponsiveContainer width="100%" height="100%">
       <ComposedChart data={series}>

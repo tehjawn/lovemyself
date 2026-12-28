@@ -779,11 +779,11 @@ export default function VaultPage() {
 
       {/* Master / Detail Settings Layout */}
       <div className="grid grid-cols-1 md:grid-cols-[248px_minmax(0,1fr)] lg:grid-cols-[264px_minmax(0,1fr)] gap-6 lg:gap-8 items-start">
-        {/* Master Category Rail (sticky on desktop, clean horizontal pills on mobile) */}
+        {/* Master Category Rail (sticky on desktop, clean wrapped pills on mobile so zero tabs hide off-screen) */}
         <nav
           aria-label="Settings sections"
           role="tablist"
-          className="md:sticky md:top-8 flex md:flex-col gap-1.5 overflow-x-auto no-scrollbar pb-1.5 md:pb-0 -mx-1 px-1"
+          className="md:sticky md:top-8 flex flex-wrap md:flex-col gap-1.5 pb-1 md:pb-0"
         >
           {SETTINGS_NAV.map((item, idx) => {
             const Icon = item.icon;
@@ -805,7 +805,7 @@ export default function VaultPage() {
                 onKeyDown={(e) => handleNavKeyDown(e, idx)}
                 onMouseEnter={() => prefetchSectionChunk(item.id)}
                 onFocus={() => prefetchSectionChunk(item.id)}
-                className={`relative group shrink-0 md:shrink md:w-full flex items-center gap-3 rounded-2xl px-3.5 py-2.5 text-left transition-colors cursor-pointer ${
+                className={`relative group md:w-full flex items-center gap-2 md:gap-3 rounded-2xl px-3 py-2 md:px-3.5 md:py-2.5 text-left transition-colors cursor-pointer ${
                   active
                     ? "text-zinc-50"
                     : "text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-200"
@@ -819,7 +819,7 @@ export default function VaultPage() {
                   />
                 )}
                 <span
-                  className={`relative z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl transition ${
+                  className={`relative z-10 flex h-7 w-7 md:h-8 md:w-8 shrink-0 items-center justify-center rounded-xl transition ${
                     active
                       ? "bg-white/[0.09] text-zinc-100"
                       : "bg-white/[0.03] text-zinc-500 group-hover:text-zinc-300"
@@ -1047,7 +1047,7 @@ export default function VaultPage() {
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                    <div className="hidden lg:grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
                       {[
                         { keys: `${modKey}B`, label: "Toggle Sidebar", desc: "Hide sidebar (hover left edge to peek)" },
                         { keys: `${modKey}K`, label: "Quick Search", desc: "Jump to any room, lens, or pattern" },

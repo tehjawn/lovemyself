@@ -581,6 +581,12 @@ html[data-font-scale="xl"] {
   line-height: 1.45 !important;
 }
 
+/* Crisp mobile bottom-tab labels that never truncate "Remember" on 360-390px phones */
+.mobile-nav-label {
+  font-size: 11px !important;
+  line-height: 1.2 !important;
+}
+
 /* Soft, accessible keyboard focus indicator across buttons & controls */
 button:focus-visible,
 a:focus-visible,

@@ -1113,7 +1113,12 @@ export function MindCanvasView({ active = true }: { active?: boolean }) {
             Mind Canvas
           </h1>
           <p className="text-xs sm:text-sm text-zinc-400">
-            Arrange your patterns, epiphanies, skills, and small wins in one calm space - double-click any card to read full details, double-click empty space to add a note, or drag from a card&apos;s edge dot to connect.
+            <span className="hidden sm:inline">
+              Arrange your patterns, epiphanies, skills, and small wins in one calm space - double-click any card to read full details, double-click empty space to add a note, or drag from a card&apos;s edge dot to connect.
+            </span>
+            <span className="sm:hidden">
+              Map your patterns, epiphanies, skills, and wins - tap any card to read details or tap Note below.
+            </span>
           </p>
         </div>
       )}
@@ -1575,10 +1580,10 @@ export function MindCanvasView({ active = true }: { active?: boolean }) {
           )}
         </AnimatePresence>
 
-        {/* Bottom Floating Figma-Style Calm Toolbar */}
+        {/* Bottom Floating Figma-Style Calm Toolbar (cleared above fixed mobile bottom nav) */}
         <div
           data-canvas-ui
-          className="absolute bottom-3.5 sm:bottom-4 left-1/2 -translate-x-1/2 z-30 flex items-center gap-1 rounded-full border border-[var(--border-strong)] bg-[var(--bg-elevated)]/95 px-1.5 sm:px-2 py-1.5 shadow-2xl backdrop-blur-md max-w-[calc(100%-1rem)] overflow-x-auto no-scrollbar"
+          className="absolute bottom-[calc(4.75rem+env(safe-area-inset-bottom))] lg:bottom-4 left-1/2 -translate-x-1/2 z-30 flex items-center gap-1 rounded-full border border-[var(--border-strong)] bg-[var(--bg-elevated)]/95 px-2 py-1.5 shadow-2xl backdrop-blur-md max-w-[calc(100%-1rem)] overflow-x-auto no-scrollbar"
         >
           <button
             type="button"
