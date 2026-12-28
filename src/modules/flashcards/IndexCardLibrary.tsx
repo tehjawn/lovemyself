@@ -494,7 +494,7 @@ export function IndexCardLibrary({
       <button
         type="button"
         onClick={openModal}
-        className="group w-full rounded-2xl border border-[var(--border-subtle)] bg-white/[0.015] hover:bg-white/[0.04] hover:border-[var(--border-strong)] px-4 sm:px-5 py-3.5 sm:py-4 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer"
+        className="hidden sm:flex group w-full rounded-2xl border border-[var(--border-subtle)] bg-white/[0.015] hover:bg-white/[0.04] hover:border-[var(--border-strong)] px-4 sm:px-5 py-3.5 sm:py-4 items-center justify-between gap-3 text-left transition-colors cursor-pointer"
       >
         <div className="flex items-center gap-3 min-w-0">
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-white/[0.03] text-zinc-300">

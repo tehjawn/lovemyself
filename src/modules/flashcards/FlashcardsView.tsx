@@ -3,15 +3,18 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
+  animate,
   AnimatePresence,
   motion,
   useMotionValue,
   useReducedMotion,
   useSpring,
+  useTransform,
 } from "framer-motion";
 import {
   ArrowLeft,
   ArrowRight,
+  BookCopy,
   Bookmark,
   Check,
   Dumbbell,
@@ -81,47 +84,55 @@ const CARD_STACK_VARIANTS = {
     dir,
     reduced,
     shuffling,
+    fromDrag,
   }: {
     dir: 1 | -1;
     reduced: boolean;
     shuffling?: boolean;
+    fromDrag?: boolean;
   }) =>
     reduced
       ? { opacity: 0, transition: { duration: 0.2 } }
-      : shuffling
+      : fromDrag
         ? {
-            // Card weaves smoothly back into the middle of the deck during a riffle shuffle
-            x: "0%",
-            y: 16,
-            scale: 0.94,
-            rotateZ: 0,
+            // Card already glided off-screen and faded to 0 during momentum release - unmount cleanly with zero flash
             opacity: 0,
-            zIndex: 14,
-            transition: { duration: 0.34, ease: EASE_PEACE },
+            transition: { duration: 0.01 },
           }
-        : dir === 1
+        : shuffling
           ? {
-              // Current front card sweeps out left, drops behind the stack, and tucks into the back
-              x: ["0%", "-52%", "-48%", "0%"],
-              y: [0, -14, -8, 26],
-              scale: [1, 0.95, 0.93, 0.89],
-              rotateZ: [0, -6, -4.5, 0],
-              opacity: [1, 0.96, 0.88, 0],
-              zIndex: [35, 35, 2, 2],
-              transition: {
-                duration: 0.62,
-                times: [0, 0.42, 0.48, 1],
-                ease: EASE_PEACE,
-              },
-            }
-          : {
-              // Back card quietly recedes deeper into the deck on Previous
-              y: 32,
-              scale: 0.88,
+              // Card weaves smoothly back into the middle of the deck during a riffle shuffle
+              x: "0%",
+              y: 16,
+              scale: 0.94,
+              rotateZ: 0,
               opacity: 0,
-              zIndex: 1,
+              zIndex: 14,
               transition: { duration: 0.34, ease: EASE_PEACE },
-            },
+            }
+          : dir === 1
+            ? {
+                // Current front card sweeps out left, drops behind the stack, and tucks into the back
+                x: ["0%", "-52%", "-48%", "0%"],
+                y: [0, -14, -8, 26],
+                scale: [1, 0.95, 0.93, 0.89],
+                rotateZ: [0, -6, -4.5, 0],
+                opacity: [1, 0.96, 0.88, 0],
+                zIndex: [35, 35, 2, 2],
+                transition: {
+                  duration: 0.62,
+                  times: [0, 0.42, 0.48, 1],
+                  ease: EASE_PEACE,
+                },
+              }
+            : {
+                // Back card quietly recedes deeper into the deck on Previous
+                y: 32,
+                scale: 0.88,
+                opacity: 0,
+                zIndex: 1,
+                transition: { duration: 0.34, ease: EASE_PEACE },
+              },
 };
 
 interface DeckNavEvent {
@@ -129,6 +140,7 @@ interface DeckNavEvent {
   dir: 1 | -1;
   fromId: string;
   toId: string;
+  fromDrag?: boolean;
 }
 
 export function FlashcardsView() {
@@ -152,8 +164,18 @@ export function FlashcardsView() {
   const [externalEditCardId, setExternalEditCardId] = useState<string | null>(null);
 
   const deckStageRef = useRef<HTMLDivElement | null>(null);
-  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const swipedRecentlyRef = useRef(false);
+  const dragCommitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const gestureRef = useRef<{
+    pointerId: number;
+    startX: number;
+    startY: number;
+    lastX: number;
+    lastTime: number;
+    vx: number;
+    locked: "pending" | "drag" | "scroll";
+    crossedDetent: boolean;
+  } | null>(null);
   const navSeqRef = useRef(0);
   const skipNextSaveSyncRef = useRef(false);
   const shuffleTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
@@ -162,6 +184,7 @@ export function FlashcardsView() {
     return () => {
       shuffleTimersRef.current.forEach((t) => clearTimeout(t));
       shuffleTimersRef.current = [];
+      if (dragCommitTimerRef.current) clearTimeout(dragCommitTimerRef.current);
     };
   }, []);
 
@@ -170,6 +193,25 @@ export function FlashcardsView() {
   const rawTiltY = useMotionValue(0);
   const tiltX = useSpring(rawTiltX, TILT_SPRING);
   const tiltY = useSpring(rawTiltY, TILT_SPRING);
+
+  // Real-time 60fps direct-manipulation drag & underlying stack response
+  const dragX = useMotionValue(0);
+  const dragY = useMotionValue(0);
+  const dragScale = useMotionValue(1);
+  const dragRotate = useTransform(dragX, [-240, 0, 240], [-11.5, 0, 11.5]);
+  const dragCardOpacity = useTransform(
+    dragX,
+    [-350, -170, 0, 170, 350],
+    [0, 0.94, 1, 0.94, 0]
+  );
+  const dragProgress = useTransform(dragX, (x) => Math.min(1, Math.abs(x) / 145));
+  const slot1DragY = useTransform(dragProgress, [0, 1], [0, -12]);
+  const slot1DragScale = useTransform(dragProgress, [0, 1], [1, 1 / 0.96]);
+  const slot1RevealOpacity = useTransform(dragProgress, [0, 1], [0.42, 0.96]);
+  const slot2DragY = useTransform(dragProgress, [0, 1], [0, -12]);
+  const slot2DragScale = useTransform(dragProgress, [0, 1], [1, 0.96 / 0.92]);
+  const nextCueOpacity = useTransform(dragX, [-108, -32, 0], [0.95, 0.45, 0]);
+  const prevCueOpacity = useTransform(dragX, [0, 32, 108], [0, 0.45, 0.95]);
 
   const hydrateFromStorage = useCallback((isSyncReload = false) => {
     const saved = loadFlashcardsState();
@@ -316,45 +358,212 @@ export function FlashcardsView() {
     [prefersReducedMotion, rawTiltX, rawTiltY]
   );
 
-  const goPrev = useCallback(() => {
-    const n = visibleCards.length;
-    if (n <= 1 || !activeCard) return;
-    resetTilt();
-    const nextIdx = safeIndex <= 0 ? n - 1 : safeIndex - 1;
-    const nextCard = visibleCards[nextIdx];
-    navSeqRef.current += 1;
-    setSlideDir(-1);
-    setNavEvent({
-      seq: navSeqRef.current,
-      dir: -1,
-      fromId: activeCard.id,
-      toId: nextCard.id,
-    });
-    setFlippedCardId((prev) => (prev === nextCard.id || n <= 3 ? null : prev));
-    setFlipCount(0);
-    setCurrentIndex(nextIdx);
-    sfx.tick(470);
-  }, [visibleCards, safeIndex, activeCard, resetTilt]);
+  const goPrev = useCallback(
+    (fromDrag = false) => {
+      const n = visibleCards.length;
+      if (n <= 1 || !activeCard) return;
+      resetTilt();
+      const nextIdx = safeIndex <= 0 ? n - 1 : safeIndex - 1;
+      const nextCard = visibleCards[nextIdx];
+      navSeqRef.current += 1;
+      setSlideDir(-1);
+      setNavEvent({
+        seq: navSeqRef.current,
+        dir: -1,
+        fromId: activeCard.id,
+        toId: nextCard.id,
+        fromDrag,
+      });
+      setFlippedCardId((prev) => (prev === nextCard.id || n <= 3 ? null : prev));
+      setFlipCount(0);
+      setCurrentIndex(nextIdx);
+      sfx.tick(470);
+    },
+    [visibleCards, safeIndex, activeCard, resetTilt]
+  );
 
-  const goNext = useCallback(() => {
-    const n = visibleCards.length;
-    if (n <= 1 || !activeCard) return;
-    resetTilt();
-    const nextIdx = safeIndex >= n - 1 ? 0 : safeIndex + 1;
-    const nextCard = visibleCards[nextIdx];
-    navSeqRef.current += 1;
-    setSlideDir(1);
-    setNavEvent({
-      seq: navSeqRef.current,
-      dir: 1,
-      fromId: activeCard.id,
-      toId: nextCard.id,
-    });
-    setFlippedCardId((prev) => (prev === nextCard.id || n <= 3 ? null : prev));
-    setFlipCount(0);
-    setCurrentIndex(nextIdx);
-    sfx.tick(540);
-  }, [visibleCards, safeIndex, activeCard, resetTilt]);
+  const goNext = useCallback(
+    (fromDrag = false) => {
+      const n = visibleCards.length;
+      if (n <= 1 || !activeCard) return;
+      resetTilt();
+      const nextIdx = safeIndex >= n - 1 ? 0 : safeIndex + 1;
+      const nextCard = visibleCards[nextIdx];
+      navSeqRef.current += 1;
+      setSlideDir(1);
+      setNavEvent({
+        seq: navSeqRef.current,
+        dir: 1,
+        fromId: activeCard.id,
+        toId: nextCard.id,
+        fromDrag,
+      });
+      setFlippedCardId((prev) => (prev === nextCard.id || n <= 3 ? null : prev));
+      setFlipCount(0);
+      setCurrentIndex(nextIdx);
+      sfx.tick(540);
+    },
+    [visibleCards, safeIndex, activeCard, resetTilt]
+  );
+
+  // Direct-manipulation touch/pointer drag, peek, detent, and velocity-flick handlers
+  const handleFrontPointerDown = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      if (e.button !== 0 || shufflePhase !== "idle") return;
+      if ((e.target as Element | null)?.closest?.("[data-card-action]")) return;
+      if (dragCommitTimerRef.current) {
+        clearTimeout(dragCommitTimerRef.current);
+        dragCommitTimerRef.current = null;
+      }
+      dragX.stop();
+      dragY.stop();
+      dragScale.stop();
+      gestureRef.current = {
+        pointerId: e.pointerId,
+        startX: e.clientX,
+        startY: e.clientY,
+        lastX: e.clientX,
+        lastTime: performance.now(),
+        vx: 0,
+        locked: "pending",
+        crossedDetent: false,
+      };
+      if (!prefersReducedMotion) {
+        animate(dragScale, 0.988, { duration: 0.12, ease: "easeOut" });
+      }
+    },
+    [dragScale, dragX, dragY, prefersReducedMotion, shufflePhase]
+  );
+
+  const handleFrontPointerMove = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      const g = gestureRef.current;
+      if (!g || g.pointerId !== e.pointerId) return;
+
+      const dx = e.clientX - g.startX;
+      const dy = e.clientY - g.startY;
+
+      if (g.locked === "scroll") return;
+
+      if (g.locked === "pending") {
+        if (Math.hypot(dx, dy) < 7) return;
+        // Let vertical gestures scroll smoothly (e.g. very long custom card text or page)
+        if (Math.abs(dy) > Math.abs(dx) * 1.15) {
+          g.locked = "scroll";
+          animate(dragScale, 1, { duration: 0.14 });
+          return;
+        }
+        g.locked = "drag";
+        resetTilt();
+        try {
+          e.currentTarget.setPointerCapture(e.pointerId);
+        } catch {
+          // ignore if capture unavailable
+        }
+        if (!prefersReducedMotion) {
+          animate(dragScale, 1.012, { duration: 0.16, ease: "easeOut" });
+        }
+      }
+
+      // Compute smoothed horizontal velocity (px/s) for distinct flick vs slow-drag physics
+      const now = performance.now();
+      const dt = Math.max(1, now - g.lastTime);
+      const instantVx = ((e.clientX - g.lastX) / dt) * 1000;
+      g.vx = g.vx * 0.35 + instantVx * 0.65;
+      g.lastX = e.clientX;
+      g.lastTime = now;
+
+      const canNavigate = visibleCards.length > 1;
+      const clampedDx = canNavigate ? dx : dx * 0.24;
+      dragX.set(clampedDx);
+      dragY.set(dy * 0.2 - Math.min(10, Math.abs(clampedDx) * 0.04));
+
+      // Subtle tactile detent click when deliberately dragging across the commit threshold
+      if (canNavigate) {
+        const pastCommit = Math.abs(clampedDx) >= 96;
+        if (pastCommit && !g.crossedDetent) {
+          g.crossedDetent = true;
+          sfx.tick(610);
+        } else if (!pastCommit && Math.abs(clampedDx) < 80 && g.crossedDetent) {
+          g.crossedDetent = false;
+          sfx.tick(450);
+        }
+      }
+    },
+    [dragScale, dragX, dragY, prefersReducedMotion, resetTilt, visibleCards.length]
+  );
+
+  const finishFrontGesture = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>, cancelled = false) => {
+      const g = gestureRef.current;
+      if (!g || g.pointerId !== e.pointerId) return;
+      gestureRef.current = null;
+
+      if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {
+        try {
+          e.currentTarget.releasePointerCapture(e.pointerId);
+        } catch {
+          // ignore
+        }
+      }
+
+      animate(dragScale, 1, {
+        type: "spring",
+        stiffness: 380,
+        damping: 28,
+      });
+
+      if (g.locked !== "drag") {
+        dragX.set(0);
+        dragY.set(0);
+        return;
+      }
+
+      // Suppress the trailing click event so dragging never accidentally flips the card
+      swipedRecentlyRef.current = true;
+      setTimeout(() => {
+        swipedRecentlyRef.current = false;
+      }, 240);
+
+      const dx = dragX.get();
+      const vx = g.vx;
+      const canNavigate = !cancelled && visibleCards.length > 1;
+      const isQuickFlick = Math.abs(vx) >= 420 && Math.abs(dx) >= 28;
+      const isPastDragThreshold = Math.abs(dx) >= 96;
+
+      if (canNavigate && (isQuickFlick || isPastDragThreshold)) {
+        const goingNext = isQuickFlick ? vx < 0 : dx < 0;
+        const targetX = goingNext ? -360 : 360;
+        const duration = isQuickFlick ? 0.15 : 0.19;
+        animate(dragY, -16, { duration, ease: "easeOut" });
+        animate(dragX, targetX, {
+          duration,
+          ease: [0.22, 1, 0.36, 1],
+          onComplete: () => {
+            if (goingNext) goNext(true);
+            else goPrev(true);
+            dragX.set(0);
+            dragY.set(0);
+          },
+        });
+      } else {
+        // Elastic linen spring-back onto the stack when released mid-peek
+        animate(dragX, 0, {
+          type: "spring",
+          stiffness: 360,
+          damping: 28,
+          mass: 0.85,
+        });
+        animate(dragY, 0, {
+          type: "spring",
+          stiffness: 360,
+          damping: 28,
+          mass: 0.85,
+        });
+      }
+    },
+    [dragScale, dragX, dragY, goNext, goPrev, visibleCards.length]
+  );
 
   const toggleFlip = useCallback(() => {
     if (!activeCard) return;
@@ -881,22 +1090,36 @@ export function FlashcardsView() {
       transition={TRANSITION_PAGE}
       className="max-w-2xl mx-auto space-y-4 sm:space-y-8"
     >
-      {/* ==================== SERENE HEADER WITH COMPACT CONTROLS ==================== */}
-      <header className="flex items-center sm:items-end justify-between gap-3 sm:gap-4 border-b border-[var(--border-subtle)] pb-3.5 sm:pb-6">
-        <div className="space-y-1.5 min-w-0">
-          <div className="hidden sm:inline-flex items-center gap-1.5 text-[11px] uppercase tracking-[0.15em] text-zinc-500">
+      {/* ==================== SERENE HEADER (Desktop) & INLINE UTILITY BAR (Mobile) ==================== */}
+      <header className="flex items-center sm:items-end justify-between gap-2 sm:gap-4 sm:border-b sm:border-[var(--border-subtle)] pb-1 sm:pb-6">
+        {/* Desktop Title Block */}
+        <div className="hidden sm:block space-y-1.5 min-w-0">
+          <div className="inline-flex items-center gap-1.5 text-[11px] uppercase tracking-[0.15em] text-zinc-500">
             <Layers className="h-3.5 w-3.5 text-emerald-300/85" />
             Practice Deck
           </div>
-          <h1 className="font-serif-soft text-2xl sm:text-4xl text-zinc-50 leading-tight truncate">
+          <h1 className="font-serif-soft text-4xl text-zinc-50 leading-tight truncate">
             Emotional Maturity
           </h1>
-          <p className="hidden sm:block text-sm text-zinc-400 leading-relaxed max-w-md">
+          <p className="text-sm text-zinc-400 leading-relaxed max-w-md">
             Tap a card to turn it over. Practice everyday{" "}
             <GlossaryTerm id="emotional_maturity">emotional maturity</GlossaryTerm> habits
             at your own pace - no streaks, no timer.
           </p>
         </div>
+
+        {/* Mobile Inline Library Button (Left side, aligned with Shuffle on Right) */}
+        <button
+          type="button"
+          onClick={() => setExternalEditCardId("__open__")}
+          className="sm:hidden inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-white/[0.03] hover:bg-white/[0.07] px-3 py-1.5 text-xs text-zinc-200 transition-colors cursor-pointer shrink-0"
+        >
+          <BookCopy className="h-3.5 w-3.5 text-emerald-300/85" />
+          <span>Library</span>
+          <span className="font-mono text-[11px] text-zinc-400 tabular-nums">
+            {counts.all}/{libraryCards.length}
+          </span>
+        </button>
 
         <div className="flex items-center gap-1.5 shrink-0">
           {counts.reviewLater > 0 && (
@@ -998,30 +1221,8 @@ export function FlashcardsView() {
             </div>
           </div>
         ) : (
-          <div className="space-y-5 sm:space-y-8">
-            <div
-              className="relative isolate min-h-[312px] sm:min-h-[384px]"
-              onTouchStart={(e) => {
-                const t = e.touches[0];
-                if (t) touchStartRef.current = { x: t.clientX, y: t.clientY };
-              }}
-              onTouchEnd={(e) => {
-                const start = touchStartRef.current;
-                touchStartRef.current = null;
-                const t = e.changedTouches[0];
-                if (!start || !t) return;
-                const dx = t.clientX - start.x;
-                const dy = Math.abs(t.clientY - start.y);
-                if (Math.abs(dx) >= 44 && dy < Math.abs(dx) * 0.8) {
-                  swipedRecentlyRef.current = true;
-                  setTimeout(() => {
-                    swipedRecentlyRef.current = false;
-                  }, 260);
-                  if (dx < 0) goNext();
-                  else goPrev();
-                }
-              }}
-            >
+          <div className="space-y-6 sm:space-y-8">
+            <div className="relative isolate min-h-[374px] sm:min-h-[384px] touch-pan-y">
               {/* Phantom 4th card silhouette during riffle shuffle so the deck feels full */}
               <AnimatePresence>
                 {shufflePhase !== "idle" && !prefersReducedMotion && (
@@ -1035,7 +1236,7 @@ export function FlashcardsView() {
                     }
                     exit={{ opacity: 0 }}
                     transition={{ duration: 0.32, ease: EASE_PEACE }}
-                    className="pointer-events-none absolute inset-x-0 top-0 z-[5] min-h-[286px] sm:min-h-[348px] rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/70"
+                    className="pointer-events-none absolute inset-x-0 top-0 z-[5] min-h-[344px] sm:min-h-[348px] rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/70"
                   />
                 )}
               </AnimatePresence>
@@ -1046,6 +1247,7 @@ export function FlashcardsView() {
                   dir: slideDir,
                   reduced: Boolean(prefersReducedMotion),
                   shuffling: shufflePhase !== "idle",
+                  fromDrag: Boolean(navEvent?.fromDrag),
                 }}
               >
                 {stackItems.map(({ card, slot }) => {
@@ -1056,19 +1258,21 @@ export function FlashcardsView() {
                   const isFanning = !prefersReducedMotion && shufflePhase === "fan";
                   const isGathering = !prefersReducedMotion && shufflePhase === "gather";
 
-                  // Pull card out from behind stack onto front on "Previous"
+                  // Pull card out from behind stack onto front on button "Previous" (skip arc if dragged)
                   const isPullingFromBack =
                     !prefersReducedMotion &&
                     shufflePhase === "idle" &&
                     isFront &&
+                    !navEvent?.fromDrag &&
                     navEvent?.dir === -1 &&
                     navEvent.toId === card.id;
 
-                  // Small deck (N <= 3): front card visibly arcs to the back slot on "Next"
+                  // Small deck (N <= 3): front card visibly arcs to the back slot on button "Next"
                   const isTuckingIntoVisibleBack =
                     !prefersReducedMotion &&
                     shufflePhase === "idle" &&
                     !isFront &&
+                    !navEvent?.fromDrag &&
                     navEvent?.dir === 1 &&
                     navEvent.fromId === card.id;
 
@@ -1187,16 +1391,18 @@ export function FlashcardsView() {
                             delay: slot * 0.035,
                             ease: EASE_PEACE,
                           }
-                        : isPullingFromBack || isTuckingIntoVisibleBack
-                          ? {
-                              duration: 0.62,
-                              times: [0, 0.42, 0.48, 1],
-                              ease: EASE_PEACE,
-                            }
-                          : {
-                              duration: 0.46,
-                              ease: EASE_PEACE,
-                            };
+                        : navEvent?.fromDrag && isFront && navEvent.dir === 1
+                          ? { duration: 0.01 }
+                          : isPullingFromBack || isTuckingIntoVisibleBack
+                            ? {
+                                duration: 0.62,
+                                times: [0, 0.42, 0.48, 1],
+                                ease: EASE_PEACE,
+                              }
+                            : {
+                                duration: 0.46,
+                                ease: EASE_PEACE,
+                              };
 
                   return (
                     <motion.div
@@ -1205,6 +1411,7 @@ export function FlashcardsView() {
                         dir: slideDir,
                         reduced: Boolean(prefersReducedMotion),
                         shuffling: shufflePhase !== "idle",
+                        fromDrag: Boolean(navEvent?.fromDrag),
                       }}
                       variants={CARD_STACK_VARIANTS}
                       initial={slotInitial}
@@ -1218,163 +1425,114 @@ export function FlashcardsView() {
                         isFront ? "pointer-events-auto" : "pointer-events-none"
                       }`}
                     >
-                      {/* Isolated 3D perspective stage per card so stack z-index stays 100% deterministic */}
-                      <div
+                      {/* Direct-manipulation physics wrapper: front card tracks finger 1:1 while cards underneath rise smoothly */}
+                      <motion.div
                         style={
                           prefersReducedMotion
                             ? undefined
-                            : { perspective: "1400px" }
-                        }
-                        className="w-full"
-                      >
-                        <motion.div
-                          role={isFront ? "button" : undefined}
-                          tabIndex={isFront ? 0 : -1}
-                          aria-hidden={!isFront || undefined}
-                          onClick={
-                            isFront
-                              ? (e) => {
-                                  if (swipedRecentlyRef.current) return;
-                                  if (
-                                    (e.target as Element | null)?.closest?.(
-                                      "[data-card-action]"
-                                    )
-                                  ) {
-                                    return;
-                                  }
-                                  toggleFlip();
+                            : isFront
+                              ? {
+                                  x: dragX,
+                                  y: dragY,
+                                  rotate: dragRotate,
+                                  scale: dragScale,
+                                  opacity: dragCardOpacity,
+                                  transformOrigin: "50% 80%",
                                 }
-                              : undefined
+                              : slot === 1
+                                ? {
+                                    y: slot1DragY,
+                                    scale: slot1DragScale,
+                                    transformOrigin: "50% 50%",
+                                  }
+                                : {
+                                    y: slot2DragY,
+                                    scale: slot2DragScale,
+                                    transformOrigin: "50% 50%",
+                                  }
+                        }
+                        onPointerDown={isFront ? handleFrontPointerDown : undefined}
+                        onPointerMove={isFront ? handleFrontPointerMove : undefined}
+                        onPointerUp={
+                          isFront ? (e) => finishFrontGesture(e, false) : undefined
+                        }
+                        onPointerCancel={
+                          isFront ? (e) => finishFrontGesture(e, true) : undefined
+                        }
+                        className="w-full touch-pan-y"
+                      >
+                        {/* Isolated 3D perspective stage per card so stack z-index stays 100% deterministic */}
+                        <div
+                          style={
+                            prefersReducedMotion
+                              ? undefined
+                              : { perspective: "1400px" }
                           }
-                          onPointerMove={isFront ? handleCardPointerMove : undefined}
-                          onPointerLeave={isFront ? resetTilt : undefined}
-                          onKeyDown={
-                            isFront
-                              ? (e) => {
-                                  if (e.key === "Enter" || e.key === " ") {
-                                    e.preventDefault();
+                          className="w-full"
+                        >
+                          <motion.div
+                            role={isFront ? "button" : undefined}
+                            tabIndex={isFront ? 0 : -1}
+                            aria-hidden={!isFront || undefined}
+                            onClick={
+                              isFront
+                                ? (e) => {
+                                    if (swipedRecentlyRef.current) return;
+                                    if (
+                                      (e.target as Element | null)?.closest?.(
+                                        "[data-card-action]"
+                                      )
+                                    ) {
+                                      return;
+                                    }
                                     toggleFlip();
                                   }
-                                }
-                              : undefined
-                          }
-                          aria-pressed={isFront ? isCardFlipped : undefined}
-                          aria-label={
-                            isFront
-                              ? isCardFlipped
-                                ? `Back of card: ${card.back}. Activate to flip to front.`
-                                : `Front of card: ${card.front}. Activate to flip to takeaway.`
-                              : undefined
-                          }
-                          style={
-                            prefersReducedMotion || !isFront
-                              ? undefined
-                              : {
-                                  rotateX: tiltX,
-                                  rotateY: tiltY,
-                                  transformStyle: "preserve-3d",
-                                }
-                          }
-                          className={`relative w-full h-[292px] sm:h-[360px] select-none focus:outline-none group ${
-                            isFront ? "cursor-pointer" : ""
-                          }`}
-                        >
-                          {prefersReducedMotion ? (
-                            <div
-                              className={`mirror-card rounded-3xl p-5 sm:p-9 h-[292px] sm:h-[360px] flex flex-col justify-between gap-3 sm:gap-6 overflow-hidden transition-colors duration-300 shadow-[0_20px_44px_-18px_rgba(0,0,0,0.46)] ${
-                                isCardFlipped
-                                  ? "border-emerald-400/35 bg-[var(--bg-card-solid)]"
-                                  : "border-[var(--border-strong)] bg-[var(--bg-card-solid)]"
-                              }`}
-                            >
+                                : undefined
+                            }
+                            onPointerMove={isFront ? handleCardPointerMove : undefined}
+                            onPointerLeave={isFront ? resetTilt : undefined}
+                            onKeyDown={
+                              isFront
+                                ? (e) => {
+                                    if (e.key === "Enter" || e.key === " ") {
+                                      e.preventDefault();
+                                      toggleFlip();
+                                    }
+                                  }
+                                : undefined
+                            }
+                            aria-pressed={isFront ? isCardFlipped : undefined}
+                            aria-label={
+                              isFront
+                                ? isCardFlipped
+                                  ? `Back of card: ${card.back}. Activate to flip to front.`
+                                  : `Front of card: ${card.front}. Activate to flip to takeaway.`
+                                : undefined
+                            }
+                            style={
+                              prefersReducedMotion || !isFront
+                                ? undefined
+                                : {
+                                    rotateX: tiltX,
+                                    rotateY: tiltY,
+                                    transformStyle: "preserve-3d",
+                                  }
+                            }
+                            className={`relative w-full h-[350px] sm:h-[360px] select-none focus:outline-none group ${
+                              isFront ? "cursor-grab active:cursor-grabbing" : ""
+                            }`}
+                          >
+                            {prefersReducedMotion ? (
                               <div
-                                style={{ opacity: slotStyle.contentOpacity }}
-                                className="flex flex-1 min-h-0 flex-col justify-between gap-3 sm:gap-6 transition-opacity duration-300"
-                              >
-                                <div className="flex items-center justify-between gap-2 shrink-0">
-                                  <span
-                                    className={`inline-flex items-center rounded-full border px-3 py-1 text-[11px] font-medium ${getTagToneClass(
-                                      card.tag
-                                    )}`}
-                                  >
-                                    {card.tag}
-                                  </span>
-                                  <div className="flex items-center gap-2">
-                                    <span className="hidden sm:inline text-[10px] uppercase tracking-[0.14em] text-zinc-500">
-                                      {isCardFlipped ? "Takeaway" : "Prompt"}
-                                    </span>
-                                    {renderStatusButton(card.id, cardStatus, isFront)}
-                                  </div>
-                                </div>
-                                <div className="flex-1 min-h-0 flex items-center justify-center overflow-y-auto no-scrollbar px-1 sm:px-4">
-                                  <p className="font-serif-soft text-[1.15rem] sm:text-[1.65rem] leading-snug sm:leading-relaxed text-zinc-50 text-center">
-                                    {isCardFlipped ? card.back : card.front}
-                                  </p>
-                                </div>
-                                <div className="flex items-center justify-center text-[11px] sm:text-xs text-zinc-500 shrink-0">
-                                  {isCardFlipped
-                                    ? "Tap to see prompt again"
-                                    : "Tap to turn over · Swipe for next"}
-                                </div>
-                              </div>
-                            </div>
-                          ) : (
-                            /* Physical 3D Linen Card with Smooth Lift & Turn */
-                            <motion.div
-                              initial={false}
-                              animate={{
-                                rotateY: isCardFlipped ? 180 : 0,
-                                y:
-                                  !isFront || flipCount === 0
-                                    ? 0
-                                    : isCardFlipped
-                                      ? [0, -10, -0.01]
-                                      : [0, -10, 0],
-                              }}
-                              transition={{
-                                rotateY: FLIP_SPRING,
-                                y: { duration: 0.46, ease: EASE_PEACE },
-                              }}
-                              style={{ transformStyle: "preserve-3d" }}
-                              className="relative w-full h-[292px] sm:h-[360px]"
-                            >
-                              {/* FRONT FACE */}
-                              <div
-                                aria-hidden={!isFront || isCardFlipped}
-                                style={{
-                                  backfaceVisibility: "hidden",
-                                  WebkitBackfaceVisibility: "hidden",
-                                  transform: "rotateY(0deg) translateZ(2px)",
-                                  boxShadow: isFront
-                                    ? "inset 0 1px 0 rgba(255,255,255,0.08), inset 0 -1px 0 rgba(0,0,0,0.16), 0 22px 46px -18px rgba(0,0,0,0.52), 0 3px 10px -3px rgba(0,0,0,0.24)"
-                                    : "inset 0 1px 0 rgba(255,255,255,0.05), 0 14px 30px -16px rgba(0,0,0,0.42)",
-                                }}
-                                className={`absolute inset-0 rounded-3xl border bg-[var(--bg-card-solid)] p-5 sm:p-9 flex flex-col justify-between gap-3 sm:gap-6 overflow-hidden transition-colors duration-300 ${
-                                  isFront
-                                    ? "border-[var(--border-strong)] group-hover:border-white/20"
-                                    : "border-[var(--border-subtle)]"
-                                } ${
-                                  !isFront || isCardFlipped
-                                    ? "pointer-events-none z-0"
-                                    : "pointer-events-auto z-10"
+                                className={`mirror-card rounded-3xl p-6 sm:p-9 h-[350px] sm:h-[360px] flex flex-col justify-between gap-4 sm:gap-6 overflow-hidden transition-colors duration-300 shadow-[0_20px_44px_-18px_rgba(0,0,0,0.46)] ${
+                                  isCardFlipped
+                                    ? "border-emerald-400/35 bg-[var(--bg-card-solid)]"
+                                    : "border-[var(--border-strong)] bg-[var(--bg-card-solid)]"
                                 }`}
                               >
                                 <div
-                                  aria-hidden
-                                  className="pointer-events-none absolute inset-0 rounded-3xl overflow-hidden"
-                                >
-                                  <div
-                                    style={{
-                                      background:
-                                        "linear-gradient(155deg, rgba(255,255,255,0.045) 0%, rgba(255,255,255,0) 48%, rgba(0,0,0,0.12) 100%)",
-                                    }}
-                                    className="h-full w-full"
-                                  />
-                                </div>
-
-                                <div
                                   style={{ opacity: slotStyle.contentOpacity }}
-                                  className="relative z-10 flex flex-1 min-h-0 flex-col justify-between gap-3 sm:gap-6 transition-opacity duration-300"
+                                  className="flex flex-1 min-h-0 flex-col justify-between gap-4 sm:gap-6 transition-opacity duration-300"
                                 >
                                   <div className="flex items-center justify-between gap-2 shrink-0">
                                     <span
@@ -1384,99 +1542,238 @@ export function FlashcardsView() {
                                     >
                                       {card.tag}
                                     </span>
-                                    <div className="flex items-center gap-2.5">
+                                    <div className="flex items-center gap-2">
                                       <span className="hidden sm:inline text-[10px] uppercase tracking-[0.14em] text-zinc-500">
-                                        Prompt
+                                        {isCardFlipped ? "Takeaway" : "Prompt"}
                                       </span>
-                                      {renderStatusButton(
-                                        card.id,
-                                        cardStatus,
-                                        isFront && !isCardFlipped
-                                      )}
+                                      {renderStatusButton(card.id, cardStatus, isFront)}
                                     </div>
                                   </div>
-
-                                  <div className="flex-1 min-h-0 flex items-center justify-center overflow-y-auto no-scrollbar px-1 sm:px-5">
-                                    <p className="font-serif-soft text-[1.15rem] sm:text-[1.68rem] leading-snug sm:leading-relaxed text-zinc-50 text-center">
-                                      {card.front}
+                                  <div className="flex-1 min-h-0 flex items-center justify-center overflow-y-auto no-scrollbar px-1 sm:px-4">
+                                    <p className="font-serif-soft text-[1.28rem] sm:text-[1.65rem] leading-relaxed text-zinc-50 text-center">
+                                      {isCardFlipped ? card.back : card.front}
                                     </p>
                                   </div>
-
-                                  <div className="flex items-center justify-center text-[11px] sm:text-xs text-zinc-500 shrink-0">
-                                    <span className="sm:hidden">Tap to flip · Swipe for next</span>
-                                    <span className="hidden sm:inline">Tap to turn over</span>
+                                  <div className="flex items-center justify-center text-xs text-zinc-500 shrink-0">
+                                    {isCardFlipped
+                                      ? "Tap to see prompt again"
+                                      : "Tap to flip · Drag to move"}
                                   </div>
                                 </div>
                               </div>
-
-                              {/* BACK FACE */}
-                              <div
-                                aria-hidden={!isFront || !isCardFlipped}
-                                style={{
-                                  backfaceVisibility: "hidden",
-                                  WebkitBackfaceVisibility: "hidden",
-                                  transform: "rotateY(180deg) translateZ(2px)",
-                                  boxShadow:
-                                    "inset 0 1px 0 rgba(168,177,157,0.22), inset 0 -1px 0 rgba(0,0,0,0.18), 0 22px 46px -18px rgba(0,0,0,0.52), 0 3px 10px -3px rgba(0,0,0,0.24)",
+                            ) : (
+                              /* Physical 3D Linen Card with Smooth Lift & Turn */
+                              <motion.div
+                                initial={false}
+                                animate={{
+                                  rotateY: isCardFlipped ? 180 : 0,
+                                  y:
+                                    !isFront || flipCount === 0
+                                      ? 0
+                                      : isCardFlipped
+                                        ? [0, -10, -0.01]
+                                        : [0, -10, 0],
                                 }}
-                                className={`absolute inset-0 rounded-3xl border border-emerald-400/35 bg-[var(--bg-card-solid)] p-5 sm:p-9 flex flex-col justify-between gap-3 sm:gap-6 overflow-hidden ${
-                                  isFront && isCardFlipped
-                                    ? "pointer-events-auto z-10"
-                                    : "pointer-events-none z-0"
-                                }`}
+                                transition={{
+                                  rotateY: FLIP_SPRING,
+                                  y: { duration: 0.46, ease: EASE_PEACE },
+                                }}
+                                style={{ transformStyle: "preserve-3d" }}
+                                className="relative w-full h-[350px] sm:h-[360px]"
                               >
+                                {/* FRONT FACE */}
                                 <div
-                                  aria-hidden
-                                  className="pointer-events-none absolute inset-0 rounded-3xl overflow-hidden"
+                                  aria-hidden={!isFront || isCardFlipped}
+                                  style={{
+                                    backfaceVisibility: "hidden",
+                                    WebkitBackfaceVisibility: "hidden",
+                                    transform: "rotateY(0deg) translateZ(2px)",
+                                    boxShadow: isFront
+                                      ? "inset 0 1px 0 rgba(255,255,255,0.08), inset 0 -1px 0 rgba(0,0,0,0.16), 0 22px 46px -18px rgba(0,0,0,0.52), 0 3px 10px -3px rgba(0,0,0,0.24)"
+                                      : "inset 0 1px 0 rgba(255,255,255,0.05), 0 14px 30px -16px rgba(0,0,0,0.42)",
+                                  }}
+                                  className={`absolute inset-0 rounded-3xl border bg-[var(--bg-card-solid)] p-6 sm:p-9 flex flex-col justify-between gap-4 sm:gap-6 overflow-hidden transition-colors duration-300 ${
+                                    isFront
+                                      ? "border-[var(--border-strong)] group-hover:border-white/20"
+                                      : "border-[var(--border-subtle)]"
+                                  } ${
+                                    !isFront || isCardFlipped
+                                      ? "pointer-events-none z-0"
+                                      : "pointer-events-auto z-10"
+                                  }`}
                                 >
                                   <div
+                                    aria-hidden
+                                    className="pointer-events-none absolute inset-0 rounded-3xl overflow-hidden"
+                                  >
+                                    <div
+                                      style={{
+                                        background:
+                                          "linear-gradient(155deg, rgba(255,255,255,0.045) 0%, rgba(255,255,255,0) 48%, rgba(0,0,0,0.12) 100%)",
+                                      }}
+                                      className="h-full w-full"
+                                    />
+                                  </div>
+
+                                  {/* Subtle live directional whisper badges while dragging */}
+                                  {isFront && visibleCards.length > 1 && (
+                                    <>
+                                      <motion.div
+                                        aria-hidden
+                                        style={{ opacity: nextCueOpacity }}
+                                        className="pointer-events-none absolute bottom-5 right-5 z-20 inline-flex items-center gap-1 rounded-full border border-emerald-400/30 bg-emerald-500/12 px-2.5 py-0.5 text-[11px] font-medium text-emerald-200"
+                                      >
+                                        <span>Next</span>
+                                        <ArrowRight className="h-3 w-3" />
+                                      </motion.div>
+                                      <motion.div
+                                        aria-hidden
+                                        style={{ opacity: prevCueOpacity }}
+                                        className="pointer-events-none absolute bottom-5 left-5 z-20 inline-flex items-center gap-1 rounded-full border border-[var(--border-strong)] bg-white/[0.06] px-2.5 py-0.5 text-[11px] font-medium text-zinc-200"
+                                      >
+                                        <ArrowLeft className="h-3 w-3" />
+                                        <span>Prev</span>
+                                      </motion.div>
+                                    </>
+                                  )}
+
+                                  <motion.div
                                     style={{
-                                      background:
-                                        "radial-gradient(ellipse at 50% 0%, rgba(153,167,141,0.16) 0%, rgba(153,167,141,0.04) 45%, rgba(0,0,0,0.12) 100%)",
+                                      opacity:
+                                        slot === 1
+                                          ? slot1RevealOpacity
+                                          : slotStyle.contentOpacity,
                                     }}
-                                    className="h-full w-full"
-                                  />
-                                </div>
-
-                                <div
-                                  style={{ opacity: slotStyle.contentOpacity }}
-                                  className="relative z-10 flex flex-1 min-h-0 flex-col justify-between gap-3 sm:gap-6 transition-opacity duration-300"
-                                >
-                                  <div className="flex items-center justify-between gap-2 shrink-0">
-                                    <span
-                                      className={`inline-flex items-center rounded-full border px-3 py-1 text-[11px] font-medium ${getTagToneClass(
-                                        card.tag
-                                      )}`}
-                                    >
-                                      {card.tag}
-                                    </span>
-                                    <div className="flex items-center gap-2.5">
-                                      <span className="hidden sm:inline text-[10px] uppercase tracking-[0.14em] text-emerald-300/85">
-                                        Takeaway
+                                    className="relative z-10 flex flex-1 min-h-0 flex-col justify-between gap-4 sm:gap-6"
+                                  >
+                                    <div className="flex items-center justify-between gap-2 shrink-0">
+                                      <span
+                                        className={`inline-flex items-center rounded-full border px-3 py-1 text-[11px] font-medium ${getTagToneClass(
+                                          card.tag
+                                        )}`}
+                                      >
+                                        {card.tag}
                                       </span>
-                                      {renderStatusButton(
-                                        card.id,
-                                        cardStatus,
-                                        isFront && isCardFlipped
-                                      )}
+                                      <div className="flex items-center gap-2.5">
+                                        <span className="hidden sm:inline text-[10px] uppercase tracking-[0.14em] text-zinc-500">
+                                          Prompt
+                                        </span>
+                                        {renderStatusButton(
+                                          card.id,
+                                          cardStatus,
+                                          isFront && !isCardFlipped
+                                        )}
+                                      </div>
                                     </div>
-                                  </div>
 
-                                  <div className="flex-1 min-h-0 flex items-center justify-center overflow-y-auto no-scrollbar px-1 sm:px-5">
-                                    <p className="font-serif-soft text-[1.15rem] sm:text-[1.62rem] leading-snug sm:leading-relaxed text-zinc-50 text-center">
-                                      {card.back}
-                                    </p>
-                                  </div>
+                                    <div className="flex-1 min-h-0 flex items-center justify-center overflow-y-auto no-scrollbar px-1 sm:px-5">
+                                      <p className="font-serif-soft text-[1.28rem] sm:text-[1.68rem] leading-relaxed text-zinc-50 text-center">
+                                        {card.front}
+                                      </p>
+                                    </div>
 
-                                  <div className="flex items-center justify-center text-[11px] sm:text-xs text-zinc-500 shrink-0">
-                                    Tap to see prompt again
-                                  </div>
+                                    <div className="flex items-center justify-center text-xs text-zinc-500 shrink-0">
+                                      <span className="sm:hidden">Tap to flip · Drag to move</span>
+                                      <span className="hidden sm:inline">Tap to turn over</span>
+                                    </div>
+                                  </motion.div>
                                 </div>
-                              </div>
-                            </motion.div>
-                          )}
-                        </motion.div>
-                      </div>
+
+                                {/* BACK FACE */}
+                                <div
+                                  aria-hidden={!isFront || !isCardFlipped}
+                                  style={{
+                                    backfaceVisibility: "hidden",
+                                    WebkitBackfaceVisibility: "hidden",
+                                    transform: "rotateY(180deg) translateZ(2px)",
+                                    boxShadow:
+                                      "inset 0 1px 0 rgba(168,177,157,0.22), inset 0 -1px 0 rgba(0,0,0,0.18), 0 22px 46px -18px rgba(0,0,0,0.52), 0 3px 10px -3px rgba(0,0,0,0.24)",
+                                  }}
+                                  className={`absolute inset-0 rounded-3xl border border-emerald-400/35 bg-[var(--bg-card-solid)] p-6 sm:p-9 flex flex-col justify-between gap-4 sm:gap-6 overflow-hidden ${
+                                    isFront && isCardFlipped
+                                      ? "pointer-events-auto z-10"
+                                      : "pointer-events-none z-0"
+                                  }`}
+                                >
+                                  <div
+                                    aria-hidden
+                                    className="pointer-events-none absolute inset-0 rounded-3xl overflow-hidden"
+                                  >
+                                    <div
+                                      style={{
+                                        background:
+                                          "radial-gradient(ellipse at 50% 0%, rgba(153,167,141,0.16) 0%, rgba(153,167,141,0.04) 45%, rgba(0,0,0,0.12) 100%)",
+                                      }}
+                                      className="h-full w-full"
+                                    />
+                                  </div>
+
+                                  {isFront && visibleCards.length > 1 && (
+                                    <>
+                                      <motion.div
+                                        aria-hidden
+                                        style={{ opacity: nextCueOpacity }}
+                                        className="pointer-events-none absolute bottom-5 right-5 z-20 inline-flex items-center gap-1 rounded-full border border-emerald-400/30 bg-emerald-500/12 px-2.5 py-0.5 text-[11px] font-medium text-emerald-200"
+                                      >
+                                        <span>Next</span>
+                                        <ArrowRight className="h-3 w-3" />
+                                      </motion.div>
+                                      <motion.div
+                                        aria-hidden
+                                        style={{ opacity: prevCueOpacity }}
+                                        className="pointer-events-none absolute bottom-5 left-5 z-20 inline-flex items-center gap-1 rounded-full border border-[var(--border-strong)] bg-white/[0.06] px-2.5 py-0.5 text-[11px] font-medium text-zinc-200"
+                                      >
+                                        <ArrowLeft className="h-3 w-3" />
+                                        <span>Prev</span>
+                                      </motion.div>
+                                    </>
+                                  )}
+
+                                  <motion.div
+                                    style={{
+                                      opacity:
+                                        slot === 1
+                                          ? slot1RevealOpacity
+                                          : slotStyle.contentOpacity,
+                                    }}
+                                    className="relative z-10 flex flex-1 min-h-0 flex-col justify-between gap-4 sm:gap-6"
+                                  >
+                                    <div className="flex items-center justify-between gap-2 shrink-0">
+                                      <span
+                                        className={`inline-flex items-center rounded-full border px-3 py-1 text-[11px] font-medium ${getTagToneClass(
+                                          card.tag
+                                        )}`}
+                                      >
+                                        {card.tag}
+                                      </span>
+                                      <div className="flex items-center gap-2.5">
+                                        <span className="hidden sm:inline text-[10px] uppercase tracking-[0.14em] text-emerald-300/85">
+                                          Takeaway
+                                        </span>
+                                        {renderStatusButton(
+                                          card.id,
+                                          cardStatus,
+                                          isFront && isCardFlipped
+                                        )}
+                                      </div>
+                                    </div>
+
+                                    <div className="flex-1 min-h-0 flex items-center justify-center overflow-y-auto no-scrollbar px-1 sm:px-5">
+                                      <p className="font-serif-soft text-[1.28rem] sm:text-[1.62rem] leading-relaxed text-zinc-50 text-center">
+                                        {card.back}
+                                      </p>
+                                    </div>
+
+                                    <div className="flex items-center justify-center text-xs text-zinc-500 shrink-0">
+                                      Tap to see prompt again
+                                    </div>
+                                  </motion.div>
+                                </div>
+                              </motion.div>
+                            )}
+                          </motion.div>
+                        </div>
+                      </motion.div>
                     </motion.div>
                   );
                 })}
@@ -1488,7 +1785,7 @@ export function FlashcardsView() {
               <div className="flex items-center justify-between gap-3">
                 <button
                   type="button"
-                  onClick={goPrev}
+                  onClick={() => goPrev(false)}
                   disabled={visibleCards.length <= 1}
                   className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-white/[0.03] hover:bg-white/[0.08] px-4 py-2 text-xs sm:text-sm text-zinc-200 transition-colors cursor-pointer disabled:opacity-35"
                 >
@@ -1507,7 +1804,7 @@ export function FlashcardsView() {
 
                 <button
                   type="button"
-                  onClick={goNext}
+                  onClick={() => goNext(false)}
                   disabled={visibleCards.length <= 1}
                   className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-4 py-2 text-xs sm:text-sm font-medium transition-colors cursor-pointer disabled:opacity-35"
                 >
@@ -1551,8 +1848,8 @@ export function FlashcardsView() {
         onRestoreBuiltinCard={handleRestoreBuiltinCard}
       />
 
-      {/* ==================== QUIET DELIBERATE PRACTICE LINKS ==================== */}
-      <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)] pt-5 text-xs text-zinc-500">
+      {/* ==================== QUIET DELIBERATE PRACTICE LINKS (Desktop) ==================== */}
+      <footer className="hidden sm:flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)] pt-5 text-xs text-zinc-500">
         <span>
           {counts.gotIt > 0
             ? `${counts.gotIt} of ${counts.all} marked settled · Saved privately on this device.`
