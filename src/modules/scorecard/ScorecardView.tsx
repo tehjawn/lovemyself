@@ -114,7 +114,7 @@ function MaturityRing({ score }: { score: number }) {
           cy={size / 2}
           r={radius}
           fill="none"
-          stroke="#99a78d"
+          stroke="var(--theme-accent)"
           strokeWidth={stroke}
           strokeLinecap="round"
           strokeDasharray={circumference}

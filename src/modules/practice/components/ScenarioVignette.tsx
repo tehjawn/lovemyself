@@ -10,10 +10,10 @@ interface ScenarioVignetteProps {
   className?: string;
 }
 
-const SAGE = "#99a78d";
-const AMBER = "#d8ad6b";
-const CLAY = "#cf8b85";
-const SLATE = "#8ea9ba";
+const SAGE = "var(--color-emerald-400)";
+const AMBER = "var(--color-amber-300)";
+const CLAY = "var(--color-rose-300)";
+const SLATE = "var(--color-cyan-300)";
 
 const STROKE = {
   fill: "none",

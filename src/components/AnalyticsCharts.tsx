@@ -108,7 +108,7 @@ export const AssessmentTrajectoryChart = React.memo(function AssessmentTrajector
           type="monotone"
           dataKey="overallScore"
           name="Overall %"
-          stroke="#a8b19d"
+          stroke="var(--theme-accent)"
           strokeWidth={2.4}
           dot={{ r: 3.5 }}
           isAnimationActive={animate}
@@ -166,12 +166,12 @@ export const CalmVsTensionChart = React.memo(function CalmVsTensionChart({
       <AreaChart data={series}>
         <defs>
           <linearGradient id="matFill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="5%" stopColor="#a8b19d" stopOpacity={0.35} />
-            <stop offset="95%" stopColor="#a8b19d" stopOpacity={0} />
+            <stop offset="5%" stopColor="var(--theme-accent)" stopOpacity={0.35} />
+            <stop offset="95%" stopColor="var(--theme-accent)" stopOpacity={0} />
           </linearGradient>
           <linearGradient id="reactFill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="5%" stopColor="#c88e7f" stopOpacity={0.28} />
-            <stop offset="95%" stopColor="#c88e7f" stopOpacity={0} />
+            <stop offset="5%" stopColor="var(--color-rose-400)" stopOpacity={0.28} />
+            <stop offset="95%" stopColor="var(--color-rose-400)" stopOpacity={0} />
           </linearGradient>
         </defs>
         <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" />
@@ -183,7 +183,7 @@ export const CalmVsTensionChart = React.memo(function CalmVsTensionChart({
           type="monotone"
           dataKey="maturitySignal"
           name="Maturity Signal"
-          stroke="#a8b19d"
+          stroke="var(--theme-accent)"
           strokeWidth={2}
           fill="url(#matFill)"
           isAnimationActive={animate}
@@ -192,7 +192,7 @@ export const CalmVsTensionChart = React.memo(function CalmVsTensionChart({
           type="monotone"
           dataKey="reactivity"
           name="Reactivity Avg"
-          stroke="#c88e7f"
+          stroke="var(--color-rose-400)"
           strokeWidth={2}
           fill="url(#reactFill)"
           isAnimationActive={animate}
@@ -217,7 +217,7 @@ export const ExpressionChart = React.memo(function ExpressionChart({
         <YAxis domain={[0, 100]} stroke="var(--text-secondary)" fontSize={12.5} />
         <Tooltip contentStyle={TOOLTIP_STYLE} />
         <Legend wrapperStyle={{ fontSize: "12.5px", paddingTop: "8px" }} />
-        <Line type="monotone" dataKey="restraint" name="Restraint" stroke="#a8b19d" strokeWidth={2.2} dot={false} isAnimationActive={animate} />
+        <Line type="monotone" dataKey="restraint" name="Restraint" stroke="var(--theme-accent)" strokeWidth={2.2} dot={false} isAnimationActive={animate} />
         <Line type="monotone" dataKey="overExplaining" name="Over-Explaining" stroke="#c59b7c" strokeWidth={1.6} dot={false} isAnimationActive={animate} />
         <Line type="monotone" dataKey="defensiveness" name="Defensiveness" stroke="#c88e7f" strokeWidth={1.6} dot={false} isAnimationActive={animate} />
         <Line type="monotone" dataKey="hedging" name="Hedging" stroke="#d9c2a5" strokeWidth={1.5} dot={false} isAnimationActive={animate} />
@@ -237,18 +237,18 @@ export const OuraCorrelationChart = React.memo(function OuraCorrelationChart({
   return (
     <ResponsiveContainer width="100%" height="100%">
       <ComposedChart data={series}>
-        <CartesianGrid strokeDasharray="3 3" stroke="rgba(239,234,225,0.06)" />
-        <XAxis dataKey="date" stroke="#8e8376" fontSize={11} />
-        <YAxis yAxisId="left" domain={[0, 100]} stroke="#b4c0c6" fontSize={11} />
-        <YAxis yAxisId="right" orientation="right" domain={[0, 10]} stroke="#c88e7f" fontSize={11} />
+        <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" />
+        <XAxis dataKey="date" stroke="var(--text-muted)" fontSize={11} />
+        <YAxis yAxisId="left" domain={[0, 100]} stroke="var(--color-cyan-300)" fontSize={11} />
+        <YAxis yAxisId="right" orientation="right" domain={[0, 10]} stroke="var(--color-rose-400)" fontSize={11} />
         <Tooltip contentStyle={TOOLTIP_STYLE} />
         <Legend wrapperStyle={{ fontSize: "11px" }} />
         <Bar
           yAxisId="left"
           dataKey="sleepScore"
           name="Sleep Score"
-          fill="rgba(180, 192, 198, 0.28)"
-          stroke="#b4c0c6"
+          fill="var(--theme-accent-soft)"
+          stroke="var(--color-cyan-300)"
           radius={[6, 6, 0, 0]}
           barSize={24}
           isAnimationActive={animate}
@@ -258,7 +258,7 @@ export const OuraCorrelationChart = React.memo(function OuraCorrelationChart({
           type="monotone"
           dataKey="hrvMs"
           name="HRV (ms)"
-          stroke="#a8b19d"
+          stroke="var(--theme-accent)"
           strokeWidth={2}
           isAnimationActive={animate}
         />
@@ -267,7 +267,7 @@ export const OuraCorrelationChart = React.memo(function OuraCorrelationChart({
           type="monotone"
           dataKey="anxiety"
           name="Anxiety (1-10)"
-          stroke="#c88e7f"
+          stroke="var(--color-rose-400)"
           strokeWidth={2.2}
           isAnimationActive={animate}
         />

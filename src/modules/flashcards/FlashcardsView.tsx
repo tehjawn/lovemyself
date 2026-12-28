@@ -1277,8 +1277,8 @@ export function FlashcardsView() {
                             <div
                               className={`mirror-card rounded-3xl p-6 sm:p-9 min-h-[320px] sm:min-h-[360px] flex flex-col justify-between gap-6 transition-colors duration-300 shadow-[0_20px_44px_-18px_rgba(0,0,0,0.46)] ${
                                 isCardFlipped
-                                  ? "border-emerald-400/35 bg-[var(--bg-surface)]"
-                                  : "border-[var(--border-strong)] bg-[var(--bg-surface)]"
+                                  ? "border-emerald-400/35 bg-[var(--bg-card-solid)]"
+                                  : "border-[var(--border-strong)] bg-[var(--bg-card-solid)]"
                               }`}
                             >
                               <div
@@ -1341,7 +1341,7 @@ export function FlashcardsView() {
                                     ? "inset 0 1px 0 rgba(255,255,255,0.08), inset 0 -1px 0 rgba(0,0,0,0.16), 0 22px 46px -18px rgba(0,0,0,0.52), 0 3px 10px -3px rgba(0,0,0,0.24)"
                                     : "inset 0 1px 0 rgba(255,255,255,0.05), 0 14px 30px -16px rgba(0,0,0,0.42)",
                                 }}
-                                className={`absolute inset-0 rounded-3xl border bg-[var(--bg-surface)] p-6 sm:p-9 flex flex-col justify-between gap-6 transition-colors duration-300 ${
+                                className={`absolute inset-0 rounded-3xl border bg-[var(--bg-card-solid)] p-6 sm:p-9 flex flex-col justify-between gap-6 transition-colors duration-300 ${
                                   isFront
                                     ? "border-[var(--border-strong)] group-hover:border-white/20"
                                     : "border-[var(--border-subtle)]"
@@ -1408,7 +1408,7 @@ export function FlashcardsView() {
                                   boxShadow:
                                     "inset 0 1px 0 rgba(168,177,157,0.22), inset 0 -1px 0 rgba(0,0,0,0.18), 0 22px 46px -18px rgba(0,0,0,0.52), 0 3px 10px -3px rgba(0,0,0,0.24)",
                                 }}
-                                className={`absolute inset-0 rounded-3xl border border-emerald-400/35 bg-[var(--bg-surface)] p-6 sm:p-9 flex flex-col justify-between gap-6 ${
+                                className={`absolute inset-0 rounded-3xl border border-emerald-400/35 bg-[var(--bg-card-solid)] p-6 sm:p-9 flex flex-col justify-between gap-6 ${
                                   isFront && isCardFlipped
                                     ? "pointer-events-auto z-10"
                                     : "pointer-events-none z-0"

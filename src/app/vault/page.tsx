@@ -102,6 +102,15 @@ import {
   setFontScale,
   type FontScaleId,
 } from "@/lib/fontScale";
+import {
+  DEFAULT_THEME_ID,
+  applyThemeId,
+  getThemeMeta,
+  readDomThemeId,
+  subscribeThemeChange,
+  type ThemeId,
+} from "@/lib/theme";
+import { ThemeSettingsCard } from "@/components/ThemePickerPopover";
 import { getOuraEnabled, setOuraEnabled } from "@/lib/ouraPreference";
 import { openWelcomeTour } from "@/lib/onboarding";
 import {
@@ -252,6 +261,7 @@ export default function VaultPage() {
   const [myName, setMyName] = useState("");
   const [partnerName, setPartnerName] = useState("");
   const [fontScale, setFontScaleState] = useState<FontScaleId>(DEFAULT_FONT_SCALE);
+  const [themeId, setThemeId] = useState<ThemeId>(DEFAULT_THEME_ID);
   const [isMac, setIsMac] = useState(true);
   const [updateCount, setUpdateCount] = useState(0);
   const [ouraEnabled, setOuraEnabledState] = useState(false);
@@ -297,6 +307,11 @@ export default function VaultPage() {
         // ignore
       }
     }
+  }, []);
+
+  useEffect(() => {
+    setThemeId(readDomThemeId());
+    return subscribeThemeChange((meta) => setThemeId(meta.id));
   }, []);
 
   const webMode = isWebMode();
@@ -908,6 +923,19 @@ export default function VaultPage() {
                       </div>
                     </form>
                   </section>
+
+                  {/* Theme & Atmosphere */}
+                  <ThemeSettingsCard
+                    themeId={themeId}
+                    onSelectTheme={(nextId) => {
+                      const meta = getThemeMeta(nextId);
+                      sfx.tick(meta.polarity === "light" ? 620 : 480);
+                      applyThemeId(nextId, {
+                        animate: true,
+                        onCommit: (committed) => setThemeId(committed.id),
+                      });
+                    }}
+                  />
 
                   {/* Text Size / Reading Comfort */}
                   <section

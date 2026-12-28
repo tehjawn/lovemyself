@@ -34,17 +34,30 @@ export const metadata: Metadata = {
 const THEME_INIT_SCRIPT = `
 (function() {
   try {
-    var saved = localStorage.getItem('mirror_theme');
-    var theme = saved === 'light' ? 'light' : 'dark';
-    document.documentElement.setAttribute('data-theme', theme);
-    var tcColor = theme === 'light' ? '#f5f1ea' : '#181614';
+    var THEME_META = {
+      'sunlit-linen': { polarity: 'light', mood: 'paper', color: '#f6f1e8' },
+      'candlelight': { polarity: 'dark', mood: 'paper', color: '#171513' },
+      'break-of-dawn': { polarity: 'light', mood: 'horizon', color: '#e7eff5' },
+      'living-dusk': { polarity: 'dark', mood: 'horizon', color: '#141b26' },
+      'minimal-light': { polarity: 'light', mood: 'minimal', color: '#f9f9f8' },
+      'minimal-dark': { polarity: 'dark', mood: 'minimal', color: '#151514' }
+    };
+    var savedId = localStorage.getItem('lovemyself_theme_id_v1');
+    var legacy = localStorage.getItem('mirror_theme');
+    var themeId = THEME_META[savedId]
+      ? savedId
+      : (legacy === 'light' ? 'sunlit-linen' : 'candlelight');
+    var info = THEME_META[themeId];
+    document.documentElement.setAttribute('data-theme', info.polarity);
+    document.documentElement.setAttribute('data-mood', info.mood);
+    document.documentElement.setAttribute('data-theme-id', themeId);
     var metas = document.querySelectorAll('meta[name="theme-color"]');
     if (metas.length > 0) {
-      metas.forEach(function(m) { m.setAttribute('content', tcColor); });
+      metas.forEach(function(m) { m.setAttribute('content', info.color); });
     } else {
       var meta = document.createElement('meta');
       meta.name = 'theme-color';
-      meta.content = tcColor;
+      meta.content = info.color;
       document.head.appendChild(meta);
     }
     var fs = localStorage.getItem('mirror_font_scale_v1');
@@ -87,11 +100,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" data-theme="dark" data-font-scale="lg" suppressHydrationWarning>
+    <html lang="en" data-theme="dark" data-mood="paper" data-theme-id="candlelight" data-font-scale="lg" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
-      <body className="min-h-[100dvh] bg-[var(--bg-obsidian)] text-[var(--text-primary)] antialiased selection:bg-[#a8b19d]/30">
+      <body className="min-h-[100dvh] bg-[var(--bg-obsidian)] text-[var(--text-primary)] antialiased selection:bg-[var(--theme-accent-soft)]">
         <AppShell>{children}</AppShell>
       </body>
     </html>

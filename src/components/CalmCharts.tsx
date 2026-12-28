@@ -56,20 +56,20 @@ export function CalmRadarChart({
           <Radar
             name="Previous"
             dataKey="previous"
-            stroke="#9a9085"
+            stroke="var(--theme-accent-muted)"
             strokeWidth={1}
             strokeOpacity={0.28}
             strokeDasharray="2 4"
-            fill="#9a9085"
+            fill="var(--theme-accent-muted)"
             fillOpacity={0.025}
           />
         )}
         <Radar
           name="Current"
           dataKey="score"
-          stroke="#99a78d"
+          stroke="var(--theme-accent)"
           strokeWidth={1.8}
-          fill="#99a78d"
+          fill="var(--theme-accent)"
           fillOpacity={0.24}
         />
       </RadarChart>
@@ -95,8 +95,8 @@ export function CalmSparklineChart({
       <AreaChart data={data} margin={{ top: 8, right: 12, bottom: 0, left: showYAxis ? 0 : 12 }}>
         <defs>
           <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="5%" stopColor="#99a78d" stopOpacity={0.28} />
-            <stop offset="95%" stopColor="#99a78d" stopOpacity={0} />
+            <stop offset="5%" stopColor="var(--theme-accent)" stopOpacity={0.28} />
+            <stop offset="95%" stopColor="var(--theme-accent)" stopOpacity={0} />
           </linearGradient>
         </defs>
         <XAxis
@@ -130,10 +130,10 @@ export function CalmSparklineChart({
           type="monotone"
           dataKey="score"
           name={seriesName}
-          stroke="#99a78d"
+          stroke="var(--theme-accent)"
           strokeWidth={2}
-          dot={showDots ? { r: 3, fill: "#99a78d", strokeWidth: 0 } : false}
-          activeDot={{ r: 4.5, fill: "#99a78d" }}
+          dot={showDots ? { r: 3, fill: "var(--theme-accent)", strokeWidth: 0 } : false}
+          activeDot={{ r: 4.5, fill: "var(--theme-accent)" }}
           fill={`url(#${gradientId})`}
         />
       </AreaChart>

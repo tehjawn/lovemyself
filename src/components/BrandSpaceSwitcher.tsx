@@ -23,17 +23,17 @@ import { TRANSITION_POPOVER } from "@/lib/motion";
 import { sfx } from "@/lib/sfx";
 import type { CouplesSpaceSummary } from "@/modules/couples/types";
 
-/** Single soft dot representing LoveMyself */
+/** Single soft dot representing LoveMyself (subtly tinted by the active theme accent) */
 export function MyselfLogoMark({ compact = false }: { compact?: boolean }) {
   return (
     <div
-      className={`relative flex items-center justify-center rounded-full border border-[var(--border-strong)] bg-white/[0.04] shrink-0 ${
+      className={`relative flex items-center justify-center rounded-full border border-[var(--border-strong)] bg-[var(--theme-accent-soft)]/50 shrink-0 transition-colors duration-300 ${
         compact ? "h-6 w-6" : "h-8 w-8"
       }`}
     >
       <div
-        className={`rounded-full bg-[var(--text-primary)] opacity-85 transition-transform duration-300 group-hover:scale-110 ${
-          compact ? "h-2 w-2" : "h-3 w-3"
+        className={`rounded-full bg-[var(--theme-accent)] opacity-90 transition-transform duration-300 group-hover:scale-110 ${
+          compact ? "h-2 w-2" : "h-2.5 w-2.5"
         }`}
       />
     </div>

@@ -22,6 +22,7 @@ import {
   Lock,
   MessageCircleHeart,
   Moon,
+  Palette,
   PanelLeftClose,
   PanelLeftOpen,
   PlusCircle,
@@ -39,6 +40,7 @@ import { isOurselvesHidden, type AppSpace } from "@/lib/appSpace";
 import { openWelcomeTour } from "@/lib/onboarding";
 import { getPrivacyLockConfig, lockSessionNow } from "@/lib/privacyLock";
 import { sfx } from "@/lib/sfx";
+import { THEME_OPTIONS, type ThemeId } from "@/lib/theme";
 import { isWebMode, webListSoftSpots } from "@/lib/webStore";
 import { APPENDIX_CONCEPTS } from "@/modules/appendix/appendixData";
 import { FRAMEWORK_DEFS, type FrameworkIconKey } from "@/modules/assessment/frameworks";
@@ -62,7 +64,9 @@ export function CommandPaletteModal({
   onClose,
   space,
   theme,
+  themeId,
   onToggleTheme,
+  onSelectTheme,
   onOpenPause,
   sidebarCollapsed = false,
   onToggleSidebar,
@@ -72,7 +76,9 @@ export function CommandPaletteModal({
   onClose: () => void;
   space: AppSpace;
   theme: "dark" | "light";
+  themeId?: ThemeId;
   onToggleTheme: () => void;
+  onSelectTheme?: (nextId: ThemeId) => void;
   onOpenPause: () => void;
   sidebarCollapsed?: boolean;
   onToggleSidebar?: () => void;
@@ -420,7 +426,7 @@ export function CommandPaletteModal({
         id: "control-theme",
         group: "Controls",
         title: theme === "dark" ? "Switch to Light theme" : "Switch to Dark theme",
-        subtitle: "Toggle warm stone dark / warm linen light",
+        subtitle: "Flip day / night within your current mood",
         keywords: "theme dark light mode appearance colors",
         icon: theme === "dark" ? Sun : Moon,
         defaultVisible: true,
@@ -429,6 +435,20 @@ export function CommandPaletteModal({
           onClose();
         },
       },
+      ...(onSelectTheme
+        ? THEME_OPTIONS.filter((opt) => opt.id !== themeId).map((opt) => ({
+            id: `control-theme-${opt.id}`,
+            group: "Controls" as const,
+            title: `Theme: ${opt.name}`,
+            subtitle: `${opt.moodLabel} (${opt.polarity === "light" ? "Light" : "Dark"}) · ${opt.tagline}`,
+            keywords: `theme mood palette appearance ${opt.name} ${opt.moodLabel} ${opt.polarity}`,
+            icon: Palette,
+            run: () => {
+              onSelectTheme(opt.id);
+              onClose();
+            },
+          }))
+        : []),
       {
         id: "control-settings",
         group: "Controls",
@@ -533,7 +553,7 @@ export function CommandPaletteModal({
 
     return [...quickAndNav, ...patternItems, ...lensItems, ...conceptItems];
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [space, theme, patterns, open, ourselvesHidden, sidebarCollapsed, isMac]);
+  }, [space, theme, themeId, patterns, open, ourselvesHidden, sidebarCollapsed, isMac]);
 
   const filtered = useMemo(() => {
     const q = deferredQuery.trim().toLowerCase();

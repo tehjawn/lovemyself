@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { createPortal, flushSync } from "react-dom";
+import { createPortal } from "react-dom";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -26,7 +26,6 @@ import {
   ListChecks,
   Lock,
   MessageCircleHeart,
-  Moon,
   PanelLeft,
   PanelLeftClose,
   PanelLeftOpen,
@@ -40,7 +39,6 @@ import {
   Sparkles,
   Sprout,
   Stethoscope,
-  Sun,
   Users,
   Wind,
   X,
@@ -55,7 +53,17 @@ import { InitialLaunchSplash } from "@/components/InitialLaunchSplash";
 import { OfflineBanner } from "@/components/OfflineBanner";
 import { PageErrorBoundary } from "@/components/PageErrorBoundary";
 import { RemindersControl } from "@/components/RemindersPopover";
+import { ThemePickerPopover } from "@/components/ThemePickerPopover";
 import type { SpaceTransitionState } from "@/components/SpaceTransitionOverlay";
+import {
+  DEFAULT_THEME_ID,
+  applyThemeId,
+  getOppositePolarityTheme,
+  getThemeMeta,
+  readDomThemeId,
+  subscribeThemeChange,
+  type ThemeId,
+} from "@/lib/theme";
 
 const SpaceTransitionOverlay = dynamic(
   () =>
@@ -120,7 +128,7 @@ import {
 } from "@/lib/appSpace";
 import { loadCouplesSpacesState, selectCouplesSpace } from "@/lib/couplesStore";
 import type { CloudSyncState } from "@/lib/cloudSync";
-import { initPwaLifecycle, syncPwaThemeColor } from "@/lib/pwaInstall";
+import { initPwaLifecycle } from "@/lib/pwaInstall";
 import { CLOUD_SYNCED_EVENT } from "@/lib/syncEvents";
 import { showCalmToast } from "@/lib/toastStore";
 import {
@@ -495,7 +503,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [spaceTransition, setSpaceTransition] = useState<SpaceTransitionState | null>(null);
   const transitionTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
   const [names, setNames] = useState<PersonalNames>({ myName: "", partnerName: "" });
-  const [theme, setTheme] = useState<"dark" | "light">("dark");
+  const [themeId, setThemeId] = useState<ThemeId>(DEFAULT_THEME_ID);
+  const themeMeta = getThemeMeta(themeId);
+  const theme = themeMeta.polarity;
+  const themeMood = themeMeta.mood;
   const [health, setHealth] = useState<HealthSummary | null>(null);
   const [offlineState, setOfflineState] = useState<OfflineSyncState>(getOfflineState);
   const [cloudSyncState, setCloudSyncState] = useState<CloudSyncState>(
@@ -525,7 +536,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [sidebarPeekOpen, setSidebarPeekOpen] = useState(false);
   const peekOpenTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const peekCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const themeFallbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const peekSwitcherOpenRef = useRef(false);
   const peekHoveredRef = useRef(false);
   const [mounted, setMounted] = useState(false);
@@ -678,10 +688,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     setSpace(initialSpace);
     document.documentElement.setAttribute("data-space", initialSpace);
 
-    const current = document.documentElement.getAttribute("data-theme");
-    if (current === "light" || current === "dark") {
-      setTheme(current);
-    }
+    const currentThemeId = readDomThemeId();
+    setThemeId(currentThemeId);
+    const unsubTheme = subscribeThemeChange((meta) => {
+      setThemeId(meta.id);
+    });
 
     let welcomeTimer: ReturnType<typeof setTimeout> | null = null;
     const needsOnboardingCheck = !initialOnboarding.introSeen && !pathname.startsWith("/pair");
@@ -856,6 +867,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       if (welcomeTimer) clearTimeout(welcomeTimer);
       unsubOffline();
       unsubSpace();
+      unsubTheme();
       unsubNames();
       unsubOnboarding();
       unsubLock();
@@ -971,7 +983,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return () => {
       if (peekOpenTimerRef.current) clearTimeout(peekOpenTimerRef.current);
       if (peekCloseTimerRef.current) clearTimeout(peekCloseTimerRef.current);
-      if (themeFallbackTimerRef.current) clearTimeout(themeFallbackTimerRef.current);
     };
   }, []);
 
@@ -1154,64 +1165,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     sfx.tick(next ? 440 : 560);
   };
 
+  const selectTheme = (nextId: ThemeId) => {
+    const nextMeta = getThemeMeta(nextId);
+    sfx.tick(nextMeta.polarity === "light" ? 640 : 460);
+    applyThemeId(nextId, {
+      animate: true,
+      onCommit: (meta) => {
+        setThemeId(meta.id);
+      },
+    });
+  };
+
   const toggleTheme = () => {
-    const next = theme === "dark" ? "light" : "dark";
-    const applyThemeDom = () => {
-      document.documentElement.setAttribute("data-theme", next);
-      syncPwaThemeColor(next);
-      try {
-        window.localStorage.setItem("mirror_theme", next);
-      } catch {
-        // ignore
-      }
-      flushSync(() => {
-        setTheme(next);
-      });
-    };
-
-    sfx.tick(next === "light" ? 640 : 460);
-
-    const prefersReducedMotion =
-      typeof window !== "undefined" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-    if (typeof document === "undefined" || prefersReducedMotion) {
-      applyThemeDom();
-      return;
-    }
-
-    const docWithVT = document as Document & {
-      startViewTransition?: (cb: () => void) => { finished: Promise<void> };
-    };
-
-    if (typeof docWithVT.startViewTransition === "function") {
-      const dir = next === "light" ? "to-light" : "to-dark";
-      document.documentElement.setAttribute("data-theme-transition", dir);
-      try {
-        const vt = docWithVT.startViewTransition(() => {
-          applyThemeDom();
-        });
-        vt.finished
-          .catch(() => {})
-          .finally(() => {
-            if (document.documentElement.getAttribute("data-theme-transition") === dir) {
-              document.documentElement.removeAttribute("data-theme-transition");
-            }
-          });
-        return;
-      } catch {
-        document.documentElement.removeAttribute("data-theme-transition");
-      }
-    }
-
-    // Graceful CSS crossfade fallback for browsers without View Transitions
-    if (themeFallbackTimerRef.current) clearTimeout(themeFallbackTimerRef.current);
-    document.documentElement.setAttribute("data-theme-fallback", "true");
-    applyThemeDom();
-    themeFallbackTimerRef.current = setTimeout(() => {
-      themeFallbackTimerRef.current = null;
-      document.documentElement.removeAttribute("data-theme-fallback");
-    }, 560);
+    selectTheme(getOppositePolarityTheme(themeId));
   };
 
   const handleRoomHeaderClick = (room: NavRoom, isMobileDrawer = false) => {
@@ -1797,43 +1763,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </Link>
 
             <div className="flex items-center gap-0.5 shrink-0">
-              <button
-                type="button"
-                onClick={toggleTheme}
-                title={
-                  theme === "dark"
-                    ? "Switch to Warm Linen (Light)"
-                    : "Switch to Cozy Umber (Dark)"
-                }
-                aria-label="Toggle theme"
-                className="group flex h-8 w-8 items-center justify-center rounded-xl text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] transition cursor-pointer"
-              >
-                <AnimatePresence mode="wait" initial={false}>
-                  {theme === "dark" ? (
-                    <motion.span
-                      key="theme-icon-sun"
-                      initial={{ opacity: 0, rotate: -45, scale: 0.72 }}
-                      animate={{ opacity: 1, rotate: 0, scale: 1 }}
-                      exit={{ opacity: 0, rotate: 45, scale: 0.72 }}
-                      transition={{ duration: 0.34, ease: EASE_PEACE }}
-                      className="flex items-center justify-center"
-                    >
-                      <Sun className="h-4 w-4 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:rotate-12" />
-                    </motion.span>
-                  ) : (
-                    <motion.span
-                      key="theme-icon-moon"
-                      initial={{ opacity: 0, rotate: 45, scale: 0.72 }}
-                      animate={{ opacity: 1, rotate: 0, scale: 1 }}
-                      exit={{ opacity: 0, rotate: -45, scale: 0.72 }}
-                      transition={{ duration: 0.34, ease: EASE_PEACE }}
-                      className="flex items-center justify-center"
-                    >
-                      <Moon className="h-4 w-4 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-rotate-12" />
-                    </motion.span>
-                  )}
-                </AnimatePresence>
-              </button>
+              <ThemePickerPopover
+                themeId={themeId}
+                onSelectTheme={selectTheme}
+                align="left"
+              />
 
               {mode !== "peek" && (
                 <>
@@ -1869,38 +1803,48 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <MotionConfig reducedMotion="user">
       <InitialLaunchSplash />
       <div
-        className={`relative bg-[var(--bg-obsidian)] text-[var(--text-primary)] overflow-x-clip transition-colors duration-200 ${
+        className={`relative theme-shell-bg text-[var(--text-primary)] overflow-x-clip transition-colors duration-200 ${
           isFullHeightTalkShell ? "h-[100dvh] overflow-hidden" : "min-h-[100dvh]"
         }`}
       >
-        {/* Subtle warm atmospheric wash (zero-cost pure radial gradients, no GPU blur filters) */}
-        <div
-          aria-hidden
-          className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
-        >
+        {/* Subtle mood-aware atmospheric wash (completely silent in Minimal mood) */}
+        {themeMood !== "minimal" && (
           <div
-            style={{
-              background:
-                space === "ourselves"
-                  ? theme === "dark"
-                    ? "radial-gradient(ellipse at center, rgba(207,163,151,0.065) 0%, rgba(207,163,151,0.025) 42%, rgba(207,163,151,0) 72%)"
-                    : "radial-gradient(ellipse at center, rgba(207,163,151,0.20) 0%, rgba(207,163,151,0.07) 42%, rgba(207,163,151,0) 72%)"
-                  : theme === "dark"
-                    ? "radial-gradient(ellipse at center, rgba(223,201,174,0.05) 0%, rgba(223,201,174,0.02) 42%, rgba(223,201,174,0) 72%)"
-                    : "radial-gradient(ellipse at center, rgba(223,201,174,0.22) 0%, rgba(223,201,174,0.08) 42%, rgba(223,201,174,0) 72%)",
-            }}
-            className="absolute -top-64 left-[12%] h-[780px] w-[960px] rounded-full transition-opacity duration-500"
-          />
-          <div
-            style={{
-              background:
-                theme === "dark"
-                  ? "radial-gradient(ellipse at center, rgba(168,177,157,0.04) 0%, rgba(168,177,157,0.015) 42%, rgba(168,177,157,0) 72%)"
-                  : "radial-gradient(ellipse at center, rgba(168,177,157,0.16) 0%, rgba(168,177,157,0.06) 42%, rgba(168,177,157,0) 72%)",
-            }}
-            className="absolute -bottom-32 right-[12%] h-[640px] w-[820px] rounded-full transition-opacity duration-500"
-          />
-        </div>
+            aria-hidden
+            className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
+          >
+            <div
+              style={{
+                background:
+                  themeMood === "horizon"
+                    ? theme === "dark"
+                      ? "radial-gradient(ellipse at center, rgba(168,179,146,0.16) 0%, rgba(206,168,122,0.07) 40%, rgba(21,28,39,0) 72%)"
+                      : "radial-gradient(ellipse at center, rgba(234,187,142,0.34) 0%, rgba(234,187,142,0.12) 42%, rgba(234,187,142,0) 72%)"
+                    : space === "ourselves"
+                      ? theme === "dark"
+                        ? "radial-gradient(ellipse at center, rgba(207,163,151,0.065) 0%, rgba(207,163,151,0.025) 42%, rgba(207,163,151,0) 72%)"
+                        : "radial-gradient(ellipse at center, rgba(207,163,151,0.20) 0%, rgba(207,163,151,0.07) 42%, rgba(207,163,151,0) 72%)"
+                      : theme === "dark"
+                        ? "radial-gradient(ellipse at center, rgba(196,152,98,0.095) 0%, rgba(196,152,98,0.032) 42%, rgba(23,21,19,0) 72%)"
+                        : "radial-gradient(ellipse at center, rgba(219,187,138,0.22) 0%, rgba(219,187,138,0.08) 42%, rgba(219,187,138,0) 72%)",
+              }}
+              className="absolute -top-64 left-[12%] h-[780px] w-[960px] rounded-full transition-opacity duration-500"
+            />
+            <div
+              style={{
+                background:
+                  themeMood === "horizon"
+                    ? theme === "dark"
+                      ? "radial-gradient(ellipse at center, rgba(67,98,136,0.22) 0%, rgba(67,98,136,0.08) 44%, rgba(21,28,39,0) 72%)"
+                      : "radial-gradient(ellipse at center, rgba(156,190,214,0.30) 0%, rgba(156,190,214,0.10) 44%, rgba(156,190,214,0) 72%)"
+                    : theme === "dark"
+                      ? "radial-gradient(ellipse at center, rgba(153,167,141,0.045) 0%, rgba(153,167,141,0.015) 42%, rgba(153,167,141,0) 72%)"
+                      : "radial-gradient(ellipse at center, rgba(153,167,141,0.15) 0%, rgba(153,167,141,0.05) 42%, rgba(153,167,141,0) 72%)",
+              }}
+              className="absolute -bottom-32 right-[12%] h-[640px] w-[820px] rounded-full transition-opacity duration-500"
+            />
+          </div>
+        )}
 
         <div
           className={`relative z-10 flex w-full ${
@@ -1916,7 +1860,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <aside
               aria-label="Primary navigation"
               aria-hidden={sidebarCollapsed}
-              className={`h-full w-[284px] border-r border-[var(--border-subtle)] bg-[var(--bg-sidebar)] transition-[transform,opacity,visibility,background-color,border-color] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+              className={`theme-sidebar-surface h-full w-[284px] border-r border-[var(--border-subtle)] bg-[var(--bg-sidebar)] transition-[transform,opacity,visibility,background-color,border-color] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
                 sidebarCollapsed
                   ? "-translate-x-3 opacity-0 invisible pointer-events-none"
                   : "translate-x-0 opacity-100 visible"
@@ -2322,7 +2266,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             onClose={() => setPaletteOpen(false)}
             space={space}
             theme={theme}
+            themeId={themeId}
             onToggleTheme={toggleTheme}
+            onSelectTheme={selectTheme}
             onOpenPause={() => setPauseOpen(true)}
             sidebarCollapsed={sidebarCollapsed}
             onToggleSidebar={toggleSidebarCollapsed}
