@@ -1581,7 +1581,7 @@ export function QuietKeysGame({
                       )}
                     </div>
 
-                    {/* Active Word with Continuous Inline Typography (prevents serif 'f'/descender overhang clipping) */}
+                    {/* Active Word: Continuous Inline Typography, Fixed Stage Height & Zero Kerning/Space Reflow */}
                     {(() => {
                       const typedPrefix = prompt.text.slice(0, typedCount);
                       const currentChar = prompt.text[typedCount] ?? "";
@@ -1601,57 +1601,68 @@ export function QuietKeysGame({
                             ? "text-zinc-50 [text-shadow:0_0_14px_rgba(210,196,172,0.24)]"
                             : "text-zinc-50 [text-shadow:0_0_12px_rgba(196,208,192,0.18)]";
 
+                      // Scale smoothly by character count so concepts stay single-line without vertical jumps
+                      const promptSizeClass =
+                        prompt.text.length > 22
+                          ? "text-[1.4rem] sm:text-[2.25rem]"
+                          : prompt.text.length > 15
+                            ? "text-[1.7rem] sm:text-[2.7rem]"
+                            : "text-[2rem] sm:text-5xl";
+
                       return (
-                        <motion.div
-                          key={prompt.id}
-                          initial={{ opacity: 0, y: 8 }}
-                          animate={{
-                            opacity: 1,
-                            y: 0,
-                            x:
-                              mistakeShake && !prefersReducedMotion
-                                ? [-3.5, 3.5, -2, 0]
-                                : 0,
-                          }}
-                          transition={
-                            mistakeShake
-                              ? { duration: 0.19, ease: "easeOut" }
-                              : { duration: 0.24, ease: EASE_PEACE }
-                          }
-                          className="w-full max-w-3xl text-center px-6 py-2 font-serif-soft text-[2rem] sm:text-5xl tracking-[0.02em] leading-[1.32] whitespace-pre-wrap [font-variant-ligatures:none]"
-                        >
-                          {typedPrefix && (
-                            <span
-                              className={`transition-colors duration-150 ${typedGlowClass}`}
-                            >
-                              {typedPrefix}
-                            </span>
-                          )}
-                          {currentChar &&
-                            (isCurrentSpace && isCurrentMistyped ? (
+                        <div className="w-full max-w-3xl min-h-[84px] sm:min-h-[108px] flex items-center justify-center">
+                          <motion.div
+                            key={prompt.id}
+                            initial={{ opacity: 0, y: 8 }}
+                            animate={{
+                              opacity: 1,
+                              y: 0,
+                              x:
+                                mistakeShake && !prefersReducedMotion
+                                  ? [-3.5, 3.5, -2, 0]
+                                  : 0,
+                            }}
+                            transition={
+                              mistakeShake
+                                ? { duration: 0.19, ease: "easeOut" }
+                                : { duration: 0.24, ease: EASE_PEACE }
+                            }
+                            className={`w-full text-center px-6 py-2 font-serif-soft ${promptSizeClass} tracking-[0.02em] leading-[1.32] whitespace-pre-wrap [font-kerning:none] [font-variant-ligatures:none]`}
+                          >
+                            {typedPrefix && (
                               <span
-                                aria-label="space"
-                                className="mx-1 inline-flex items-center justify-center align-middle rounded-lg border border-rose-300/45 bg-rose-400/15 px-2 py-0.5 font-mono text-sm sm:text-base text-rose-200/90"
+                                className={`transition-colors duration-150 ${typedGlowClass}`}
                               >
-                                ␣
+                                {typedPrefix}
                               </span>
-                            ) : (
+                            )}
+                            {currentChar && (
                               <span
+                                aria-label={isCurrentSpace ? "space" : undefined}
                                 className={`relative transition-colors duration-150 ${
                                   isCurrentMistyped
-                                    ? "rounded-md bg-rose-400/16 text-rose-200 [text-shadow:0_0_14px_rgba(218,148,140,0.38)] shadow-[inset_0_-2px_0_rgba(207,163,151,0.85)]"
+                                    ? "rounded-md bg-rose-400/18 text-rose-200 [text-shadow:0_0_14px_rgba(218,148,140,0.38)] shadow-[inset_0_-2px_0_rgba(207,163,151,0.85)]"
                                     : "text-zinc-200 shadow-[inset_0_-2px_0_color-mix(in_srgb,var(--theme-accent)_60%,transparent)]"
                                 }`}
                               >
-                                {isCurrentSpace ? "\u00A0" : currentChar}
+                                {isCurrentSpace ? " " : currentChar}
+                                {isCurrentSpace && isCurrentMistyped && (
+                                  <span
+                                    aria-hidden
+                                    className="pointer-events-none absolute left-1/2 -translate-x-1/2 bottom-1 font-mono text-[0.42em] leading-none text-rose-200/90"
+                                  >
+                                    ␣
+                                  </span>
+                                )}
                               </span>
-                            ))}
-                          {remainingSuffix && (
-                            <span className="text-zinc-600">
-                              {remainingSuffix}
-                            </span>
-                          )}
-                        </motion.div>
+                            )}
+                            {remainingSuffix && (
+                              <span className="text-zinc-600">
+                                {remainingSuffix}
+                              </span>
+                            )}
+                          </motion.div>
+                        </div>
                       );
                     })()}
 

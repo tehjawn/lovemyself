@@ -1294,9 +1294,10 @@ export function QuietKeysScenariosStage({
         </motion.div>
       ) : (
         <>
-          {/* Compact Soft-Faded Recent Bubbles (only latest 2-3 lines, deep top/bottom fade) */}
-          <div className="relative max-h-[250px] sm:max-h-[280px] overflow-y-auto no-scrollbar py-6 space-y-3.5 [mask-image:linear-gradient(to_bottom,transparent_0%,rgba(0,0,0,0.45)_22%,black_44%,black_84%,transparent_100%)]">
-            <AnimatePresence initial={false} mode="popLayout">
+          {/* Fixed-Height Soft-Faded Conversation Window (anchored bottom-up so hairline never shifts) */}
+          <div className="relative h-[225px] sm:h-[260px] shrink-0 overflow-hidden [mask-image:linear-gradient(to_bottom,transparent_0%,rgba(0,0,0,0.45)_22%,black_44%,black_88%,transparent_100%)]">
+            <div className="h-full overflow-y-auto no-scrollbar flex flex-col justify-end py-5 space-y-3.5">
+              <AnimatePresence initial={false} mode="popLayout">
               {visibleThread.map((item, idx) => {
                 const ageFromEnd = visibleThread.length - 1 - idx;
                 const isTypingNow =
@@ -1414,12 +1415,13 @@ export function QuietKeysScenariosStage({
                   </div>
                 </motion.div>
               )}
-            </AnimatePresence>
+              </AnimatePresence>
 
-            <div ref={threadEndRef} className="h-1" />
+              <div ref={threadEndRef} className="h-1 shrink-0" />
+            </div>
           </div>
 
-          {/* ==================== OPEN LARGE-TYPE GHOST REPLY STAGE ==================== */}
+          {/* ==================== OPEN LARGE-TYPE GHOST REPLY STAGE (FIXED RESERVED HEIGHT) ==================== */}
           <div
             onClick={(e) => {
               e.stopPropagation();
@@ -1427,167 +1429,174 @@ export function QuietKeysScenariosStage({
                 mobileInputRef.current?.focus();
               }
             }}
-            className="shrink-0 space-y-3"
+            className="relative shrink-0 min-h-[152px] sm:min-h-[176px] border-t border-[var(--border-subtle)] pt-5 flex flex-col justify-between gap-3"
           >
-            {/* Optional "Choose" Mode Draft Picker (clean, minimal) */}
-            <AnimatePresence>
-              {phase === "choosing" && shuffledOptions.length > 0 && (
-                <motion.div
-                  key="choose-drafts"
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: 6 }}
-                  transition={{ duration: 0.28, ease: EASE_PEACE }}
-                  className="space-y-2 border-t border-[var(--border-subtle)] pt-4"
-                >
-                  {shuffledOptions.map((opt, idx) => (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => {
-                        if (soundOn) sfx.tick(540);
-                        armChoiceForTyping(opt);
-                        mobileInputRef.current?.focus();
-                      }}
-                      className="w-full flex items-baseline gap-3 rounded-2xl bg-white/[0.02] hover:bg-white/[0.06] px-4 py-3 text-left transition cursor-pointer group"
-                    >
-                      <span className="text-xs font-mono text-zinc-500 group-hover:text-zinc-200 shrink-0">
-                        {idx + 1}
-                      </span>
-                      <span className="font-serif-soft text-[17px] sm:text-[19px] leading-relaxed text-zinc-200/95">
-                        {cleanReplyText(opt.label)}
-                      </span>
-                    </button>
-                  ))}
-                </motion.div>
-              )}
-            </AnimatePresence>
+            {/* Persistent Hair-Thin Progress Gleam resting along the anchored hairline */}
+            <div
+              aria-hidden
+              className="pointer-events-none absolute -top-[1px] left-0 right-0 h-[1.5px] overflow-hidden"
+            >
+              <div
+                style={{
+                  transform: `scaleX(${
+                    phase === "typing" || phase === "ready_to_send"
+                      ? progressRatio
+                      : 0
+                  })`,
+                  transformOrigin: "left",
+                }}
+                className={`h-full w-full transition-transform duration-150 ease-out ${
+                  phase === "ready_to_send"
+                    ? "bg-emerald-300/65"
+                    : "bg-zinc-300/30"
+                }`}
+              />
+            </div>
 
-            {/* Open, Spacious Large-Type Ghost-Text Reply */}
-            {(phase === "typing" || phase === "ready_to_send") && targetText && (
+            {/* Optional "Choose" Mode Draft Picker (clean, minimal) */}
+            {phase === "choosing" && shuffledOptions.length > 0 ? (
+              <motion.div
+                key="choose-drafts"
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.24, ease: EASE_PEACE }}
+                className="space-y-1.5"
+              >
+                {shuffledOptions.map((opt, idx) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => {
+                      if (soundOn) sfx.tick(540);
+                      armChoiceForTyping(opt);
+                      mobileInputRef.current?.focus();
+                    }}
+                    className="w-full flex items-baseline gap-3 rounded-2xl bg-white/[0.02] hover:bg-white/[0.06] px-3.5 py-2.5 text-left transition cursor-pointer group"
+                  >
+                    <span className="text-xs font-mono text-zinc-500 group-hover:text-zinc-200 shrink-0">
+                      {idx + 1}
+                    </span>
+                    <span className="font-serif-soft text-[16.5px] sm:text-[18px] leading-relaxed text-zinc-200/95">
+                      {cleanReplyText(opt.label)}
+                    </span>
+                  </button>
+                ))}
+              </motion.div>
+            ) : (phase === "typing" || phase === "ready_to_send") &&
+              targetText ? (
               <motion.div
                 key={`composer-${activeNode?.id}-${activeChoice?.id}`}
-                initial={{ opacity: 0, y: 10 }}
+                initial={{ opacity: 0, y: 6 }}
                 animate={
                   missNudgeKey > 0
                     ? { opacity: 1, y: 0, x: [0, -3.5, 3, -1.5, 0] }
                     : { opacity: 1, y: 0, x: 0 }
                 }
-                transition={{ duration: 0.24, ease: EASE_PEACE }}
-                className="relative border-t border-[var(--border-subtle)] pt-5 pb-1"
+                transition={{ duration: 0.22, ease: EASE_PEACE }}
+                className="flex items-start gap-4"
               >
-                {/* Hair-thin progress gleam resting cleanly along the hairline divider */}
-                <div
-                  aria-hidden
-                  className="pointer-events-none absolute -top-[1px] left-0 right-0 h-[1.5px] overflow-hidden"
+                {/* Large Editorial Ghost-Text (kerning/ligatures disabled + breakable space = zero line-wrap jitter) */}
+                {(() => {
+                  const typedPrefix = targetText.slice(0, typedIndex);
+                  const currentChar =
+                    phase === "typing" ? (targetText[typedIndex] ?? "") : "";
+                  const remainingAll =
+                    phase === "typing" && typedIndex < targetText.length
+                      ? targetText.slice(typedIndex + 1)
+                      : "";
+
+                  // Keep the next ~26 characters (rounded to word end) softly readable, hushed beyond
+                  let nearEnd = Math.min(remainingAll.length, 26);
+                  while (
+                    nearEnd < remainingAll.length &&
+                    remainingAll[nearEnd] !== " "
+                  ) {
+                    nearEnd++;
+                  }
+                  const nearAhead = remainingAll.slice(0, nearEnd);
+                  const farAhead = remainingAll.slice(nearEnd);
+
+                  const isCurrentSpace = currentChar === " ";
+                  const isMiss =
+                    currentChar.length > 0 &&
+                    mistypedChar !== null &&
+                    mistypedChar.index === typedIndex;
+
+                  return (
+                    <div
+                      aria-live="polite"
+                      className="flex-1 min-w-0 px-0.5 py-0.5 font-serif-soft text-[1.22rem] sm:text-[1.52rem] leading-[1.52] tracking-[-0.005em] whitespace-pre-wrap break-words [font-kerning:none] [font-variant-ligatures:none]"
+                    >
+                      {typedPrefix && (
+                        <span className="text-zinc-50 transition-colors duration-100">
+                          {typedPrefix}
+                        </span>
+                      )}
+                      {currentChar && (
+                        <span
+                          aria-label={isCurrentSpace ? "space" : undefined}
+                          className={`relative ${
+                            isMiss
+                              ? "rounded-[4px] bg-rose-400/22 text-rose-100 shadow-[inset_0_-2px_0_rgba(207,163,151,0.85)] transition-colors duration-100"
+                              : "text-zinc-200 shadow-[inset_0_-2px_0_rgba(212,202,189,0.72)]"
+                          }`}
+                        >
+                          {isCurrentSpace ? " " : currentChar}
+                          {isCurrentSpace && isMiss && (
+                            <span
+                              aria-hidden
+                              className="pointer-events-none absolute left-1/2 -translate-x-1/2 bottom-0.5 font-mono text-[0.52em] leading-none text-rose-200/90"
+                            >
+                              ␣
+                            </span>
+                          )}
+                        </span>
+                      )}
+                      {nearAhead && (
+                        <span className="text-zinc-400/75 transition-colors duration-200">
+                          {nearAhead}
+                        </span>
+                      )}
+                      {farAhead && (
+                        <span className="text-zinc-600/42 transition-colors duration-200">
+                          {farAhead}
+                        </span>
+                      )}
+                    </div>
+                  );
+                })()}
+
+                {/* Subtle Send Arrow (quiet while typing, illuminates warmly when complete) */}
+                <button
+                  type="button"
+                  disabled={phase !== "ready_to_send"}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    sendCurrentReply();
+                  }}
+                  aria-label="Send grounded reply"
+                  title={
+                    phase === "ready_to_send"
+                      ? "Send reply (Enter)"
+                      : "Finish typing to send"
+                  }
+                  className={`mt-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full border transition-all duration-300 ${
+                    phase === "ready_to_send"
+                      ? "border-emerald-200/40 bg-zinc-100 text-zinc-950 hover:bg-white cursor-pointer opacity-100 scale-100"
+                      : "border-transparent bg-transparent text-zinc-600/50 cursor-default opacity-40 scale-95"
+                  }`}
                 >
-                  <div
-                    style={{
-                      transform: `scaleX(${progressRatio})`,
-                      transformOrigin: "left",
-                    }}
-                    className={`h-full w-full transition-transform duration-150 ease-out ${
-                      phase === "ready_to_send"
-                        ? "bg-emerald-300/65"
-                        : "bg-zinc-300/30"
-                    }`}
-                  />
-                </div>
-
-                <div className="flex items-end gap-4">
-                  {/* Large Editorial Ghost-Text (with soft distance fade so only a few upcoming words draw focus) */}
-                  {(() => {
-                    const typedPrefix = targetText.slice(0, typedIndex);
-                    const currentChar =
-                      phase === "typing" ? (targetText[typedIndex] ?? "") : "";
-                    const remainingAll =
-                      phase === "typing" && typedIndex < targetText.length
-                        ? targetText.slice(typedIndex + 1)
-                        : "";
-
-                    // Keep the next ~26 characters (rounded to word end) softly readable, hushed beyond
-                    let nearEnd = Math.min(remainingAll.length, 26);
-                    while (
-                      nearEnd < remainingAll.length &&
-                      remainingAll[nearEnd] !== " "
-                    ) {
-                      nearEnd++;
-                    }
-                    const nearAhead = remainingAll.slice(0, nearEnd);
-                    const farAhead = remainingAll.slice(nearEnd);
-
-                    const isMiss =
-                      currentChar.length > 0 &&
-                      mistypedChar !== null &&
-                      mistypedChar.index === typedIndex;
-
-                    return (
-                      <div
-                        aria-live="polite"
-                        className="flex-1 min-w-0 px-0.5 py-0.5 font-serif-soft text-[1.35rem] sm:text-[1.75rem] leading-[1.52] tracking-[-0.005em] whitespace-pre-wrap break-words [font-variant-ligatures:none]"
-                      >
-                        {typedPrefix && (
-                          <span className="text-zinc-50 transition-colors duration-100">
-                            {typedPrefix}
-                          </span>
-                        )}
-                        {currentChar && (
-                          <span
-                            className={
-                              isMiss
-                                ? "rounded-[4px] bg-rose-400/22 text-rose-100 shadow-[inset_0_-2px_0_rgba(207,163,151,0.85)] transition-colors duration-100"
-                                : "text-zinc-200 shadow-[inset_0_-2px_0_rgba(212,202,189,0.72)]"
-                            }
-                          >
-                            {currentChar === " "
-                              ? isMiss
-                                ? "␣"
-                                : "\u00A0"
-                              : currentChar}
-                          </span>
-                        )}
-                        {nearAhead && (
-                          <span className="text-zinc-400/75 transition-colors duration-200">
-                            {nearAhead}
-                          </span>
-                        )}
-                        {farAhead && (
-                          <span className="text-zinc-600/42 transition-colors duration-200">
-                            {farAhead}
-                          </span>
-                        )}
-                      </div>
-                    );
-                  })()}
-
-                  {/* Subtle Send Arrow (quiet while typing, illuminates warmly when complete) */}
-                  <button
-                    type="button"
-                    disabled={phase !== "ready_to_send"}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      sendCurrentReply();
-                    }}
-                    aria-label="Send grounded reply"
-                    title={
-                      phase === "ready_to_send"
-                        ? "Send reply (Enter)"
-                        : "Finish typing to send"
-                    }
-                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border transition-all duration-300 ${
-                      phase === "ready_to_send"
-                        ? "border-emerald-200/40 bg-zinc-100 text-zinc-950 hover:bg-white cursor-pointer opacity-100 scale-100"
-                        : "border-transparent bg-transparent text-zinc-600/50 cursor-default opacity-40 scale-95"
-                    }`}
-                  >
-                    <ArrowUp className="h-4 w-4" />
-                  </button>
-                </div>
+                  <ArrowUp className="h-4 w-4" />
+                </button>
               </motion.div>
+            ) : (
+              <div className="text-sm text-zinc-600/70 italic pt-1 select-none">
+                Listening...
+              </div>
             )}
 
             {/* Quiet Helper Whisper */}
-            <div className="min-h-[20px] flex items-center justify-start px-0.5">
+            <div className="h-[22px] shrink-0 flex items-center justify-start px-0.5">
               <AnimatePresence mode="wait">
                 {mistypedChar &&
                 phase === "typing" &&
