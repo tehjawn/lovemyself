@@ -42,7 +42,7 @@ import { sfx } from "@/lib/sfx";
 import { showCalmToast } from "@/lib/toastStore";
 import { isWebMode, webAddWin, webDeleteWin } from "@/lib/webStore";
 
-type ModalStage = "invite" | "prepare" | "breathe" | "complete" | "body" | "words";
+type ModalStage = "invite" | "prepare" | "breathe" | "complete" | "body" | "feeling" | "words";
 type GroundStateId = "heated" | "shutdown" | "misunderstood" | "anxious";
 type RhythmId = "calm" | "box" | "rest";
 type DurationSec = 60 | 120 | 180 | 0;
@@ -295,22 +295,233 @@ const FLOATING_MOTES = [
 
 const LOTUS_PETAL_ANGLES = [0, 30, 60, 90, 120, 150];
 
-const BODY_RELEASES = [
-  "Drop your shoulders away from your ears",
-  "Unclench your jaw and soften your tongue",
-  "Rest your hands open and feel both feet on the floor",
+type BodyReleaseId = "shoulders" | "jaw" | "hands";
+
+const BODY_RELEASES: {
+  id: BodyReleaseId;
+  title: string;
+  cue: string;
+}[] = [
+  {
+    id: "shoulders",
+    title: "Shoulders",
+    cue: "Drop them away from your ears",
+  },
+  {
+    id: "jaw",
+    title: "Jaw & tongue",
+    cue: "Unclench and let your tongue rest",
+  },
+  {
+    id: "hands",
+    title: "Hands & feet",
+    cue: "Rest palms open, feel both feet grounded",
+  },
 ];
+
+function BodyReleaseGlyph({
+  id,
+  released,
+}: {
+  id: BodyReleaseId;
+  released: boolean;
+}) {
+  if (id === "shoulders") {
+    return (
+      <svg
+        viewBox="0 0 28 28"
+        fill="none"
+        className={`h-6 w-6 transition-transform duration-500 ${
+          released ? "translate-y-[1.5px]" : ""
+        }`}
+        aria-hidden
+      >
+        <circle cx="14" cy="7.5" r="3" stroke="currentColor" strokeWidth="1.5" />
+        <path
+          d={released ? "M5.5 19.5C7 15.2 10.2 13.5 14 13.5C17.8 13.5 21 15.2 22.5 19.5" : "M6 17.5C7.6 13.8 10.5 12.5 14 12.5C17.5 12.5 20.4 13.8 22 17.5"}
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+        />
+        <path
+          d="M7.5 22L7.5 24M20.5 22L20.5 24"
+          stroke="currentColor"
+          strokeWidth="1.4"
+          strokeLinecap="round"
+          opacity={released ? "0.9" : "0.45"}
+        />
+      </svg>
+    );
+  }
+  if (id === "jaw") {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className="h-6 w-6" aria-hidden>
+        <path
+          d="M6.5 11.5C6.5 17.2 9.8 21 14 21C18.2 21 21.5 17.2 21.5 11.5"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+        />
+        <path
+          d="M10.5 15.5C11.6 16.6 12.8 17.1 14 17.1C15.2 17.1 16.4 16.6 17.5 15.5"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+        />
+        <path
+          d="M9 24.2C10.6 23.4 12.3 23.4 14 24.2C15.7 25 17.4 25 19 24.2"
+          stroke="currentColor"
+          strokeWidth="1.35"
+          strokeLinecap="round"
+          opacity={released ? "0.95" : "0.45"}
+        />
+      </svg>
+    );
+  }
+  return (
+    <svg viewBox="0 0 28 28" fill="none" className="h-6 w-6" aria-hidden>
+      <path
+        d="M5.5 16.5C8 14.5 11 14.8 14 17C17 14.8 20 14.5 22.5 16.5"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+      />
+      <path
+        d="M8.5 13C10.2 10.6 12.2 10.4 14 12.6C15.8 10.4 17.8 10.6 19.5 13"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+        opacity="0.7"
+      />
+      <path
+        d="M6 21.5H22"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        opacity={released ? "0.95" : "0.5"}
+      />
+    </svg>
+  );
+}
 
 const GROUND_STATES: {
   id: GroundStateId;
   label: string;
+  shortLabel: string;
   hint: string;
+  iconBg: string;
+  hoverRing: string;
 }[] = [
-  { id: "heated", label: "Feeling heated", hint: "Heart racing, urge to react fast" },
-  { id: "shutdown", label: "Wanting to shut down", hint: "Going quiet, pulling away" },
-  { id: "misunderstood", label: "Feeling misunderstood", hint: "Urge to over-explain or defend" },
-  { id: "anxious", label: "Anxious or spiraling", hint: "Mind racing, worst-case loops" },
+  {
+    id: "heated",
+    label: "Feeling heated",
+    shortLabel: "Feeling heated",
+    hint: "Heart racing, urge to react",
+    iconBg: "bg-rose-500/12 text-rose-300 border-rose-400/20",
+    hoverRing: "hover:border-rose-400/35 hover:bg-rose-500/[0.06]",
+  },
+  {
+    id: "shutdown",
+    label: "Wanting to shut down",
+    shortLabel: "Shutting down",
+    hint: "Going quiet, pulling away",
+    iconBg: "bg-sky-500/12 text-sky-300 border-sky-400/20",
+    hoverRing: "hover:border-sky-400/35 hover:bg-sky-500/[0.06]",
+  },
+  {
+    id: "misunderstood",
+    label: "Feeling misunderstood",
+    shortLabel: "Misunderstood",
+    hint: "Urge to over-explain",
+    iconBg: "bg-amber-500/12 text-amber-300 border-amber-400/20",
+    hoverRing: "hover:border-amber-400/35 hover:bg-amber-500/[0.06]",
+  },
+  {
+    id: "anxious",
+    label: "Anxious or spiraling",
+    shortLabel: "Anxious",
+    hint: "Mind racing, loops",
+    iconBg: "bg-teal-500/12 text-teal-300 border-teal-400/20",
+    hoverRing: "hover:border-teal-400/35 hover:bg-teal-500/[0.06]",
+  },
 ];
+
+function FeelingStateGlyph({ id }: { id: GroundStateId }) {
+  if (id === "heated") {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className="h-6 w-6" aria-hidden>
+        <path
+          d="M14 5.5C15.8 8.4 18.8 10.6 18.8 14.5C18.8 17.8 16.7 20.5 14 20.5C11.3 20.5 9.2 17.8 9.2 14.5C9.2 11.9 11 9.8 12.2 8.2C12.3 9.7 13.1 10.5 13.8 10.8C13.4 9 13.6 7.1 14 5.5Z"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M9.5 23.2C11 22.6 12.5 22.6 14 23.2C15.5 23.8 17 23.8 18.5 23.2"
+          stroke="currentColor"
+          strokeWidth="1.35"
+          strokeLinecap="round"
+          opacity="0.55"
+        />
+      </svg>
+    );
+  }
+  if (id === "shutdown") {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className="h-6 w-6" aria-hidden>
+        <path
+          d="M19.5 17.5C18.2 19.6 15.8 21 13.1 21C8.9 21 5.5 17.6 5.5 13.4C5.5 9.8 8 6.8 11.4 6C10.5 7.5 10.1 9.2 10.3 11.1C10.8 15.1 14.2 17.9 18.2 17.7C18.7 17.7 19.1 17.6 19.5 17.5Z"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinejoin="round"
+        />
+        <circle cx="19.5" cy="9.5" r="1.1" fill="currentColor" opacity="0.55" />
+      </svg>
+    );
+  }
+  if (id === "misunderstood") {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className="h-6 w-6" aria-hidden>
+        <path
+          d="M5.5 11.5C7.8 9.2 11.2 9.2 13.5 11.5"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+        />
+        <path
+          d="M14.5 16.5C16.8 18.8 20.2 18.8 22.5 16.5"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+        />
+        <path
+          d="M7.5 15.2C9.5 13.6 12.2 13.6 14 15.2C15.8 16.8 18.5 16.8 20.5 15.2"
+          stroke="currentColor"
+          strokeWidth="1.35"
+          strokeLinecap="round"
+          opacity="0.5"
+        />
+      </svg>
+    );
+  }
+  return (
+    <svg viewBox="0 0 28 28" fill="none" className="h-6 w-6" aria-hidden>
+      <path
+        d="M14.2 14C14.2 12.8 15.2 12 16.2 12.2C17.8 12.5 18.5 14.2 17.9 15.8C17.1 18 14.4 19 12.2 18.1C9.4 17 8.2 13.6 9.5 10.8C11 7.6 15 6.3 18.4 7.8C20.5 8.8 21.8 10.6 22.2 12.8"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+      />
+      <path
+        d="M6.5 21.5H21.5"
+        stroke="currentColor"
+        strokeWidth="1.35"
+        strokeLinecap="round"
+        opacity="0.45"
+      />
+    </svg>
+  );
+}
 
 function getTailoredScripts(
   stateId: GroundStateId,
@@ -1582,72 +1793,138 @@ export function PauseGroundModal({
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0 }}
                     transition={PURE_FADE}
-                    className="space-y-4 sm:space-y-5"
+                    className="flex flex-1 min-h-[320px] sm:min-h-[360px] flex-col justify-center space-y-5 py-2"
                   >
-                    <div className="space-y-2">
-                      <div className="text-xs text-zinc-400">
-                        Soften your body (tap as you release each area)
-                      </div>
-                      <div className="space-y-1.5 sm:space-y-2">
-                        {BODY_RELEASES.map((cue, idx) => {
-                          const done = checkedBody.includes(idx);
-                          return (
-                            <button
-                              key={cue}
-                              type="button"
-                              onClick={() => toggleBodyRelease(idx)}
-                              className={`w-full flex items-center gap-3 rounded-2xl border px-3.5 py-2.5 sm:px-4 sm:py-3 text-left text-xs transition cursor-pointer ${
-                                done
-                                  ? "border-emerald-400/30 bg-emerald-500/10 text-emerald-100"
-                                  : "border-[var(--border-subtle)] bg-white/[0.02] text-zinc-300 hover:border-[var(--border-strong)]"
-                              }`}
-                            >
-                              <span
-                                className={`flex h-5 w-5 items-center justify-center rounded-full border shrink-0 transition ${
-                                  done
-                                    ? "border-emerald-400/50 bg-emerald-400/20 text-emerald-200"
-                                    : "border-[var(--border-strong)]"
-                                }`}
-                              >
-                                {done && <Check className="h-3 w-3" />}
-                              </span>
-                              <span>{cue}</span>
-                            </button>
-                          );
-                        })}
-                      </div>
+                    <div className="space-y-1 text-center sm:text-left">
+                      <h2 className="font-serif-soft text-2xl text-zinc-50 leading-snug">
+                        Soften your body
+                      </h2>
+                      <p className="text-xs sm:text-sm text-zinc-400">
+                        Tap each area as you let it go, at your own pace.
+                      </p>
                     </div>
 
-                    <div className="space-y-2">
-                      <div className="text-xs text-zinc-400">
-                        What feels closest right now?
-                      </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        {GROUND_STATES.map((st) => (
+                    <div className="space-y-2.5">
+                      {BODY_RELEASES.map((item, idx) => {
+                        const done = checkedBody.includes(idx);
+                        return (
                           <button
-                            key={st.id}
+                            key={item.id}
                             type="button"
-                            onClick={() => {
-                              sfx.tick(580);
-                              setSelectedState(st.id);
-                              setStage("words");
-                            }}
-                            className="rounded-2xl border border-[var(--border-subtle)] bg-white/[0.02] hover:bg-white/[0.06] hover:border-[var(--border-strong)] px-3.5 py-2.5 sm:py-3 text-left transition cursor-pointer"
+                            onClick={() => toggleBodyRelease(idx)}
+                            className={`w-full flex items-center justify-between gap-3.5 rounded-2xl border px-3.5 py-3 text-left transition-all duration-300 cursor-pointer active:scale-[0.99] ${
+                              done
+                                ? "border-emerald-400/35 bg-emerald-500/10 text-emerald-100"
+                                : "border-[var(--border-subtle)] bg-white/[0.02] text-zinc-200 hover:border-[var(--border-strong)] hover:bg-white/[0.04]"
+                            }`}
                           >
-                            <div className="text-xs font-medium text-zinc-100">
-                              {st.label}
+                            <div className="flex items-center gap-3.5 min-w-0">
+                              <span
+                                className={`flex h-11 w-11 items-center justify-center rounded-2xl border shrink-0 transition-colors duration-300 ${
+                                  done
+                                    ? "border-emerald-400/35 bg-emerald-500/15 text-emerald-200"
+                                    : "border-[var(--border-subtle)] bg-white/[0.03] text-zinc-300"
+                                }`}
+                              >
+                                <BodyReleaseGlyph id={item.id} released={done} />
+                              </span>
+                              <div className="min-w-0">
+                                <div className="text-sm font-medium text-zinc-100 leading-snug">
+                                  {item.title}
+                                </div>
+                                <div className="text-xs text-zinc-400 leading-snug mt-0.5">
+                                  {item.cue}
+                                </div>
+                              </div>
                             </div>
-                            <div className="text-[11px] text-zinc-500 mt-0.5">
-                              {st.hint}
-                            </div>
+
+                            <span
+                              className={`flex h-5 w-5 items-center justify-center rounded-full border shrink-0 transition-colors duration-300 ${
+                                done
+                                  ? "border-emerald-400/55 bg-emerald-400/20 text-emerald-200"
+                                  : "border-[var(--border-strong)]"
+                              }`}
+                            >
+                              {done && <Check className="h-3 w-3" />}
+                            </span>
                           </button>
+                        );
+                      })}
+                    </div>
+
+                    <div className="flex flex-col items-center gap-2 pt-0.5">
+                      <div className="flex items-center gap-1.5" aria-hidden>
+                        {BODY_RELEASES.map((item, idx) => (
+                          <span
+                            key={item.id}
+                            className={`h-1.5 rounded-full transition-all duration-300 ${
+                              checkedBody.includes(idx)
+                                ? "w-4 bg-emerald-400/80"
+                                : "w-1.5 bg-white/15"
+                            }`}
+                          />
                         ))}
+                      </div>
+                      <div className="min-h-[16px] text-center text-xs text-emerald-300/80">
+                        {checkedBody.length === BODY_RELEASES.length
+                          ? "A little softer already."
+                          : ""}
                       </div>
                     </div>
                   </motion.div>
                 )}
 
-                {/* ==================== 6. CALM WORDS ==================== */}
+                {/* ==================== 6. WHAT FEELS CLOSEST RIGHT NOW ==================== */}
+                {stage === "feeling" && (
+                  <motion.div
+                    key="stage-feeling"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={PURE_FADE}
+                    className="flex flex-1 min-h-[320px] sm:min-h-[360px] flex-col justify-center space-y-5 py-2"
+                  >
+                    <div className="space-y-1 text-center sm:text-left">
+                      <h2 className="font-serif-soft text-2xl text-zinc-50 leading-snug">
+                        What feels closest right now?
+                      </h2>
+                      <p className="text-xs sm:text-sm text-zinc-400">
+                        Pick one for steady words you can borrow.
+                      </p>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
+                      {GROUND_STATES.map((st) => (
+                        <button
+                          key={st.id}
+                          type="button"
+                          onClick={() => {
+                            sfx.tick(580);
+                            setSelectedState(st.id);
+                            setStage("words");
+                          }}
+                          className={`group rounded-2xl border border-[var(--border-subtle)] bg-white/[0.02] p-3.5 sm:p-4 text-left transition-all duration-200 cursor-pointer active:scale-[0.98] flex flex-col justify-between gap-3 ${st.hoverRing}`}
+                        >
+                          <span
+                            className={`flex h-11 w-11 items-center justify-center rounded-2xl border transition-transform duration-200 group-hover:scale-[1.04] ${st.iconBg}`}
+                          >
+                            <FeelingStateGlyph id={st.id} />
+                          </span>
+                          <div className="space-y-0.5">
+                            <div className="text-sm font-medium text-zinc-100 leading-snug">
+                              {st.shortLabel}
+                            </div>
+                            <div className="text-[11px] sm:text-xs text-zinc-400 leading-snug">
+                              {st.hint}
+                            </div>
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  </motion.div>
+                )}
+
+                {/* ==================== 7. CALM WORDS ==================== */}
                 {stage === "words" && (
                   <motion.div
                     key="stage-words"
@@ -1715,7 +1992,7 @@ export function PauseGroundModal({
               </AnimatePresence>
             </div>
 
-            {/* Pinned Bottom Action Footer for Body & Calm Words (Always Above the Fold) */}
+            {/* Pinned Bottom Action Footer for Body, Feeling & Calm Words (Always Above the Fold) */}
             {stage === "body" && (
               <div className="relative z-20 shrink-0 flex items-center justify-between gap-3 px-5 sm:px-7 py-3.5 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]">
                 <button
@@ -1732,11 +2009,36 @@ export function PauseGroundModal({
                   type="button"
                   onClick={() => {
                     sfx.tick(540);
-                    setStage("words");
+                    setStage("feeling");
                   }}
                   className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-4 py-2 text-xs font-medium transition cursor-pointer"
                 >
-                  Calm words <ArrowRight className="h-3.5 w-3.5" />
+                  Continue <ArrowRight className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            )}
+
+            {stage === "feeling" && (
+              <div className="relative z-20 shrink-0 flex items-center justify-between gap-3 px-5 sm:px-7 py-3.5 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]">
+                <button
+                  type="button"
+                  onClick={() => {
+                    sfx.tick(460);
+                    setStage("body");
+                  }}
+                  className="inline-flex items-center gap-1.5 text-xs text-zinc-400 hover:text-zinc-100 transition cursor-pointer py-1"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" /> Back
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    sfx.tick(520);
+                    onClose();
+                  }}
+                  className="rounded-full border border-[var(--border-strong)] bg-white/[0.03] hover:bg-white/[0.08] px-4 py-2 text-xs text-zinc-200 transition cursor-pointer"
+                >
+                  Done
                 </button>
               </div>
             )}
