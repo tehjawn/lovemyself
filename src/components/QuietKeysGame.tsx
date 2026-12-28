@@ -50,9 +50,9 @@ interface RippleWave {
 }
 
 const STATS_STORAGE_KEY = "lovemyself_quiet_keys_stats_v1";
-const TEMPO_START_BPM = 72;
-const TEMPO_MAX_BPM = 136;
-const CALM_BPM = 60;
+const TEMPO_START_BPM = 64;
+const TEMPO_MAX_BPM = 112;
+const CALM_BPM = 48;
 const MAX_LIVES = 3;
 
 const GROUP_ACCENTS: Record<
@@ -264,10 +264,10 @@ export function QuietKeysGame({
   const prefersReducedMotion = Boolean(useReducedMotion());
   const [mounted, setMounted] = useState(false);
 
-  // Mode & audio controls
+  // Mode & audio controls (soft, low-energy by default; metronome tick off by default)
   const [mode, setMode] = useState<QuietKeysMode>("calm");
   const [soundOn, setSoundOn] = useState(true);
-  const [beatTickOn, setBeatTickOn] = useState(true);
+  const [beatTickOn, setBeatTickOn] = useState(false);
 
   // Active typing state
   const [prompt, setPrompt] = useState<TypingPrompt>(() =>
@@ -296,7 +296,6 @@ export function QuietKeysGame({
   const [runEnded, setRunEnded] = useState(false);
   const [clearedHistory, setClearedHistory] = useState<string[]>([]);
   const [stats, setStats] = useState<QuietKeysStats>(loadStats);
-  const [beatFlash, setBeatFlash] = useState(false);
   const [tempoProgress, setTempoProgress] = useState(1); // 1 -> 0 ring remaining
   const [mobileFocused, setMobileFocused] = useState(false);
 
@@ -315,7 +314,7 @@ export function QuietKeysGame({
 
   const bpm = useMemo(() => {
     if (mode === "calm") return CALM_BPM;
-    return Math.min(TEMPO_MAX_BPM, Math.round(TEMPO_START_BPM + wordsCleared * 3.5));
+    return Math.min(TEMPO_MAX_BPM, Math.round(TEMPO_START_BPM + wordsCleared * 2.5));
   }, [mode, wordsCleared]);
 
   const flowLevel = useMemo(() => {
@@ -402,7 +401,7 @@ export function QuietKeysGame({
     resetSession("calm", initialChar);
   }, [open, initialChar, resetSession]);
 
-  // Breathing / Cadence beat clock (60 BPM in Calm, scaling up to 136 BPM in Tempo)
+  // Quiet background cadence clock (no jarring visual flash; optional soft audio pulse only if opted in)
   useEffect(() => {
     if (!open || runEnded) return;
     const beatMs = 60000 / bpm;
@@ -412,8 +411,6 @@ export function QuietKeysGame({
     const id = window.setInterval(() => {
       lastBeatAtRef.current = performance.now();
       beatCountRef.current += 1;
-      setBeatFlash(true);
-      setTimeout(() => setBeatFlash(false), 180);
 
       if (mode === "tempo" && soundOn && beatTickOn) {
         sfx.cadenceBeat(beatCountRef.current % 4 === 1);
@@ -618,7 +615,7 @@ export function QuietKeysGame({
         // Pick next concept smoothly
         const nextBpm =
           mode === "tempo"
-            ? Math.min(TEMPO_MAX_BPM, Math.round(TEMPO_START_BPM + nextWords * 3.5))
+            ? Math.min(TEMPO_MAX_BPM, Math.round(TEMPO_START_BPM + nextWords * 2.5))
             : CALM_BPM;
         const nextPrompt = pickNextPrompt(nextWords, mode, recentIdsRef.current);
         recentIdsRef.current = [...recentIdsRef.current.slice(-10), nextPrompt.id];
@@ -758,20 +755,17 @@ export function QuietKeysGame({
             className="pointer-events-none fixed opacity-0 h-0 w-0 -top-10"
           />
 
-          {/* Soft Atmospheric Radial Glow */}
+          {/* Soft, Ultra-Slow Atmospheric Radial Glow (smooth, low-energy, never pulsing abruptly) */}
           <motion.div
             aria-hidden
             animate={
               prefersReducedMotion
-                ? { opacity: 0.55 }
-                : {
-                    scale: beatFlash ? 1.12 : 1,
-                    opacity: beatFlash ? 0.78 : 0.48,
-                  }
+                ? { opacity: 0.42 }
+                : { opacity: [0.34, 0.46, 0.34] }
             }
-            transition={{ duration: 0.32, ease: EASE_PEACE }}
+            transition={{ duration: 9, repeat: Infinity, ease: "easeInOut" }}
             style={{
-              background: `radial-gradient(circle at 50% 45%, ${ambientGlow} 0%, transparent 62%)`,
+              background: `radial-gradient(circle at 50% 46%, ${ambientGlow} 0%, transparent 64%)`,
             }}
             className="pointer-events-none absolute inset-0"
           />
@@ -990,7 +984,7 @@ export function QuietKeysGame({
               <div className="relative flex flex-col items-center justify-center w-full max-w-2xl">
                 {/* Concentric Completion Ripples & Cadence Ring */}
                 <div className="relative flex items-center justify-center w-full min-h-[250px] sm:min-h-[280px]">
-                  {/* Ambient Breathing / Tempo Ring */}
+                  {/* Still, Serene Halo Ring (gentle 8s slow breath, never snapping on a beat) */}
                   <div
                     aria-hidden
                     className="pointer-events-none absolute flex items-center justify-center"
@@ -998,13 +992,13 @@ export function QuietKeysGame({
                     <motion.div
                       animate={
                         prefersReducedMotion
-                          ? { scale: 1 }
+                          ? { opacity: 0.22 }
                           : {
-                              scale: beatFlash ? 1.055 : 0.985,
-                              opacity: beatFlash ? 0.55 : 0.28,
+                              scale: [0.992, 1.012, 0.992],
+                              opacity: [0.18, 0.28, 0.18],
                             }
                       }
-                      transition={{ duration: 0.28, ease: EASE_PEACE }}
+                      transition={{ duration: 8.5, repeat: Infinity, ease: "easeInOut" }}
                       className={`h-[224px] w-[224px] sm:h-[252px] sm:w-[252px] rounded-full border ${accent.ring}`}
                     />
 
@@ -1041,13 +1035,13 @@ export function QuietKeysGame({
                       </svg>
                     )}
 
-                    {/* Expanding Completion Ripples (GPU-only transform/opacity) */}
+                    {/* Expanding Completion Ripples (soft, slow, GPU-only transform/opacity) */}
                     {ripples.map((r) => (
                       <motion.span
                         key={r.id}
-                        initial={{ scale: 0.65, opacity: 0.68 }}
-                        animate={{ scale: r.scale, opacity: 0 }}
-                        transition={{ duration: 0.72, ease: EASE_PEACE }}
+                        initial={{ scale: 0.78, opacity: 0.38 }}
+                        animate={{ scale: r.scale * 0.88, opacity: 0 }}
+                        transition={{ duration: 0.95, ease: EASE_PEACE }}
                         className={`pointer-events-none absolute h-36 w-36 rounded-full border ${r.tone}`}
                       />
                     ))}
@@ -1140,7 +1134,7 @@ export function QuietKeysGame({
                             {isCurrent && (
                               <span
                                 aria-hidden
-                                className="absolute -left-[2px] top-[14%] bottom-[12%] w-[2px] rounded-full bg-[var(--theme-accent)] animate-pulse"
+                                className="absolute left-0 right-0 -bottom-1 h-[2px] rounded-full bg-[var(--theme-accent)]/60"
                               />
                             )}
                             {isSpace ? "\u00A0" : char}
@@ -1166,7 +1160,7 @@ export function QuietKeysGame({
                         ) : wordsCleared === 0 && typedCount === 0 ? (
                           <span className="text-xs text-zinc-500">
                             {mobileFocused
-                              ? "Type softly along the pulse"
+                              ? "Type softly at your own pace"
                               : "Start typing - or tap anywhere on mobile"}
                           </span>
                         ) : null}

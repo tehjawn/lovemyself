@@ -437,18 +437,18 @@ class MirrorSfxEngine {
     popGain.connect(ctx.destination);
     popSrc.start(now);
 
-    // 3. Crisp thick-PBT keycap contact transient (tiny 6ms sparkle)
+    // 3. Crisp thick-PBT keycap contact transient (softened for low-energy calm)
     const capSrc = ctx.createBufferSource();
     capSrc.buffer = noiseBuf;
     const capFilter = ctx.createBiquadFilter();
     capFilter.type = "bandpass";
-    capFilter.frequency.setValueAtTime((spacebar ? 2150 : 2950) * jitter, now);
-    capFilter.Q.setValueAtTime(1.4, now);
+    capFilter.frequency.setValueAtTime((spacebar ? 1950 : 2550) * jitter, now);
+    capFilter.Q.setValueAtTime(1.5, now);
     const capGain = ctx.createGain();
     capGain.gain.setValueAtTime(0.0001, now);
     capGain.gain.linearRampToValueAtTime(
-      (spacebar ? 0.036 : 0.044) * intensity,
-      now + 0.001
+      (spacebar ? 0.024 : 0.03) * intensity,
+      now + 0.0015
     );
     capGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.009);
     capSrc.connect(capFilter);
@@ -563,7 +563,7 @@ class MirrorSfxEngine {
     });
   }
 
-  /** Soft low wooden metronome heartbeat pulse for Tempo mode */
+  /** Ultra-soft, low-energy warm sine swell for optional Tempo pulse (off by default) */
   cadenceBeat(accent = false) {
     const ctx = this.ensureContext();
     if (!ctx) return;
@@ -571,15 +571,15 @@ class MirrorSfxEngine {
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = "sine";
-    osc.frequency.setValueAtTime(accent ? 136 : 104, now);
-    osc.frequency.exponentialRampToValueAtTime(64, now + 0.048);
+    osc.frequency.setValueAtTime(accent ? 96 : 82, now);
+    osc.frequency.exponentialRampToValueAtTime(58, now + 0.09);
     gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(accent ? 0.024 : 0.014, now + 0.004);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.055);
+    gain.gain.linearRampToValueAtTime(accent ? 0.011 : 0.007, now + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.11);
     osc.connect(gain);
     gain.connect(ctx.destination);
     osc.start(now);
-    osc.stop(now + 0.065);
+    osc.stop(now + 0.12);
   }
 }
 
