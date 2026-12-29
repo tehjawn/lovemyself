@@ -960,6 +960,53 @@ class MirrorSfxEngine {
     gain.connect(ctx.destination);
     src.start(now);
   }
+
+  /**
+   * Slow, soothing stereo-panned warm singing-bowl tone for bilateral grounding.
+   * Uses native Web Audio StereoPannerNode (left -0.78 / right +0.78) - 100% offline.
+   */
+  bilateralTone(side: "left" | "right") {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    // Warm open interval (C4 left / D4 right) - calm, meditative, never jarring
+    const baseFreq = side === "left" ? 261.63 : 293.66;
+    const panVal = side === "left" ? -0.78 : 0.78;
+
+    const master = ctx.createGain();
+    master.gain.setValueAtTime(0.0001, now);
+    master.gain.linearRampToValueAtTime(0.022, now + 0.055);
+    master.gain.exponentialRampToValueAtTime(0.0001, now + 0.56);
+
+    if (typeof ctx.createStereoPanner === "function") {
+      const panner = ctx.createStereoPanner();
+      panner.pan.setValueAtTime(panVal, now);
+      master.connect(panner);
+      panner.connect(ctx.destination);
+    } else {
+      master.connect(ctx.destination);
+    }
+
+    const osc1 = ctx.createOscillator();
+    osc1.type = "sine";
+    osc1.frequency.setValueAtTime(baseFreq, now);
+    osc1.connect(master);
+
+    // Subtle warm octave overtone for soft resonance
+    const osc2 = ctx.createOscillator();
+    const g2 = ctx.createGain();
+    osc2.type = "sine";
+    osc2.frequency.setValueAtTime(baseFreq * 1.5, now);
+    g2.gain.setValueAtTime(0.18, now);
+    osc2.connect(g2);
+    g2.connect(master);
+
+    osc1.start(now);
+    osc2.start(now);
+    osc1.stop(now + 0.6);
+    osc2.stop(now + 0.6);
+  }
 }
 
 export const sfx = new MirrorSfxEngine();

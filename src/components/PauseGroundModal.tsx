@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   ArrowLeft,
   ArrowRight,
@@ -43,8 +43,9 @@ import { showCalmToast } from "@/lib/toastStore";
 import { isWebMode, webAddWin, webDeleteWin } from "@/lib/webStore";
 
 type ModalStage = "invite" | "prepare" | "breathe" | "complete" | "body" | "feeling" | "words";
+type AnchorMode = "breathe" | "bilateral";
 type GroundStateId = "heated" | "shutdown" | "misunderstood" | "anxious";
-type RhythmId = "calm" | "box" | "rest";
+type RhythmId = "calm" | "sigh" | "box" | "rest";
 type DurationSec = 60 | 120 | 180 | 0;
 
 interface BreathPhase {
@@ -56,6 +57,7 @@ interface BreathPhase {
   glowOpacity: number;
   ringOpacity: number;
   glowColor: string;
+  preserveLabel?: boolean;
 }
 
 interface BreathRhythm {
@@ -100,6 +102,46 @@ const RHYTHMS: BreathRhythm[] = [
         glowOpacity: 0.16,
         ringOpacity: 0.12,
         glowColor: "rgba(148, 168, 162, 0.22)",
+      },
+    ],
+  },
+  {
+    id: "sigh",
+    label: "Sigh",
+    cadence: "2+1-6",
+    phases: [
+      {
+        kind: "inhale",
+        label: "Breathe in",
+        spokenCue: "Breathe in.",
+        cue: "Full breath in through your nose",
+        seconds: 2,
+        glowOpacity: 0.52,
+        ringOpacity: 0.3,
+        glowColor: "rgba(153, 167, 141, 0.32)",
+        preserveLabel: true,
+      },
+      {
+        kind: "inhale",
+        label: "Sip in more",
+        spokenCue: "Sip in.",
+        cue: "One quick top-up breath through your nose",
+        seconds: 1,
+        glowOpacity: 0.68,
+        ringOpacity: 0.38,
+        glowColor: "rgba(223, 201, 174, 0.34)",
+        preserveLabel: true,
+      },
+      {
+        kind: "exhale",
+        label: "Long sigh out",
+        spokenCue: "Long sigh out.",
+        cue: "Slow, audible exhale - drop your jaw and shoulders",
+        seconds: 6,
+        glowOpacity: 0.14,
+        ringOpacity: 0.11,
+        glowColor: "rgba(148, 168, 162, 0.22)",
+        preserveLabel: true,
       },
     ],
   },
@@ -252,8 +294,8 @@ function getCyclePhaseCopy(
   phase: BreathPhase,
   cycle: number
 ): { label: string; spokenCue: string | null } {
-  if (cycle === 0) {
-    return { label: phase.label, spokenCue: phase.spokenCue };
+  if (cycle === 0 || phase.preserveLabel) {
+    return { label: phase.label, spokenCue: cycle === 0 ? phase.spokenCue : null };
   }
   const idx = cycle - 1;
   if (phase.kind === "inhale") {
@@ -617,7 +659,11 @@ export function PauseGroundModal({
   space: AppSpace;
   names: PersonalNames;
 }) {
+  const prefersReducedMotion = useReducedMotion();
   const [stage, setStage] = useState<ModalStage>("invite");
+  const [anchorMode, setAnchorMode] = useState<AnchorMode>("breathe");
+  const [bilateralSide, setBilateralSide] = useState<"left" | "right">("left");
+  const [bilateralTapPulse, setBilateralTapPulse] = useState<"left" | "right" | null>(null);
   // Silent-by-default calm breathing (safe in hospitals, trains, or shared rooms; 1 tap enables audio/voice)
   const [rhythmId, setRhythmId] = useState<RhythmId>("calm");
   const [durationSec, setDurationSec] = useState<DurationSec>(60);
@@ -734,6 +780,9 @@ export function PauseGroundModal({
     }
 
     setStage("breathe");
+    setAnchorMode("breathe");
+    setBilateralSide("left");
+    setBilateralTapPulse(null);
     setRhythmId("calm");
     setDurationSec(60);
     setSoundBed("quiet");
@@ -846,6 +895,10 @@ export function PauseGroundModal({
         return;
       }
 
+      if (anchorMode === "bilateral") {
+        return;
+      }
+
       const prevLeft = secondsLeftRef.current;
       if (prevLeft > 1) {
         const nextLeft = prevLeft - 1;
@@ -885,7 +938,44 @@ export function PauseGroundModal({
     }, BEAT_MS);
 
     return () => window.clearInterval(timer);
-  }, [open, stage, paused, durationSec, rhythm, speakSoftWhisper]);
+  }, [open, stage, paused, durationSec, rhythm, speakSoftWhisper, anchorMode]);
+
+  // Slow, soothing bilateral grounding cadence (~48 bpm / 1.25s per side - resourcing only, never fast EMDR)
+  useEffect(() => {
+    if (!open || stage !== "breathe" || anchorMode !== "bilateral" || paused) return;
+
+    const timer = window.setInterval(() => {
+      setBilateralSide((prev) => {
+        const next = prev === "left" ? "right" : "left";
+        if (!soundMutedRef.current) {
+          sfx.bilateralTone(next);
+        }
+        return next;
+      });
+    }, 1250);
+
+    return () => window.clearInterval(timer);
+  }, [open, stage, anchorMode, paused]);
+
+  const handleBilateralTap = (side: "left" | "right") => {
+    setBilateralSide(side);
+    setBilateralTapPulse(side);
+    window.setTimeout(() => {
+      setBilateralTapPulse((curr) => (curr === side ? null : curr));
+    }, 260);
+    if (!soundMutedRef.current) {
+      sfx.bilateralTone(side);
+    } else {
+      sfx.warmUp();
+    }
+    if (typeof navigator !== "undefined" && "vibrate" in navigator) {
+      try {
+        navigator.vibrate(8);
+      } catch {
+        // ignore
+      }
+    }
+  };
 
   /**
    * Step 1 -> Step 2: Accept invitation, start Warm Drone + singing bowl, let TTS finish
@@ -947,9 +1037,10 @@ export function PauseGroundModal({
   };
 
   const handleSelectRhythm = (nextId: RhythmId) => {
-    if (nextId === rhythmId) return;
+    if (nextId === rhythmId && anchorMode === "breathe") return;
     const nextRhythm = RHYTHMS.find((r) => r.id === nextId) ?? RHYTHMS[0];
     setRhythmId(nextId);
+    setAnchorMode("breathe");
     sfx.tick(520);
     if (stage === "breathe") {
       beginActiveBreathing(nextRhythm);
@@ -1491,7 +1582,7 @@ export function PauseGroundModal({
                   </motion.div>
                 )}
 
-                {/* ==================== 3. SERENE BREATHING SESSION (PURE FADES & GLOWS, ZERO SCALING) ==================== */}
+                {/* ==================== 3. SERENE BREATHING OR SLOW BILATERAL GROUNDING ==================== */}
                 {stage === "breathe" && (
                   <motion.div
                     key="stage-breathe"
@@ -1499,9 +1590,141 @@ export function PauseGroundModal({
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0 }}
                     transition={PURE_FADE}
-                    className="flex flex-1 min-h-0 sm:min-h-[360px] flex-col items-center justify-between text-center space-y-3 sm:space-y-6 py-1 sm:py-2"
+                    className="flex flex-1 min-h-0 sm:min-h-[360px] flex-col items-center justify-between text-center space-y-3 sm:space-y-5 py-1 sm:py-2"
                   >
-                    {/* Fixed-Size Sanctuary Orb: Pure Glow & Opacity Shifts (Zero Size Change) */}
+                    {/* Whisper-quiet Breathe | Bilateral Mode Switcher */}
+                    <div
+                      role="tablist"
+                      aria-label="Grounding anchor"
+                      className="inline-flex items-center gap-0.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.025] p-0.5 text-[11px]"
+                    >
+                      {(
+                        [
+                          { id: "breathe", label: "Breathe" },
+                          { id: "bilateral", label: "Bilateral" },
+                        ] as const
+                      ).map((m) => {
+                        const selected = anchorMode === m.id;
+                        return (
+                          <button
+                            key={m.id}
+                            type="button"
+                            role="tab"
+                            aria-selected={selected}
+                            onClick={() => {
+                              if (anchorMode === m.id) return;
+                              sfx.tick(m.id === "bilateral" ? 540 : 480);
+                              setAnchorMode(m.id);
+                              if (m.id === "bilateral") {
+                                audioSanctuary.stopSpeaking();
+                                setBilateralSide("left");
+                              } else {
+                                setArcKey((k) => k + 1);
+                              }
+                            }}
+                            className={`rounded-full px-3 py-1 font-medium transition cursor-pointer ${
+                              selected
+                                ? "bg-zinc-100 text-zinc-950"
+                                : "text-zinc-400 hover:text-zinc-200"
+                            }`}
+                          >
+                            {m.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {anchorMode === "bilateral" ? (
+                      /* Slow, Soothing Left-Right Grounding Horizon + Tactile Thumb Pads */
+                      <div className="w-full max-w-sm flex flex-col items-center justify-center space-y-5 py-2">
+                        {/* Gliding Horizon Track */}
+                        <div className="relative w-full max-w-[280px] h-28 flex items-center justify-center select-none">
+                          {/* Soft horizontal horizon line */}
+                          <div
+                            aria-hidden
+                            className="absolute inset-x-6 h-px bg-white/[0.1]"
+                          />
+
+                          {/* Left endpoint halo */}
+                          <div
+                            aria-hidden
+                            className={`absolute left-3 h-10 w-10 rounded-full border transition-all duration-700 ${
+                              bilateralSide === "left" && !paused
+                                ? "border-emerald-300/45 bg-emerald-400/15 opacity-100"
+                                : "border-white/[0.08] bg-white/[0.02] opacity-40"
+                            }`}
+                          />
+
+                          {/* Right endpoint halo */}
+                          <div
+                            aria-hidden
+                            className={`absolute right-3 h-10 w-10 rounded-full border transition-all duration-700 ${
+                              bilateralSide === "right" && !paused
+                                ? "border-amber-200/45 bg-amber-300/15 opacity-100"
+                                : "border-white/[0.08] bg-white/[0.02] opacity-40"
+                            }`}
+                          />
+
+                          {/* Gliding Luminous Sanctuary Orb (slow 1.25s soothe) */}
+                          <motion.div
+                            aria-hidden
+                            animate={
+                              prefersReducedMotion
+                                ? { x: 0, opacity: paused ? 0.3 : 0.85 }
+                                : {
+                                    x: paused
+                                      ? 0
+                                      : bilateralSide === "left"
+                                        ? -106
+                                        : 106,
+                                    opacity: paused ? 0.35 : 1,
+                                  }
+                            }
+                            transition={{
+                              duration: paused ? 0.45 : 1.18,
+                              ease: "easeInOut",
+                            }}
+                            style={{
+                              boxShadow:
+                                bilateralSide === "left"
+                                  ? "0 0 28px rgba(153, 167, 141, 0.55)"
+                                  : "0 0 28px rgba(212, 189, 160, 0.52)",
+                            }}
+                            className={`relative z-10 h-6 w-6 rounded-full transition-colors duration-700 ${
+                              bilateralSide === "left"
+                                ? "bg-emerald-200"
+                                : "bg-amber-200"
+                            }`}
+                          />
+                        </div>
+
+                        {/* Optional Tactile Left / Right Tap Pads (Seated Butterfly Hug) */}
+                        <div className="grid grid-cols-2 gap-3 w-full max-w-[270px]">
+                          {(["left", "right"] as const).map((side) => {
+                            const active = bilateralSide === side && !paused;
+                            const pulsed = bilateralTapPulse === side;
+                            return (
+                              <button
+                                key={side}
+                                type="button"
+                                onClick={() => handleBilateralTap(side)}
+                                aria-label={`Tap ${side}`}
+                                className={`rounded-2xl border py-3.5 text-xs font-medium transition-all duration-300 cursor-pointer ${
+                                  pulsed || active
+                                    ? side === "left"
+                                      ? "border-emerald-300/35 bg-emerald-400/12 text-emerald-100"
+                                      : "border-amber-200/35 bg-amber-300/12 text-amber-100"
+                                    : "border-[var(--border-subtle)] bg-white/[0.02] text-zinc-400 hover:text-zinc-200"
+                                }`}
+                              >
+                                {side === "left" ? "Left" : "Right"}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ) : (
+                    /* Fixed-Size Sanctuary Orb: Pure Glow & Opacity Shifts (Zero Size Change) */
                     <div className="relative flex h-48 w-48 sm:h-56 sm:w-56 items-center justify-center select-none shrink-0">
                       {/* Soft fading ambient motes */}
                       {FLOATING_MOTES.map((m, idx) => (
@@ -1630,13 +1853,14 @@ export function PauseGroundModal({
                         </div>
                       </div>
                     </div>
+                    )}
 
                     {/* Consistent-size guidance line + quiet progress */}
                     <div className="space-y-3 w-full max-w-sm">
                       <div className="min-h-[24px] flex items-center justify-center">
                         <AnimatePresence mode="wait">
                           <motion.p
-                            key={`${rhythmId}-${phaseIdx}-${paused ? "p" : "r"}`}
+                            key={`${anchorMode}-${rhythmId}-${phaseIdx}-${paused ? "p" : "r"}`}
                             initial={{ opacity: 0 }}
                             animate={{ opacity: 1 }}
                             exit={{ opacity: 0 }}
@@ -1645,7 +1869,9 @@ export function PauseGroundModal({
                           >
                             {paused
                               ? "Rest here as long as you need."
-                              : currentPhase.cue}
+                              : anchorMode === "bilateral"
+                                ? "Follow the light, or tap left and right to settle."
+                                : currentPhase.cue}
                           </motion.p>
                         </AnimatePresence>
                       </div>
@@ -1668,26 +1894,63 @@ export function PauseGroundModal({
                       </div>
                     </div>
 
-                    {/* Minimal Whisper-Quiet Footer (just Pause + Finish early) */}
-                    <div className="flex items-center justify-center gap-6 pt-2 text-xs">
+                    {/* Minimal Whisper-Quiet Footer (Pause + optional Stereo Tone toggle in Bilateral + Continue) */}
+                    <div className="flex items-center justify-center gap-3.5 sm:gap-5 pt-2 text-xs">
                       <button
                         type="button"
                         onClick={() => {
                           sfx.tick(paused ? 540 : 440);
                           setPaused((p) => !p);
                         }}
-                        className="inline-flex items-center gap-1.5 text-zinc-500 hover:text-zinc-200 transition cursor-pointer"
+                        className="inline-flex items-center gap-1.5 whitespace-nowrap text-zinc-500 hover:text-zinc-200 transition cursor-pointer"
                       >
                         {paused ? (
                           <>
-                            <Play className="h-3 w-3" /> Resume
+                            <Play className="h-3 w-3 shrink-0" /> Resume
                           </>
                         ) : (
                           <>
-                            <Pause className="h-3 w-3" /> Pause
+                            <Pause className="h-3 w-3 shrink-0" /> Pause
                           </>
                         )}
                       </button>
+
+                      {anchorMode === "bilateral" && (
+                        <>
+                          <span aria-hidden className="text-zinc-700">
+                            &middot;
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const nextMuted = !soundMuted;
+                              setSoundMuted(nextMuted);
+                              soundMutedRef.current = nextMuted;
+                              if (!nextMuted) {
+                                sfx.bilateralTone(bilateralSide);
+                              } else {
+                                sfx.tick(420);
+                              }
+                            }}
+                            title="Soft left-right stereo tones (great with headphones)"
+                            className={`inline-flex items-center gap-1.5 whitespace-nowrap transition cursor-pointer ${
+                              !soundMuted
+                                ? "text-emerald-300/90 hover:text-emerald-200"
+                                : "text-zinc-500 hover:text-zinc-200"
+                            }`}
+                          >
+                            {soundMuted ? (
+                              <>
+                                <VolumeX className="h-3 w-3 shrink-0" /> Stereo off
+                              </>
+                            ) : (
+                              <>
+                                <Volume2 className="h-3 w-3 shrink-0" /> Stereo on
+                              </>
+                            )}
+                          </button>
+                        </>
+                      )}
 
                       <span aria-hidden className="text-zinc-700">
                         &middot;
@@ -1699,9 +1962,9 @@ export function PauseGroundModal({
                           sfx.tick(520);
                           setStage("body");
                         }}
-                        className="inline-flex items-center gap-1 text-zinc-500 hover:text-zinc-200 transition cursor-pointer"
+                        className="inline-flex items-center gap-1 whitespace-nowrap text-zinc-500 hover:text-zinc-200 transition cursor-pointer"
                       >
-                        Continue <ArrowRight className="h-3 w-3" />
+                        Continue <ArrowRight className="h-3 w-3 shrink-0" />
                       </button>
                     </div>
                   </motion.div>
