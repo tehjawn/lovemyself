@@ -10,6 +10,8 @@ export type YearbookChapterId =
   | "work_values"
   | "next_chapter";
 
+export type YearbookStepId = YearbookChapterId | "cover";
+
 export type YearbookWhisperSource =
   | "wins"
   | "feelings"
@@ -23,9 +25,8 @@ export interface YearbookPrompt {
   chapterId: YearbookChapterId;
   question: string;
   hint?: string;
-  core: boolean;
-  quick?: boolean;
-  quickLabel?: string;
+  /** Required to mark this chapter complete toward unlocking the year's Story */
+  essential: boolean;
 }
 
 export interface YearbookChapter {

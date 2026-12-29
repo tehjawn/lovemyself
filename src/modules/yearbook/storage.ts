@@ -4,10 +4,12 @@ import type { StorySlide } from "@/lib/reviewStory";
 import { isWebMode } from "@/lib/runtime";
 import { safeSetLocalStorage } from "@/lib/storageHealth";
 import { emitLocalMutation } from "@/lib/syncEvents";
-import { YEARBOOK_CHAPTERS, YEARBOOK_PROMPT_MAP } from "./prompts";
+import { YEARBOOK_CHAPTERS, YEARBOOK_CHAPTER_MAP, YEARBOOK_PROMPT_MAP } from "./prompts";
 import type {
+  YearbookChapterId,
   YearbookCover,
   YearbookEntry,
+  YearbookStepId,
   YearbookStore,
 } from "./types";
 
@@ -247,7 +249,105 @@ export function hasCoverContent(cover: YearbookCover): boolean {
   );
 }
 
-/** Build calm Story Deck slides from a Yearbook entry so users can replay their year */
+/** Cover step counts as complete once the user names a Word/Theme OR a Chapter Title */
+export function isCoverComplete(cover: YearbookCover): boolean {
+  return Boolean(cover.themeWord.trim() || cover.oneLineTitle.trim());
+}
+
+/** A chapter counts as complete once all of its Essential prompts have a written reflection */
+export function isChapterComplete(
+  entry: YearbookEntry | null | undefined,
+  chapterId: YearbookChapterId
+): boolean {
+  if (!entry) return false;
+  const chapter = YEARBOOK_CHAPTER_MAP.get(chapterId);
+  if (!chapter) return false;
+  const essentials = chapter.prompts.filter((p) => p.essential);
+  if (essentials.length === 0) return false;
+  return essentials.every((p) => (entry.answers[p.id]?.text?.trim().length || 0) > 0);
+}
+
+export function countChapterBonusAnswers(
+  entry: YearbookEntry | null | undefined,
+  chapterId: YearbookChapterId
+): number {
+  if (!entry) return 0;
+  const chapter = YEARBOOK_CHAPTER_MAP.get(chapterId);
+  if (!chapter) return 0;
+  return chapter.prompts.filter(
+    (p) => !p.essential && (entry.answers[p.id]?.text?.trim().length || 0) > 0
+  ).length;
+}
+
+export interface YearbookCompletionSummary {
+  completedChapters: number;
+  totalChapters: number;
+  coverComplete: boolean;
+  completedSteps: number;
+  totalSteps: number;
+  bonusAnsweredCount: number;
+  totalAnsweredCount: number;
+  hasStarted: boolean;
+  isComplete: boolean;
+  nextIncompleteStep: YearbookStepId;
+}
+
+export function getYearbookCompletion(
+  entry: YearbookEntry | null | undefined
+): YearbookCompletionSummary {
+  const totalChapters = YEARBOOK_CHAPTERS.length;
+  const totalSteps = totalChapters + 1; // 10 chapters + Year Cover
+  if (!entry) {
+    return {
+      completedChapters: 0,
+      totalChapters,
+      coverComplete: false,
+      completedSteps: 0,
+      totalSteps,
+      bonusAnsweredCount: 0,
+      totalAnsweredCount: 0,
+      hasStarted: false,
+      isComplete: false,
+      nextIncompleteStep: YEARBOOK_CHAPTERS[0].id,
+    };
+  }
+
+  let completedChapters = 0;
+  let bonusAnsweredCount = 0;
+  let firstIncompleteChapter: YearbookChapterId | null = null;
+
+  for (const ch of YEARBOOK_CHAPTERS) {
+    if (isChapterComplete(entry, ch.id)) {
+      completedChapters++;
+    } else if (!firstIncompleteChapter) {
+      firstIncompleteChapter = ch.id;
+    }
+    bonusAnsweredCount += countChapterBonusAnswers(entry, ch.id);
+  }
+
+  const coverComplete = isCoverComplete(entry.cover);
+  const completedSteps = completedChapters + (coverComplete ? 1 : 0);
+  const totalAnsweredCount = countAnsweredPrompts(entry);
+  const hasStarted = totalAnsweredCount > 0 || hasCoverContent(entry.cover);
+  const isComplete = completedSteps === totalSteps;
+  const nextIncompleteStep: YearbookStepId =
+    firstIncompleteChapter ?? (coverComplete ? YEARBOOK_CHAPTERS[0].id : "cover");
+
+  return {
+    completedChapters,
+    totalChapters,
+    coverComplete,
+    completedSteps,
+    totalSteps,
+    bonusAnsweredCount,
+    totalAnsweredCount,
+    hasStarted,
+    isComplete,
+    nextIncompleteStep,
+  };
+}
+
+/** Build calm Story Deck slides from a Yearbook entry so users can replay their completed year */
 export function buildYearbookStorySlides(entry: YearbookEntry): StorySlide[] {
   const slides: StorySlide[] = [];
   const answeredCount = countAnsweredPrompts(entry);
@@ -268,55 +368,65 @@ export function buildYearbookStorySlides(entry: YearbookEntry): StorySlide[] {
     feelingsPreview: [],
   });
 
-  // Add one slide per answered prompt (up to 10 best highlights so the deck feels unhurried)
-  let added = 0;
-  for (const chapter of YEARBOOK_CHAPTERS) {
-    for (const prompt of chapter.prompts) {
-      const text = entry.answers[prompt.id]?.text?.trim();
-      if (!text) continue;
-      if (added >= 10) break;
+  // Prioritize Essential prompts first so all 10 chapters shine, then weave in Bonus reflections
+  const orderedPrompts = [
+    ...YEARBOOK_CHAPTERS.flatMap((ch) =>
+      ch.prompts.filter((p) => p.essential).map((p) => ({ chapter: ch, prompt: p }))
+    ),
+    ...YEARBOOK_CHAPTERS.flatMap((ch) =>
+      ch.prompts.filter((p) => !p.essential).map((p) => ({ chapter: ch, prompt: p }))
+    ),
+  ];
 
-      if (chapter.id === "plot") {
-        slides.push({
-          id: `yb-${prompt.id}`,
-          kind: "win",
-          tone: chapter.tone,
-          kicker: chapter.title,
-          title: prompt.question,
-          note: text,
-        });
-      } else if (chapter.id === "emotions" || chapter.id === "mindset" || chapter.id === "people") {
-        slides.push({
-          id: `yb-${prompt.id}`,
-          kind: "tender",
-          tone: chapter.tone,
-          kicker: chapter.title,
-          title: prompt.question,
-          detail: chapter.subtitle,
-          quote: text,
-        });
-      } else if (chapter.id === "next_chapter") {
-        slides.push({
-          id: `yb-${prompt.id}`,
-          kind: "thread",
-          tone: chapter.tone,
-          kicker: chapter.title,
-          title: prompt.question,
-          invitation: text,
-        });
-      } else {
-        slides.push({
-          id: `yb-${prompt.id}`,
-          kind: "steadying",
-          tone: chapter.tone,
-          kicker: chapter.title,
-          title: prompt.question,
-          detail: text,
-        });
-      }
-      added++;
+  let added = 0;
+  for (const { chapter, prompt } of orderedPrompts) {
+    const text = entry.answers[prompt.id]?.text?.trim();
+    if (!text) continue;
+    if (added >= 12) break;
+
+    if (chapter.id === "plot") {
+      slides.push({
+        id: `yb-${prompt.id}`,
+        kind: "win",
+        tone: chapter.tone,
+        kicker: chapter.title,
+        title: prompt.question,
+        note: text,
+      });
+    } else if (
+      chapter.id === "emotions" ||
+      chapter.id === "mindset" ||
+      chapter.id === "people"
+    ) {
+      slides.push({
+        id: `yb-${prompt.id}`,
+        kind: "tender",
+        tone: chapter.tone,
+        kicker: chapter.title,
+        title: prompt.question,
+        detail: chapter.subtitle,
+        quote: text,
+      });
+    } else if (chapter.id === "next_chapter") {
+      slides.push({
+        id: `yb-${prompt.id}`,
+        kind: "thread",
+        tone: chapter.tone,
+        kicker: chapter.title,
+        title: prompt.question,
+        invitation: text,
+      });
+    } else {
+      slides.push({
+        id: `yb-${prompt.id}`,
+        kind: "steadying",
+        tone: chapter.tone,
+        kicker: chapter.title,
+        title: prompt.question,
+        detail: text,
+      });
     }
-    if (added >= 10) break;
+    added++;
   }
 
   const favParts: string[] = [];
@@ -412,7 +522,6 @@ export function exportYearbookMarkdown(entry: YearbookEntry): string {
     }
   }
 
-  // Include any custom or legacy prompt IDs not in the default list
   for (const [id, ans] of Object.entries(entry.answers)) {
     if (!YEARBOOK_PROMPT_MAP.has(id) && ans.text.trim()) {
       lines.push(`### ${id}`);

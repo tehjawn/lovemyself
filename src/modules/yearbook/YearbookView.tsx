@@ -19,7 +19,7 @@ import {
   Heart,
   Home,
   Layers,
-  Pencil,
+  ListChecks,
   Play,
   Plus,
   Shield,
@@ -27,6 +27,7 @@ import {
   Sun,
   Users,
   Wind,
+  X,
 } from "lucide-react";
 import { EASE_PEACE } from "@/lib/motion";
 import { isWebMode } from "@/lib/runtime";
@@ -49,16 +50,16 @@ import type {
 } from "@/types/mirror";
 import {
   ALL_YEARBOOK_PROMPTS,
-  QUICK_YEARBOOK_PROMPTS,
   YEARBOOK_CHAPTERS,
   YEARBOOK_CHAPTER_MAP,
 } from "./prompts";
 import {
   buildYearbookStorySlides,
-  countAnsweredPrompts,
+  countChapterBonusAnswers,
   createEmptyYearbookEntry,
   exportYearbookMarkdown,
-  hasCoverContent,
+  getYearbookCompletion,
+  isChapterComplete,
   hydrateYearbookFromServer,
   loadYearbookStore,
   persistYearbookEntry,
@@ -68,7 +69,7 @@ import type {
   YearbookChapterId,
   YearbookCover,
   YearbookEntry,
-  YearbookPrompt,
+  YearbookStepId,
   YearbookStore,
   YearbookWhisperSource,
 } from "./types";
@@ -78,7 +79,12 @@ const ReviewStoryDeck = dynamic(
   { ssr: false }
 );
 
-type YearbookPace = "quick" | "chapters" | "compare";
+type YearbookViewMode = "overview" | "studio" | "compare";
+
+const ORDERED_STEPS: YearbookStepId[] = [
+  ...YEARBOOK_CHAPTERS.map((c) => c.id),
+  "cover",
+];
 
 const CHAPTER_ICONS: Record<YearbookChapterId, typeof Sparkles> = {
   plot: Flower2,
@@ -234,15 +240,13 @@ function AutoGrowTextarea({
   value,
   onChange,
   onBlur,
-  onFocus,
   placeholder,
   ariaLabel,
-  minRows = 3,
+  minRows = 4,
 }: {
   value: string;
   onChange: (next: string) => void;
   onBlur?: () => void;
-  onFocus?: () => void;
   placeholder: string;
   ariaLabel: string;
   minRows?: number;
@@ -253,7 +257,7 @@ function AutoGrowTextarea({
     const el = ref.current;
     if (!el) return;
     el.style.height = "auto";
-    el.style.height = `${Math.max(el.scrollHeight, minRows * 26)}px`;
+    el.style.height = `${Math.max(el.scrollHeight, minRows * 28)}px`;
   }, [value, minRows]);
 
   return (
@@ -262,149 +266,72 @@ function AutoGrowTextarea({
       value={value}
       onChange={(e) => onChange(e.target.value)}
       onBlur={onBlur}
-      onFocus={onFocus}
       rows={minRows}
       aria-label={ariaLabel}
       placeholder={placeholder}
-      className="w-full resize-none rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-input)] px-3.5 py-3 text-base sm:text-[15px] leading-relaxed text-zinc-100 placeholder:text-zinc-500/80 focus:border-[var(--composer-focus-border)] focus:bg-[var(--composer-focus-bg)] focus:outline-none transition-colors"
+      className="w-full resize-none rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-input)] px-4 py-3.5 text-base sm:text-[15px] leading-relaxed text-zinc-100 placeholder:text-zinc-500/80 focus:border-[var(--composer-focus-border)] focus:bg-[var(--composer-focus-bg)] focus:outline-none transition-colors"
     />
   );
 }
 
-/** Individual prompt composer card with hidden-by-default "Peek at last year" toggle */
-function YearbookPromptCard({
-  prompt,
-  activeYear,
-  value,
-  otherYearAnswers,
-  savedHint,
-  showChapterBadge = false,
-  onChange,
-  onBlur,
-  onFocus,
-  onOpenCompare,
+/** Quiet radial progress ring for the Yearbook Hero */
+function YearbookProgressEmblem({
+  year,
+  completed,
+  total,
+  isComplete,
 }: {
-  prompt: YearbookPrompt;
-  activeYear: number;
-  value: string;
-  otherYearAnswers: { year: number; text: string }[];
-  savedHint: boolean;
-  showChapterBadge?: boolean;
-  onChange: (next: string) => void;
-  onBlur: () => void;
-  onFocus?: () => void;
-  onOpenCompare?: () => void;
+  year: number;
+  completed: number;
+  total: number;
+  isComplete: boolean;
 }) {
-  const [peekOpen, setPeekOpen] = useState(false);
-  const chapter = YEARBOOK_CHAPTER_MAP.get(prompt.chapterId);
-
-  // Reset peek state whenever switching active years so last year stays hidden until tapped
-  useEffect(() => {
-    setPeekOpen(false);
-  }, [activeYear]);
-
-  const previousLabel =
-    otherYearAnswers.length === 1
-      ? `Peek at ${otherYearAnswers[0].year}`
-      : `Peek at ${otherYearAnswers.length} other years`;
+  const size = 96;
+  const stroke = 4.5;
+  const radius = (size - stroke) / 2;
+  const circumference = 2 * Math.PI * radius;
+  const ratio = total > 0 ? Math.min(1, Math.max(0, completed / total)) : 0;
+  const offset = circumference - ratio * circumference;
 
   return (
-    <article className="mirror-card rounded-3xl p-4 sm:p-5 space-y-3">
-      <div className="space-y-1.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          {showChapterBadge && chapter ? (
-            <span
-              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${
-                TONE_ACCENT[chapter.tone].pill
-              }`}
-            >
-              {prompt.quickLabel || chapter.title}
-            </span>
-          ) : (
-            <span />
-          )}
-
-          <div className="flex items-center gap-2 ml-auto">
-            {savedHint && (
-              <span className="inline-flex items-center gap-1 text-[11px] text-emerald-300/85">
-                <Check className="h-3 w-3" />
-                Saved
-              </span>
-            )}
-            {otherYearAnswers.length > 0 && (
-              <button
-                type="button"
-                onClick={() => {
-                  sfx.tick(520);
-                  setPeekOpen((v) => !v);
-                }}
-                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.025] hover:bg-white/[0.06] px-2.5 py-1 text-[11px] text-zinc-300 hover:text-zinc-100 transition-colors cursor-pointer"
-              >
-                {peekOpen ? (
-                  <EyeOff className="h-3 w-3 opacity-80" />
-                ) : (
-                  <Eye className="h-3 w-3 opacity-80" />
-                )}
-                <span>{peekOpen ? "Hide past" : previousLabel}</span>
-              </button>
-            )}
-          </div>
-        </div>
-
-        <h3 className="text-[15px] sm:text-base font-medium text-zinc-100 leading-snug">
-          {prompt.question}
-        </h3>
-        {prompt.hint && (
-          <p className="text-xs text-zinc-500 leading-relaxed">{prompt.hint}</p>
+    <div
+      style={{ width: size, height: size }}
+      className="relative flex items-center justify-center shrink-0"
+    >
+      <svg width={size} height={size} className="-rotate-90 overflow-visible" aria-hidden>
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={radius}
+          fill="none"
+          stroke="var(--border-strong)"
+          strokeWidth={stroke}
+          opacity={0.45}
+        />
+        {completed > 0 && (
+          <circle
+            cx={size / 2}
+            cy={size / 2}
+            r={radius}
+            fill="none"
+            stroke={isComplete ? "var(--color-emerald-400)" : "var(--theme-accent)"}
+            strokeWidth={stroke}
+            strokeLinecap="round"
+            strokeDasharray={circumference}
+            strokeDashoffset={offset}
+            className="transition-all duration-500 ease-out"
+          />
         )}
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center">
+        <span className="font-serif-soft text-2xl text-zinc-50 leading-none tabular-nums">
+          {year}
+        </span>
+        <span className="text-[10px] text-zinc-500 mt-1 tabular-nums">
+          {isComplete ? "Complete" : `${completed}/${total}`}
+        </span>
       </div>
-
-      {/* Hidden-by-default past year answer peek so last year doesn't bias your first thought */}
-      <AnimatePresence initial={false}>
-        {peekOpen && otherYearAnswers.length > 0 && (
-          <motion.div
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: "auto" }}
-            exit={{ opacity: 0, height: 0 }}
-            transition={{ duration: 0.2, ease: EASE_PEACE }}
-            className="overflow-hidden"
-          >
-            <div className="rounded-2xl border border-[var(--border-subtle)] bg-white/[0.02] px-3.5 py-3 space-y-2.5">
-              {otherYearAnswers.map((prev) => (
-                <div key={prev.year} className="space-y-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-medium uppercase tracking-[0.12em] text-amber-200/80">
-                      In {prev.year}, you wrote
-                    </span>
-                    {onOpenCompare && (
-                      <button
-                        type="button"
-                        onClick={onOpenCompare}
-                        className="text-[11px] text-zinc-400 hover:text-zinc-100 transition-colors cursor-pointer"
-                      >
-                        Compare all
-                      </button>
-                    )}
-                  </div>
-                  <p className="text-xs sm:text-[13px] text-zinc-300 leading-relaxed whitespace-pre-wrap">
-                    {prev.text}
-                  </p>
-                </div>
-              ))}
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      <AutoGrowTextarea
-        value={value}
-        onChange={onChange}
-        onBlur={onBlur}
-        onFocus={onFocus}
-        ariaLabel={prompt.question}
-        placeholder="Write as little or as much as feels honest..."
-      />
-    </article>
+    </div>
   );
 }
 
@@ -412,16 +339,17 @@ export function YearbookView() {
   const currentCalendarYear = useMemo(() => new Date().getFullYear(), []);
   const [store, setStore] = useState<YearbookStore>({ version: 1, entries: {} });
   const [activeYear, setActiveYear] = useState<number>(currentCalendarYear);
-  const [pace, setPace] = useState<YearbookPace>("chapters");
-  const [openChapterId, setOpenChapterId] = useState<YearbookChapterId | null>(null);
-  const [showDeeperMap, setShowDeeperMap] = useState<Record<string, boolean>>({});
-  const [coverEditing, setCoverEditing] = useState(false);
+  const [view, setView] = useState<YearbookViewMode>("overview");
+  const [activeStepId, setActiveStepId] = useState<YearbookStepId>("plot");
+  const [activePromptIndex, setActivePromptIndex] = useState<number>(0);
+  const [coverExtrasOpen, setCoverExtrasOpen] = useState(false);
+  const [mobileRailOpen, setMobileRailOpen] = useState(false);
+  const [peekOpen, setPeekOpen] = useState(false);
+  const [whispersOpen, setWhispersOpen] = useState(false);
   const [addYearOpen, setAddYearOpen] = useState(false);
   const [storyOpen, setStoryOpen] = useState(false);
-  const [whispersOpen, setWhispersOpen] = useState(false);
   const [notes, setNotes] = useState<YearNotesDataset>(EMPTY_NOTES);
-  const [lastFocusedPromptId, setLastFocusedPromptId] = useState<string | null>(null);
-  const [savedPromptId, setSavedPromptId] = useState<string | null>(null);
+  const [savedNotice, setSavedNotice] = useState(false);
   const [compareFilter, setCompareFilter] = useState<"answered" | "all">("answered");
   const [compareChapter, setCompareChapter] = useState<YearbookChapterId | "all">("all");
 
@@ -429,7 +357,7 @@ export function YearbookView() {
   const savedBadgeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingEntryRef = useRef<YearbookEntry | null>(null);
 
-  // Hydrate yearbook from localStorage + local SQLite (when running locally) + cloud sync events
+  // Hydrate yearbook from localStorage + local SQLite (when running locally) + cloud sync
   useEffect(() => {
     setStore(loadYearbookStore());
     void hydrateYearbookFromServer().then((merged) => {
@@ -445,7 +373,7 @@ export function YearbookView() {
     };
   }, []);
 
-  // Load Memory Whispers dataset lazily (wins, feeling words, patterns, epiphanies, circle)
+  // Load Memory Whispers dataset lazily
   useEffect(() => {
     let cancelled = false;
     if (isWebMode()) {
@@ -511,6 +439,16 @@ export function YearbookView() {
     return store.entries[String(activeYear)] ?? createEmptyYearbookEntry(activeYear);
   }, [store.entries, activeYear]);
 
+  const completion = useMemo(
+    () => getYearbookCompletion(activeEntry),
+    [activeEntry]
+  );
+
+  const storySlides = useMemo(
+    () => buildYearbookStorySlides(activeEntry),
+    [activeEntry]
+  );
+
   const flushPendingSave = useCallback(() => {
     if (saveTimerRef.current) {
       clearTimeout(saveTimerRef.current);
@@ -523,7 +461,7 @@ export function YearbookView() {
     }
   }, []);
 
-  const schedulePersist = useCallback((nextEntry: YearbookEntry, badgePromptId?: string) => {
+  const schedulePersist = useCallback((nextEntry: YearbookEntry) => {
     pendingEntryRef.current = nextEntry;
     if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
     saveTimerRef.current = setTimeout(() => {
@@ -533,12 +471,10 @@ export function YearbookView() {
         pendingEntryRef.current = null;
         void persistYearbookEntry(toSave);
       }
-      if (badgePromptId) {
-        setSavedPromptId(badgePromptId);
-        if (savedBadgeTimerRef.current) clearTimeout(savedBadgeTimerRef.current);
-        savedBadgeTimerRef.current = setTimeout(() => setSavedPromptId(null), 1600);
-      }
-    }, 420);
+      setSavedNotice(true);
+      if (savedBadgeTimerRef.current) clearTimeout(savedBadgeTimerRef.current);
+      savedBadgeTimerRef.current = setTimeout(() => setSavedNotice(false), 1500);
+    }, 400);
   }, []);
 
   const updateAnswer = useCallback(
@@ -560,7 +496,7 @@ export function YearbookView() {
           [String(activeYear)]: nextEntry,
         },
       }));
-      schedulePersist(nextEntry, promptId);
+      schedulePersist(nextEntry);
     },
     [activeYear, store.entries, schedulePersist]
   );
@@ -600,56 +536,34 @@ export function YearbookView() {
     [store.entries, activeYear]
   );
 
-  const answeredCount = useMemo(() => countAnsweredPrompts(activeEntry), [activeEntry]);
-  const coverFilled = useMemo(() => hasCoverContent(activeEntry.cover), [activeEntry.cover]);
-  const storySlides = useMemo(() => buildYearbookStorySlides(activeEntry), [activeEntry]);
-
-  const activeChapter = useMemo(
-    () => (openChapterId ? YEARBOOK_CHAPTER_MAP.get(openChapterId) ?? null : null),
-    [openChapterId]
-  );
-
-  const activeChapterIndex = useMemo(
-    () =>
-      openChapterId
-        ? YEARBOOK_CHAPTERS.findIndex((c) => c.id === openChapterId)
-        : -1,
-    [openChapterId]
-  );
-
-  const activeWhispers = useMemo(() => {
-    if (pace === "quick") {
-      const winItems = buildMemoryWhispers("wins", activeYear, notes).slice(0, 3);
-      const feelItems = buildMemoryWhispers("feelings", activeYear, notes).slice(0, 4);
-      return [...winItems, ...feelItems];
-    }
-    if (!activeChapter) return [];
-    return buildMemoryWhispers(activeChapter.whisperSource, activeYear, notes);
-  }, [pace, activeChapter, activeYear, notes]);
-
-  const handleInsertWhisper = useCallback(
-    (item: WhisperItem, targetPrompts: YearbookPrompt[]) => {
-      sfx.tick(540);
-      const targetId =
-        (lastFocusedPromptId &&
-          targetPrompts.some((p) => p.id === lastFocusedPromptId) &&
-          lastFocusedPromptId) ||
-        targetPrompts.find((p) => !activeEntry.answers[p.id]?.text?.trim())?.id ||
-        targetPrompts[0]?.id;
-
-      if (!targetId) return;
-      const existing = activeEntry.answers[targetId]?.text || "";
-      const next = existing.trim()
-        ? `${existing.trimEnd()}\n- ${item.insertText}`
-        : item.insertText;
-      updateAnswer(targetId, next);
-      showCalmToast({
-        message: "Added to your reflection",
-        tone: "sage",
-        durationMs: 1800,
-      });
+  const jumpToStep = useCallback(
+    (stepId: YearbookStepId, promptIdx = 0) => {
+      flushPendingSave();
+      sfx.tick(520);
+      setActiveStepId(stepId);
+      setActivePromptIndex(promptIdx);
+      setView("studio");
+      setPeekOpen(false);
+      setWhispersOpen(false);
+      setMobileRailOpen(false);
+      if (typeof window !== "undefined") {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
     },
-    [lastFocusedPromptId, activeEntry.answers, updateAnswer]
+    [flushPendingSave]
+  );
+
+  const handleSelectYear = useCallback(
+    (year: number) => {
+      flushPendingSave();
+      sfx.tick(500);
+      setActiveYear(year);
+      setPeekOpen(false);
+      setWhispersOpen(false);
+      setAddYearOpen(false);
+      setMobileRailOpen(false);
+    },
+    [flushPendingSave]
   );
 
   const handleExportMarkdown = useCallback(() => {
@@ -680,31 +594,6 @@ export function YearbookView() {
     }
   }, [activeEntry, activeYear]);
 
-  const handleSelectYear = useCallback(
-    (year: number) => {
-      flushPendingSave();
-      sfx.tick(500);
-      setActiveYear(year);
-      setWhispersOpen(false);
-      setAddYearOpen(false);
-    },
-    [flushPendingSave]
-  );
-
-  const handleOpenChapter = useCallback(
-    (id: YearbookChapterId) => {
-      flushPendingSave();
-      sfx.tick(520);
-      setOpenChapterId(id);
-      setWhispersOpen(false);
-      setLastFocusedPromptId(null);
-      if (typeof window !== "undefined") {
-        window.scrollTo({ top: 0, behavior: "smooth" });
-      }
-    },
-    [flushPendingSave]
-  );
-
   const addableYears = useMemo(() => {
     const candidates: number[] = [];
     for (let y = currentCalendarYear + 1; y >= currentCalendarYear - 5; y--) {
@@ -713,7 +602,67 @@ export function YearbookView() {
     return candidates;
   }, [currentCalendarYear, availableYears]);
 
-  // Prompts list for "Across Years" 5-year diary view
+  // Active chapter & piecemeal prompt inside Studio
+  const activeChapter = useMemo(
+    () =>
+      activeStepId === "cover"
+        ? null
+        : YEARBOOK_CHAPTER_MAP.get(activeStepId) ?? YEARBOOK_CHAPTERS[0],
+    [activeStepId]
+  );
+
+  const activeStepIndex = useMemo(
+    () => ORDERED_STEPS.indexOf(activeStepId),
+    [activeStepId]
+  );
+
+  const activePrompt = useMemo(() => {
+    if (!activeChapter) return null;
+    const safeIdx = Math.max(
+      0,
+      Math.min(activeChapter.prompts.length - 1, activePromptIndex)
+    );
+    return activeChapter.prompts[safeIdx] ?? activeChapter.prompts[0];
+  }, [activeChapter, activePromptIndex]);
+
+  const activeWhispers = useMemo(() => {
+    if (!activeChapter) return [];
+    return buildMemoryWhispers(activeChapter.whisperSource, activeYear, notes);
+  }, [activeChapter, activeYear, notes]);
+
+  const handleInsertWhisper = useCallback(
+    (item: WhisperItem) => {
+      if (!activePrompt) return;
+      sfx.tick(540);
+      const existing = activeEntry.answers[activePrompt.id]?.text || "";
+      const next = existing.trim()
+        ? `${existing.trimEnd()}\n- ${item.insertText}`
+        : item.insertText;
+      updateAnswer(activePrompt.id, next);
+      showCalmToast({
+        message: "Added to your reflection",
+        tone: "sage",
+        durationMs: 1800,
+      });
+    },
+    [activePrompt, activeEntry.answers, updateAnswer]
+  );
+
+  const nextRemainingStepAfterCurrent = useMemo<YearbookStepId | null>(() => {
+    // Prefer the next incomplete step after current index, wrapping around if needed
+    const total = ORDERED_STEPS.length;
+    for (let offset = 1; offset < total; offset++) {
+      const candidate = ORDERED_STEPS[(activeStepIndex + offset) % total];
+      if (candidate === "cover") {
+        if (!completion.coverComplete) return "cover";
+      } else if (!isChapterComplete(activeEntry, candidate)) {
+        return candidate;
+      }
+    }
+    return null;
+  }, [activeStepIndex, activeEntry, completion.coverComplete]);
+
+  // Prompts list for "Across Years" 5-year diary lens
   const compareRows = useMemo(() => {
     const yearsDesc = Object.keys(store.entries)
       .map(Number)
@@ -735,204 +684,364 @@ export function YearbookView() {
       .filter((row) => (compareFilter === "answered" ? row.byYear.length > 0 : true));
   }, [store.entries, compareFilter, compareChapter]);
 
-  return (
-    <div className="max-w-4xl mx-auto space-y-5 sm:space-y-7 pb-6">
-      {/* ==================== HEADER & ACTIONS ==================== */}
-      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-3.5">
-        <div className="space-y-1 min-w-0">
-          <div className="inline-flex items-center gap-1.5 text-xs uppercase tracking-[0.16em] text-zinc-500">
-            <BookOpen className="h-3.5 w-3.5 text-amber-200/80" />
-            <span>Annual Keepsake</span>
-          </div>
-          <h1 className="font-serif-soft text-3xl sm:text-4xl text-zinc-50 leading-tight">
-            Yearbook
-          </h1>
-          <p className="text-sm text-zinc-400 leading-relaxed max-w-lg">
-            A calm place to notice who you were each year, saved privately and synced across devices.
-          </p>
-        </div>
+  // Shared Chapter Rail list (used in Desktop Left Rail & Mobile Jump Drawer)
+  const renderChapterRailItems = () => (
+    <nav aria-label={`${activeYear} reflection chapters`} className="space-y-1">
+      {YEARBOOK_CHAPTERS.map((chapter, idx) => {
+        const done = isChapterComplete(activeEntry, chapter.id);
+        const bonusCount = countChapterBonusAnswers(activeEntry, chapter.id);
+        const isCurrent = activeStepId === chapter.id;
 
-        <div className="flex items-center gap-2 shrink-0">
+        return (
           <button
+            key={chapter.id}
             type="button"
-            onClick={() => {
-              sfx.tick(540);
-              setStoryOpen(true);
-            }}
-            className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-4 py-2 text-xs sm:text-sm font-medium transition-colors cursor-pointer"
+            onClick={() => jumpToStep(chapter.id, 0)}
+            className={`w-full flex items-center justify-between gap-2.5 rounded-2xl px-3 py-2 text-left text-xs sm:text-[13px] transition-colors cursor-pointer ${
+              isCurrent
+                ? "bg-white/[0.11] text-zinc-50 font-medium"
+                : "text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04]"
+            }`}
           >
-            <Play className="h-3.5 w-3.5 fill-current" />
-            <span>Read {activeYear} Story</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={handleExportMarkdown}
-            title={`Export ${activeYear} Yearbook as Markdown`}
-            aria-label={`Export ${activeYear} Yearbook`}
-            className="inline-flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-full border border-[var(--border-strong)] bg-white/[0.03] hover:bg-white/[0.08] text-zinc-300 hover:text-zinc-100 transition-colors cursor-pointer"
-          >
-            <Download className="h-4 w-4" />
-          </button>
-        </div>
-      </header>
-
-      {/* ==================== YEAR SWITCHER + PACE BAR ==================== */}
-      <section className="space-y-3">
-        {/* Row 1: Scrollable Year Shelf */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {availableYears.map((y) => {
-            const count = countAnsweredPrompts(store.entries[String(y)]);
-            const isSelected = y === activeYear;
-            return (
-              <button
-                key={y}
-                type="button"
-                onClick={() => handleSelectYear(y)}
-                className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs sm:text-sm transition-colors shrink-0 cursor-pointer ${
-                  isSelected
-                    ? "bg-white/[0.12] text-zinc-50 border border-[var(--border-strong)] font-medium"
-                    : "border border-[var(--border-subtle)] bg-white/[0.02] text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.05]"
+            <span className="flex items-center gap-2.5 min-w-0">
+              <span
+                className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border text-[10px] tabular-nums transition-colors ${
+                  done
+                    ? "border-emerald-400/50 bg-emerald-500/18 text-emerald-300"
+                    : isCurrent
+                      ? "border-zinc-300/60 bg-white/[0.08] text-zinc-100"
+                      : "border-[var(--border-strong)] text-zinc-500"
                 }`}
               >
-                <CalendarDays className="h-3.5 w-3.5 opacity-75" />
-                <span className="tabular-nums">{y}</span>
-                {count > 0 && (
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-300/85" aria-hidden />
-                )}
-              </button>
-            );
-          })}
+                {done ? <Check className="h-3 w-3" /> : idx + 1}
+              </span>
+              <span className="truncate">{chapter.title}</span>
+            </span>
 
-          {addableYears.length > 0 && (
-            <button
-              type="button"
-              onClick={() => {
-                sfx.tick(500);
-                setAddYearOpen((v) => !v);
-              }}
-              className="inline-flex items-center gap-1 rounded-full border border-dashed border-[var(--border-strong)] px-3 py-1.5 text-xs text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04] transition-colors shrink-0 cursor-pointer"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              <span>Add year</span>
-            </button>
-          )}
-        </div>
+            {bonusCount > 0 && (
+              <span className="shrink-0 rounded-full bg-white/[0.06] px-1.5 py-0.5 text-[10px] text-amber-200/85 tabular-nums">
+                +{bonusCount}
+              </span>
+            )}
+          </button>
+        );
+      })}
 
-        <AnimatePresence initial={false}>
-          {addYearOpen && (
-            <motion.div
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: "auto" }}
-              exit={{ opacity: 0, height: 0 }}
-              transition={{ duration: 0.18, ease: EASE_PEACE }}
-              className="overflow-hidden"
+      {/* Step 11: Year Cover & Title */}
+      <div className="pt-1.5 mt-1.5 border-t border-[var(--border-subtle)]">
+        <button
+          type="button"
+          onClick={() => jumpToStep("cover", 0)}
+          className={`w-full flex items-center justify-between gap-2.5 rounded-2xl px-3 py-2 text-left text-xs sm:text-[13px] transition-colors cursor-pointer ${
+            activeStepId === "cover"
+              ? "bg-white/[0.11] text-zinc-50 font-medium"
+              : "text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04]"
+          }`}
+        >
+          <span className="flex items-center gap-2.5 min-w-0">
+            <span
+              className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border text-[10px] transition-colors ${
+                completion.coverComplete
+                  ? "border-emerald-400/50 bg-emerald-500/18 text-emerald-300"
+                  : activeStepId === "cover"
+                    ? "border-amber-200/60 bg-amber-400/12 text-amber-200"
+                    : "border-[var(--border-strong)] text-zinc-500"
+              }`}
             >
-              <div className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-[var(--border-subtle)] bg-white/[0.02] p-2.5">
-                <span className="text-xs text-zinc-500 px-1.5">Jump to year:</span>
-                {addableYears.map((y) => (
+              {completion.coverComplete ? (
+                <Check className="h-3 w-3" />
+              ) : (
+                <BookOpen className="h-2.5 w-2.5" />
+              )}
+            </span>
+            <span className="truncate">Cover & Title</span>
+          </span>
+          <span className="text-[10px] text-zinc-500 shrink-0">Final</span>
+        </button>
+      </div>
+    </nav>
+  );
+
+  return (
+    <div className="max-w-5xl mx-auto space-y-5 sm:space-y-6 pb-8">
+      {/* ==================== TOP HEADER (Hidden inside Studio for low cognitive load) ==================== */}
+      {view !== "studio" && (
+        <>
+          <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+            <div className="space-y-1 min-w-0">
+              <div className="inline-flex items-center gap-1.5 text-xs uppercase tracking-[0.16em] text-zinc-500">
+                <BookOpen className="h-3.5 w-3.5 text-amber-200/80" />
+                <span>Annual Keepsake</span>
+              </div>
+              <h1 className="font-serif-soft text-3xl sm:text-4xl text-zinc-50 leading-tight">
+                Yearbook
+              </h1>
+              <p className="text-sm text-zinc-400 leading-relaxed max-w-lg">
+                Track who you are becoming from year to year, one unhurried question at a time.
+              </p>
+            </div>
+
+            {/* Clean 2-tab switch: This Year vs Across Years */}
+            <div
+              role="tablist"
+              aria-label="Yearbook view"
+              className="grid grid-cols-2 sm:inline-flex items-center rounded-2xl sm:rounded-full border border-[var(--border-subtle)] bg-white/[0.02] p-1 gap-1 shrink-0"
+            >
+              {(
+                [
+                  { id: "overview", label: `${activeYear} Chapter` },
+                  { id: "compare", label: "Across Years" },
+                ] as { id: "overview" | "compare"; label: string }[]
+              ).map((item) => {
+                const active = view === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    role="tab"
+                    aria-selected={active}
+                    type="button"
+                    onClick={() => {
+                      flushPendingSave();
+                      sfx.tick(520);
+                      setView(item.id);
+                    }}
+                    className={`rounded-xl sm:rounded-full px-3.5 py-1.5 text-xs sm:text-[13px] whitespace-nowrap text-center transition-colors cursor-pointer ${
+                      active
+                        ? "bg-white/[0.12] text-zinc-50 font-medium"
+                        : "text-zinc-400 hover:text-zinc-200"
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                );
+              })}
+            </div>
+          </header>
+
+          {/* Scrollable Year Shelf */}
+          <section className="space-y-2.5">
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              {availableYears.map((y) => {
+                const yComp = getYearbookCompletion(store.entries[String(y)]);
+                const isSelected = y === activeYear;
+                return (
                   <button
                     key={y}
                     type="button"
                     onClick={() => handleSelectYear(y)}
-                    className="rounded-full border border-[var(--border-subtle)] bg-white/[0.03] hover:bg-white/[0.09] px-3 py-1 text-xs text-zinc-200 tabular-nums transition-colors cursor-pointer"
+                    className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs sm:text-sm transition-colors shrink-0 cursor-pointer ${
+                      isSelected
+                        ? "bg-white/[0.12] text-zinc-50 border border-[var(--border-strong)] font-medium"
+                        : "border border-[var(--border-subtle)] bg-white/[0.02] text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.05]"
+                    }`}
                   >
-                    {y}
+                    <CalendarDays className="h-3.5 w-3.5 opacity-75" />
+                    <span className="tabular-nums">{y}</span>
+                    {yComp.isComplete ? (
+                      <Check className="h-3 w-3 text-emerald-300" aria-label="Completed" />
+                    ) : yComp.hasStarted ? (
+                      <span className="h-1.5 w-1.5 rounded-full bg-amber-300/85" aria-hidden />
+                    ) : null}
                   </button>
-                ))}
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
+                );
+              })}
 
-        {/* Row 2: Calm Pace Segmented Control */}
-        <div
-          role="tablist"
-          aria-label="Yearbook view"
-          className="grid grid-cols-3 sm:inline-flex items-center rounded-2xl sm:rounded-full border border-[var(--border-subtle)] bg-white/[0.02] p-1 gap-1"
-        >
-          {(
-            [
-              { id: "quick", label: "Quick (8)" },
-              { id: "chapters", label: "Chapters" },
-              { id: "compare", label: "Across Years" },
-            ] as { id: YearbookPace; label: string }[]
-          ).map((item) => {
-            const active = pace === item.id;
-            return (
-              <button
-                key={item.id}
-                role="tab"
-                aria-selected={active}
-                type="button"
-                onClick={() => {
-                  flushPendingSave();
-                  sfx.tick(520);
-                  setPace(item.id);
-                  if (item.id !== "chapters") setOpenChapterId(null);
-                }}
-                className={`rounded-xl sm:rounded-full px-2 sm:px-4 py-2 sm:py-1.5 text-[12px] sm:text-[13px] whitespace-nowrap text-center transition-colors cursor-pointer ${
-                  active
-                    ? "bg-white/[0.12] text-zinc-50 font-medium"
-                    : "text-zinc-400 hover:text-zinc-200"
-                }`}
-              >
-                {item.label}
-              </button>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* ==================== TACTILE YEAR COVER CARD (hidden when deep inside a chapter or comparing) ==================== */}
-      {pace !== "compare" && !openChapterId && (
-        <section className="mirror-card rounded-3xl p-4 sm:p-6 space-y-3.5">
-          <div className="space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-2 min-w-0">
-                <span className="font-serif-soft text-2xl sm:text-3xl text-zinc-50 tabular-nums leading-none">
-                  {activeYear}
-                </span>
-                {activeEntry.cover.themeWord.trim() && (
-                  <span className="inline-flex items-center rounded-full border border-amber-300/25 bg-amber-400/10 px-3 py-0.5 text-xs font-medium text-amber-200">
-                    {activeEntry.cover.themeWord.trim()}
-                  </span>
-                )}
-                {answeredCount > 0 && (
-                  <span className="text-xs text-zinc-500">
-                    {answeredCount} {answeredCount === 1 ? "note" : "notes"} written
-                  </span>
-                )}
-              </div>
-
-              <button
-                type="button"
-                onClick={() => {
-                  sfx.tick(520);
-                  setCoverEditing((v) => !v);
-                }}
-                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.03] hover:bg-white/[0.08] px-3 py-1.5 text-xs text-zinc-300 hover:text-zinc-100 transition-colors shrink-0 cursor-pointer"
-              >
-                <Pencil className="h-3 w-3" />
-                <span>{coverEditing ? "Done" : coverFilled ? "Edit cover" : "Add cover"}</span>
-              </button>
+              {addableYears.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    sfx.tick(500);
+                    setAddYearOpen((v) => !v);
+                  }}
+                  className="inline-flex items-center gap-1 rounded-full border border-dashed border-[var(--border-strong)] px-3 py-1.5 text-xs text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04] transition-colors shrink-0 cursor-pointer"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>Add year</span>
+                </button>
+              )}
             </div>
 
-            <p className="text-sm sm:text-[15px] text-zinc-300 leading-relaxed">
-              {activeEntry.cover.oneLineTitle.trim() ||
-                (coverFilled
-                  ? activeEntry.cover.favoriteMemory.trim()
-                  : `Give ${activeYear} a word, a title, or one thing you are carrying forward whenever you feel like it.`)}
-            </p>
-          </div>
+            <AnimatePresence initial={false}>
+              {addYearOpen && (
+                <motion.div
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: "auto" }}
+                  exit={{ opacity: 0, height: 0 }}
+                  transition={{ duration: 0.18, ease: EASE_PEACE }}
+                  className="overflow-hidden"
+                >
+                  <div className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-[var(--border-subtle)] bg-white/[0.02] p-2.5">
+                    <span className="text-xs text-zinc-500 px-1.5">Jump to year:</span>
+                    {addableYears.map((y) => (
+                      <button
+                        key={y}
+                        type="button"
+                        onClick={() => handleSelectYear(y)}
+                        className="rounded-full border border-[var(--border-subtle)] bg-white/[0.03] hover:bg-white/[0.09] px-3 py-1 text-xs text-zinc-200 tabular-nums transition-colors cursor-pointer"
+                      >
+                        {y}
+                      </button>
+                    ))}
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </section>
+        </>
+      )}
 
-          {/* Quiet Cover Summary Chips when collapsed */}
-          {!coverEditing &&
-            (activeEntry.cover.leavingBehind.trim() ||
-              activeEntry.cover.carryingForward.trim() ||
-              activeEntry.cover.favorites.bookOrRead.trim() ||
-              activeEntry.cover.favorites.songOrAlbum.trim()) && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+      {/* ==================== VIEW 1: ADAPTIVE VISUAL-FORWARD OVERVIEW ==================== */}
+      {view === "overview" && (
+        <div className="space-y-6">
+          {/* Adaptive Hero Card: Reflect on YYYY -> Continue YYYY -> Read YYYY Story */}
+          <section className="mirror-card rounded-3xl p-5 sm:p-7 space-y-5 relative overflow-hidden">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-5 sm:gap-6">
+              <YearbookProgressEmblem
+                year={activeYear}
+                completed={completion.completedSteps}
+                total={completion.totalSteps}
+                isComplete={completion.isComplete}
+              />
+
+              <div className="flex-1 min-w-0 space-y-2">
+                {completion.isComplete ? (
+                  <>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/30 bg-emerald-500/12 px-2.5 py-0.5 text-[11px] font-medium text-emerald-200">
+                        <Check className="h-3 w-3" />
+                        Complete
+                      </span>
+                      {activeEntry.cover.themeWord.trim() && (
+                        <span className="inline-flex items-center rounded-full border border-amber-300/25 bg-amber-400/10 px-2.5 py-0.5 text-[11px] font-medium text-amber-200">
+                          {activeEntry.cover.themeWord.trim()}
+                        </span>
+                      )}
+                    </div>
+                    <h2 className="font-serif-soft text-2xl sm:text-3xl text-zinc-50 leading-tight">
+                      {activeEntry.cover.oneLineTitle.trim() ||
+                        `Your ${activeYear} Yearbook is ready`}
+                    </h2>
+                    <p className="text-sm text-zinc-400 leading-relaxed">
+                      All {completion.totalChapters} essential chapters and your cover are saved
+                      {completion.bonusAnsweredCount > 0
+                        ? `, along with ${completion.bonusAnsweredCount} deeper bonus observation${
+                            completion.bonusAnsweredCount === 1 ? "" : "s"
+                          }.`
+                        : "."}
+                    </p>
+                  </>
+                ) : completion.hasStarted ? (
+                  <>
+                    <div className="text-xs uppercase tracking-[0.14em] text-amber-200/80">
+                      {completion.completedSteps} of {completion.totalSteps} essential steps reflected
+                      {completion.bonusAnsweredCount > 0
+                        ? ` · +${completion.bonusAnsweredCount} bonus`
+                        : ""}
+                    </div>
+                    <h2 className="font-serif-soft text-2xl sm:text-3xl text-zinc-50 leading-tight">
+                      {activeEntry.cover.oneLineTitle.trim() ||
+                        `Pick up your ${activeYear} reflection`}
+                    </h2>
+                    <p className="text-sm text-zinc-400 leading-relaxed">
+                      Your answers are saved automatically. Finish the remaining essential chapters and cover at your own pace to unlock your {activeYear} Story.
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <div className="text-xs uppercase tracking-[0.14em] text-zinc-500">
+                      10 Essential Chapters · 1 Cover · Go at your own pace
+                    </div>
+                    <h2 className="font-serif-soft text-2xl sm:text-3xl text-zinc-50 leading-tight">
+                      Reflect on {activeYear}
+                    </h2>
+                    <p className="text-sm text-zinc-400 leading-relaxed">
+                      Move through one calm question at a time, in any order you like. Pause anytime and return right where you left off.
+                    </p>
+                  </>
+                )}
+
+                {/* Single Clear Primary CTA + Quiet Secondary Actions */}
+                <div className="flex flex-wrap items-center gap-2.5 pt-2">
+                  {completion.isComplete ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          sfx.chime();
+                          setStoryOpen(true);
+                        }}
+                        className="inline-flex items-center gap-2 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-5 py-2.5 text-sm font-medium transition-colors cursor-pointer"
+                      >
+                        <Play className="h-3.5 w-3.5 fill-current" />
+                        <span>Read {activeYear} Story</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => jumpToStep(YEARBOOK_CHAPTERS[0].id, 0)}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-white/[0.03] hover:bg-white/[0.08] px-4 py-2.5 text-xs sm:text-sm text-zinc-200 transition-colors cursor-pointer"
+                      >
+                        <span>Revisit chapters</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleExportMarkdown}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] hover:bg-white/[0.06] px-3.5 py-2.5 text-xs text-zinc-300 transition-colors cursor-pointer"
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                        <span>Export</span>
+                      </button>
+                    </>
+                  ) : completion.hasStarted ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => jumpToStep(completion.nextIncompleteStep, 0)}
+                        className="inline-flex items-center gap-2 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-5 py-2.5 text-sm font-medium transition-colors cursor-pointer"
+                      >
+                        <span>Continue {activeYear}</span>
+                        <ArrowRight className="h-4 w-4" />
+                      </button>
+                      {completion.totalAnsweredCount >= 3 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            sfx.tick(520);
+                            setStoryOpen(true);
+                          }}
+                          className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.025] hover:bg-white/[0.07] px-3.5 py-2.5 text-xs text-zinc-300 hover:text-zinc-100 transition-colors cursor-pointer"
+                        >
+                          <Play className="h-3 w-3" />
+                          <span>Preview draft</span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={handleExportMarkdown}
+                        aria-label={`Export ${activeYear} notes`}
+                        title="Export notes (.md)"
+                        className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-white/[0.02] hover:bg-white/[0.06] text-zinc-400 hover:text-zinc-100 transition-colors cursor-pointer"
+                      >
+                        <Download className="h-4 w-4" />
+                      </button>
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => jumpToStep(YEARBOOK_CHAPTERS[0].id, 0)}
+                      className="inline-flex items-center gap-2 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-5 py-2.5 text-sm font-medium transition-colors cursor-pointer"
+                    >
+                      <span>Reflect on {activeYear}</span>
+                      <ArrowRight className="h-4 w-4" />
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* Quiet Leaving Behind / Carrying Forward preview if filled */}
+            {(activeEntry.cover.leavingBehind.trim() ||
+              activeEntry.cover.carryingForward.trim()) && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-3 border-t border-[var(--border-subtle)]">
                 {activeEntry.cover.leavingBehind.trim() && (
                   <div className="rounded-2xl border border-[var(--border-subtle)] bg-white/[0.02] px-3.5 py-2.5">
                     <div className="text-[10px] uppercase tracking-[0.14em] text-zinc-500">
@@ -955,386 +1064,178 @@ export function YearbookView() {
                 )}
               </div>
             )}
+          </section>
 
-          {/* Expandable Tactile Cover Editor */}
-          <AnimatePresence initial={false}>
-            {coverEditing && (
-              <motion.div
-                initial={{ opacity: 0, height: 0 }}
-                animate={{ opacity: 1, height: "auto" }}
-                exit={{ opacity: 0, height: 0 }}
-                transition={{ duration: 0.22, ease: EASE_PEACE }}
-                className="overflow-hidden"
-              >
-                <div className="space-y-3.5 pt-3 border-t border-[var(--border-subtle)]">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <label className="space-y-1.5 block">
-                      <span className="text-xs text-zinc-400">One word or theme for {activeYear}</span>
-                      <input
-                        type="text"
-                        value={activeEntry.cover.themeWord}
-                        onChange={(e) =>
-                          updateCoverField((c) => ({ ...c, themeWord: e.target.value }))
-                        }
-                        onBlur={flushPendingSave}
-                        placeholder="e.g. Grounding, Honesty"
-                        className="w-full rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-input)] px-3.5 py-2.5 text-base sm:text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-[var(--composer-focus-border)] focus:outline-none"
-                      />
-                    </label>
-                    <label className="space-y-1.5 block">
-                      <span className="text-xs text-zinc-400">If {activeYear} were a chapter title</span>
-                      <input
-                        type="text"
-                        value={activeEntry.cover.oneLineTitle}
-                        onChange={(e) =>
-                          updateCoverField((c) => ({ ...c, oneLineTitle: e.target.value }))
-                        }
-                        onBlur={flushPendingSave}
-                        placeholder="e.g. The year I stopped rushing"
-                        className="w-full rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-input)] px-3.5 py-2.5 text-base sm:text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-[var(--composer-focus-border)] focus:outline-none"
-                      />
-                    </label>
-                  </div>
+          {/* Direct Chapter Map - Jump into any chapter or Cover in any order */}
+          <section className="space-y-3">
+            <div className="flex items-center justify-between gap-2 px-0.5">
+              <h3 className="text-xs uppercase tracking-[0.16em] text-zinc-500">
+                10 Chapters & Cover
+              </h3>
+              <span className="text-xs text-zinc-500">Jump in anywhere</span>
+            </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <label className="space-y-1.5 block">
-                      <span className="text-xs text-zinc-400">One thing you are leaving behind</span>
-                      <input
-                        type="text"
-                        value={activeEntry.cover.leavingBehind}
-                        onChange={(e) =>
-                          updateCoverField((c) => ({ ...c, leavingBehind: e.target.value }))
-                        }
-                        onBlur={flushPendingSave}
-                        placeholder="e.g. Apologizing for needing rest"
-                        className="w-full rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-input)] px-3.5 py-2.5 text-base sm:text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-[var(--composer-focus-border)] focus:outline-none"
-                      />
-                    </label>
-                    <label className="space-y-1.5 block">
-                      <span className="text-xs text-zinc-400">One thing you are carrying forward</span>
-                      <input
-                        type="text"
-                        value={activeEntry.cover.carryingForward}
-                        onChange={(e) =>
-                          updateCoverField((c) => ({ ...c, carryingForward: e.target.value }))
-                        }
-                        onBlur={flushPendingSave}
-                        placeholder="e.g. Slow mornings and direct asks"
-                        className="w-full rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-input)] px-3.5 py-2.5 text-base sm:text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-[var(--composer-focus-border)] focus:outline-none"
-                      />
-                    </label>
-                  </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {YEARBOOK_CHAPTERS.map((chapter, idx) => {
+                const Icon = CHAPTER_ICONS[chapter.id];
+                const tone = TONE_ACCENT[chapter.tone];
+                const done = isChapterComplete(activeEntry, chapter.id);
+                const bonusCount = countChapterBonusAnswers(activeEntry, chapter.id);
+                const totalBonus = chapter.prompts.length - 1;
 
-                  <label className="space-y-1.5 block">
-                    <span className="text-xs text-zinc-400">A favorite memory from {activeYear}</span>
-                    <input
-                      type="text"
-                      value={activeEntry.cover.favoriteMemory}
-                      onChange={(e) =>
-                        updateCoverField((c) => ({ ...c, favoriteMemory: e.target.value }))
-                      }
-                      onBlur={flushPendingSave}
-                      placeholder="A moment you never want to forget..."
-                      className="w-full rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-input)] px-3.5 py-2.5 text-base sm:text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-[var(--composer-focus-border)] focus:outline-none"
-                    />
-                  </label>
-
-                  {/* Culture & Small Anchors (from Survival Kit Q2) */}
-                  <div className="pt-1 space-y-2">
-                    <p className="text-[11px] uppercase tracking-[0.14em] text-zinc-500">
-                      Culture & small anchors of {activeYear}
-                    </p>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                      <input
-                        type="text"
-                        value={activeEntry.cover.favorites.bookOrRead}
-                        onChange={(e) =>
-                          updateCoverField((c) => ({
-                            ...c,
-                            favorites: { ...c.favorites, bookOrRead: e.target.value },
-                          }))
-                        }
-                        onBlur={flushPendingSave}
-                        placeholder="Favorite book or read"
-                        aria-label="Favorite book or read"
-                        className="w-full rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-input)] px-3.5 py-2 text-base sm:text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-[var(--composer-focus-border)] focus:outline-none"
-                      />
-                      <input
-                        type="text"
-                        value={activeEntry.cover.favorites.songOrAlbum}
-                        onChange={(e) =>
-                          updateCoverField((c) => ({
-                            ...c,
-                            favorites: { ...c.favorites, songOrAlbum: e.target.value },
-                          }))
-                        }
-                        onBlur={flushPendingSave}
-                        placeholder="Song or album on repeat"
-                        aria-label="Song or album on repeat"
-                        className="w-full rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-input)] px-3.5 py-2 text-base sm:text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-[var(--composer-focus-border)] focus:outline-none"
-                      />
-                      <input
-                        type="text"
-                        value={activeEntry.cover.favorites.showOrFilm}
-                        onChange={(e) =>
-                          updateCoverField((c) => ({
-                            ...c,
-                            favorites: { ...c.favorites, showOrFilm: e.target.value },
-                          }))
-                        }
-                        onBlur={flushPendingSave}
-                        placeholder="Favorite show or film"
-                        aria-label="Favorite show or film"
-                        className="w-full rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-input)] px-3.5 py-2 text-base sm:text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-[var(--composer-focus-border)] focus:outline-none"
-                      />
-                      <input
-                        type="text"
-                        value={activeEntry.cover.favorites.smallJoy}
-                        onChange={(e) =>
-                          updateCoverField((c) => ({
-                            ...c,
-                            favorites: { ...c.favorites, smallJoy: e.target.value },
-                          }))
-                        }
-                        onBlur={flushPendingSave}
-                        placeholder="Small everyday joy"
-                        aria-label="Small everyday joy"
-                        className="w-full rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-input)] px-3.5 py-2 text-base sm:text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-[var(--composer-focus-border)] focus:outline-none"
-                      />
+                return (
+                  <button
+                    key={chapter.id}
+                    type="button"
+                    onClick={() => jumpToStep(chapter.id, 0)}
+                    className="group mirror-card rounded-3xl p-4 text-left hover:border-[var(--border-strong)] transition-all flex items-center justify-between gap-3 cursor-pointer"
+                  >
+                    <div className="flex items-center gap-3.5 min-w-0">
+                      <div
+                        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border ${
+                          done
+                            ? "border-emerald-400/35 bg-emerald-500/12 text-emerald-300"
+                            : "border-[var(--border-subtle)] bg-white/[0.03]"
+                        }`}
+                      >
+                        {done ? (
+                          <Check className="h-4.5 w-4.5" />
+                        ) : (
+                          <Icon className={`h-4.5 w-4.5 ${tone.icon}`} />
+                        )}
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="text-[11px] text-zinc-500 tabular-nums">
+                            {String(idx + 1).padStart(2, "0")}
+                          </span>
+                          <span className="font-serif-soft text-[17px] text-zinc-100 group-hover:text-zinc-50 truncate">
+                            {chapter.title}
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-zinc-500 mt-0.5">
+                          <span className={done ? "text-emerald-300/90" : ""}>
+                            {done ? "Essential complete" : "1 essential prompt"}
+                          </span>
+                          {bonusCount > 0 ? (
+                            <span className="text-amber-200/80">
+                              · +{bonusCount} bonus
+                            </span>
+                          ) : (
+                            <span>· +{totalBonus} deeper</span>
+                          )}
+                        </div>
+                      </div>
                     </div>
-                  </div>
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </section>
-      )}
+                    <ArrowRight className="h-4 w-4 text-zinc-500 group-hover:text-zinc-200 group-hover:translate-x-0.5 transition-all shrink-0" />
+                  </button>
+                );
+              })}
 
-      {/* ==================== MODE 1: QUICK CHAPTER (8 SIGNATURE PROMPTS) ==================== */}
-      {pace === "quick" && (
-        <section className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
-            <p className="text-xs sm:text-sm text-zinc-400">
-              Eight signature prompts for a quiet 10-minute sit-down. Answer whichever ones pull at you.
-            </p>
-            {activeWhispers.length > 0 && (
+              {/* Step 11: Cover & Title Card */}
               <button
                 type="button"
-                onClick={() => {
-                  sfx.tick(500);
-                  setWhispersOpen((v) => !v);
-                }}
-                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.025] hover:bg-white/[0.06] px-3 py-1.5 text-xs text-zinc-300 transition-colors cursor-pointer"
+                onClick={() => jumpToStep("cover", 0)}
+                className="group mirror-card rounded-3xl p-4 text-left hover:border-[var(--border-strong)] transition-all flex items-center justify-between gap-3 sm:col-span-2 cursor-pointer"
               >
-                <Sparkles className="h-3.5 w-3.5 text-amber-200/80" />
-                <span>From your {activeYear} notes ({activeWhispers.length})</span>
-                <ChevronDown
-                  className={`h-3.5 w-3.5 transition-transform ${
-                    whispersOpen ? "rotate-180" : ""
-                  }`}
-                />
-              </button>
-            )}
-          </div>
-
-          <AnimatePresence initial={false}>
-            {whispersOpen && activeWhispers.length > 0 && (
-              <motion.div
-                initial={{ opacity: 0, height: 0 }}
-                animate={{ opacity: 1, height: "auto" }}
-                exit={{ opacity: 0, height: 0 }}
-                transition={{ duration: 0.2, ease: EASE_PEACE }}
-                className="overflow-hidden"
-              >
-                <div className="rounded-3xl border border-[var(--border-subtle)] bg-white/[0.02] p-4 space-y-2.5">
-                  <p className="text-xs text-zinc-400">
-                    Tap any memory to gently add it to your active prompt:
-                  </p>
-                  <div className="flex flex-wrap gap-2">
-                    {activeWhispers.map((item) => (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() =>
-                          handleInsertWhisper(item, QUICK_YEARBOOK_PROMPTS)
-                        }
-                        className="rounded-2xl border border-[var(--border-subtle)] bg-white/[0.03] hover:bg-white/[0.08] px-3 py-1.5 text-left text-xs text-zinc-200 transition-colors cursor-pointer max-w-full"
-                      >
-                        <span className="line-clamp-1">{item.label}</span>
-                      </button>
-                    ))}
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <div
+                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border ${
+                      completion.coverComplete
+                        ? "border-emerald-400/35 bg-emerald-500/12 text-emerald-300"
+                        : "border-amber-300/25 bg-amber-400/10 text-amber-200"
+                    }`}
+                  >
+                    {completion.coverComplete ? (
+                      <Check className="h-4.5 w-4.5" />
+                    ) : (
+                      <BookOpen className="h-4.5 w-4.5" />
+                    )}
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="text-[11px] text-zinc-500 tabular-nums">11</span>
+                      <span className="font-serif-soft text-[17px] text-zinc-100 group-hover:text-zinc-50 truncate">
+                        Cover, Word & Keepsake Details
+                      </span>
+                    </div>
+                    <p className="text-xs text-zinc-500 mt-0.5 truncate">
+                      {completion.coverComplete
+                        ? activeEntry.cover.oneLineTitle.trim() ||
+                          `Word: ${activeEntry.cover.themeWord.trim()}`
+                        : `Name ${activeYear} with a word or title, plus optional leaving behind & favorites.`}
+                    </p>
                   </div>
                 </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
-
-          <div className="space-y-4">
-            {QUICK_YEARBOOK_PROMPTS.map((prompt) => (
-              <YearbookPromptCard
-                key={`${activeYear}-${prompt.id}`}
-                prompt={prompt}
-                activeYear={activeYear}
-                value={activeEntry.answers[prompt.id]?.text || ""}
-                otherYearAnswers={getOtherYearAnswers(prompt.id)}
-                savedHint={savedPromptId === prompt.id}
-                showChapterBadge
-                onChange={(text) => updateAnswer(prompt.id, text)}
-                onBlur={flushPendingSave}
-                onFocus={() => setLastFocusedPromptId(prompt.id)}
-                onOpenCompare={() => {
-                  setCompareChapter(prompt.chapterId);
-                  setCompareFilter("all");
-                  setPace("compare");
-                }}
-              />
-            ))}
-          </div>
-        </section>
+                <ArrowRight className="h-4 w-4 text-zinc-500 group-hover:text-zinc-200 group-hover:translate-x-0.5 transition-all shrink-0" />
+              </button>
+            </div>
+          </section>
+        </div>
       )}
 
-      {/* ==================== MODE 2A: CHAPTER GRID (10 CHAPTERS) ==================== */}
-      {pace === "chapters" && !activeChapter && (
-        <section className="space-y-3">
-          <div className="flex items-center justify-between gap-2 px-0.5">
-            <h2 className="text-xs uppercase tracking-[0.16em] text-zinc-500">
-              10 Chapters
-            </h2>
-            <span className="text-xs text-zinc-500">Go in any order</span>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {YEARBOOK_CHAPTERS.map((chapter) => {
-              const Icon = CHAPTER_ICONS[chapter.id];
-              const tone = TONE_ACCENT[chapter.tone];
-              const filledInChapter = chapter.prompts.filter(
-                (p) => (activeEntry.answers[p.id]?.text?.trim().length || 0) > 0
-              ).length;
-              const prevYearsCount = chapter.prompts.some(
-                (p) => getOtherYearAnswers(p.id).length > 0
-              );
-
-              return (
-                <button
-                  key={chapter.id}
-                  type="button"
-                  onClick={() => handleOpenChapter(chapter.id)}
-                  className="group mirror-card rounded-3xl p-4 sm:p-5 text-left hover:border-[var(--border-strong)] transition-all flex items-start justify-between gap-3 cursor-pointer"
-                >
-                  <div className="flex items-start gap-3.5 min-w-0">
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-[var(--border-subtle)] bg-white/[0.03] mt-0.5">
-                      <Icon className={`h-4.5 w-4.5 ${tone.icon}`} />
-                    </div>
-                    <div className="min-w-0 space-y-1">
-                      <div className="font-serif-soft text-lg sm:text-[1.15rem] text-zinc-100 group-hover:text-zinc-50 leading-snug">
-                        {chapter.title}
-                      </div>
-                      <p className="text-xs text-zinc-400 leading-relaxed">
-                        {chapter.subtitle}
-                      </p>
-                      <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px] text-zinc-500">
-                        {filledInChapter > 0 ? (
-                          <span className="inline-flex items-center gap-1.5 text-emerald-300/90">
-                            <span className={`h-1.5 w-1.5 rounded-full ${tone.dot}`} />
-                            {filledInChapter}{" "}
-                            {filledInChapter === 1 ? "reflection" : "reflections"}
-                          </span>
-                        ) : (
-                          <span>3 core prompts</span>
-                        )}
-                        {prevYearsCount && (
-                          <span className="text-amber-200/75">· Past year saved</span>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
-                  <ArrowRight className="h-4 w-4 text-zinc-500 group-hover:text-zinc-200 group-hover:translate-x-0.5 transition-all shrink-0 mt-1" />
-                </button>
-              );
-            })}
-          </div>
-        </section>
-      )}
-
-      {/* ==================== MODE 2B: FOCUSED CHAPTER STUDIO ==================== */}
-      {pace === "chapters" && activeChapter && (() => {
-        const Icon = CHAPTER_ICONS[activeChapter.id];
-        const tone = TONE_ACCENT[activeChapter.tone];
-        const corePrompts = activeChapter.prompts.filter((p) => p.core);
-        const deeperPrompts = activeChapter.prompts.filter((p) => !p.core);
-        const showDeeper = Boolean(showDeeperMap[activeChapter.id]);
-        const visiblePrompts = showDeeper ? activeChapter.prompts : corePrompts;
-        const prevChapter =
-          activeChapterIndex > 0 ? YEARBOOK_CHAPTERS[activeChapterIndex - 1] : null;
-        const nextChapter =
-          activeChapterIndex >= 0 && activeChapterIndex < YEARBOOK_CHAPTERS.length - 1
-            ? YEARBOOK_CHAPTERS[activeChapterIndex + 1]
-            : null;
-
-        return (
-          <section className="space-y-4">
-            {/* Mobile-Friendly Top Navigation Strip */}
-            <div className="flex items-center justify-between gap-2 pb-1 border-b border-[var(--border-subtle)]">
+      {/* ==================== VIEW 2: PIECEMEAL STEP-BY-STEP STUDIO WITH CHAPTER RAIL ==================== */}
+      {view === "studio" && (
+        <div className="space-y-4">
+          {/* Mobile Compact Sticky Chapter Rail Bar (< lg) */}
+          <div className="lg:hidden space-y-2">
+            <div className="flex items-center justify-between gap-2">
               <button
                 type="button"
                 onClick={() => {
                   flushPendingSave();
                   sfx.tick(490);
-                  setOpenChapterId(null);
+                  setView("overview");
+                  setMobileRailOpen(false);
                 }}
-                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.025] hover:bg-white/[0.07] px-3 py-1.5 text-xs text-zinc-200 transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.025] hover:bg-white/[0.07] px-3 py-1.5 text-xs text-zinc-300 transition-colors cursor-pointer shrink-0"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
-                <span>All chapters</span>
+                <span>{activeYear}</span>
               </button>
 
-              <span className="text-xs text-zinc-500 tabular-nums">
-                {activeChapterIndex + 1} of {YEARBOOK_CHAPTERS.length} · {activeYear}
+              <button
+                type="button"
+                onClick={() => {
+                  sfx.tick(510);
+                  setMobileRailOpen((v) => !v);
+                }}
+                aria-expanded={mobileRailOpen}
+                className="flex flex-1 items-center justify-center gap-1.5 min-w-0 rounded-full border border-[var(--border-strong)] bg-white/[0.04] hover:bg-white/[0.08] px-2.5 py-1.5 text-xs text-zinc-100 transition-colors cursor-pointer"
+              >
+                <ListChecks className="h-3.5 w-3.5 text-emerald-300/85 shrink-0" />
+                <span className="truncate">
+                  {activeChapter
+                    ? `${activeStepIndex + 1}. ${activeChapter.title}`
+                    : "11. Cover & Title"}
+                </span>
+                <ChevronDown
+                  className={`h-3.5 w-3.5 text-zinc-400 shrink-0 transition-transform ${
+                    mobileRailOpen ? "rotate-180" : ""
+                  }`}
+                />
+              </button>
+
+              <span className="text-xs text-zinc-500 tabular-nums shrink-0">
+                {completion.completedSteps}/{completion.totalSteps}
               </span>
             </div>
 
-            {/* Chapter Hero + Collapsible Memory Whispers */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
-              <div className="flex items-center gap-3">
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-[var(--border-subtle)] bg-white/[0.03]">
-                  <Icon className={`h-5 w-5 ${tone.icon}`} />
-                </div>
-                <div>
-                  <h2 className="font-serif-soft text-2xl sm:text-3xl text-zinc-50 leading-tight">
-                    {activeChapter.title}
-                  </h2>
-                  <p className="text-xs sm:text-sm text-zinc-400">
-                    {activeChapter.subtitle}
-                  </p>
-                </div>
-              </div>
-
-              {activeWhispers.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    sfx.tick(500);
-                    setWhispersOpen((v) => !v);
-                  }}
-                  className="self-start sm:self-auto inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.025] hover:bg-white/[0.06] px-3 py-1.5 text-xs text-zinc-300 transition-colors cursor-pointer"
-                >
-                  <Sparkles className="h-3.5 w-3.5 text-amber-200/80" />
-                  <span>
-                    {activeChapter.whisperTitle} ({activeWhispers.length})
-                  </span>
-                  <ChevronDown
-                    className={`h-3.5 w-3.5 transition-transform ${
-                      whispersOpen ? "rotate-180" : ""
-                    }`}
-                  />
-                </button>
-              )}
+            {/* Thin calm progress line */}
+            <div className="h-1 w-full rounded-full bg-white/[0.06] overflow-hidden">
+              <div
+                style={{
+                  width: `${Math.round(
+                    (completion.completedSteps / completion.totalSteps) * 100
+                  )}%`,
+                }}
+                className="h-full rounded-full bg-emerald-400/75 transition-[width] duration-300"
+              />
             </div>
 
-            {/* Memory Whispers Drawer */}
+            {/* Mobile Chapter Jump Sheet */}
             <AnimatePresence initial={false}>
-              {whispersOpen && activeWhispers.length > 0 && (
+              {mobileRailOpen && (
                 <motion.div
                   initial={{ opacity: 0, height: 0 }}
                   animate={{ opacity: 1, height: "auto" }}
@@ -1342,126 +1243,715 @@ export function YearbookView() {
                   transition={{ duration: 0.2, ease: EASE_PEACE }}
                   className="overflow-hidden"
                 >
-                  <div className="rounded-3xl border border-[var(--border-subtle)] bg-white/[0.02] p-4 space-y-2.5">
-                    <p className="text-xs text-zinc-400">
-                      Notes from your {activeYear} space (tap any to bring into your reflection):
-                    </p>
-                    <div className="flex flex-wrap gap-2">
-                      {activeWhispers.map((item) => (
-                        <button
-                          key={item.id}
-                          type="button"
-                          onClick={() => handleInsertWhisper(item, visiblePrompts)}
-                          className="rounded-2xl border border-[var(--border-subtle)] bg-white/[0.03] hover:bg-white/[0.08] px-3 py-2 text-left text-xs text-zinc-200 transition-colors cursor-pointer max-w-full"
-                        >
-                          <span className="block line-clamp-2">{item.label}</span>
-                          {item.detail && (
-                            <span className="block text-[10px] text-zinc-500 mt-0.5 line-clamp-1">
-                              {item.detail}
-                            </span>
-                          )}
-                        </button>
-                      ))}
+                  <div className="mirror-card rounded-3xl p-3 space-y-2">
+                    <div className="flex items-center justify-between px-2 pt-0.5">
+                      <span className="text-[11px] uppercase tracking-[0.14em] text-zinc-500">
+                        Jump to any chapter
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setMobileRailOpen(false)}
+                        aria-label="Close chapters list"
+                        className="p-1 text-zinc-400 hover:text-zinc-100 cursor-pointer"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
                     </div>
+                    {renderChapterRailItems()}
                   </div>
                 </motion.div>
               )}
             </AnimatePresence>
+          </div>
 
-            {/* Core + Optional Deeper Prompts */}
-            <div className="space-y-4">
-              {visiblePrompts.map((prompt) => (
-                <YearbookPromptCard
-                  key={`${activeYear}-${prompt.id}`}
-                  prompt={prompt}
-                  activeYear={activeYear}
-                  value={activeEntry.answers[prompt.id]?.text || ""}
-                  otherYearAnswers={getOtherYearAnswers(prompt.id)}
-                  savedHint={savedPromptId === prompt.id}
-                  onChange={(text) => updateAnswer(prompt.id, text)}
-                  onBlur={flushPendingSave}
-                  onFocus={() => setLastFocusedPromptId(prompt.id)}
-                  onOpenCompare={() => {
-                    setCompareChapter(prompt.chapterId);
-                    setCompareFilter("all");
-                    setOpenChapterId(null);
-                    setPace("compare");
-                  }}
-                />
-              ))}
-            </div>
+          {/* Desktop 2-Column Split: Left Sticky Chapter Rail + Right Piecemeal Stage */}
+          <div className="lg:grid lg:grid-cols-[264px_minmax(0,1fr)] lg:gap-8 lg:items-start">
+            {/* Left Chapter Rail (lg+) */}
+            <aside
+              aria-label="Yearbook chapter navigation"
+              className="hidden lg:block sticky top-6 space-y-4"
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  flushPendingSave();
+                  sfx.tick(490);
+                  setView("overview");
+                }}
+                className="inline-flex items-center gap-1.5 text-xs text-zinc-400 hover:text-zinc-100 transition-colors cursor-pointer"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                <span>Back to {activeYear} overview</span>
+              </button>
 
-            {deeperPrompts.length > 0 && (
-              <div className="flex justify-center pt-1">
-                <button
-                  type="button"
-                  onClick={() => {
-                    sfx.tick(500);
-                    setShowDeeperMap((prev) => ({
-                      ...prev,
-                      [activeChapter.id]: !prev[activeChapter.id],
-                    }));
-                  }}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] hover:bg-white/[0.06] px-4 py-2 text-xs text-zinc-300 hover:text-zinc-100 transition-colors cursor-pointer"
-                >
-                  <Layers className="h-3.5 w-3.5 opacity-80" />
-                  <span>
-                    {showDeeper
-                      ? "Hide deeper prompts"
-                      : `Go deeper (+${deeperPrompts.length} optional ${
-                          deeperPrompts.length === 1 ? "prompt" : "prompts"
-                        })`}
-                  </span>
-                </button>
+              <div className="mirror-card rounded-3xl p-3.5 space-y-3">
+                <div className="px-2 space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="font-serif-soft text-lg text-zinc-100 tabular-nums">
+                      {activeYear}
+                    </span>
+                    <span className="text-[11px] text-zinc-400 tabular-nums">
+                      {completion.completedSteps} of {completion.totalSteps}
+                    </span>
+                  </div>
+                  <div className="h-1 w-full rounded-full bg-white/[0.06] overflow-hidden">
+                    <div
+                      style={{
+                        width: `${Math.round(
+                          (completion.completedSteps / completion.totalSteps) * 100
+                        )}%`,
+                      }}
+                      className="h-full rounded-full bg-emerald-400/75 transition-[width] duration-300"
+                    />
+                  </div>
+                </div>
+
+                {renderChapterRailItems()}
+
+                {completion.isComplete && (
+                  <div className="pt-2 border-t border-[var(--border-subtle)]">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        flushPendingSave();
+                        sfx.chime();
+                        setStoryOpen(true);
+                      }}
+                      className="w-full inline-flex items-center justify-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-3.5 py-2 text-xs font-medium transition-colors cursor-pointer"
+                    >
+                      <Play className="h-3 w-3 fill-current" />
+                      <span>Read {activeYear} Story</span>
+                    </button>
+                  </div>
+                )}
               </div>
-            )}
+            </aside>
 
-            {/* Quiet Chapter-to-Chapter Footer */}
-            <div className="flex items-center justify-between gap-3 pt-4 border-t border-[var(--border-subtle)]">
-              {prevChapter ? (
-                <button
-                  type="button"
-                  onClick={() => handleOpenChapter(prevChapter.id)}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.025] hover:bg-white/[0.07] px-3.5 py-2 text-xs sm:text-sm text-zinc-300 hover:text-zinc-100 transition-colors cursor-pointer min-w-0"
-                >
-                  <ArrowLeft className="h-3.5 w-3.5 shrink-0" />
-                  <span className="truncate">{prevChapter.title}</span>
-                </button>
-              ) : (
-                <span />
-              )}
+            {/* Right Focused Piecemeal Stage (ONE single prompt or Cover at a time) */}
+            <div className="min-w-0 max-w-2xl">
+              {activeChapter && activePrompt ? (() => {
+                const Icon = CHAPTER_ICONS[activeChapter.id];
+                const tone = TONE_ACCENT[activeChapter.tone];
+                const bonusPrompts = activeChapter.prompts.filter((p) => !p.essential);
+                const isEssentialPrompt = activePrompt.essential;
+                const bonusPosition = isEssentialPrompt
+                  ? 0
+                  : activePromptIndex; // 1-based index among bonus prompts
+                const currentText = activeEntry.answers[activePrompt.id]?.text || "";
+                const otherYearAnswers = getOtherYearAnswers(activePrompt.id);
+                const hasMoreBonus =
+                  !isEssentialPrompt &&
+                  activePromptIndex < activeChapter.prompts.length - 1;
+                const nextStep =
+                  activeStepIndex < ORDERED_STEPS.length - 1
+                    ? ORDERED_STEPS[activeStepIndex + 1]
+                    : null;
+                const prevStep =
+                  activeStepIndex > 0 ? ORDERED_STEPS[activeStepIndex - 1] : null;
+                const nextStepLabel =
+                  nextStep === "cover"
+                    ? "Cover & Title"
+                    : nextStep
+                      ? YEARBOOK_CHAPTER_MAP.get(nextStep)?.title || "Next chapter"
+                      : null;
 
-              {nextChapter ? (
-                <button
-                  type="button"
-                  onClick={() => handleOpenChapter(nextChapter.id)}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-4 py-2 text-xs sm:text-sm font-medium transition-colors cursor-pointer min-w-0"
+                return (
+                  <motion.div
+                    key={`${activeYear}-${activeChapter.id}-${activePrompt.id}`}
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.2, ease: EASE_PEACE }}
+                    className="space-y-4"
+                  >
+                    {/* Focused Single-Prompt Card */}
+                    <section className="mirror-card rounded-3xl p-5 sm:p-7 space-y-5">
+                      {/* Chapter Context + Essential/Bonus Pill + Saved Notice */}
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-white/[0.03]">
+                            <Icon className={`h-4 w-4 ${tone.icon}`} />
+                          </div>
+                          <div className="min-w-0">
+                            <div className="text-xs font-medium text-zinc-200 truncate">
+                              {activeChapter.title}
+                            </div>
+                            <div className="text-[11px] text-zinc-500 truncate">
+                              {activeChapter.subtitle}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2 shrink-0">
+                          {savedNotice && (
+                            <span className="inline-flex items-center gap-1 text-[11px] text-emerald-300/90">
+                              <Check className="h-3 w-3" />
+                              Saved
+                            </span>
+                          )}
+                          {!isEssentialPrompt && (
+                            <span className="inline-flex items-center rounded-full border border-[var(--border-subtle)] bg-white/[0.03] px-2.5 py-0.5 text-[11px] text-zinc-400">
+                              Optional · {bonusPosition}/{bonusPrompts.length}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Quiet Sub-Prompt Switcher within this chapter (Essential + Bonus pills) */}
+                      <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                        {activeChapter.prompts.map((p, idx) => {
+                          const answered =
+                            (activeEntry.answers[p.id]?.text?.trim().length || 0) > 0;
+                          const selected = idx === activePromptIndex;
+                          return (
+                            <button
+                              key={p.id}
+                              type="button"
+                              onClick={() => {
+                                flushPendingSave();
+                                sfx.tick(500);
+                                setActivePromptIndex(idx);
+                                setPeekOpen(false);
+                              }}
+                              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] whitespace-nowrap transition-colors shrink-0 cursor-pointer ${
+                                selected
+                                  ? "bg-white/[0.12] text-zinc-50 font-medium border border-[var(--border-strong)]"
+                                  : "border border-[var(--border-subtle)] bg-white/[0.015] text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.05]"
+                              }`}
+                            >
+                              {answered ? (
+                                <Check className="h-2.5 w-2.5 text-emerald-300" />
+                              ) : (
+                                <span
+                                  className={`h-1.5 w-1.5 rounded-full ${
+                                    p.essential ? "bg-amber-300/75" : "bg-zinc-600"
+                                  }`}
+                                />
+                              )}
+                              <span>{p.essential ? "Essential" : `Bonus ${idx}`}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {/* The Single Focused Question */}
+                      <div className="space-y-2 pt-1">
+                        <h2 className="font-serif-soft text-xl sm:text-[1.6rem] text-zinc-50 leading-snug">
+                          {activePrompt.question}
+                        </h2>
+                        {activePrompt.hint && (
+                          <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed">
+                            {activePrompt.hint}
+                          </p>
+                        )}
+                      </div>
+
+                      {/* Optional Helper Pills: Peek at Last Year + Memory Whispers */}
+                      {(otherYearAnswers.length > 0 || activeWhispers.length > 0) && (
+                        <div className="space-y-2.5">
+                          <div className="flex flex-wrap items-center gap-2">
+                            {otherYearAnswers.length > 0 && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  sfx.tick(510);
+                                  setPeekOpen((v) => !v);
+                                }}
+                                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.025] hover:bg-white/[0.06] px-3 py-1.5 text-xs text-zinc-300 transition-colors cursor-pointer"
+                              >
+                                {peekOpen ? (
+                                  <EyeOff className="h-3.5 w-3.5 opacity-80" />
+                                ) : (
+                                  <Eye className="h-3.5 w-3.5 opacity-80" />
+                                )}
+                                <span>
+                                  {peekOpen
+                                    ? "Hide past year"
+                                    : otherYearAnswers.length === 1
+                                      ? `Peek at ${otherYearAnswers[0].year}`
+                                      : `Peek at ${otherYearAnswers.length} past years`}
+                                </span>
+                              </button>
+                            )}
+
+                            {activeWhispers.length > 0 && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  sfx.tick(510);
+                                  setWhispersOpen((v) => !v);
+                                }}
+                                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.025] hover:bg-white/[0.06] px-3 py-1.5 text-xs text-zinc-300 transition-colors cursor-pointer"
+                              >
+                                <Sparkles className="h-3.5 w-3.5 text-amber-200/80" />
+                                <span>
+                                  {activeChapter.whisperTitle} ({activeWhispers.length})
+                                </span>
+                                <ChevronDown
+                                  className={`h-3.5 w-3.5 transition-transform ${
+                                    whispersOpen ? "rotate-180" : ""
+                                  }`}
+                                />
+                              </button>
+                            )}
+                          </div>
+
+                          <AnimatePresence initial={false}>
+                            {peekOpen && otherYearAnswers.length > 0 && (
+                              <motion.div
+                                initial={{ opacity: 0, height: 0 }}
+                                animate={{ opacity: 1, height: "auto" }}
+                                exit={{ opacity: 0, height: 0 }}
+                                transition={{ duration: 0.2, ease: EASE_PEACE }}
+                                className="overflow-hidden"
+                              >
+                                <div className="rounded-2xl border border-[var(--border-subtle)] bg-white/[0.02] px-3.5 py-3 space-y-2.5">
+                                  {otherYearAnswers.map((prev) => (
+                                    <div key={prev.year} className="space-y-1">
+                                      <div className="text-[11px] font-medium uppercase tracking-[0.12em] text-amber-200/80">
+                                        In {prev.year}, you wrote
+                                      </div>
+                                      <p className="text-xs sm:text-sm text-zinc-300 leading-relaxed whitespace-pre-wrap">
+                                        {prev.text}
+                                      </p>
+                                    </div>
+                                  ))}
+                                </div>
+                              </motion.div>
+                            )}
+                          </AnimatePresence>
+
+                          <AnimatePresence initial={false}>
+                            {whispersOpen && activeWhispers.length > 0 && (
+                              <motion.div
+                                initial={{ opacity: 0, height: 0 }}
+                                animate={{ opacity: 1, height: "auto" }}
+                                exit={{ opacity: 0, height: 0 }}
+                                transition={{ duration: 0.2, ease: EASE_PEACE }}
+                                className="overflow-hidden"
+                              >
+                                <div className="rounded-2xl border border-[var(--border-subtle)] bg-white/[0.02] p-3.5 space-y-2">
+                                  <p className="text-[11px] text-zinc-400">
+                                    Tap any note from {activeYear} to bring it into your reflection:
+                                  </p>
+                                  <div className="flex flex-wrap gap-1.5">
+                                    {activeWhispers.map((item) => (
+                                      <button
+                                        key={item.id}
+                                        type="button"
+                                        onClick={() => handleInsertWhisper(item)}
+                                        className="rounded-2xl border border-[var(--border-subtle)] bg-white/[0.03] hover:bg-white/[0.08] px-3 py-1.5 text-left text-xs text-zinc-200 transition-colors cursor-pointer max-w-full"
+                                      >
+                                        <span className="line-clamp-1">{item.label}</span>
+                                      </button>
+                                    ))}
+                                  </div>
+                                </div>
+                              </motion.div>
+                            )}
+                          </AnimatePresence>
+                        </div>
+                      )}
+
+                      {/* Single Calm Writing Area */}
+                      <AutoGrowTextarea
+                        value={currentText}
+                        onChange={(text) => updateAnswer(activePrompt.id, text)}
+                        onBlur={flushPendingSave}
+                        ariaLabel={activePrompt.question}
+                        placeholder="Write as little or as much as feels honest..."
+                        minRows={5}
+                      />
+
+                      {/* Clean Piecemeal Step Controls */}
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-[var(--border-subtle)]">
+                        <div className="flex items-center gap-2">
+                          {!isEssentialPrompt ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                flushPendingSave();
+                                sfx.tick(490);
+                                setActivePromptIndex((i) => Math.max(0, i - 1));
+                                setPeekOpen(false);
+                              }}
+                              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.025] hover:bg-white/[0.07] px-3.5 py-2 text-xs text-zinc-300 transition-colors cursor-pointer"
+                            >
+                              <ArrowLeft className="h-3.5 w-3.5" />
+                              <span>
+                                {activePromptIndex === 1 ? "Back to Essential" : "Prev bonus"}
+                              </span>
+                            </button>
+                          ) : prevStep ? (
+                            <button
+                              type="button"
+                              onClick={() => jumpToStep(prevStep, 0)}
+                              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.025] hover:bg-white/[0.07] px-3.5 py-2 text-xs text-zinc-300 transition-colors cursor-pointer"
+                            >
+                              <ArrowLeft className="h-3.5 w-3.5" />
+                              <span>Previous</span>
+                            </button>
+                          ) : null}
+                        </div>
+
+                        <div className="flex flex-wrap items-center justify-end gap-2">
+                          {isEssentialPrompt && bonusPrompts.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                flushPendingSave();
+                                sfx.tick(510);
+                                setActivePromptIndex(1);
+                                setPeekOpen(false);
+                              }}
+                              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.025] hover:bg-white/[0.07] px-3.5 py-2 text-xs text-zinc-300 hover:text-zinc-100 transition-colors cursor-pointer"
+                            >
+                              <Layers className="h-3.5 w-3.5 opacity-80" />
+                              <span>Go deeper (+{bonusPrompts.length})</span>
+                            </button>
+                          )}
+
+                          {hasMoreBonus && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                flushPendingSave();
+                                sfx.tick(510);
+                                setActivePromptIndex((i) => i + 1);
+                                setPeekOpen(false);
+                              }}
+                              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-white/[0.04] hover:bg-white/[0.09] px-3.5 py-2 text-xs text-zinc-100 transition-colors cursor-pointer"
+                            >
+                              <span>Next bonus</span>
+                              <ArrowRight className="h-3.5 w-3.5" />
+                            </button>
+                          )}
+
+                          {nextStep && (
+                            <button
+                              type="button"
+                              onClick={() => jumpToStep(nextStep, 0)}
+                              className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-4 py-2 text-xs sm:text-sm font-medium transition-colors cursor-pointer"
+                            >
+                              <span>
+                                {nextStep === "cover"
+                                  ? "Finish Cover"
+                                  : `Next · ${nextStepLabel}`}
+                              </span>
+                              <ArrowRight className="h-3.5 w-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </section>
+                  </motion.div>
+                );
+              })() : (
+                /* ==================== STEP 11: YEAR COVER & TITLE STAGE ==================== */
+                <motion.div
+                  key={`${activeYear}-cover-step`}
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.2, ease: EASE_PEACE }}
+                  className="space-y-4"
                 >
-                  <span className="truncate">{nextChapter.title}</span>
-                  <ArrowRight className="h-3.5 w-3.5 shrink-0" />
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => {
-                    flushPendingSave();
-                    sfx.chime();
-                    setOpenChapterId(null);
-                    setStoryOpen(true);
-                  }}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-4 py-2 text-xs sm:text-sm font-medium transition-colors cursor-pointer"
-                >
-                  <Play className="h-3.5 w-3.5 fill-current" />
-                  <span>Read {activeYear} Story</span>
-                </button>
+                  <section className="mirror-card rounded-3xl p-5 sm:p-7 space-y-5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2.5">
+                        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-amber-300/25 bg-amber-400/10 text-amber-200">
+                          <BookOpen className="h-4 w-4" />
+                        </div>
+                        <div>
+                          <div className="text-xs font-medium text-zinc-200">
+                            Cover & Title
+                          </div>
+                          <div className="text-[11px] text-zinc-500">
+                            Step 11 of 11 · {activeYear}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        {savedNotice && (
+                          <span className="inline-flex items-center gap-1 text-[11px] text-emerald-300/90">
+                            <Check className="h-3 w-3" />
+                            Saved
+                          </span>
+                        )}
+                        <span className="inline-flex items-center rounded-full border border-amber-300/25 bg-amber-400/10 px-2.5 py-0.5 text-[11px] font-medium text-amber-200">
+                          Essential
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <h2 className="font-serif-soft text-xl sm:text-[1.6rem] text-zinc-50 leading-snug">
+                        How would you name {activeYear}?
+                      </h2>
+                      <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed">
+                        Add a single word, a chapter title, or both to complete your {activeYear} cover.
+                      </p>
+                    </div>
+
+                    {/* Essential Cover Inputs */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                      <label className="space-y-1.5 block">
+                        <span className="text-xs text-zinc-300">One word or theme</span>
+                        <input
+                          type="text"
+                          value={activeEntry.cover.themeWord}
+                          onChange={(e) =>
+                            updateCoverField((c) => ({ ...c, themeWord: e.target.value }))
+                          }
+                          onBlur={flushPendingSave}
+                          placeholder="e.g. Grounding, Honesty"
+                          className="w-full rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-input)] px-3.5 py-2.5 text-base sm:text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-[var(--composer-focus-border)] focus:outline-none"
+                        />
+                      </label>
+                      <label className="space-y-1.5 block">
+                        <span className="text-xs text-zinc-300">Chapter title</span>
+                        <input
+                          type="text"
+                          value={activeEntry.cover.oneLineTitle}
+                          onChange={(e) =>
+                            updateCoverField((c) => ({ ...c, oneLineTitle: e.target.value }))
+                          }
+                          onBlur={flushPendingSave}
+                          placeholder="e.g. The year I slowed down"
+                          className="w-full rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-input)] px-3.5 py-2.5 text-base sm:text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-[var(--composer-focus-border)] focus:outline-none"
+                        />
+                      </label>
+                    </div>
+
+                    {/* Optional Bonus Keepsake Details (collapsed by default to keep cognitive load low) */}
+                    <div className="pt-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          sfx.tick(500);
+                          setCoverExtrasOpen((v) => !v);
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] hover:bg-white/[0.06] px-3.5 py-1.5 text-xs text-zinc-300 transition-colors cursor-pointer"
+                      >
+                        <Layers className="h-3.5 w-3.5 opacity-80" />
+                        <span>
+                          {coverExtrasOpen
+                            ? "Hide optional keepsake details"
+                            : "Add leaving behind, carrying forward & favorites (optional)"}
+                        </span>
+                        <ChevronDown
+                          className={`h-3.5 w-3.5 transition-transform ${
+                            coverExtrasOpen ? "rotate-180" : ""
+                          }`}
+                        />
+                      </button>
+
+                      <AnimatePresence initial={false}>
+                        {coverExtrasOpen && (
+                          <motion.div
+                            initial={{ opacity: 0, height: 0 }}
+                            animate={{ opacity: 1, height: "auto" }}
+                            exit={{ opacity: 0, height: 0 }}
+                            transition={{ duration: 0.22, ease: EASE_PEACE }}
+                            className="overflow-hidden"
+                          >
+                            <div className="space-y-3.5 pt-4">
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <label className="space-y-1.5 block">
+                                  <span className="text-xs text-zinc-400">Leaving behind</span>
+                                  <input
+                                    type="text"
+                                    value={activeEntry.cover.leavingBehind}
+                                    onChange={(e) =>
+                                      updateCoverField((c) => ({
+                                        ...c,
+                                        leavingBehind: e.target.value,
+                                      }))
+                                    }
+                                    onBlur={flushPendingSave}
+                                    placeholder="e.g. Apologizing for rest"
+                                    className="w-full rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-input)] px-3.5 py-2.5 text-base sm:text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-[var(--composer-focus-border)] focus:outline-none"
+                                  />
+                                </label>
+                                <label className="space-y-1.5 block">
+                                  <span className="text-xs text-zinc-400">Carrying forward</span>
+                                  <input
+                                    type="text"
+                                    value={activeEntry.cover.carryingForward}
+                                    onChange={(e) =>
+                                      updateCoverField((c) => ({
+                                        ...c,
+                                        carryingForward: e.target.value,
+                                      }))
+                                    }
+                                    onBlur={flushPendingSave}
+                                    placeholder="e.g. Slow mornings & direct asks"
+                                    className="w-full rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-input)] px-3.5 py-2.5 text-base sm:text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-[var(--composer-focus-border)] focus:outline-none"
+                                  />
+                                </label>
+                              </div>
+
+                              <label className="space-y-1.5 block">
+                                <span className="text-xs text-zinc-400">
+                                  A favorite memory from {activeYear}
+                                </span>
+                                <input
+                                  type="text"
+                                  value={activeEntry.cover.favoriteMemory}
+                                  onChange={(e) =>
+                                    updateCoverField((c) => ({
+                                      ...c,
+                                      favoriteMemory: e.target.value,
+                                    }))
+                                  }
+                                  onBlur={flushPendingSave}
+                                  placeholder="A moment you never want to forget..."
+                                  className="w-full rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-input)] px-3.5 py-2.5 text-base sm:text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-[var(--composer-focus-border)] focus:outline-none"
+                                />
+                              </label>
+
+                              <div className="space-y-2 pt-1">
+                                <p className="text-[11px] uppercase tracking-[0.14em] text-zinc-500">
+                                  Culture & small anchors
+                                </p>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                  <input
+                                    type="text"
+                                    value={activeEntry.cover.favorites.bookOrRead}
+                                    onChange={(e) =>
+                                      updateCoverField((c) => ({
+                                        ...c,
+                                        favorites: {
+                                          ...c.favorites,
+                                          bookOrRead: e.target.value,
+                                        },
+                                      }))
+                                    }
+                                    onBlur={flushPendingSave}
+                                    placeholder="Favorite book or read"
+                                    aria-label="Favorite book or read"
+                                    className="w-full rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-input)] px-3.5 py-2 text-base sm:text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-[var(--composer-focus-border)] focus:outline-none"
+                                  />
+                                  <input
+                                    type="text"
+                                    value={activeEntry.cover.favorites.songOrAlbum}
+                                    onChange={(e) =>
+                                      updateCoverField((c) => ({
+                                        ...c,
+                                        favorites: {
+                                          ...c.favorites,
+                                          songOrAlbum: e.target.value,
+                                        },
+                                      }))
+                                    }
+                                    onBlur={flushPendingSave}
+                                    placeholder="Song or album on repeat"
+                                    aria-label="Song or album on repeat"
+                                    className="w-full rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-input)] px-3.5 py-2 text-base sm:text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-[var(--composer-focus-border)] focus:outline-none"
+                                  />
+                                  <input
+                                    type="text"
+                                    value={activeEntry.cover.favorites.showOrFilm}
+                                    onChange={(e) =>
+                                      updateCoverField((c) => ({
+                                        ...c,
+                                        favorites: {
+                                          ...c.favorites,
+                                          showOrFilm: e.target.value,
+                                        },
+                                      }))
+                                    }
+                                    onBlur={flushPendingSave}
+                                    placeholder="Favorite show or film"
+                                    aria-label="Favorite show or film"
+                                    className="w-full rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-input)] px-3.5 py-2 text-base sm:text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-[var(--composer-focus-border)] focus:outline-none"
+                                  />
+                                  <input
+                                    type="text"
+                                    value={activeEntry.cover.favorites.smallJoy}
+                                    onChange={(e) =>
+                                      updateCoverField((c) => ({
+                                        ...c,
+                                        favorites: {
+                                          ...c.favorites,
+                                          smallJoy: e.target.value,
+                                        },
+                                      }))
+                                    }
+                                    onBlur={flushPendingSave}
+                                    placeholder="Small everyday joy"
+                                    aria-label="Small everyday joy"
+                                    className="w-full rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-input)] px-3.5 py-2 text-base sm:text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-[var(--composer-focus-border)] focus:outline-none"
+                                  />
+                                </div>
+                              </div>
+                            </div>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
+                    </div>
+
+                    {/* Cover Bottom Controls */}
+                    <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[var(--border-subtle)]">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          jumpToStep(YEARBOOK_CHAPTERS[YEARBOOK_CHAPTERS.length - 1].id, 0)
+                        }
+                        className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.025] hover:bg-white/[0.07] px-3.5 py-2 text-xs text-zinc-300 transition-colors cursor-pointer"
+                      >
+                        <ArrowLeft className="h-3.5 w-3.5" />
+                        <span>Previous</span>
+                      </button>
+
+                      {completion.isComplete ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            flushPendingSave();
+                            sfx.chime();
+                            setView("overview");
+                            setStoryOpen(true);
+                          }}
+                          className="inline-flex items-center gap-2 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-5 py-2 text-xs sm:text-sm font-medium transition-colors cursor-pointer"
+                        >
+                          <Play className="h-3.5 w-3.5 fill-current" />
+                          <span>Read {activeYear} Story</span>
+                        </button>
+                      ) : nextRemainingStepAfterCurrent ? (
+                        <button
+                          type="button"
+                          onClick={() => jumpToStep(nextRemainingStepAfterCurrent, 0)}
+                          className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-4 py-2 text-xs sm:text-sm font-medium transition-colors cursor-pointer"
+                        >
+                          <span>
+                            Finish {completion.totalSteps - completion.completedSteps} remaining
+                          </span>
+                          <ArrowRight className="h-3.5 w-3.5" />
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            flushPendingSave();
+                            sfx.tick(520);
+                            setView("overview");
+                          }}
+                          className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-white/[0.05] hover:bg-white/[0.1] px-4 py-2 text-xs sm:text-sm text-zinc-100 transition-colors cursor-pointer"
+                        >
+                          <span>Save & return</span>
+                        </button>
+                      )}
+                    </div>
+                  </section>
+                </motion.div>
               )}
             </div>
-          </section>
-        );
-      })()}
+          </div>
+        </div>
+      )}
 
-      {/* ==================== MODE 3: ACROSS YEARS (5-YEAR DIARY LENS) ==================== */}
-      {pace === "compare" && (
+      {/* ==================== VIEW 3: ACROSS YEARS (5-YEAR DIARY LENS) ==================== */}
+      {view === "compare" && (
         <section className="space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
             <div className="inline-flex items-center rounded-full border border-[var(--border-subtle)] bg-white/[0.02] p-0.5 self-start">
@@ -1533,18 +2023,19 @@ export function YearbookView() {
                 Your year-to-year timeline starts with one honest line
               </p>
               <p className="text-sm text-zinc-400 max-w-md mx-auto leading-relaxed">
-                As you answer prompts across {currentCalendarYear - 1}, {currentCalendarYear}, and future years, every year stacks here so you can watch how you evolve.
+                As you reflect across {currentCalendarYear - 1}, {currentCalendarYear}, and future years, every year stacks here so you can watch how you evolve.
               </p>
               <div className="pt-1">
                 <button
                   type="button"
-                  onClick={() => {
-                    sfx.tick(520);
-                    setPace("quick");
-                  }}
+                  onClick={() => jumpToStep(completion.nextIncompleteStep, 0)}
                   className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-4 py-2 text-xs sm:text-sm font-medium transition-colors cursor-pointer"
                 >
-                  <span>Start Quick (8)</span>
+                  <span>
+                    {completion.hasStarted
+                      ? `Continue ${activeYear}`
+                      : `Reflect on ${activeYear}`}
+                  </span>
                   <ArrowRight className="h-3.5 w-3.5" />
                 </button>
               </div>
@@ -1554,6 +2045,12 @@ export function YearbookView() {
               {compareRows.map(({ prompt, byYear }) => {
                 const chapter = YEARBOOK_CHAPTER_MAP.get(prompt.chapterId);
                 const hasActiveYear = byYear.some((x) => x.year === activeYear);
+                const promptIndexInChapter = chapter
+                  ? Math.max(
+                      0,
+                      chapter.prompts.findIndex((p) => p.id === prompt.id)
+                    )
+                  : 0;
 
                 return (
                   <article
@@ -1561,11 +2058,16 @@ export function YearbookView() {
                     className="mirror-card rounded-3xl p-4 sm:p-5 space-y-3"
                   >
                     <div className="space-y-1">
-                      {chapter && (
-                        <span className="text-[11px] uppercase tracking-[0.14em] text-zinc-500">
-                          {chapter.title}
+                      <div className="flex items-center gap-2">
+                        {chapter && (
+                          <span className="text-[11px] uppercase tracking-[0.14em] text-zinc-500">
+                            {chapter.title}
+                          </span>
+                        )}
+                        <span className="text-[10px] text-zinc-500">
+                          · {prompt.essential ? "Essential" : "Bonus"}
                         </span>
-                      )}
+                      </div>
                       <h3 className="text-[15px] sm:text-base font-medium text-zinc-100 leading-snug">
                         {prompt.question}
                       </h3>
@@ -1591,17 +2093,9 @@ export function YearbookView() {
                     {!hasActiveYear && (
                       <button
                         type="button"
-                        onClick={() => {
-                          sfx.tick(520);
-                          setPace("chapters");
-                          setOpenChapterId(prompt.chapterId);
-                          if (!prompt.core) {
-                            setShowDeeperMap((prev) => ({
-                              ...prev,
-                              [prompt.chapterId]: true,
-                            }));
-                          }
-                        }}
+                        onClick={() =>
+                          jumpToStep(prompt.chapterId, promptIndexInChapter)
+                        }
                         className="inline-flex items-center gap-1.5 text-xs text-emerald-300/90 hover:text-emerald-200 transition-colors cursor-pointer"
                       >
                         <Plus className="h-3.5 w-3.5" />

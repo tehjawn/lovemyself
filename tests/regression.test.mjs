@@ -225,6 +225,13 @@ test("Yearbook: Journey navigation, encrypted sync, clean prompts, and zero em d
   assert.match(syncSrc, /mergeYearbookStores/);
   assert.match(syncSrc, /yearbook:\s*localYearbook/);
 
+  const yearbookSrc = read("src/modules/yearbook/YearbookView.tsx");
+  assert.match(yearbookSrc, /Reflect on \{activeYear\}/);
+  assert.match(yearbookSrc, /Continue \{activeYear\}/);
+  assert.match(yearbookSrc, /completion\.isComplete/);
+  assert.match(yearbookSrc, /Jump to any chapter/);
+  assert.match(yearbookSrc, /Go deeper/);
+
   for (const file of [
     "src/modules/yearbook/prompts.ts",
     "src/modules/yearbook/storage.ts",
