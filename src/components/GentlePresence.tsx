@@ -22,8 +22,8 @@ export function WeeklyRhythmStrip({
 
   const daysLabel =
     presence.totalDaysPresent === 1
-      ? "1 day with yourself"
-      : `${presence.totalDaysPresent} days with yourself`;
+      ? "1 day reflected"
+      : `${presence.totalDaysPresent} days reflected`;
 
   const href = presence.presentToday ? "/insights" : "/check-in";
 
@@ -44,7 +44,7 @@ export function WeeklyRhythmStrip({
             key={day.dateKey}
             title={`${day.weekdayFull} · ${
               day.present
-                ? "Tended to yourself"
+                ? "Reflected & checked in"
                 : day.isToday
                   ? "Here whenever you're ready"
                   : "Resting day"

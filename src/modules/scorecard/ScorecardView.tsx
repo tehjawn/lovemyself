@@ -878,8 +878,8 @@ export function ScorecardView() {
             </div>
           </div>
 
-          {/* Uncluttered primary actions (max 2 pills + 1 subtle link) */}
-          <div className="flex flex-wrap items-center gap-3 shrink-0">
+          {/* Uncluttered primary actions (2 calm pills max) */}
+          <div className="flex items-center gap-2.5 shrink-0">
             <Link
               href="/check-in"
               onClick={() => sfx.tick(560)}
@@ -902,14 +902,6 @@ export function ScorecardView() {
               className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] px-5 py-2.5 text-sm text-zinc-200 hover:text-zinc-50 hover:bg-white/[0.04] transition"
             >
               Scenarios
-            </Link>
-            <Link
-              href="/talk?tab=draft"
-              onClick={() => sfx.tick(540)}
-              className="inline-flex items-center gap-1.5 px-2 py-1.5 text-xs text-zinc-400 hover:text-zinc-100 transition"
-            >
-              <FileSearch className="h-3.5 w-3.5 text-emerald-300/80" />
-              Check a draft
             </Link>
           </div>
         </section>

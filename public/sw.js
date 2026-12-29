@@ -2,13 +2,14 @@
 // Caches the app shell, static chunks, RSC payloads, and pages so the UI stays
 // usable even while offline or while the local Mac server is paused/restarting.
 
-const CACHE_NAME = "lovemyself-shell-v11";
+const CACHE_NAME = "lovemyself-shell-v12";
 const CORE_ROUTES = [
   "/",
   "/check-in",
   "/wins",
   "/epiphanies",
   "/patterns",
+  "/library",
   "/connections",
   "/assessment",
   "/practice",
