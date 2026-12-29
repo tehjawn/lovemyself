@@ -105,7 +105,7 @@ export function CalmToastHost() {
   if (!mounted || typeof document === "undefined") return null;
 
   return createPortal(
-    <div className="pointer-events-none fixed inset-x-4 bottom-[calc(4.85rem+env(safe-area-inset-bottom))] lg:inset-x-auto lg:right-6 lg:bottom-6 z-[160] flex justify-center lg:justify-end">
+    <div className="pointer-events-none fixed inset-x-4 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] lg:inset-x-auto lg:right-6 lg:bottom-6 z-[160] flex justify-center lg:justify-end">
       <AnimatePresence mode="wait">
         {toast && (
           <motion.div
@@ -120,7 +120,7 @@ export function CalmToastHost() {
             onPointerLeave={() => setPaused(false)}
             onFocusCapture={() => setPaused(true)}
             onBlurCapture={() => setPaused(false)}
-            className="pointer-events-auto w-full sm:w-auto sm:min-w-[300px] max-w-[440px] overflow-hidden rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated)]/96 backdrop-blur-xl shadow-[0_20px_56px_-14px_rgba(0,0,0,0.62)]"
+            className="pointer-events-auto w-full sm:w-auto sm:min-w-[300px] max-w-[440px] overflow-hidden rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated)]/96 backdrop-blur-md shadow-[0_20px_56px_-14px_rgba(0,0,0,0.62)]"
           >
             <div className="flex items-center justify-between gap-3 px-4 py-3">
               <div className="flex items-center gap-2.5 min-w-0">

@@ -869,7 +869,7 @@ export function WebMobileTalkStage({
     config.lanUrl.trim().startsWith("http://");
 
   return (
-    <div className="max-w-3xl mx-auto flex flex-col min-h-[calc(100dvh-11rem)] sm:min-h-[calc(100dvh-9rem)] space-y-4">
+    <div className="max-w-3xl mx-auto flex flex-col min-h-[calc(100dvh-12rem)] sm:min-h-[calc(100dvh-9rem)] pb-2 space-y-4">
       {/* Compact Header - never clips the 988 clinical safety note */}
       <div className="flex items-start justify-between gap-3 border-b border-[var(--border-subtle)] pb-3">
         <div className="flex items-start gap-2.5 min-w-0">

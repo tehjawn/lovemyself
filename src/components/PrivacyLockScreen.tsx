@@ -59,7 +59,7 @@ function SanctuaryLockGlyph({
       type="button"
       onClick={onSecretTap}
       aria-label="Sanctuary lock"
-      className="relative mx-auto flex h-20 w-20 items-center justify-center rounded-full focus:outline-none cursor-pointer group"
+      className="relative mx-auto flex h-16 w-16 sm:h-20 sm:w-20 items-center justify-center rounded-full focus:outline-none cursor-pointer group shrink-0"
     >
       {/* Ambient breathing glow behind the emblem */}
       <motion.div
@@ -69,7 +69,7 @@ function SanctuaryLockGlyph({
             ? { opacity: isUnlocking ? 0.9 : 0.45 }
             : isUnlocking
               ? { scale: 2.35, opacity: [0.5, 0.85, 0] }
-              : { scale: [1, 1.12, 1], opacity: [0.35, 0.6, 0.35] }
+              : { scale: [0.95, 1.06, 0.95], opacity: [0.35, 0.6, 0.35] }
         }
         transition={
           isUnlocking
@@ -78,10 +78,10 @@ function SanctuaryLockGlyph({
         }
         style={{
           background: errorFlash
-            ? "radial-gradient(circle, rgba(207,139,133,0.34) 0%, rgba(207,139,133,0) 70%)"
-            : "radial-gradient(circle, var(--theme-accent-soft) 0%, transparent 72%)",
+            ? "radial-gradient(circle, rgba(207,139,133,0.34) 0%, rgba(207,139,133,0) 68%)"
+            : "radial-gradient(circle, var(--theme-accent-soft) 0%, transparent 68%)",
         }}
-        className="pointer-events-none absolute -inset-6 rounded-full"
+        className="pointer-events-none absolute -inset-3 rounded-full"
       />
 
       {/* Expanding ripple rings on unlock */}
@@ -446,7 +446,7 @@ export function PrivacyLockScreen({
                 }
           }
           transition={{ duration: 0.46, ease: EASE_PEACE }}
-          className="fixed inset-0 z-[130] flex flex-col items-center justify-start bg-[var(--bg-obsidian)]/95 backdrop-blur-2xl px-5 py-6 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] overflow-y-auto overscroll-contain"
+          className="fixed inset-0 z-[130] flex flex-col items-center justify-start bg-[var(--bg-obsidian)]/96 backdrop-blur-xl px-5 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(2rem,calc(env(safe-area-inset-bottom)+1rem))] overflow-y-auto no-scrollbar overscroll-contain"
         >
           {/* Subtle top sanctuary wash that softens away on unlock */}
           <motion.div
@@ -478,10 +478,10 @@ export function PrivacyLockScreen({
                 : { opacity: 0, y: -14, scale: 0.98 }
             }
             transition={{ duration: shake ? 0.38 : 0.44, ease: EASE_PEACE }}
-            className="relative z-10 w-full max-w-sm flex flex-col items-center text-center space-y-6 my-auto"
+            className="relative z-10 w-full max-w-sm flex flex-col items-center text-center space-y-3.5 sm:space-y-6 my-auto"
           >
             {/* Animated Sanctuary Emblem & Calm Title */}
-            <div className="space-y-3.5">
+            <div className="space-y-2 sm:space-y-3.5">
               <SanctuaryLockGlyph
                 phase={unlocking ? "unlocking" : "locked"}
                 errorFlash={shake}
@@ -490,7 +490,7 @@ export function PrivacyLockScreen({
                 onSecretTap={handleLockGlyphTap}
               />
 
-              <div className="space-y-1 min-h-[54px]">
+              <div className="space-y-1 min-h-[42px] sm:min-h-[54px]">
                 <AnimatePresence mode="wait" initial={false}>
                   {unlocking ? (
                     <motion.div
@@ -517,7 +517,7 @@ export function PrivacyLockScreen({
                       transition={{ duration: 0.24, ease: EASE_PEACE }}
                       className="space-y-1"
                     >
-                      <h1 className="font-serif-soft text-2xl text-zinc-50">
+                      <h1 className="font-serif-soft text-[22px] sm:text-2xl text-zinc-50 leading-tight">
                         Your quiet space is locked
                       </h1>
                       <p className="text-xs text-zinc-400">
@@ -574,12 +574,12 @@ export function PrivacyLockScreen({
                 y: unlocking && !prefersReducedMotion ? 10 : 0,
               }}
               transition={{ duration: 0.28, ease: EASE_PEACE }}
-              className={`w-full flex flex-col items-center space-y-5 ${
+              className={`w-full flex flex-col items-center space-y-3 sm:space-y-5 ${
                 unlocking ? "pointer-events-none" : ""
               }`}
             >
               {/* Cooldown or Error Feedback */}
-              <div className="min-h-[20px] text-xs">
+              <div className="min-h-[18px] text-xs">
                 {cooldownRemainingSec > 0 ? (
                   <span className="text-amber-300">
                     Wait {cooldownRemainingSec}s before trying another code.
@@ -595,7 +595,7 @@ export function PrivacyLockScreen({
               </div>
 
               {/* Soft Tactile Numpad with ink-bloom ripple */}
-              <div className="grid grid-cols-3 gap-3 w-full max-w-[248px]">
+              <div className="grid grid-cols-3 gap-2.5 sm:gap-3 w-full max-w-[240px] sm:max-w-[248px]">
                 {KEYPAD.map((key, idx) => {
                   if (key === "") {
                     return config.biometricEnabled ? (
@@ -606,7 +606,7 @@ export function PrivacyLockScreen({
                         onClick={() => void handleBiometricUnlock()}
                         title={`Unlock with ${biometricLabel}`}
                         aria-label={`Unlock with ${biometricLabel}`}
-                        className="flex h-14 w-full items-center justify-center rounded-2xl border border-emerald-400/25 bg-emerald-500/[0.08] text-emerald-200 hover:bg-emerald-500/[0.16] active:scale-95 transition cursor-pointer disabled:opacity-50"
+                        className="flex h-12 sm:h-14 w-full items-center justify-center rounded-2xl border border-emerald-400/25 bg-emerald-500/[0.08] text-emerald-200 hover:bg-emerald-500/[0.16] active:scale-95 transition cursor-pointer disabled:opacity-50"
                       >
                         <Fingerprint className="h-5 w-5" />
                       </button>
@@ -622,7 +622,7 @@ export function PrivacyLockScreen({
                         disabled={unlocking}
                         onClick={popDigit}
                         aria-label="Delete last digit"
-                        className="flex h-14 w-full items-center justify-center rounded-2xl text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.05] active:scale-95 transition cursor-pointer"
+                        className="flex h-12 sm:h-14 w-full items-center justify-center rounded-2xl text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.05] active:scale-95 transition cursor-pointer"
                       >
                         <Delete className="h-5 w-5" />
                       </button>
@@ -635,7 +635,7 @@ export function PrivacyLockScreen({
                       type="button"
                       disabled={cooldownRemainingSec > 0 || checking || unlocking}
                       onClick={() => pushDigit(key)}
-                      className={`relative overflow-hidden flex h-14 w-full items-center justify-center rounded-2xl border text-lg font-medium text-zinc-100 active:scale-95 transition cursor-pointer disabled:opacity-35 ${
+                      className={`relative overflow-hidden flex h-12 sm:h-14 w-full items-center justify-center rounded-2xl border text-lg font-medium text-zinc-100 active:scale-95 transition cursor-pointer disabled:opacity-35 ${
                         justTapped
                           ? "border-[var(--theme-accent)]/55 bg-[var(--theme-accent-soft)]"
                           : "border-[var(--border-subtle)] bg-white/[0.03] hover:bg-white/[0.08]"
@@ -647,13 +647,13 @@ export function PrivacyLockScreen({
                 })}
               </div>
 
-              {/* Dedicated Biometric Pill */}
+              {/* Dedicated Biometric Pill (desktop/tablet only; mobile uses bottom-left keypad fingerprint key) */}
               {config.biometricEnabled && (
                 <button
                   type="button"
                   disabled={biometricBusy || unlocking}
                   onClick={() => void handleBiometricUnlock()}
-                  className="inline-flex items-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-500/[0.1] hover:bg-emerald-500/[0.18] px-4 py-2 text-xs font-medium text-emerald-200 transition cursor-pointer disabled:opacity-50"
+                  className="hidden sm:inline-flex items-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-500/[0.1] hover:bg-emerald-500/[0.18] px-4 py-2 text-xs font-medium text-emerald-200 transition cursor-pointer disabled:opacity-50"
                 >
                   <Fingerprint className="h-4 w-4" />
                   {biometricBusy ? "Checking..." : `Unlock with ${biometricLabel}`}
@@ -756,7 +756,7 @@ export function PrivacyLockScreen({
               )}
 
               {/* Safety Escape Hatch: Breathing reset ALWAYS stays 1 tap away even while locked */}
-              <div className="pt-2 border-t border-[var(--border-subtle)] w-full flex items-center justify-center gap-2">
+              <div className="pt-2.5 border-t border-[var(--border-subtle)] w-full flex items-center justify-center gap-2">
                 <button
                   type="button"
                   onClick={() => {

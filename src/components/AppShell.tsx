@@ -2076,10 +2076,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               tabIndex={-1}
               className={`relative z-10 flex-1 min-w-0 focus:outline-none ${
                 isFullHeightTalkShell
-                  ? "min-h-0 flex flex-col overflow-hidden pb-[calc(4.25rem+env(safe-area-inset-bottom))] lg:pb-0"
+                  ? "min-h-0 flex flex-col overflow-hidden pb-[calc(4.75rem+env(safe-area-inset-bottom))] lg:pb-0"
                   : pathname.startsWith("/pair")
                     ? "pb-12 md:pb-16"
-                    : "pb-[calc(5.25rem+env(safe-area-inset-bottom))] lg:pb-16"
+                    : "pb-[calc(6.25rem+env(safe-area-inset-bottom))] lg:pb-16"
               }`}
             >
               <RouteContentFrame
@@ -2338,8 +2338,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           />
         )}
 
-        {mounted && <StorageWarningToast />}
-        {mounted && <CalmToastHost />}
+        {mounted && !isLocked && <StorageWarningToast />}
+        {mounted && !isLocked && <CalmToastHost />}
 
         {mounted &&
           pauseOpen &&

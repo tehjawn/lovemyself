@@ -1349,7 +1349,7 @@ export function PauseGroundModal({
             </AnimatePresence>
 
             {/* Scrollable Center Body (Pinned header & action footer stay always reachable) */}
-            <div className="relative z-10 flex-1 min-h-0 overflow-y-auto overscroll-contain px-5 sm:px-7 py-4 sm:py-6 flex flex-col">
+            <div className="relative z-10 flex-1 min-h-0 overflow-y-auto no-scrollbar overscroll-contain px-5 sm:px-7 py-3 sm:py-6 flex flex-col">
               <AnimatePresence mode="wait">
                 {/* ==================== 1. GENTLE INVITATION ==================== */}
                 {stage === "invite" && (
@@ -1499,10 +1499,10 @@ export function PauseGroundModal({
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0 }}
                     transition={PURE_FADE}
-                    className="flex flex-1 min-h-[320px] sm:min-h-[360px] flex-col items-center justify-between text-center space-y-4 sm:space-y-6 py-1 sm:py-2"
+                    className="flex flex-1 min-h-0 sm:min-h-[360px] flex-col items-center justify-between text-center space-y-3 sm:space-y-6 py-1 sm:py-2"
                   >
                     {/* Fixed-Size Sanctuary Orb: Pure Glow & Opacity Shifts (Zero Size Change) */}
-                    <div className="relative flex h-56 w-56 items-center justify-center select-none">
+                    <div className="relative flex h-48 w-48 sm:h-56 sm:w-56 items-center justify-center select-none shrink-0">
                       {/* Soft fading ambient motes */}
                       {FLOATING_MOTES.map((m, idx) => (
                         <span

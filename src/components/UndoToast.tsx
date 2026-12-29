@@ -43,7 +43,7 @@ export function UndoToast({
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: 8 }}
           transition={TRANSITION_CARD}
-          className="fixed inset-x-4 bottom-[calc(4.85rem+env(safe-area-inset-bottom))] lg:inset-x-auto lg:right-6 lg:bottom-6 z-[160] lg:min-w-[300px] max-w-[440px] overflow-hidden rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated)]/96 backdrop-blur-xl shadow-[0_20px_56px_-14px_rgba(0,0,0,0.62)]"
+          className="fixed inset-x-4 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] lg:inset-x-auto lg:right-6 lg:bottom-6 z-[160] lg:min-w-[300px] max-w-[440px] overflow-hidden rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated)]/96 backdrop-blur-md shadow-[0_20px_56px_-14px_rgba(0,0,0,0.62)]"
         >
           <div className="flex items-center justify-between gap-3 px-4 py-3">
             <span className="text-xs text-zinc-200 truncate">{message}</span>

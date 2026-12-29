@@ -236,14 +236,14 @@ export function WelcomeIntroModal({
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0, y: -6 }}
                     transition={{ duration: 0.24, ease: EASE_CALM }}
-                    className="flex flex-col items-center text-center space-y-6"
+                    className="flex flex-col items-center text-center space-y-4 sm:space-y-6"
                   >
                     {/* Soft Breathing Orb (self-contained glow box so radial gradient never clips) */}
                     <motion.div
                       initial={{ opacity: 0, scale: 0.9 }}
                       animate={{ opacity: 1, scale: 1 }}
                       transition={{ duration: 0.55, delay: 0.06, ease: EASE_CALM }}
-                      className="relative flex h-28 w-28 items-center justify-center shrink-0"
+                      className="relative flex h-24 w-24 sm:h-28 sm:w-28 items-center justify-center shrink-0"
                     >
                       <motion.div
                         aria-hidden
@@ -274,7 +274,7 @@ export function WelcomeIntroModal({
                         Private on this device. Zero account needed.
                       </SpokenLine>
                       <SpokenLine delay={0.12}>
-                        <h2 className="font-serif-soft text-3xl text-zinc-50 leading-snug">
+                        <h2 className="font-serif-soft text-2xl sm:text-3xl text-zinc-50 leading-snug">
                           What should I call you?
                         </h2>
                       </SpokenLine>
@@ -540,7 +540,7 @@ export function WelcomeIntroModal({
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0, y: -6 }}
                     transition={{ duration: 0.24, ease: EASE_CALM }}
-                    className="flex flex-col items-center text-center space-y-7 py-2"
+                    className="flex flex-col items-center text-center space-y-5 sm:space-y-7 py-1 sm:py-2"
                   >
                     <motion.div
                       initial={{ opacity: 0, scale: 0.92 }}
