@@ -1,0 +1,176 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+
+const ROOT = process.cwd();
+
+function read(relPath) {
+  return fs.readFileSync(path.join(ROOT, relPath), "utf8");
+}
+
+function exists(relPath) {
+  return fs.existsSync(path.join(ROOT, relPath));
+}
+
+test("Navigation: BrandSpaceSwitcher is always rendered in LoveMyself & LoveOurselves sidebars", () => {
+  const appShell = read("src/components/AppShell.tsx");
+  assert.match(appShell, /<BrandSpaceSwitcher\b/);
+  assert.doesNotMatch(
+    appShell,
+    /space === "ourselves" \|\| workspacePrefs\.showCouplesSpace/,
+    "AppShell must not hide BrandSpaceSwitcher behind showCouplesSpace in LoveMyself"
+  );
+
+  const welcome = read("src/components/WelcomeIntroModal.tsx");
+  assert.match(welcome, /isOurselvesHidden/);
+  assert.match(welcome, /setOurselvesHidden/);
+});
+
+test("Navigation: Mobile header resolves page labels across all rooms even in Simple mode", () => {
+  const appShell = read("src/components/AppShell.tsx");
+  assert.match(appShell, /const allSpaceRooms = space === "ourselves" \? OURSELVES_ROOMS : MYSELF_ROOMS;/);
+  assert.match(appShell, /getMobilePageLabel\(\s*pathname,\s*allSpaceRooms,/);
+});
+
+test("Navigation: Command Palette dispatches same-route tab events for Journey & Connections", () => {
+  const palette = read("src/components/CommandPaletteModal.tsx");
+  assert.match(palette, /lovemyself:journey-tab/);
+  assert.match(palette, /lovemyself:connections-tab/);
+});
+
+test("Navigation: Library has its own /library route and is cached by the service worker", () => {
+  assert.equal(exists("src/app/library/page.tsx"), true);
+  const sw = read("public/sw.js");
+  assert.match(sw, /"\/library"/);
+});
+
+test("Splash curtain: does not hide or disable fallback controls when readyWhileTyping is true", () => {
+  const splash = read("src/components/InitialLaunchSplash.tsx");
+  assert.match(splash, /id="lm-splash-fallback"/);
+  assert.match(splash, /aria-hidden=\{!readyWhileTyping\}/);
+  assert.match(splash, /readyWhileTyping\s*\?\s*\{\s*opacity:\s*1,\s*pointerEvents:\s*"auto"\s*\}/);
+  assert.match(splash, /window\.removeEventListener\("keydown", window\.__lmSplashKeyHandler, true\)/);
+});
+
+test("Take a Breath: preserves arrival beat, avoids clinical Bilateral UI copy, and unmutes Soft voice", () => {
+  const modal = read("src/components/PauseGroundModal.tsx");
+  assert.match(modal, /useState<ModalStage>\("invite"\)/);
+  assert.match(modal, /Side-to-side/);
+  assert.doesNotMatch(modal, />\s*Bilateral\s*</, "User-facing buttons should say Side-to-side");
+  assert.doesNotMatch(modal, /label:\s*"Bilateral"/, "Tab labels should say Side-to-side");
+  assert.match(modal, /if \(next && soundMuted\)/, "Enabling Soft voice while muted must unmute audio");
+  assert.match(modal, /if \(durationSec > 0 && elapsedSecRef\.current >= durationSec\)/, "Back from Body must reset completed timer");
+});
+
+test("Calm tone: no loneliness copy, dev jargon, or scolding labels in core UI", () => {
+  const gentle = read("src/components/GentlePresence.tsx");
+  assert.match(gentle, /SanctuaryCandleGlyph/);
+  assert.doesNotMatch(gentle, /days with yourself/i);
+
+  const reviewStory = read("src/lib/reviewStory.ts");
+  assert.doesNotMatch(reviewStory, /stayed with yourself/i);
+  assert.doesNotMatch(
+    reviewStory,
+    /start\.toISOString\(\)\.slice\(0, 10\)|end\.toISOString\(\)\.slice\(0, 10\)/,
+    "Review snapshot date window must use local dates, not UTC toISOString()"
+  );
+
+  const talkMobile = read("src/modules/talk/WebMobileTalkStage.tsx");
+  assert.doesNotMatch(talkMobile, /Zero-sycophancy reflection/i);
+
+  const practice = read("src/modules/practice/components/PracticeStudio.tsx");
+  assert.doesNotMatch(practice, /"OLD HABIT"/);
+
+  const vault = read("src/app/vault/page.tsx");
+  assert.doesNotMatch(vault, /zero cloud sync/i);
+  assert.doesNotMatch(vault, /0600 permissions/i);
+});
+
+test("Review & Story Deck: prevents duplicate closing Finish pill, stale timeframe review, and 1-day duplicate date", () => {
+  const deck = read("src/components/ReviewStoryDeck.tsx");
+  assert.doesNotMatch(deck, /isLast \? "Finish" : "Next"/);
+  assert.match(deck, /currentSlide\.wave\.length > 1/);
+
+  const reviewsPage = read("src/app/reviews/page.tsx");
+  assert.match(reviewsPage, /r\.id === activeId && r\.periodType === period/);
+  assert.match(reviewsPage, /setActiveId\(matching \? matching\.id : null\)/);
+});
+
+test("De-gamified rooms: Quiet Keys Calm mode, Appendix, and Timeless Library stay calm", () => {
+  const qk = read("src/components/QuietKeysGame.tsx");
+  assert.match(qk, /if \(!viaTrace && mode === "tempo"\)/);
+  assert.match(qk, /mode === "tempo" && \(streak > 0 \|\| flowLevel > 1\)/);
+
+  const appendix = read("src/modules/appendix/AppendixView.tsx");
+  assert.doesNotMatch(appendix, /AppendixReviewBar/);
+  assert.doesNotMatch(appendix, /Needs review/);
+  assert.doesNotMatch(appendix, /Stalest first/);
+
+  const library = read("src/modules/epiphanies/TimelessLibraryPanel.tsx");
+  assert.doesNotMatch(library, /All 96 open/);
+  assert.match(library, /openItems\.length === 0 && \(Boolean\(deferredSearch\.trim\(\)\) \|\| !nextUnturnedItem\)/);
+});
+
+test("Numberless calm parity: showScores and hideNumericValues wired across LoveMyself & LoveOurselves", () => {
+  const calmCharts = read("src/components/CalmCharts.tsx");
+  assert.match(calmCharts, /export function CalmRadarChart[\s\S]*?hideNumericValues = false/);
+  assert.match(calmCharts, /export function CalmSparklineChart[\s\S]*?hideNumericValues = false/);
+
+  for (const file of [
+    "src/modules/scorecard/ScorecardView.tsx",
+    "src/modules/assessment/components/AssessmentFlow.tsx",
+    "src/modules/couples/components/CouplesSummaryView.tsx",
+  ]) {
+    const src = read(file);
+    assert.match(src, /hideNumericValues=\{!showScores\}/, `${file} must pass hideNumericValues={!showScores}`);
+  }
+
+  for (const file of [
+    "src/app/check-in/page.tsx",
+    "src/app/analytics/page.tsx",
+    "src/modules/couples/components/CouplesCheckInView.tsx",
+    "src/modules/couples/components/CouplesPracticeView.tsx",
+  ]) {
+    const src = read(file);
+    assert.match(src, /subscribeWorkspacePrefs/, `${file} must subscribe to showScores workspace prefs`);
+  }
+});
+
+test("Mobile Scenarios & Library edge cases: vignette wrapper, filter resets, and clear-filter escape", () => {
+  const practice = read("src/modules/practice/components/PracticeStudio.tsx");
+  assert.match(practice, /<div className="hidden sm:block shrink-0">\s*<ScenarioVignette/);
+  assert.match(practice, /setExpandedMobileGroups\(\{\}\)/);
+
+  const connections = read("src/modules/connections/ConnectionsView.tsx");
+  assert.match(connections, /Clear filter/);
+  assert.doesNotMatch(connections, /ConnectionFreshnessDots/);
+});
+
+test("Typography hygiene: no em dashes in core updated UI files", () => {
+  const files = [
+    "src/components/AppShell.tsx",
+    "src/components/BrandSpaceSwitcher.tsx",
+    "src/components/CalmCharts.tsx",
+    "src/components/GentlePresence.tsx",
+    "src/components/InitialLaunchSplash.tsx",
+    "src/components/PauseGroundModal.tsx",
+    "src/components/PrivacyLockScreen.tsx",
+    "src/components/ReviewStoryDeck.tsx",
+    "src/components/WelcomeIntroModal.tsx",
+    "src/lib/reviewStory.ts",
+    "src/app/reviews/page.tsx",
+    "src/app/check-in/page.tsx",
+    "src/app/analytics/page.tsx",
+    "src/app/vault/page.tsx",
+    "src/modules/appendix/AppendixView.tsx",
+    "src/modules/epiphanies/TimelessLibraryPanel.tsx",
+    "src/modules/practice/components/PracticeStudio.tsx",
+    "src/modules/scorecard/ScorecardView.tsx",
+    "src/modules/couples/components/CouplesSummaryView.tsx",
+  ];
+  for (const file of files) {
+    const src = read(file);
+    assert.equal(src.includes("\u2014"), false, `Unexpected em dash found in ${file}`);
+  }
+});

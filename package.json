@@ -12,6 +12,8 @@
     "start": "next start -H 127.0.0.1 -p 3434",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
+    "test": "node --test tests/regression.test.mjs",
+    "test:routes": "node --test tests/routes.smoke.mjs",
     "review:weekly": "node scripts/run-pattern-review.mjs weekly",
     "review:monthly": "node scripts/run-pattern-review.mjs monthly",
     "setup:laya": "bash scripts/setup-laya.sh",
