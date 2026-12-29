@@ -361,23 +361,6 @@ export function ReviewStoryDeck({
                         </h2>
                       </div>
 
-                      {currentSlide.feelingsPreview.length > 0 && (
-                        <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
-                          {currentSlide.feelingsPreview.map((f) => {
-                            const vis = toneToVisualClass(f.tone);
-                            return (
-                              <span
-                                key={f.word}
-                                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs ${vis.pill}`}
-                              >
-                                <span className={`h-1.5 w-1.5 rounded-full ${vis.dot}`} />
-                                {f.word}
-                              </span>
-                            );
-                          })}
-                        </div>
-                      )}
-
                       <p className="text-xs text-zinc-500 pt-2">
                         {currentSlide.subtitle}
                       </p>
@@ -699,19 +682,19 @@ export function ReviewStoryDeck({
               {index + 1} / {total}
             </span>
 
-            <button
-              type="button"
-              onClick={goNext}
-              aria-label={isLast ? "Finish story" : "Next slide"}
-              className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-medium transition cursor-pointer ${
-                isLast
-                  ? "bg-zinc-100 text-zinc-950 hover:bg-white"
-                  : "border border-[var(--border-strong)] bg-white/[0.06] hover:bg-white/[0.12] text-zinc-100"
-              }`}
-            >
-              <span>{isLast ? "Finish" : "Next"}</span>
-              {!isLast && <ArrowRight className="h-3.5 w-3.5" />}
-            </button>
+            {isLast ? (
+              <div className="w-[78px]" aria-hidden />
+            ) : (
+              <button
+                type="button"
+                onClick={goNext}
+                aria-label="Next slide"
+                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-white/[0.06] hover:bg-white/[0.12] px-4 py-2 text-xs font-medium text-zinc-100 transition cursor-pointer"
+              >
+                <span>Next</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </button>
+            )}
           </footer>
         </motion.div>
       )}

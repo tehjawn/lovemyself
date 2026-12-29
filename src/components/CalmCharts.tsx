@@ -77,18 +77,27 @@ export function CalmRadarChart({
   );
 }
 
+function bandLabelForScore(val: number): string {
+  if (val >= 75) return "Rooted";
+  if (val >= 58) return "Steady";
+  if (val >= 40) return "Growing";
+  return "Tender";
+}
+
 export function CalmSparklineChart({
   data,
   gradientId,
-  seriesName = "Maturity %",
+  seriesName = "Steadiness",
   showYAxis = false,
   showDots = true,
+  hideNumericValues = false,
 }: {
   data: { label: string; score: number }[];
   gradientId: string;
   seriesName?: string;
   showYAxis?: boolean;
   showDots?: boolean;
+  hideNumericValues?: boolean;
 }) {
   return (
     <ResponsiveContainer width="100%" height="100%">
@@ -109,15 +118,22 @@ export function CalmSparklineChart({
           padding={{ left: 6, right: 6 }}
         />
         <YAxis
-          hide={!showYAxis}
+          hide={!showYAxis || hideNumericValues}
           domain={[0, 100]}
           stroke="var(--text-muted)"
           fontSize={11}
           tickLine={false}
           axisLine={false}
-          width={showYAxis ? 30 : 0}
+          width={showYAxis && !hideNumericValues ? 30 : 0}
         />
         <Tooltip
+          formatter={(value) => {
+            const num = Number(value);
+            if (hideNumericValues && Number.isFinite(num)) {
+              return [bandLabelForScore(num), seriesName];
+            }
+            return [value, seriesName];
+          }}
           contentStyle={{
             backgroundColor: "var(--tooltip-bg)",
             border: "1px solid var(--tooltip-border)",

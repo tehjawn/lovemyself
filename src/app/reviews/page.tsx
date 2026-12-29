@@ -313,33 +313,17 @@ export default function PatternReviewPage() {
 
           <div className="flex items-center gap-2.5 pt-1">
             {snapshot.hasEntries || activeReview ? (
-              <>
-                <button
-                  type="button"
-                  onClick={() => {
-                    sfx.chime();
-                    setStoryOpen(true);
-                  }}
-                  className="inline-flex items-center gap-2 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-4.5 sm:px-5 py-2.5 text-xs sm:text-sm font-medium whitespace-nowrap transition cursor-pointer"
-                >
-                  <Play className="h-3.5 w-3.5 shrink-0 fill-current" />
-                  <span>Open your story</span>
-                </button>
-
-                <button
-                  type="button"
-                  disabled={generating}
-                  onClick={() => void handleRefreshChapter(false)}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.03] hover:bg-white/[0.07] px-3.5 py-2.5 text-xs text-zinc-300 hover:text-zinc-100 whitespace-nowrap transition cursor-pointer disabled:opacity-50"
-                >
-                  {generating ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <RefreshCw className="h-3.5 w-3.5" />
-                  )}
-                  <span>{generating ? "Reflecting..." : "Refresh"}</span>
-                </button>
-              </>
+              <button
+                type="button"
+                onClick={() => {
+                  sfx.chime();
+                  setStoryOpen(true);
+                }}
+                className="inline-flex items-center gap-2 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-5 py-2.5 text-xs sm:text-sm font-medium whitespace-nowrap transition cursor-pointer"
+              >
+                <Play className="h-3.5 w-3.5 shrink-0 fill-current" />
+                <span>Open your story</span>
+              </button>
             ) : (
               <Link
                 href="/check-in"
@@ -390,7 +374,9 @@ export default function PatternReviewPage() {
 
           <p className="text-xs text-zinc-400 leading-relaxed">
             {snapshot.topFeelings.length > 0
-              ? snapshot.weather.poeticLine
+              ? heroHeadline === snapshot.weather.poeticLine
+                ? "The feelings that showed up most often across these days."
+                : snapshot.weather.poeticLine
               : "Tap a couple of feeling words during Quick Check-in."}
           </p>
         </div>
@@ -411,25 +397,67 @@ export default function PatternReviewPage() {
             </div>
 
             {snapshot.moodWave.length > 0 ? (
-              <div className="flex items-center justify-between gap-1.5 h-12 px-1">
-                {snapshot.moodWave.map((pt, idx) => {
-                  const vis = toneToVisualClass(pt.tone);
-                  return (
-                    <div
-                      key={`${pt.date}-${idx}`}
-                      title={
-                        pt.feeling
-                          ? `${pt.shortDate}: ${pt.feeling}`
-                          : pt.shortDate
-                      }
-                      style={{
-                        transform: `translateY(${MINI_WAVE_Y[pt.tone]}px)`,
-                        boxShadow: `0 0 10px ${vis.glow}`,
-                      }}
-                      className={`h-2.5 w-2.5 rounded-full shrink-0 ${vis.dot}`}
+              <div className="relative h-12 w-full">
+                {snapshot.moodWave.length > 1 && (
+                  <svg
+                    viewBox="0 0 240 48"
+                    preserveAspectRatio="none"
+                    aria-hidden
+                    className="pointer-events-none absolute inset-0 h-full w-full"
+                  >
+                    <path
+                      d={(() => {
+                        const pts = snapshot.moodWave.map((pt, idx) => {
+                          const count = snapshot.moodWave.length;
+                          const pad = count <= 4 ? 36 : 10;
+                          const span = 240 - pad * 2;
+                          const x =
+                            count === 1
+                              ? 120
+                              : pad + (idx / (count - 1)) * span;
+                          const y = 24 + (MINI_WAVE_Y[pt.tone] ?? 0);
+                          return { x, y };
+                        });
+                        return pts.reduce((acc, p, i) => {
+                          if (i === 0) return `M ${p.x.toFixed(1)} ${p.y.toFixed(1)}`;
+                          const prev = pts[i - 1];
+                          const cx = ((prev.x + p.x) / 2).toFixed(1);
+                          return `${acc} C ${cx} ${prev.y.toFixed(1)}, ${cx} ${p.y.toFixed(1)}, ${p.x.toFixed(1)} ${p.y.toFixed(1)}`;
+                        }, "");
+                      })()}
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.25"
+                      className="text-white/[0.14]"
                     />
-                  );
-                })}
+                  </svg>
+                )}
+                <div
+                  className={`relative z-10 flex items-center h-full px-1 ${
+                    snapshot.moodWave.length <= 4
+                      ? "justify-evenly gap-3"
+                      : "justify-between gap-1.5"
+                  }`}
+                >
+                  {snapshot.moodWave.map((pt, idx) => {
+                    const vis = toneToVisualClass(pt.tone);
+                    return (
+                      <div
+                        key={`${pt.date}-${idx}`}
+                        title={
+                          pt.feeling
+                            ? `${pt.shortDate}: ${pt.feeling}`
+                            : pt.shortDate
+                        }
+                        style={{
+                          transform: `translateY(${MINI_WAVE_Y[pt.tone]}px)`,
+                          boxShadow: `0 0 10px ${vis.glow}`,
+                        }}
+                        className={`h-2.5 w-2.5 rounded-full shrink-0 ${vis.dot}`}
+                      />
+                    );
+                  })}
+                </div>
               </div>
             ) : (
               <div className="flex items-center gap-2 h-12">
@@ -499,31 +527,54 @@ export default function PatternReviewPage() {
       </section>
 
       {/* 3. QUIET EXPANDABLE WRITTEN NOTES (Optional reading view, tucked out of the way) */}
-      {activeReview && (
+      {(activeReview || snapshot.hasEntries) && (
         <section className="border-t border-[var(--border-subtle)] pt-4 space-y-4">
-          <button
-            type="button"
-            onClick={() => {
-              sfx.tick(500);
-              setShowWrittenNotes((v) => !v);
-            }}
-            className="flex w-full items-center justify-between py-2 text-left group cursor-pointer"
-          >
-            <span className="text-sm text-zinc-300 group-hover:text-zinc-50 transition">
-              Read written chapter notes
-            </span>
-            <span className="inline-flex items-center gap-1.5 text-xs text-zinc-400 group-hover:text-zinc-100 transition">
-              <span>{showWrittenNotes ? "Hide" : "Show"}</span>
-              <ChevronDown
-                className={`h-4 w-4 transition-transform duration-300 ${
-                  showWrittenNotes ? "rotate-180" : "rotate-0"
-                }`}
-              />
-            </span>
-          </button>
+          <div className="flex items-center justify-between gap-3">
+            {activeReview ? (
+              <button
+                type="button"
+                onClick={() => {
+                  sfx.tick(500);
+                  setShowWrittenNotes((v) => !v);
+                }}
+                className="flex flex-1 items-center justify-between py-2 text-left group cursor-pointer"
+              >
+                <span className="text-sm text-zinc-300 group-hover:text-zinc-50 transition">
+                  Read written chapter notes
+                </span>
+                <span className="inline-flex items-center gap-1.5 text-xs text-zinc-400 group-hover:text-zinc-100 transition">
+                  <span>{showWrittenNotes ? "Hide" : "Show"}</span>
+                  <ChevronDown
+                    className={`h-4 w-4 transition-transform duration-300 ${
+                      showWrittenNotes ? "rotate-180" : "rotate-0"
+                    }`}
+                  />
+                </span>
+              </button>
+            ) : (
+              <span className="text-sm text-zinc-400 py-2">
+                Written chapter notes
+              </span>
+            )}
+
+            <button
+              type="button"
+              disabled={generating}
+              onClick={() => void handleRefreshChapter(false)}
+              title="Update written chapter notes"
+              className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.04] whitespace-nowrap transition cursor-pointer disabled:opacity-50 shrink-0"
+            >
+              {generating ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <RefreshCw className="h-3.5 w-3.5" />
+              )}
+              <span>{generating ? "Updating..." : "Update notes"}</span>
+            </button>
+          </div>
 
           <AnimatePresence>
-            {showWrittenNotes && (
+            {activeReview && showWrittenNotes && (
               <motion.div
                 initial={{ opacity: 0, height: 0 }}
                 animate={{ opacity: 1, height: "auto" }}

@@ -8,7 +8,6 @@ import {
   Clock,
   Delete,
   Fingerprint,
-  Keyboard,
   ShieldCheck,
   Wind,
 } from "lucide-react";
@@ -578,7 +577,7 @@ export function PrivacyLockScreen({
                 unlocking ? "pointer-events-none" : ""
               }`}
             >
-              {/* Cooldown or Error Feedback */}
+              {/* Cooldown or Error Feedback (quiet by default) */}
               <div className="min-h-[18px] text-xs">
                 {cooldownRemainingSec > 0 ? (
                   <span className="text-amber-300">
@@ -586,12 +585,7 @@ export function PrivacyLockScreen({
                   </span>
                 ) : error ? (
                   <span className="text-rose-300">{error}</span>
-                ) : (
-                  <span className="text-zinc-500">
-                    <span className="hidden sm:inline">Type on your keyboard or tap below</span>
-                    <span className="sm:hidden">Tap your code below</span>
-                  </span>
-                )}
+                ) : null}
               </div>
 
               {/* Soft Tactile Numpad with ink-bloom ripple */}
@@ -599,17 +593,18 @@ export function PrivacyLockScreen({
                 {KEYPAD.map((key, idx) => {
                   if (key === "") {
                     return config.biometricEnabled ? (
-                      <button
-                        key={`bio-${idx}`}
-                        type="button"
-                        disabled={biometricBusy || unlocking}
-                        onClick={() => void handleBiometricUnlock()}
-                        title={`Unlock with ${biometricLabel}`}
-                        aria-label={`Unlock with ${biometricLabel}`}
-                        className="flex h-12 sm:h-14 w-full items-center justify-center rounded-2xl border border-emerald-400/25 bg-emerald-500/[0.08] text-emerald-200 hover:bg-emerald-500/[0.16] active:scale-95 transition cursor-pointer disabled:opacity-50"
-                      >
-                        <Fingerprint className="h-5 w-5" />
-                      </button>
+                      <div key={`bio-${idx}`}>
+                        <button
+                          type="button"
+                          disabled={biometricBusy || unlocking}
+                          onClick={() => void handleBiometricUnlock()}
+                          title={`Unlock with ${biometricLabel}`}
+                          aria-label={`Unlock with ${biometricLabel}`}
+                          className="flex sm:hidden h-12 w-full items-center justify-center rounded-2xl border border-emerald-400/25 bg-emerald-500/[0.08] text-emerald-200 hover:bg-emerald-500/[0.16] active:scale-95 transition cursor-pointer disabled:opacity-50"
+                        >
+                          <Fingerprint className="h-5 w-5" />
+                        </button>
+                      </div>
                     ) : (
                       <div key={`empty-${idx}`} aria-hidden />
                     );
@@ -756,7 +751,7 @@ export function PrivacyLockScreen({
               )}
 
               {/* Safety Escape Hatch: Breathing reset ALWAYS stays 1 tap away even while locked */}
-              <div className="pt-2.5 border-t border-[var(--border-subtle)] w-full flex items-center justify-center gap-2">
+              <div className="pt-2.5 border-t border-[var(--border-subtle)] w-full flex items-center justify-center">
                 <button
                   type="button"
                   onClick={() => {
@@ -767,19 +762,6 @@ export function PrivacyLockScreen({
                 >
                   <Wind className="h-3.5 w-3.5" />
                   Need a quick 60s breath?
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    sfx.keyThock({ streakIndex: 2, onBeat: true });
-                    setQuietKeysLaunchChar(null);
-                    setQuietKeysOpen(true);
-                  }}
-                  title="Quiet Keys"
-                  aria-label="Open Quiet Keys typing minigame"
-                  className="inline-flex h-7 w-7 items-center justify-center rounded-full text-zinc-500/75 hover:text-zinc-200 hover:bg-white/[0.06] transition cursor-pointer"
-                >
-                  <Keyboard className="h-3.5 w-3.5" />
                 </button>
               </div>
             </motion.div>

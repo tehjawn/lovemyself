@@ -558,7 +558,7 @@ export default function VaultPage() {
       if (!res.ok) throw new Error(data.error || "Import failed");
       setBiometrics(data.biometrics);
       setOuraText("");
-      flash(`Imported ${data.importedCount} Oura biometric day(s) into local SQLite.`);
+      flash(`Imported ${data.importedCount} Oura biometric day(s) to your device.`);
       void loadHealth();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Import failed");
@@ -743,7 +743,7 @@ export default function VaultPage() {
           Settings
         </h1>
         <p className="text-sm text-zinc-400">
-          Everything stays privately on your own device - zero cloud sync, zero external tracking.
+          Private by default on this device. Optional encrypted sync is always in your control.
         </p>
       </header>
 
@@ -885,16 +885,6 @@ export default function VaultPage() {
               transition={TRANSITION_TAB}
               className="space-y-6"
             >
-              {/* Subtle Section Eyebrow for Orientation */}
-              <div className="flex items-center justify-between gap-3 px-1">
-                <div>
-                  <div className="text-[11px] uppercase tracking-[0.12em] text-zinc-500">
-                    {activeNavMeta.label}
-                  </div>
-                  <p className="text-xs text-zinc-400 mt-0.5">{activeNavMeta.hint}</p>
-                </div>
-              </div>
-
               {/* 1. GENERAL: Name, Text Size, Navigation & Welcome Tour */}
               {activeSection === "general" && (
                 <>
@@ -1178,24 +1168,21 @@ export default function VaultPage() {
                       </div>
                     </div>
 
-                    <div className="hidden lg:grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                    <div className="hidden lg:grid grid-cols-2 gap-x-6 gap-y-2 border-t border-[var(--border-subtle)] pt-4 text-xs">
                       {[
-                        { keys: `${modKey}B`, label: "Toggle Sidebar", desc: "Hide sidebar (hover left edge to peek)" },
-                        { keys: `${modKey}K`, label: "Quick Search", desc: "Jump to any room, lens, or pattern" },
-                        { keys: `${modKey}⇧G`, label: "Take a Breath", desc: "Open 60-second breathing reset" },
-                        { keys: `${modKey}⇧L`, label: "Privacy Lock", desc: "Lock your space immediately" },
+                        { keys: `${modKey}B`, label: "Toggle Sidebar" },
+                        { keys: `${modKey}K`, label: "Quick Search" },
+                        { keys: `${modKey}⇧G`, label: "Take a Breath" },
+                        { keys: `${modKey}⇧L`, label: "Privacy Lock" },
                       ].map((s) => (
                         <div
                           key={s.label}
-                          className="rounded-2xl border border-[var(--border-subtle)] bg-white/[0.02] px-3.5 py-3 space-y-1"
+                          className="flex items-center justify-between gap-2 py-1"
                         >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="font-medium text-zinc-200">{s.label}</span>
-                            <kbd className="rounded border border-[var(--border-subtle)] bg-white/[0.04] px-1.5 py-0.5 font-mono text-[10px] text-zinc-300">
-                              {s.keys}
-                            </kbd>
-                          </div>
-                          <div className="text-[11px] text-zinc-400">{s.desc}</div>
+                          <span className="text-zinc-300">{s.label}</span>
+                          <kbd className="rounded border border-[var(--border-subtle)] bg-white/[0.03] px-1.5 py-0.5 font-mono text-[10px] text-zinc-400">
+                            {s.keys}
+                          </kbd>
                         </div>
                       ))}
                     </div>
@@ -1271,7 +1258,7 @@ export default function VaultPage() {
                             {formatBytes(health.storage.mediaBytes)})
                           </div>
                           <div className="text-[11px] text-zinc-400">
-                            Owner-only 0600 permissions
+                            Private to this device
                           </div>
                         </div>
                       </div>
@@ -1866,7 +1853,7 @@ export default function VaultPage() {
                                   </label>
                                   <label className="block space-y-1">
                                     <span className="text-[11px] text-zinc-400">
-                                      Quantized Model (e.g. qwen2.5:14b, llama3.1:8b)
+                                      Local Model (e.g. qwen2.5:14b, llama3.1:8b)
                                     </span>
                                     <input
                                       type="text"
@@ -1908,7 +1895,7 @@ export default function VaultPage() {
                                   </label>
                                   <label className="block space-y-1">
                                     <span className="text-[11px] text-zinc-400">
-                                      Local GGML Model Path
+                                      Local Speech Model Path
                                     </span>
                                     <input
                                       type="text"

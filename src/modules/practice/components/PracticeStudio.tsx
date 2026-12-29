@@ -902,25 +902,26 @@ export function PracticeStudio() {
                   transition={{ duration: 0.32, ease: EASE_SILK }}
                   className="rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-4 sm:p-5 space-y-2.5 sm:space-y-3"
                 >
-                  <div className="flex items-center justify-between text-[11px] font-mono">
+                  <div className="flex items-center justify-between text-xs">
                     <span
                       className={
                         pickedChoice.quality === "grounded"
-                          ? "text-emerald-400"
+                          ? "text-emerald-300 font-medium"
                           : pickedChoice.quality === "mixed"
-                            ? "text-amber-300"
-                            : "text-rose-400"
+                            ? "text-amber-200 font-medium"
+                            : "text-amber-300/85 font-medium"
                       }
                     >
                       {pickedChoice.quality === "grounded"
-                        ? "CALM"
+                        ? "Grounded"
                         : pickedChoice.quality === "mixed"
-                          ? "CLOSER"
-                          : "OLD HABIT"}
+                          ? "Getting closer"
+                          : "Protective reflex"}
                     </span>
-                    {pendingTypedStatsRef.current &&
+                    {showScores &&
+                      pendingTypedStatsRef.current &&
                       pendingTypedStatsRef.current.wpm > 0 && (
-                        <span className="text-zinc-500">
+                        <span className="font-mono text-[11px] text-zinc-500">
                           {pendingTypedStatsRef.current.wpm} wpm ·{" "}
                           {pendingTypedStatsRef.current.accuracy}%
                         </span>
@@ -1001,8 +1002,8 @@ export function PracticeStudio() {
           <div className="mx-auto flex h-10 w-10 sm:h-11 sm:w-11 items-center justify-center rounded-full border border-emerald-500/25 bg-emerald-500/10 text-emerald-300">
             <Check className="h-4.5 w-4.5 sm:h-5 sm:w-5" />
           </div>
-          <div className="text-[11px] font-mono text-zinc-500">
-            PRACTICE COMPLETE · {activeScenario.dimensionLabel.toUpperCase()}
+          <div className="text-xs text-zinc-500">
+            Rehearsal complete · {activeScenario.dimensionLabel}
           </div>
           {showScores ? (
             <>
@@ -1109,17 +1110,17 @@ export function PracticeStudio() {
                     <span
                       className={
                         h.choice.quality === "grounded"
-                          ? "text-emerald-400"
+                          ? "text-emerald-300"
                           : h.choice.quality === "mixed"
-                            ? "text-amber-300"
-                            : "text-rose-400"
+                            ? "text-amber-200"
+                            : "text-amber-300/85"
                       }
                     >
                       {h.choice.quality === "grounded"
-                        ? "Calm"
+                        ? "Grounded"
                         : h.choice.quality === "mixed"
                           ? "Closer"
-                          : "Old habit"}
+                          : "Protective reflex"}
                     </span>
                   </div>
                   <div className="text-xs text-zinc-200">{h.choice.label}</div>
@@ -1140,17 +1141,17 @@ export function PracticeStudio() {
                 <span
                   className={
                     h.choice.quality === "grounded"
-                      ? "text-emerald-400"
+                      ? "text-emerald-300"
                       : h.choice.quality === "mixed"
-                        ? "text-amber-300"
-                        : "text-rose-400"
+                        ? "text-amber-200"
+                        : "text-amber-300/85"
                   }
                 >
                   {h.choice.quality === "grounded"
-                    ? "Calm"
+                    ? "Grounded"
                     : h.choice.quality === "mixed"
                       ? "Closer"
-                      : "Old habit"}
+                      : "Protective reflex"}
                 </span>
               </div>
               <div className="text-xs text-zinc-200">{h.choice.label}</div>
@@ -1166,15 +1167,7 @@ export function PracticeStudio() {
             className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 px-5 py-2.5 sm:py-2 text-xs font-medium hover:bg-white cursor-pointer"
           >
             <Shuffle className="h-3.5 w-3.5" />
-            <span className="sm:hidden">Next random</span>
-            <span className="hidden sm:inline">Choose for me</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => startScenario(activeScenario)}
-            className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-4 py-2.5 sm:py-2 text-xs text-zinc-200 hover:bg-white/[0.05] cursor-pointer"
-          >
-            <RotateCcw className="h-3.5 w-3.5" /> Try again
+            <span>Next scenario</span>
           </button>
           <button
             type="button"
@@ -1183,12 +1176,13 @@ export function PracticeStudio() {
           >
             All scenarios
           </button>
-          <Link
-            href="/"
-            className="hidden sm:inline-block px-3 py-2 text-xs text-zinc-500 hover:text-zinc-200"
+          <button
+            type="button"
+            onClick={() => startScenario(activeScenario)}
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs text-zinc-400 hover:text-zinc-100 transition cursor-pointer"
           >
-            Summary
-          </Link>
+            <RotateCcw className="h-3.5 w-3.5" /> Try again
+          </button>
         </div>
       </motion.div>
     );
@@ -1298,12 +1292,16 @@ export function PracticeStudio() {
           {sessions.length > 0 ? (
             <>
               <span className="font-mono text-zinc-100">{sessions.length}</span>{" "}
-              <span>practiced</span>
-              <span className="mx-1.5 text-zinc-600">·</span>
-              <span className="font-mono text-emerald-300">
-                {avgPracticeScore}%
-              </span>{" "}
-              <span>calm</span>
+              <span>rehearsed</span>
+              {showScores && (
+                <>
+                  <span className="mx-1.5 text-zinc-600">·</span>
+                  <span className="font-mono text-emerald-300">
+                    {avgPracticeScore}%
+                  </span>{" "}
+                  <span>calm</span>
+                </>
+              )}
             </>
           ) : (
             <span>1-min everyday rehearsals</span>
@@ -1340,9 +1338,16 @@ export function PracticeStudio() {
       {/* Desktop Header */}
       <div className="hidden sm:flex items-end justify-between gap-4">
         <div className="space-y-1 min-w-0">
-          <h1 className="font-sans font-medium text-2xl tracking-tight text-zinc-50">
-            Scenarios
-          </h1>
+          <div className="flex items-baseline gap-3">
+            <h1 className="font-sans font-medium text-2xl tracking-tight text-zinc-50">
+              Scenarios
+            </h1>
+            {sessions.length > 0 && !showScores && (
+              <span className="text-xs text-zinc-500">
+                {sessions.length} rehearsed
+              </span>
+            )}
+          </div>
           <p className="text-sm text-zinc-500">
             Everyday texts and real-life conversations - tap or type calm, honest
             responses.
@@ -1358,15 +1363,6 @@ export function PracticeStudio() {
             <Shuffle className="h-3.5 w-3.5" />
             Choose for me
           </button>
-
-          <Link
-            href="/flashcards"
-            onClick={() => sfx.tick(540)}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-white/[0.03] hover:bg-white/[0.08] px-4 py-2 text-xs text-zinc-200 transition shrink-0"
-          >
-            <Layers className="h-3.5 w-3.5 text-emerald-300/90" />
-            Practice Deck
-          </Link>
 
           {!isWebMode() && (
             <button
@@ -1500,8 +1496,8 @@ export function PracticeStudio() {
         </div>
       )}
 
-      {/* Desktop Stats Bar */}
-      {sessions.length > 0 && (
+      {/* Desktop Stats Bar (shown only when Show Numbers is enabled) */}
+      {sessions.length > 0 && showScores && (
         <div className="hidden sm:flex flex-wrap items-center gap-6 border-y border-white/[0.06] py-3.5 text-xs">
           <div>
             <span className="text-zinc-500 mr-2">Practiced</span>
@@ -1571,19 +1567,21 @@ export function PracticeStudio() {
                         >
                           <span>{scenario.dimensionLabel}</span>
                         </TermTooltip>
-                        <span className="inline-flex items-center gap-1 rounded-full bg-white/[0.04] px-2 py-0.5 text-[10px] text-zinc-400">
-                          {scenario.format === "text" ? (
-                            <>
-                              <MessageCircle className="h-2.5 w-2.5" />
-                              Text
-                            </>
-                          ) : (
-                            <>
-                              <Users className="h-2.5 w-2.5" />
-                              In-person
-                            </>
-                          )}
-                        </span>
+                        {formatFilter === "all" && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-white/[0.04] px-2 py-0.5 text-[10px] text-zinc-400">
+                            {scenario.format === "text" ? (
+                              <>
+                                <MessageCircle className="h-2.5 w-2.5" />
+                                Text
+                              </>
+                            ) : (
+                              <>
+                                <Users className="h-2.5 w-2.5" />
+                                In-person
+                              </>
+                            )}
+                          </span>
+                        )}
                       </span>
 
                       <span className="md:hidden">
@@ -1592,9 +1590,15 @@ export function PracticeStudio() {
                             Top pick
                           </span>
                         ) : bestScore !== undefined ? (
-                          <span className="font-mono text-emerald-300">
-                            {bestScore}%
-                          </span>
+                          showScores ? (
+                            <span className="font-mono text-emerald-300">
+                              {bestScore}%
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 text-emerald-300/90">
+                              <Check className="h-3 w-3" />
+                            </span>
+                          )
                         ) : (
                           <span className="font-mono text-zinc-500">~1 min</span>
                         )}
@@ -1645,10 +1649,18 @@ export function PracticeStudio() {
                   </div>
 
                   <div className="hidden md:flex items-center justify-between pt-2 text-xs text-zinc-500 border-t border-[var(--border-subtle)]">
-                    <span className="font-mono text-[11px]">
-                      {bestScore !== undefined
-                        ? `${bestScore}% calm`
-                        : scenario.durationLabel}
+                    <span className="inline-flex items-center gap-1 text-[11px]">
+                      {bestScore !== undefined ? (
+                        showScores ? (
+                          <span className="font-mono">{bestScore}% calm</span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 text-emerald-300/90">
+                            <Check className="h-3 w-3" /> Rehearsed
+                          </span>
+                        )
+                      ) : (
+                        <span className="font-mono">{scenario.durationLabel}</span>
+                      )}
                     </span>
                     <span className="inline-flex items-center gap-1 text-zinc-200 font-medium transition">
                       {interactionMode === "type" ? "Type" : "Start"}{" "}
@@ -1701,11 +1713,19 @@ export function PracticeStudio() {
                   </button>
 
                   <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
-                    {bestScore !== undefined && (
-                      <span className="rounded-full bg-emerald-500/12 text-emerald-300 font-mono text-[11px] px-2 py-0.5">
-                        {bestScore}%
-                      </span>
-                    )}
+                    {bestScore !== undefined &&
+                      (showScores ? (
+                        <span className="rounded-full bg-emerald-500/12 text-emerald-300 font-mono text-[11px] px-2 py-0.5">
+                          {bestScore}%
+                        </span>
+                      ) : (
+                        <span
+                          title="Rehearsed"
+                          className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500/12 text-emerald-300"
+                        >
+                          <Check className="h-3 w-3" />
+                        </span>
+                      ))}
                     <button
                       type="button"
                       onClick={(e) => deleteCustomScenario(scenario.id, e)}
@@ -1822,19 +1842,21 @@ export function PracticeStudio() {
                               <span className="font-serif-soft text-[15px] sm:text-base leading-snug text-zinc-100 group-hover:text-zinc-50 transition">
                                 {scenario.title}
                               </span>
-                              <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-white/[0.04] px-2 py-0.5 text-[10px] text-zinc-400">
-                                {scenario.format === "text" ? (
-                                  <>
-                                    <MessageCircle className="h-2.5 w-2.5" />
-                                    Text
-                                  </>
-                                ) : (
-                                  <>
-                                    <Users className="h-2.5 w-2.5" />
-                                    In-person
-                                  </>
-                                )}
-                              </span>
+                              {formatFilter === "all" && (
+                                <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-white/[0.04] px-2 py-0.5 text-[10px] text-zinc-400">
+                                  {scenario.format === "text" ? (
+                                    <>
+                                      <MessageCircle className="h-2.5 w-2.5" />
+                                      Text
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Users className="h-2.5 w-2.5" />
+                                      In-person
+                                    </>
+                                  )}
+                                </span>
+                              )}
                             </div>
                             <p className="text-xs text-zinc-400 leading-relaxed line-clamp-2 sm:line-clamp-none">
                               {scenario.hook}
@@ -1844,9 +1866,18 @@ export function PracticeStudio() {
 
                         <div className="flex items-center gap-2 sm:gap-3 shrink-0">
                           {bestScore !== undefined ? (
-                            <span className="rounded-full bg-emerald-500/12 text-emerald-300 font-mono text-[11px] px-2 sm:px-2.5 py-0.5">
-                              {bestScore}%
-                            </span>
+                            showScores ? (
+                              <span className="rounded-full bg-emerald-500/12 text-emerald-300 font-mono text-[11px] px-2 sm:px-2.5 py-0.5">
+                                {bestScore}%
+                              </span>
+                            ) : (
+                              <span
+                                title="Rehearsed"
+                                className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500/12 text-emerald-300"
+                              >
+                                <Check className="h-3 w-3" />
+                              </span>
+                            )
                           ) : (
                             <span className="hidden sm:inline font-mono text-[11px] text-zinc-500">
                               ~1 min

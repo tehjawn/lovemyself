@@ -1524,7 +1524,7 @@ export function PauseGroundModal({
                           onClick={() => handleAcceptInvitation("bilateral")}
                           className="inline-flex items-center justify-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-white/[0.03] hover:bg-white/[0.08] px-4 py-2.5 text-sm font-medium text-zinc-200 whitespace-nowrap transition cursor-pointer"
                         >
-                          Bilateral
+                          Side-to-side
                         </button>
                       </div>
 
@@ -1638,7 +1638,7 @@ export function PauseGroundModal({
                       {(
                         [
                           { id: "breathe", label: "Breathe" },
-                          { id: "bilateral", label: "Bilateral" },
+                          { id: "bilateral", label: "Side-to-side" },
                         ] as const
                       ).map((m) => {
                         const selected = anchorMode === m.id;
@@ -2057,30 +2057,29 @@ export function PauseGroundModal({
                         <ArrowRight className="h-3.5 w-3.5" />
                       </button>
 
-                      <button
-                        type="button"
-                        onClick={handleSaveAsWin}
-                        disabled={savingWin || winSaved}
-                        className={`inline-flex w-full items-center justify-center gap-1.5 rounded-full border px-4 py-2 text-xs font-medium transition cursor-pointer ${
-                          winSaved
-                            ? "border-emerald-400/35 bg-emerald-500/12 text-emerald-200"
-                            : "border-[var(--border-strong)] bg-white/[0.03] text-zinc-200 hover:bg-white/[0.07]"
-                        }`}
-                      >
-                        {winSaved ? (
-                          <>
-                            <Check className="h-3.5 w-3.5 text-emerald-300" /> Saved to{" "}
-                            {space === "ourselves" ? "Appreciations" : "Small Wins"}
-                          </>
-                        ) : (
-                          <>
-                            <Sparkles className="h-3.5 w-3.5 text-amber-300" /> Save as a{" "}
-                            {space === "ourselves" ? "Win" : "Small Win"}
-                          </>
-                        )}
-                      </button>
-
-                      <div className="flex items-center gap-5 pt-1 text-xs">
+                      <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 pt-1 text-xs">
+                        <button
+                          type="button"
+                          onClick={handleSaveAsWin}
+                          disabled={savingWin || winSaved}
+                          className={`inline-flex items-center gap-1 transition cursor-pointer ${
+                            winSaved
+                              ? "text-emerald-300"
+                              : "text-zinc-400 hover:text-zinc-100"
+                          }`}
+                        >
+                          {winSaved ? (
+                            <>
+                              <Check className="h-3 w-3 text-emerald-300" />
+                              Saved to {space === "ourselves" ? "Appreciations" : "Small Wins"}
+                            </>
+                          ) : (
+                            <>
+                              <Sparkles className="h-3 w-3 text-amber-300/80" />
+                              {space === "ourselves" ? "Save to Appreciations" : "Keep moment"}
+                            </>
+                          )}
+                        </button>
                         <button
                           type="button"
                           onClick={handleContinueLonger}
@@ -2385,9 +2384,11 @@ export function PauseGroundModal({
                     ) : (
                       <>
                         <Sparkles className="h-3.5 w-3.5 text-amber-300 shrink-0" />
-                        <span className="sm:hidden">Save win</span>
+                        <span className="sm:hidden">
+                          {space === "ourselves" ? "Keep" : "Save win"}
+                        </span>
                         <span className="hidden sm:inline">
-                          Save as a {space === "ourselves" ? "Win" : "Small Win"}
+                          {space === "ourselves" ? "Save to Appreciations" : "Save as a Small Win"}
                         </span>
                       </>
                     )}

@@ -953,7 +953,7 @@ export function WebMobileTalkStage({
               </span>
             </div>
             <p className="text-[11px] text-zinc-500 mt-1 leading-snug">
-              Private reflection · Not therapy or crisis care (988)
+              Private on this device · Not therapy
             </p>
           </div>
         </div>
@@ -1308,8 +1308,8 @@ export function WebMobileTalkStage({
                 Reality-check a text before you hit send
               </h2>
               <p className="text-xs text-zinc-400 leading-relaxed">
-                Paste a tricky draft to spot space-boundary loopholes, defensive
-                heat, passive-aggressive jabs, or over-explaining.
+                Paste a tricky draft to spot boundary pressure, defensive heat,
+                subtle jabs, or over-explaining.
               </p>
             </div>
 
@@ -1561,7 +1561,7 @@ export function WebMobileTalkStage({
                 <div className="space-y-2 max-w-md mx-auto">
                   <div className="inline-flex items-center gap-1.5 text-xs text-emerald-300/85">
                     <Sparkles className="h-3.5 w-3.5" />
-                    Zero-sycophancy reflection
+                    Honest, steady reflection
                   </div>
                   <h2 className="font-serif-soft text-2xl sm:text-3xl text-zinc-50 leading-snug">
                     {couplesContext

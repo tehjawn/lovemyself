@@ -2074,7 +2074,7 @@ export function TalkView() {
                     <div className="space-y-2 max-w-full sm:max-w-xl mx-auto">
                       <div className="text-[11px] sm:text-xs text-zinc-500">From your Patterns</div>
                       <div className="flex flex-wrap justify-center gap-1.5 sm:gap-2">
-                        {softSpots.slice(0, 3).map((spot) => (
+                        {softSpots.slice(0, 2).map((spot) => (
                           <button
                             key={spot.id}
                             type="button"
@@ -2093,9 +2093,12 @@ export function TalkView() {
                     </div>
                   )}
 
-                  {/* Universal Gentle Starters (Reflect + Rehearsal seamlessly unified) */}
+                  {/* Universal Gentle Starters (capped to keep arrival serene) */}
                   <div className="flex flex-wrap justify-center gap-1.5 sm:gap-2.5 max-w-2xl mx-auto">
-                    {UNIVERSAL_STARTERS.map((st) => (
+                    {(softSpots.length > 0
+                      ? UNIVERSAL_STARTERS.slice(0, 2)
+                      : UNIVERSAL_STARTERS
+                    ).map((st) => (
                       <button
                         key={st.label}
                         type="button"

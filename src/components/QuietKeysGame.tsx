@@ -744,8 +744,8 @@ export function QuietKeysGame({
         }
       }
 
-      if (!viaTrace) {
-        // Encouraging tier-up or WPM milestone whispers (calm, never manic)
+      if (!viaTrace && mode === "tempo") {
+        // Encouraging tier-up or WPM milestone whispers in Tempo mode only
         const wpmMilestones: [number, string][] = [
           [90, "effortless · 90 wpm"],
           [75, "gliding · 75 wpm"],
@@ -1347,21 +1347,21 @@ export function QuietKeysGame({
                         </h2>
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono text-zinc-400">
-                        {mode === "tempo" && (
+                      {mode === "tempo" && (
+                        <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono text-zinc-400">
                           <span className="rounded-full border border-[var(--border-subtle)] bg-white/[0.025] px-2.5 py-1">
                             {bpm} bpm
                           </span>
-                        )}
-                        <span className="rounded-full border border-[var(--border-subtle)] bg-white/[0.025] px-2.5 py-1 text-emerald-300">
-                          flow x{bestSessionFlow}
-                        </span>
-                        {sessionWpm > 0 && (
-                          <span className="rounded-full border border-[var(--border-subtle)] bg-white/[0.025] px-2.5 py-1">
-                            {sessionWpm} wpm
+                          <span className="rounded-full border border-[var(--border-subtle)] bg-white/[0.025] px-2.5 py-1 text-emerald-300">
+                            flow x{bestSessionFlow}
                           </span>
-                        )}
-                      </div>
+                          {sessionWpm > 0 && (
+                            <span className="rounded-full border border-[var(--border-subtle)] bg-white/[0.025] px-2.5 py-1">
+                              {sessionWpm} wpm
+                            </span>
+                          )}
+                        </div>
+                      )}
                     </div>
 
                     {/* Master / Detail Concept Explorer */}
@@ -1701,7 +1701,7 @@ export function QuietKeysGame({
                         {groupMeta?.label.split("&")[0].trim() || "Grounding"}
                       </span>
 
-                      {(streak > 0 || flowLevel > 1) && (
+                      {mode === "tempo" && (streak > 0 || flowLevel > 1) && (
                         <span
                           className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10.5px] transition-colors duration-500 ${tierMeta.badgeClass}`}
                         >
@@ -2006,9 +2006,10 @@ export function QuietKeysGame({
               <>
                 <div className="flex items-center gap-3">
                   <span>
-                    <span className="text-zinc-200">{wordsCleared}</span> cleared
+                    <span className="text-zinc-200">{wordsCleared}</span>{" "}
+                    {mode === "calm" ? "grounded" : "cleared"}
                   </span>
-                  {sessionWpm > 0 && (
+                  {mode === "tempo" && sessionWpm > 0 && (
                     <span>
                       <span className="text-zinc-200">{sessionWpm}</span> wpm
                     </span>

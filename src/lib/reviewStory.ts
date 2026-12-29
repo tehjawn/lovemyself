@@ -600,8 +600,8 @@ export function buildStorySlides(
     kind: "closing",
     tone: "sage",
     kicker: rangeLabel,
-    headline: "You stayed with yourself through all of it.",
-    subtitle: "Nothing to grade or prove - just notice what felt true and carry it gently.",
+    headline: "You kept showing up gently.",
+    subtitle: "Nothing to grade or prove - just notice what felt true and carry it softly.",
     biometricNote: cleanBiometric,
   });
 

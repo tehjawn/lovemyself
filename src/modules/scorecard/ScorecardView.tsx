@@ -270,10 +270,11 @@ export function ScorecardView() {
     [recentCheckIns, wins, epiphanies, attempts, practiceSessions]
   );
 
-  const echoPool = useMemo(
-    () => buildGentleEchoPool(wins, epiphanies),
-    [wins, epiphanies]
-  );
+  const echoPool = useMemo(() => {
+    const raw = buildGentleEchoPool(wins, epiphanies);
+    if (!latestWin) return raw;
+    return raw.filter((item) => item.id !== `win-${latestWin.id}`);
+  }, [wins, epiphanies, latestWin]);
 
   const latestAttempt = attempts[0] ?? null;
   const previousAttempt = attempts[1] ?? null;
@@ -382,27 +383,11 @@ export function ScorecardView() {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 shrink-0">
-            <Link
-              href="/practice?start=dry-text-shift"
-              onClick={() => sfx.tick(580)}
-              className="inline-flex items-center gap-2 rounded-full bg-zinc-100 text-zinc-950 px-5 py-2.5 text-sm font-medium hover:bg-white transition"
-            >
-              <MessageCircle className="h-4 w-4" />
-              Try a 45s Scenario <ArrowRight className="h-4 w-4" />
-            </Link>
-            <Link
-              href="/talk?tab=draft"
-              onClick={() => sfx.tick(540)}
-              className="inline-flex items-center gap-2 rounded-full border border-[var(--border-strong)] px-4 py-2.5 text-sm text-zinc-300 hover:text-zinc-50 hover:bg-white/[0.04] transition"
-            >
-              <FileSearch className="h-4 w-4 text-emerald-300/85" />
-              Check a draft
-            </Link>
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => openWelcomeTour()}
-              className="inline-flex items-center gap-1.5 px-2 py-1.5 text-xs text-zinc-500 hover:text-zinc-200 transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.025] hover:bg-white/[0.06] px-3.5 py-2 text-xs text-zinc-400 hover:text-zinc-100 transition cursor-pointer"
             >
               30s tour
             </button>
@@ -514,6 +499,19 @@ export function ScorecardView() {
             </span>
           </Link>
         </section>
+
+        {/* Quiet Draft Check Doorway */}
+        <div className="flex items-center justify-center sm:justify-start">
+          <Link
+            href="/talk?tab=draft"
+            onClick={() => sfx.tick(520)}
+            className="inline-flex items-center gap-1.5 text-xs text-zinc-400 hover:text-zinc-100 transition py-1"
+          >
+            <FileSearch className="h-3.5 w-3.5 text-emerald-300/80" />
+            <span>Or check a tricky text before you send it</span>
+            <ArrowRight className="h-3 w-3" />
+          </Link>
+        </div>
 
         {/* Quiet preview of the 6 everyday skills */}
         <section className="space-y-3 pt-2">
@@ -727,17 +725,6 @@ export function ScorecardView() {
                   </>
                 )}
                 <span>{updatedLabel}</span>
-                <span aria-hidden className="text-zinc-600">·</span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    sfx.tick(520);
-                    updateWorkspacePrefs({ showScores: !showScores });
-                  }}
-                  className="hover:text-zinc-200 underline decoration-dotted underline-offset-2 cursor-pointer"
-                >
-                  {showScores ? "Hide numbers" : "Show numbers"}
-                </button>
               </div>
 
               <h1 className="font-serif-soft text-[1.6rem] text-zinc-50 leading-snug">
@@ -766,17 +753,8 @@ export function ScorecardView() {
               onClick={() => sfx.tick(560)}
               className="inline-flex items-center justify-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 active:scale-[0.99] px-4 py-2.5 text-sm font-medium transition"
             >
-              {pulseLoggedToday ? (
-                <>
-                  <Check className="h-4 w-4" />
-                  <span>{todayPulses.length === 1 ? "1 Pulse today" : `${todayPulses.length} Pulses`}</span>
-                </>
-              ) : (
-                <>
-                  <Plus className="h-4 w-4" />
-                  <span>Check in</span>
-                </>
-              )}
+              <Plus className="h-4 w-4" />
+              <span>Check in</span>
             </Link>
             <Link
               href="/practice"
@@ -836,17 +814,6 @@ export function ScorecardView() {
                     </TermTooltip>
                   </>
                 )}
-                <span aria-hidden>·</span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    sfx.tick(520);
-                    updateWorkspacePrefs({ showScores: !showScores });
-                  }}
-                  className="text-xs text-zinc-500 hover:text-zinc-200 underline decoration-dotted underline-offset-4 transition cursor-pointer"
-                >
-                  {showScores ? "Hide numbers" : "Show numbers"}
-                </button>
               </div>
               <h1 className="text-[34px] text-zinc-50 leading-tight">
                 <TermTooltip
@@ -930,9 +897,29 @@ export function ScorecardView() {
                     : "1 pulse today"}
                 </div>
                 <div className="text-xs sm:text-sm text-zinc-400 truncate">
-                  {todayPulses.length >= 2 && firstTodayPulse && latestTodayPulse
-                    ? `Steadiness ${firstTodayPulse.moodScore ?? "-"} → ${latestTodayPulse.moodScore ?? "-"}/10 · Today's wave`
-                    : `Steadiness ${latestTodayPulse?.moodScore ?? "-"}/10 · Check in anytime`}
+                  {(() => {
+                    const moodWord = (m: number | null | undefined) => {
+                      if (m == null) return "Noticed";
+                      if (m >= 8) return "Grounded";
+                      if (m >= 6) return "Steady";
+                      if (m >= 5) return "Mixed";
+                      if (m >= 3) return "Stirred";
+                      return "Heavy";
+                    };
+                    if (showScores) {
+                      return todayPulses.length >= 2 && firstTodayPulse && latestTodayPulse
+                        ? `Steadiness ${firstTodayPulse.moodScore ?? "-"} → ${latestTodayPulse.moodScore ?? "-"}/10 · Today's wave`
+                        : `Steadiness ${latestTodayPulse?.moodScore ?? "-"}/10 · Check in anytime`;
+                    }
+                    if (todayPulses.length >= 2 && firstTodayPulse && latestTodayPulse) {
+                      const firstW = moodWord(firstTodayPulse.moodScore);
+                      const lastW = moodWord(latestTodayPulse.moodScore);
+                      return firstW === lastW
+                        ? `Feeling ${lastW.toLowerCase()} · Today's wave`
+                        : `${firstW} → ${lastW} · Today's wave`;
+                    }
+                    return `Feeling ${moodWord(latestTodayPulse?.moodScore).toLowerCase()} · Check in anytime`;
+                  })()}
                 </div>
               </div>
             </div>
@@ -1152,7 +1139,8 @@ export function ScorecardView() {
               <CalmSparklineChart
                 data={timelineData}
                 gradientId="softTrendGrad"
-                seriesName="Maturity %"
+                seriesName={showScores ? "Maturity %" : "Steadiness"}
+                hideNumericValues={!showScores}
               />
             ) : (
               <div className="flex h-full items-center justify-center text-sm text-zinc-500">
@@ -1263,24 +1251,37 @@ export function ScorecardView() {
 
         {/* Quiet pre-session & reflection utility row (out of the daily hero's way) */}
         <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[var(--border-subtle)]/70 text-xs text-zinc-500">
-          <button
-            type="button"
-            onClick={() => void handleCopyTherapySummary()}
-            title="Copy a private Markdown summary of recent pulses, patterns, and wins to bring to therapy"
-            className="inline-flex items-center gap-1.5 hover:text-zinc-200 transition py-1 cursor-pointer"
-          >
-            {therapyCopied ? (
-              <>
-                <Check className="h-3.5 w-3.5 text-emerald-300" />
-                <span className="text-emerald-300">Therapy summary copied</span>
-              </>
-            ) : (
-              <>
-                <FileText className="h-3.5 w-3.5 text-zinc-400" />
-                <span>Copy therapy summary</span>
-              </>
-            )}
-          </button>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <button
+              type="button"
+              onClick={() => void handleCopyTherapySummary()}
+              title="Copy a private Markdown summary of recent pulses, patterns, and wins to bring to therapy"
+              className="inline-flex items-center gap-1.5 hover:text-zinc-200 transition py-1 cursor-pointer"
+            >
+              {therapyCopied ? (
+                <>
+                  <Check className="h-3.5 w-3.5 text-emerald-300" />
+                  <span className="text-emerald-300">Therapy summary copied</span>
+                </>
+              ) : (
+                <>
+                  <FileText className="h-3.5 w-3.5 text-zinc-400" />
+                  <span>Copy therapy summary</span>
+                </>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                sfx.tick(520);
+                updateWorkspacePrefs({ showScores: !showScores });
+              }}
+              className="hover:text-zinc-200 transition py-1 cursor-pointer"
+            >
+              {showScores ? "Hide numbers" : "Show numbers"}
+            </button>
+          </div>
 
           <Link
             href="/assessment"

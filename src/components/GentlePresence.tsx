@@ -142,7 +142,7 @@ export function GentleEchoCard({
         aria-label="A quiet echo from earlier"
         className="rounded-3xl border border-[var(--border-subtle)] bg-white/[0.018] px-5 sm:px-7 py-5 sm:py-6"
       >
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-start justify-between gap-3">
           <div className="flex items-start gap-3.5 min-w-0">
             <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/[0.035] border border-[var(--border-subtle)]">
               {isWin && active.sticker ? (
@@ -153,12 +153,8 @@ export function GentleEchoCard({
             </div>
 
             <div className="min-w-0 space-y-1.5">
-              <div className="flex flex-wrap items-center gap-1.5 text-[11px] uppercase tracking-[0.13em] text-zinc-500">
-                <span>A quiet echo</span>
-                <span aria-hidden>·</span>
-                <span>{active.relativeLabel}</span>
-                <span aria-hidden>·</span>
-                <span>{isWin ? "Small Win" : "Epiphany"}</span>
+              <div className="text-[11px] uppercase tracking-[0.13em] text-zinc-500">
+                From {active.relativeLabel}
               </div>
 
               <p className="font-serif-soft text-base sm:text-[1.12rem] leading-relaxed text-zinc-100">
@@ -170,10 +166,19 @@ export function GentleEchoCard({
                   {active.subtext}
                 </p>
               )}
+
+              <Link
+                href={active.href}
+                onClick={() => sfx.tick(520)}
+                className="inline-flex items-center gap-1 pt-0.5 text-xs text-zinc-400 hover:text-zinc-100 transition-colors"
+              >
+                <span>{isWin ? "Small Wins" : "Epiphanies"}</span>
+                <ArrowRight className="h-3 w-3" />
+              </Link>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 self-end sm:self-center shrink-0">
+          <div className="flex items-center gap-1 shrink-0 -mt-1 -mr-1">
             {pool.length > 1 && (
               <button
                 type="button"
@@ -183,20 +188,11 @@ export function GentleEchoCard({
                 }}
                 title="See another memory"
                 aria-label="See another memory"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-white/[0.02] text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.06] transition-colors cursor-pointer"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.05] transition-colors cursor-pointer"
               >
                 <RefreshCw className="h-3.5 w-3.5" />
               </button>
             )}
-
-            <Link
-              href={active.href}
-              onClick={() => sfx.tick(520)}
-              className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] hover:bg-white/[0.06] hover:border-[var(--border-strong)] px-3 py-1.5 text-xs text-zinc-300 hover:text-zinc-100 transition-colors"
-            >
-              <span>{isWin ? "Small Wins" : "Epiphanies"}</span>
-              <ArrowRight className="h-3 w-3" />
-            </Link>
 
             <button
               type="button"

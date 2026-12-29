@@ -216,8 +216,6 @@ export function FlashcardsView() {
   const dragScale = useMotionValue(1);
   const dragOpacity = useMotionValue(1);
   const dragRotate = useTransform(dragX, [-240, 0, 240], [-11, 0, 11]);
-  const nextCueOpacity = useTransform(dragX, [-80, -24, 0], [0.95, 0.45, 0]);
-  const prevCueOpacity = useTransform(dragX, [0, 24, 80], [0, 0.45, 0.95]);
 
   const hydrateFromStorage = useCallback((isSyncReload = false) => {
     const saved = loadFlashcardsState();
@@ -1199,9 +1197,9 @@ export function FlashcardsView() {
             Emotional Maturity
           </h1>
           <p className="text-sm text-zinc-400 leading-relaxed max-w-md">
-            Tap a card to turn it over. Practice everyday{" "}
-            <GlossaryTerm id="emotional_maturity">emotional maturity</GlossaryTerm> habits
-            at your own pace - no streaks, no timer.
+            Everyday{" "}
+            <GlossaryTerm id="emotional_maturity">emotional maturity</GlossaryTerm> habits,
+            at your own pace.
           </p>
         </div>
 
@@ -1730,28 +1728,6 @@ export function FlashcardsView() {
                                     />
                                   </div>
 
-                                  {/* Subtle live directional whisper badges while dragging */}
-                                  {isFront && !tucking && visibleCards.length > 1 && (
-                                    <>
-                                      <motion.div
-                                        aria-hidden
-                                        style={{ opacity: nextCueOpacity }}
-                                        className="pointer-events-none absolute bottom-5 right-5 z-20 inline-flex items-center gap-1 rounded-full border border-emerald-400/30 bg-emerald-500/12 px-2.5 py-0.5 text-[11px] font-medium text-emerald-200"
-                                      >
-                                        <span>Next</span>
-                                        <ArrowRight className="h-3 w-3" />
-                                      </motion.div>
-                                      <motion.div
-                                        aria-hidden
-                                        style={{ opacity: prevCueOpacity }}
-                                        className="pointer-events-none absolute bottom-5 left-5 z-20 inline-flex items-center gap-1 rounded-full border border-emerald-400/30 bg-emerald-500/12 px-2.5 py-0.5 text-[11px] font-medium text-emerald-200"
-                                      >
-                                        <span>Next</span>
-                                        <ArrowRight className="h-3 w-3" />
-                                      </motion.div>
-                                    </>
-                                  )}
-
                                   <motion.div
                                     animate={{ opacity: resolvedContentOpacity }}
                                     transition={{ duration: 0.22, ease: EASE_PEACE }}
@@ -1766,9 +1742,6 @@ export function FlashcardsView() {
                                         {card.tag}
                                       </span>
                                       <div className="flex items-center gap-2.5">
-                                        <span className="hidden sm:inline text-[10px] uppercase tracking-[0.14em] text-zinc-500">
-                                          Prompt
-                                        </span>
                                         {renderStatusButton(
                                           card.id,
                                           cardStatus,
@@ -1789,7 +1762,11 @@ export function FlashcardsView() {
                                       </p>
                                     </div>
 
-                                    <div className="flex items-center justify-center text-xs text-zinc-500 shrink-0">
+                                    <div
+                                      className={`flex items-center justify-center text-xs text-zinc-500 shrink-0 transition-opacity duration-500 ${
+                                        flipCount > 0 ? "opacity-0" : "opacity-100"
+                                      }`}
+                                    >
                                       <span className="sm:hidden">Tap to flip · Drag to move</span>
                                       <span className="hidden sm:inline">Tap to turn over</span>
                                     </div>
@@ -1825,27 +1802,6 @@ export function FlashcardsView() {
                                     />
                                   </div>
 
-                                  {isFront && !tucking && visibleCards.length > 1 && (
-                                    <>
-                                      <motion.div
-                                        aria-hidden
-                                        style={{ opacity: nextCueOpacity }}
-                                        className="pointer-events-none absolute bottom-5 right-5 z-20 inline-flex items-center gap-1 rounded-full border border-emerald-400/30 bg-emerald-500/12 px-2.5 py-0.5 text-[11px] font-medium text-emerald-200"
-                                      >
-                                        <span>Next</span>
-                                        <ArrowRight className="h-3 w-3" />
-                                      </motion.div>
-                                      <motion.div
-                                        aria-hidden
-                                        style={{ opacity: prevCueOpacity }}
-                                        className="pointer-events-none absolute bottom-5 left-5 z-20 inline-flex items-center gap-1 rounded-full border border-emerald-400/30 bg-emerald-500/12 px-2.5 py-0.5 text-[11px] font-medium text-emerald-200"
-                                      >
-                                        <span>Next</span>
-                                        <ArrowRight className="h-3 w-3" />
-                                      </motion.div>
-                                    </>
-                                  )}
-
                                   <motion.div
                                     animate={{ opacity: resolvedContentOpacity }}
                                     transition={{ duration: 0.22, ease: EASE_PEACE }}
@@ -1860,9 +1816,6 @@ export function FlashcardsView() {
                                         {card.tag}
                                       </span>
                                       <div className="flex items-center gap-2.5">
-                                        <span className="hidden sm:inline text-[10px] uppercase tracking-[0.14em] text-emerald-300/85">
-                                          Takeaway
-                                        </span>
                                         {renderStatusButton(
                                           card.id,
                                           cardStatus,
@@ -1883,7 +1836,11 @@ export function FlashcardsView() {
                                       </p>
                                     </div>
 
-                                    <div className="flex items-center justify-center text-xs text-zinc-500 shrink-0">
+                                    <div
+                                      className={`flex items-center justify-center text-xs text-zinc-500 shrink-0 transition-opacity duration-500 ${
+                                        flipCount > 1 ? "opacity-0" : "opacity-100"
+                                      }`}
+                                    >
                                       Tap to see prompt again
                                     </div>
                                   </motion.div>
