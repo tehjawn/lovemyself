@@ -18,7 +18,8 @@ import { PatternStatusGlyph } from "@/components/PatternStatusGlyph";
 import { getPersonalNames, type PersonalNames } from "@/lib/appSpace";
 import { syncPersonalNamesEverywhere } from "@/lib/couplesStore";
 import { updateOnboardingState } from "@/lib/onboarding";
-import { applyThemeId, readDomThemeId } from "@/lib/theme";
+import { applyThemeId, readDomThemeId, type ThemeId } from "@/lib/theme";
+import { getWorkspacePrefs, updateWorkspacePrefs } from "@/lib/workspacePrefs";
 import { sfx } from "@/lib/sfx";
 
 const EASE_CALM = [0.22, 1, 0.36, 1] as const;
@@ -57,17 +58,19 @@ export function WelcomeIntroModal({
   const [mounted, setMounted] = useState(false);
   const [step, setStep] = useState(0);
   const [draftName, setDraftName] = useState("");
-  const [lightTheme, setLightTheme] = useState(false);
+  const [selectedTheme, setSelectedTheme] = useState<ThemeId>("candlelight");
+  const [couplesOptIn, setCouplesOptIn] = useState(false);
   const [initialNames, setInitialNames] = useState<PersonalNames>({
     myName: "",
     partnerName: "",
   });
+  const modalRef = useRef<HTMLDivElement | null>(null);
   const nameInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     setMounted(true);
-    const id = readDomThemeId();
-    setLightTheme(id === "sunlit-linen" || id === "break-of-dawn" || id === "minimal-light");
+    setSelectedTheme(readDomThemeId());
+    setCouplesOptIn(getWorkspacePrefs().showCouplesSpace);
   }, []);
 
   useEffect(() => {
@@ -84,6 +87,23 @@ export function WelcomeIntroModal({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         finishIntro();
+        return;
+      }
+      if (e.key === "Tab" && modalRef.current) {
+        const focusables = modalRef.current.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        );
+        if (focusables.length > 0) {
+          const first = focusables[0];
+          const last = focusables[focusables.length - 1];
+          if (e.shiftKey && document.activeElement === first) {
+            e.preventDefault();
+            last.focus();
+          } else if (!e.shiftKey && document.activeElement === last) {
+            e.preventDefault();
+            first.focus();
+          }
+        }
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -139,6 +159,7 @@ export function WelcomeIntroModal({
           className="fixed inset-0 z-[115] flex items-center justify-center bg-black/68 backdrop-blur-lg p-3 sm:p-6 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]"
         >
           <motion.div
+            ref={modalRef}
             role="dialog"
             aria-modal="true"
             aria-label="Welcome to LoveMyself"
@@ -242,6 +263,7 @@ export function WelcomeIntroModal({
                       <input
                         ref={nameInputRef}
                         type="text"
+                        aria-label="Your first name (optional)"
                         value={draftName}
                         onChange={(e) => setDraftName(e.target.value)}
                         onKeyDown={(e) => {
@@ -268,18 +290,18 @@ export function WelcomeIntroModal({
                         <ArrowRight className="h-4 w-4" />
                       </button>
 
-                      {/* Light paper vs dark preference right on first visit */}
-                      <div className="flex items-center justify-center gap-1.5 pt-1">
+                      {/* Warm Dark / Paper Light / High Contrast right on Step 0 */}
+                      <div className="flex flex-wrap items-center justify-center gap-1.5 pt-1">
                         <button
                           type="button"
                           onClick={() => {
                             sfx.tick(520);
-                            setLightTheme(false);
+                            setSelectedTheme("candlelight");
                             applyThemeId("candlelight");
                           }}
                           className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] transition cursor-pointer ${
-                            !lightTheme
-                              ? "border-[var(--border-strong)] bg-white/[0.08] text-zinc-100"
+                            selectedTheme === "candlelight"
+                              ? "border-[var(--border-strong)] bg-white/[0.08] text-zinc-100 font-medium"
                               : "border-[var(--border-subtle)] text-zinc-400 hover:text-zinc-200"
                           }`}
                         >
@@ -290,17 +312,32 @@ export function WelcomeIntroModal({
                           type="button"
                           onClick={() => {
                             sfx.tick(560);
-                            setLightTheme(true);
+                            setSelectedTheme("sunlit-linen");
                             applyThemeId("sunlit-linen");
                           }}
                           className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] transition cursor-pointer ${
-                            lightTheme
-                              ? "border-[var(--border-strong)] bg-white/[0.08] text-zinc-100"
+                            selectedTheme === "sunlit-linen"
+                              ? "border-[var(--border-strong)] bg-white/[0.08] text-zinc-100 font-medium"
                               : "border-[var(--border-subtle)] text-zinc-400 hover:text-zinc-200"
                           }`}
                         >
                           <Sun className="h-3 w-3" />
                           Paper Light
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            sfx.tick(580);
+                            setSelectedTheme("high-contrast");
+                            applyThemeId("high-contrast");
+                          }}
+                          className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] transition cursor-pointer ${
+                            selectedTheme === "high-contrast"
+                              ? "border-[var(--border-strong)] bg-white/[0.12] text-zinc-50 font-medium"
+                              : "border-[var(--border-subtle)] text-zinc-400 hover:text-zinc-200"
+                          }`}
+                        >
+                          High Contrast
                         </button>
                       </div>
                     </SpokenLine>
@@ -345,9 +382,9 @@ export function WelcomeIntroModal({
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-1">
                       <motion.div
-                        initial={{ opacity: 0, y: 14, scale: 0.98 }}
+                        initial={{ opacity: 0, y: 8, scale: 0.99 }}
                         animate={{ opacity: 1, y: 0, scale: 1 }}
-                        transition={{ duration: 0.65, delay: 1.65, ease: EASE_CALM }}
+                        transition={{ duration: 0.26, delay: 0.12, ease: EASE_CALM }}
                         className="rounded-3xl border border-[var(--border-subtle)] bg-white/[0.025] p-4 sm:p-5 space-y-2.5 sm:space-y-3.5"
                       >
                         <div className="flex items-center justify-between gap-2">
@@ -355,7 +392,7 @@ export function WelcomeIntroModal({
                             <PlusCircle className="h-5.5 w-5.5" />
                           </div>
                           <span className="rounded-full bg-amber-400/10 px-2.5 py-0.5 text-[11px] font-medium text-amber-200/90">
-                            20s
+                            2 taps
                           </span>
                         </div>
                         <div className="space-y-1">
@@ -369,25 +406,25 @@ export function WelcomeIntroModal({
                       </motion.div>
 
                       <motion.div
-                        initial={{ opacity: 0, y: 14, scale: 0.98 }}
+                        initial={{ opacity: 0, y: 8, scale: 0.99 }}
                         animate={{ opacity: 1, y: 0, scale: 1 }}
-                        transition={{ duration: 0.65, delay: 2.0, ease: EASE_CALM }}
+                        transition={{ duration: 0.26, delay: 0.18, ease: EASE_CALM }}
                         className="rounded-3xl border border-[var(--border-subtle)] bg-white/[0.025] p-4 sm:p-5 space-y-2.5 sm:space-y-3.5"
                       >
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-400/12 text-emerald-300">
-                            <ClipboardCheck className="h-5.5 w-5.5" />
+                            <MessageCircle className="h-5.5 w-5.5" />
                           </div>
                           <span className="rounded-full bg-emerald-400/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-300/90">
-                            4 min
+                            45s
                           </span>
                         </div>
                         <div className="space-y-1">
                           <h3 className="font-serif-soft text-xl text-zinc-50">
-                            Deep Reflection
+                            Text Scenarios
                           </h3>
                           <p className="text-xs text-zinc-400 leading-relaxed">
-                            Map your 6 emotional strengths.
+                            Practice steady replies to real texts.
                           </p>
                         </div>
                       </motion.div>
@@ -416,12 +453,12 @@ export function WelcomeIntroModal({
                       </SpokenLine>
                     </div>
 
-                    {/* Visual Story: Heavy -> Shifting -> Steadier */}
+                    {/* Visual Story: Heavy -> Shifting -> Steadier (snappy reveals) */}
                     <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1 text-xs text-zinc-300">
                       <motion.span
-                        initial={{ opacity: 0, y: 10 }}
+                        initial={{ opacity: 0, y: 6 }}
                         animate={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.55, delay: 1.3, ease: EASE_CALM }}
+                        transition={{ duration: 0.25, delay: 0.1, ease: EASE_CALM }}
                         className="inline-flex items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-white/[0.025] px-3.5 py-1.5"
                       >
                         <PatternStatusGlyph stage="tender" className="h-5 w-5" showTooltip={false} />
@@ -430,16 +467,16 @@ export function WelcomeIntroModal({
                       <motion.span
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
-                        transition={{ duration: 0.4, delay: 1.55 }}
+                        transition={{ duration: 0.2, delay: 0.14 }}
                         className="text-zinc-600"
                         aria-hidden
                       >
                         →
                       </motion.span>
                       <motion.span
-                        initial={{ opacity: 0, y: 10 }}
+                        initial={{ opacity: 0, y: 6 }}
                         animate={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.55, delay: 1.65, ease: EASE_CALM }}
+                        transition={{ duration: 0.25, delay: 0.18, ease: EASE_CALM }}
                         className="inline-flex items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-white/[0.025] px-3.5 py-1.5"
                       >
                         <PatternStatusGlyph stage="noticing" className="h-5 w-5" showTooltip={false} />
@@ -448,16 +485,16 @@ export function WelcomeIntroModal({
                       <motion.span
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
-                        transition={{ duration: 0.4, delay: 1.9 }}
+                        transition={{ duration: 0.2, delay: 0.22 }}
                         className="text-zinc-600"
                         aria-hidden
                       >
                         →
                       </motion.span>
                       <motion.span
-                        initial={{ opacity: 0, y: 10 }}
+                        initial={{ opacity: 0, y: 6 }}
                         animate={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.55, delay: 2.0, ease: EASE_CALM }}
+                        transition={{ duration: 0.25, delay: 0.26, ease: EASE_CALM }}
                         className="inline-flex items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-white/[0.025] px-3.5 py-1.5"
                       >
                         <PatternStatusGlyph stage="softening" className="h-5 w-5" showTooltip={false} />
@@ -514,23 +551,23 @@ export function WelcomeIntroModal({
                       </div>
                     </motion.div>
 
-                    <div className="space-y-2.5 max-w-sm">
-                      <SpokenLine delay={0.2} className="text-sm text-zinc-400">
+                    <div className="space-y-2 max-w-sm">
+                      <SpokenLine delay={0.05} className="text-sm text-zinc-400">
                         You&apos;re all set.
                       </SpokenLine>
-                      <SpokenLine delay={0.7}>
+                      <SpokenLine delay={0.12}>
                         <h2 className="font-serif-soft text-2xl sm:text-3xl text-zinc-50 leading-snug">
                           {firstName
-                            ? `Ready for your first pulse, ${firstName}?`
-                            : "Ready for your first pulse?"}
+                            ? `Where would you like to start, ${firstName}?`
+                            : "Where would you like to start?"}
                         </h2>
                       </SpokenLine>
-                      <SpokenLine delay={1.15} className="text-xs sm:text-sm text-zinc-500 leading-relaxed">
-                        Just 20 seconds to notice how you feel right now.
+                      <SpokenLine delay={0.18} className="text-xs sm:text-sm text-zinc-500 leading-relaxed">
+                        Try a quick 45-second text rehearsal or log a 2-tap mood pulse.
                       </SpokenLine>
                     </div>
 
-                    <SpokenLine delay={0.2} className="w-full max-w-xs flex flex-col items-center gap-2.5 pt-1">
+                    <SpokenLine delay={0.22} className="w-full max-w-xs flex flex-col items-center gap-2.5 pt-1">
                       <button
                         type="button"
                         onClick={() => finishIntro("/practice")}
@@ -546,6 +583,24 @@ export function WelcomeIntroModal({
                         className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-[var(--border-strong)] bg-white/[0.04] hover:bg-white/[0.08] text-zinc-100 px-6 py-2.5 text-xs font-medium transition cursor-pointer"
                       >
                         Start a Quick Check-in
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next = !couplesOptIn;
+                          sfx.tick(next ? 560 : 480);
+                          setCouplesOptIn(next);
+                          updateWorkspacePrefs({ showCouplesSpace: next });
+                        }}
+                        className={`text-[11px] rounded-full border px-3 py-1 transition cursor-pointer ${
+                          couplesOptIn
+                            ? "border-emerald-400/35 bg-emerald-500/12 text-emerald-200"
+                            : "border-transparent text-zinc-500 hover:text-zinc-300"
+                        }`}
+                      >
+                        {couplesOptIn
+                          ? "LoveOurselves couples space enabled"
+                          : "Using with a partner? Enable LoveOurselves"}
                       </button>
                       <button
                         type="button"

@@ -67,8 +67,10 @@ export function subscribeWorkspacePrefs(
 /** Optional mobile/web Talk connection config (LAN/Tailscale Mac Ollama or zero-retention BYOK) */
 export interface MobileTalkConfig {
   mode: "guided" | "lan_ollama" | "byok_openai";
-  /** e.g. https://my-mac.tailnet.ts.net or http://192.168.1.50:3434 */
+  /** e.g. https://my-mac.tailnet.ts.net or http://192.168.1.50:11434 */
   lanUrl: string;
+  /** Model name when connecting directly to native Ollama (e.g. qwen2.5:14b) */
+  lanModel: string;
   /** Optional OpenAI-compatible base URL (defaults to https://api.openai.com/v1) */
   byokBaseUrl: string;
   /** Stored strictly in local device storage, never sent to LoveMyself servers */
@@ -81,6 +83,7 @@ const TALK_CFG_KEY = "lovemyself_mobile_talk_cfg_v1";
 export const DEFAULT_MOBILE_TALK_CONFIG: MobileTalkConfig = {
   mode: "guided",
   lanUrl: "",
+  lanModel: "qwen2.5:14b",
   byokBaseUrl: "https://api.openai.com/v1",
   byokApiKey: "",
   byokModel: "gpt-4o-mini",
@@ -98,6 +101,10 @@ export function getMobileTalkConfig(): MobileTalkConfig {
           ? p.mode
           : "guided",
       lanUrl: typeof p.lanUrl === "string" ? p.lanUrl : "",
+      lanModel:
+        typeof p.lanModel === "string" && p.lanModel.trim()
+          ? p.lanModel
+          : "qwen2.5:14b",
       byokBaseUrl:
         typeof p.byokBaseUrl === "string" && p.byokBaseUrl.trim()
           ? p.byokBaseUrl

@@ -732,6 +732,24 @@ export function ScorecardView() {
               Text Scenarios
             </Link>
           </div>
+
+          <button
+            type="button"
+            onClick={() => void handleCopyTherapySummary()}
+            className="w-full inline-flex items-center justify-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] px-4 py-2 text-xs text-zinc-300 active:scale-[0.99] transition cursor-pointer"
+          >
+            {therapyCopied ? (
+              <>
+                <Check className="h-3.5 w-3.5 text-emerald-300" />
+                Therapy Summary copied
+              </>
+            ) : (
+              <>
+                <FileText className="h-3.5 w-3.5 text-emerald-300/80" />
+                Copy Therapy Summary
+              </>
+            )}
+          </button>
         </section>
 
         {/* DESKTOP HERO (sm+) */}

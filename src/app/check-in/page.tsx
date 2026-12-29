@@ -276,7 +276,7 @@ function DailyContent() {
     {
       enabled: !savedRecord,
       isEmpty: (d) =>
-        d.pulseStep === 0 &&
+        d.pulseStep <= 1 &&
         !d.quickNote.trim() &&
         !d.journalText.trim() &&
         d.feelingWords.length === 0 &&
@@ -308,7 +308,7 @@ function DailyContent() {
     if (saved?.data) {
       const d = saved.data;
       const hasWork = Boolean(
-        (d.pulseStep && d.pulseStep > 0) ||
+        (d.pulseStep && d.pulseStep > 1) ||
           d.quickNote?.trim() ||
           d.journalText?.trim() ||
           (d.feelingWords && d.feelingWords.length > 0) ||

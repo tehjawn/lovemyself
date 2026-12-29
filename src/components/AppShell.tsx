@@ -397,7 +397,7 @@ function getActiveRoomId(
     return "journey";
   }
   if (pathname.startsWith("/connections")) {
-    return connectionsTab === "library" ? "keep" : "connections";
+    return "connections";
   }
   return null;
 }

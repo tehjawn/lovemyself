@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useMemo, useRef, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   ArrowRight,
   Check,
@@ -40,6 +40,7 @@ function shuffledOptions(turn: QuietChatTurn, seed: number): DraftOption[] {
 }
 
 export function TextThreadsPlayer() {
+  const prefersReducedMotion = Boolean(useReducedMotion());
   const [interactionMode, setInteractionMode] = useState<"tap" | "type">("tap");
   const [skillFilter, setSkillFilter] = useState<string>("all");
   const [threadIdx, setThreadIdx] = useState(0);
@@ -234,7 +235,7 @@ export function TextThreadsPlayer() {
           <QuietKeysScenariosStage
             active={true}
             soundOn={true}
-            reducedMotion={false}
+            reducedMotion={prefersReducedMotion}
             particleRef={noopParticleRef}
             onClose={() => setInteractionMode("tap")}
           />

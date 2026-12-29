@@ -1296,9 +1296,21 @@ html[data-theme-id="high-contrast"] input {
 html[data-theme-id="high-contrast"] button:focus-visible,
 html[data-theme-id="high-contrast"] a:focus-visible,
 html[data-theme-id="high-contrast"] input:focus-visible,
-html[data-theme-id="high-contrast"] textarea:focus-visible {
+html[data-theme-id="high-contrast"] textarea:focus-visible,
+html[data-theme-id="high-contrast"] select:focus-visible,
+html[data-theme-id="high-contrast"] [role="button"]:focus-visible {
   outline: 3px solid #7ce8a6 !important;
   outline-offset: 2px !important;
+}
+
+/* Crisp warm-stone pill/button contrast on Sunlit Linen & Light themes (prevents faint white-alpha buttons from vanishing) */
+html[data-theme="light"] button[class*="bg-white/\\[0.0"],
+html[data-theme="light"] a[class*="bg-white/\\[0.0"] {
+  background-color: rgba(44, 38, 32, 0.045);
+}
+html[data-theme="light"] button[class*="bg-white/\\[0.0"]:hover,
+html[data-theme="light"] a[class*="bg-white/\\[0.0"]:hover {
+  background-color: rgba(44, 38, 32, 0.085);
 }
 
 @media (prefers-contrast: more) {

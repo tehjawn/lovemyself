@@ -117,6 +117,19 @@ export function ThemePickerPopover({
   useEffect(() => {
     if (!open) return;
     updatePosition();
+
+    // Move keyboard focus directly into the portaled menu for WAI-ARIA navigation
+    const focusTimer = window.setTimeout(() => {
+      const items = panelRef.current?.querySelectorAll<HTMLButtonElement>(
+        '[role="menuitemradio"]'
+      );
+      if (!items || items.length === 0) return;
+      const checked = Array.from(items).find(
+        (el) => el.getAttribute("aria-checked") === "true"
+      );
+      (checked ?? items[0]).focus();
+    }, 30);
+
     const onDocClick = (e: MouseEvent) => {
       const target = e.target as Node;
       if (
@@ -128,13 +141,38 @@ export function ThemePickerPopover({
       setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key === "Escape") {
+        e.preventDefault();
+        setOpen(false);
+        buttonRef.current?.focus();
+        return;
+      }
+      const items = panelRef.current?.querySelectorAll<HTMLButtonElement>(
+        '[role="menuitemradio"]'
+      );
+      if (!items || items.length === 0) return;
+      const list = Array.from(items);
+      const curIdx = list.indexOf(document.activeElement as HTMLButtonElement);
+      if (e.key === "ArrowDown" || e.key === "ArrowRight") {
+        e.preventDefault();
+        list[(curIdx + 1 + list.length) % list.length].focus();
+      } else if (e.key === "ArrowUp" || e.key === "ArrowLeft") {
+        e.preventDefault();
+        list[(curIdx - 1 + list.length) % list.length].focus();
+      } else if (e.key === "Home") {
+        e.preventDefault();
+        list[0].focus();
+      } else if (e.key === "End") {
+        e.preventDefault();
+        list[list.length - 1].focus();
+      }
     };
     document.addEventListener("mousedown", onDocClick);
     document.addEventListener("keydown", onKey);
     window.addEventListener("resize", updatePosition);
     window.addEventListener("scroll", updatePosition, true);
     return () => {
+      window.clearTimeout(focusTimer);
       document.removeEventListener("mousedown", onDocClick);
       document.removeEventListener("keydown", onKey);
       window.removeEventListener("resize", updatePosition);
