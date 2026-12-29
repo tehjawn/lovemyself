@@ -14,6 +14,7 @@ import {
 import { readDraft, useAutoDraft } from "@/lib/draftStore";
 import { handleFormModEnter } from "@/lib/keyboardShortcuts";
 import { sfx } from "@/lib/sfx";
+import { showCalmToast } from "@/lib/toastStore";
 import {
   isWebMode,
   webAddWin,
@@ -155,6 +156,11 @@ export function SmallWinsView() {
       const { wins: next } = webAddWin(payload);
       setWins(next);
       sfx.chime();
+      showCalmToast({
+        message: "Small win saved",
+        tone: "sage",
+        durationMs: 2600,
+      });
       winDraft.clearNow();
       setTitle("");
       setNote("");
@@ -192,11 +198,26 @@ export function SmallWinsView() {
       if (res.ok) {
         const data = await res.json();
         setWins(data.wins || []);
+        showCalmToast({
+          message: "Small win saved",
+          tone: "sage",
+          durationMs: 2600,
+        });
       } else {
         setWins(snapshot);
+        showCalmToast({
+          message: "Could not save win right now",
+          tone: "amber",
+          durationMs: 3200,
+        });
       }
     } catch {
       setWins(snapshot);
+      showCalmToast({
+        message: "Could not save win right now",
+        tone: "amber",
+        durationMs: 3200,
+      });
     } finally {
       setSaving(false);
     }

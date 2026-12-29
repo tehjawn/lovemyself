@@ -44,6 +44,7 @@ import {
   updateWorkspacePrefs,
 } from "@/lib/workspacePrefs";
 import { sfx } from "@/lib/sfx";
+import { showCalmToast } from "@/lib/toastStore";
 import {
   isWebMode,
   webComputeAnalytics,
@@ -287,9 +288,18 @@ export function ScorecardView() {
       await navigator.clipboard.writeText(text.replace(/^"|"$/g, ""));
       setCopiedId(id);
       sfx.tick(580);
+      showCalmToast({
+        message: "Script copied",
+        tone: "sage",
+        durationMs: 2200,
+      });
       setTimeout(() => setCopiedId(null), 1600);
     } catch {
-      // ignore
+      showCalmToast({
+        message: "Could not access clipboard",
+        tone: "amber",
+        durationMs: 2800,
+      });
     }
   };
 
@@ -627,6 +637,11 @@ export function ScorecardView() {
       await navigator.clipboard.writeText(md);
       setTherapyCopied(true);
       sfx.chime();
+      showCalmToast({
+        message: "Therapy summary copied to clipboard",
+        tone: "sage",
+        durationMs: 2800,
+      });
       setTimeout(() => setTherapyCopied(false), 2600);
     } catch {
       // Fallback: download as Markdown file
@@ -639,6 +654,11 @@ export function ScorecardView() {
       URL.revokeObjectURL(url);
       setTherapyCopied(true);
       sfx.chime();
+      showCalmToast({
+        message: "Therapy summary downloaded (.md)",
+        tone: "sage",
+        durationMs: 2800,
+      });
       setTimeout(() => setTherapyCopied(false), 2600);
     }
   };

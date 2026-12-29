@@ -21,6 +21,7 @@ import { DimensionIcon, FrameworkIcon } from "@/components/SemanticIcons";
 import { SpeakButton } from "@/components/SpeakButton";
 import { audioSanctuary } from "@/lib/audioController";
 import { sfx } from "@/lib/sfx";
+import { showCalmToast } from "@/lib/toastStore";
 import {
   FRAMEWORK_DEFS,
   LENS_CATEGORIES,
@@ -129,9 +130,18 @@ export function LensDetailView({ lensId }: { lensId: FrameworkIconKey }) {
       await navigator.clipboard.writeText(guide.practice.phrase);
       setCopied(true);
       sfx.tick(580);
+      showCalmToast({
+        message: "Practice phrase copied",
+        tone: "sage",
+        durationMs: 2200,
+      });
       setTimeout(() => setCopied(false), 1800);
     } catch {
-      // ignore
+      showCalmToast({
+        message: "Could not access clipboard",
+        tone: "amber",
+        durationMs: 2800,
+      });
     }
   };
 

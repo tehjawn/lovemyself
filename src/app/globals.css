@@ -1301,3 +1301,15 @@ html[data-theme="light"] a[class*="bg-white/\\[0.0"]:hover {
     --focus-ring: #1d5c3a;
   }
 }
+
+/* ==================== GENTLE TACTILE PRESS RESPONSE (touch & click feedback) ==================== */
+@media (prefers-reduced-motion: no-preference) {
+  button:not(:disabled):not([data-no-press]),
+  [role="button"]:not([aria-disabled="true"]):not([data-no-press]) {
+    transition-property: color, background-color, border-color, opacity, box-shadow, scale;
+  }
+  button:not(:disabled):not([data-no-press]):active,
+  [role="button"]:not([aria-disabled="true"]):not([data-no-press]):active {
+    scale: 0.982;
+  }
+}

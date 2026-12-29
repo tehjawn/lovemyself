@@ -26,6 +26,7 @@ import {
 } from "@/lib/couplesStore";
 import { getLocalDateKey } from "@/lib/dateUtils";
 import { sfx } from "@/lib/sfx";
+import { showCalmToast } from "@/lib/toastStore";
 import { PartnerSpeakerPill } from "@/modules/couples/components/PartnerSpeakerPill";
 import type { CouplesAppreciationRecord } from "@/modules/couples/types";
 
@@ -136,8 +137,18 @@ export function CouplesAppreciationsView() {
     try {
       const next = await createCouplesAppreciation(payload);
       setItems(next.appreciations);
+      showCalmToast({
+        message: "Appreciation saved",
+        tone: "sage",
+        durationMs: 2600,
+      });
     } catch {
       setItems(snapshot);
+      showCalmToast({
+        message: "Could not save appreciation right now",
+        tone: "amber",
+        durationMs: 3200,
+      });
     } finally {
       setSaving(false);
     }

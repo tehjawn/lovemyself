@@ -19,6 +19,7 @@ import { SpeakButton } from "@/components/SpeakButton";
 import { GlossaryTerm } from "@/components/TermTooltip";
 import { audioSanctuary } from "@/lib/audioController";
 import { sfx } from "@/lib/sfx";
+import { showCalmToast } from "@/lib/toastStore";
 import { FRAMEWORK_DEFS } from "@/modules/assessment/frameworks";
 import { ASSESSMENT_DIMENSIONS } from "@/modules/assessment/questions";
 import { computeEmotionalMaturityAge } from "@/modules/assessment/scoring";
@@ -91,9 +92,18 @@ export function EmotionalAgeView() {
       await navigator.clipboard.writeText(toResponse.outerResponse.replace(/^'|'$/g, ""));
       setCopied(true);
       sfx.tick(580);
+      showCalmToast({
+        message: "Response copied",
+        tone: "sage",
+        durationMs: 2200,
+      });
       setTimeout(() => setCopied(false), 1800);
     } catch {
-      // ignore
+      showCalmToast({
+        message: "Could not access clipboard",
+        tone: "amber",
+        durationMs: 2800,
+      });
     }
   };
 

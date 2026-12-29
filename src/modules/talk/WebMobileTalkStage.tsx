@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { EASE_PEACE } from "@/lib/motion";
 import { sfx } from "@/lib/sfx";
+import { showCalmToast } from "@/lib/toastStore";
 import {
   getMobileTalkConfig,
   saveMobileTalkConfig,
@@ -523,9 +524,21 @@ export function WebMobileTalkStage({
   const [draftIncoming, setDraftIncoming] = useState("");
   const [draftReply, setDraftReply] = useState("");
   const [draftResult, setDraftResult] = useState<DraftCheckResult | null>(null);
+  const [draftCheckSeq, setDraftCheckSeq] = useState(0);
+  const [draftCheckedFlash, setDraftCheckedFlash] = useState(false);
+  const [activeSampleLabel, setActiveSampleLabel] = useState<string | null>(null);
   const [copiedRewrite, setCopiedRewrite] = useState(false);
 
   const endRef = useRef<HTMLDivElement | null>(null);
+  const draftReplyRef = useRef<HTMLTextAreaElement | null>(null);
+  const draftResultRef = useRef<HTMLDivElement | null>(null);
+  const draftFlashTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (draftFlashTimerRef.current) clearTimeout(draftFlashTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     try {
@@ -838,11 +851,54 @@ export function WebMobileTalkStage({
     }
   };
 
-  const handleRunDraftCheck = () => {
-    if (!draftReply.trim()) return;
-    sfx.tick(580);
+  const runDraftCheck = (incomingText: string, replyText: string) => {
+    if (!replyText.trim()) return;
+    const result = analyzeDraftText(incomingText, replyText);
     setCopiedRewrite(false);
-    setDraftResult(analyzeDraftText(draftIncoming, draftReply));
+    setDraftResult(result);
+    setDraftCheckSeq((n) => n + 1);
+    setDraftCheckedFlash(true);
+    if (draftFlashTimerRef.current) clearTimeout(draftFlashTimerRef.current);
+    draftFlashTimerRef.current = setTimeout(() => {
+      setDraftCheckedFlash(false);
+    }, 1700);
+
+    if (result.verdict === "steady") {
+      sfx.chime();
+    } else {
+      sfx.tick(580);
+    }
+
+    if (typeof navigator !== "undefined" && "vibrate" in navigator) {
+      try {
+        navigator.vibrate(8);
+      } catch {
+        // ignore
+      }
+    }
+
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        draftResultRef.current?.scrollIntoView({
+          behavior: "smooth",
+          block: "start",
+        });
+      });
+    });
+  };
+
+  const handleRunDraftCheck = () => {
+    if (!draftReply.trim()) {
+      sfx.tick(340);
+      draftReplyRef.current?.focus();
+      showCalmToast({
+        message: "Paste or type a draft first to check it",
+        tone: "calm",
+        durationMs: 2600,
+      });
+      return;
+    }
+    runDraftCheck(draftIncoming, draftReply);
   };
 
   const handleCopyRewrite = async (text: string) => {
@@ -850,9 +906,18 @@ export function WebMobileTalkStage({
       await navigator.clipboard.writeText(text);
       setCopiedRewrite(true);
       sfx.chime();
+      showCalmToast({
+        message: "Calmer rewrite copied",
+        tone: "sage",
+        durationMs: 2600,
+      });
       setTimeout(() => setCopiedRewrite(false), 2000);
     } catch {
-      // ignore clipboard errors
+      showCalmToast({
+        message: "Could not access clipboard on this device",
+        tone: "amber",
+        durationMs: 3000,
+      });
     }
   };
 
@@ -901,6 +966,11 @@ export function WebMobileTalkStage({
                 sfx.tick(460);
                 setMessages([]);
                 setError(null);
+                showCalmToast({
+                  message: "Started a fresh chat",
+                  tone: "calm",
+                  durationMs: 2400,
+                });
               }}
               title="Start a fresh chat"
               aria-label="Start a fresh chat"
@@ -1247,22 +1317,29 @@ export function WebMobileTalkStage({
               <span className="text-[11px] text-zinc-500 mr-1">
                 Try an example:
               </span>
-              {SAMPLE_DRAFTS.map((s) => (
-                <button
-                  key={s.label}
-                  type="button"
-                  onClick={() => {
-                    sfx.tick(520);
-                    setDraftIncoming(s.incoming);
-                    setDraftReply(s.draft);
-                    setDraftResult(analyzeDraftText(s.incoming, s.draft));
-                    setCopiedRewrite(false);
-                  }}
-                  className="rounded-full border border-[var(--border-subtle)] bg-white/[0.03] hover:bg-white/[0.08] px-2.5 py-1 text-[11px] text-zinc-300 transition cursor-pointer"
-                >
-                  {s.label}
-                </button>
-              ))}
+              {SAMPLE_DRAFTS.map((s) => {
+                const isSelected = activeSampleLabel === s.label;
+                return (
+                  <button
+                    key={s.label}
+                    type="button"
+                    aria-pressed={isSelected}
+                    onClick={() => {
+                      setActiveSampleLabel(s.label);
+                      setDraftIncoming(s.incoming);
+                      setDraftReply(s.draft);
+                      runDraftCheck(s.incoming, s.draft);
+                    }}
+                    className={`rounded-full border px-2.5 py-1 text-[11px] transition cursor-pointer ${
+                      isSelected
+                        ? "border-[var(--border-strong)] bg-white/[0.12] text-zinc-50"
+                        : "border-[var(--border-subtle)] bg-white/[0.03] hover:bg-white/[0.08] text-zinc-300"
+                    }`}
+                  >
+                    {s.label}
+                  </button>
+                );
+              })}
             </div>
 
             <div className="space-y-3">
@@ -1277,7 +1354,11 @@ export function WebMobileTalkStage({
                   id="draft-incoming"
                   type="text"
                   value={draftIncoming}
-                  onChange={(e) => setDraftIncoming(e.target.value)}
+                  onChange={(e) => {
+                    setDraftIncoming(e.target.value);
+                    setActiveSampleLabel(null);
+                    setDraftCheckedFlash(false);
+                  }}
                   placeholder="e.g. Hey, I'm drained and need some space tonight."
                   className="mirror-input w-full rounded-xl px-3.5 py-2.5 text-xs text-zinc-100"
                 />
@@ -1291,10 +1372,15 @@ export function WebMobileTalkStage({
                   What you&apos;re tempted to text back
                 </label>
                 <textarea
+                  ref={draftReplyRef}
                   id="draft-reply"
                   rows={3}
                   value={draftReply}
-                  onChange={(e) => setDraftReply(e.target.value)}
+                  onChange={(e) => {
+                    setDraftReply(e.target.value);
+                    setActiveSampleLabel(null);
+                    setDraftCheckedFlash(false);
+                  }}
                   placeholder="Type or paste your unsent draft here..."
                   className="mirror-input w-full rounded-2xl px-3.5 py-2.5 text-sm text-zinc-100 resize-none"
                 />
@@ -1304,11 +1390,26 @@ export function WebMobileTalkStage({
                 <button
                   type="button"
                   onClick={handleRunDraftCheck}
-                  disabled={!draftReply.trim()}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-5 py-2 text-xs font-medium transition cursor-pointer disabled:opacity-35 disabled:cursor-default"
+                  aria-disabled={!draftReply.trim()}
+                  className={`inline-flex items-center gap-1.5 rounded-full px-5 py-2 text-xs font-medium transition cursor-pointer ${
+                    !draftReply.trim()
+                      ? "bg-zinc-100/40 text-zinc-950/75"
+                      : draftCheckedFlash
+                        ? "bg-emerald-200 text-zinc-950"
+                        : "bg-zinc-100 text-zinc-950 hover:bg-white"
+                  }`}
                 >
-                  <FileSearch className="h-3.5 w-3.5" />
-                  Check this draft
+                  {draftCheckedFlash ? (
+                    <>
+                      <Check className="h-3.5 w-3.5" />
+                      Checked · See below
+                    </>
+                  ) : (
+                    <>
+                      <FileSearch className="h-3.5 w-3.5" />
+                      {draftResult ? "Check again" : "Check this draft"}
+                    </>
+                  )}
                 </button>
                 {(draftIncoming || draftReply || draftResult) && (
                   <button
@@ -1318,6 +1419,13 @@ export function WebMobileTalkStage({
                       setDraftIncoming("");
                       setDraftReply("");
                       setDraftResult(null);
+                      setActiveSampleLabel(null);
+                      setDraftCheckedFlash(false);
+                      showCalmToast({
+                        message: "Draft cleared",
+                        tone: "calm",
+                        durationMs: 2200,
+                      });
                     }}
                     className="text-xs text-zinc-400 hover:text-zinc-100 transition cursor-pointer"
                   >
@@ -1328,25 +1436,26 @@ export function WebMobileTalkStage({
             </div>
           </div>
 
-          <AnimatePresence mode="wait">
-            {draftResult && (
-              <motion.div
-                key={draftResult.headline}
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -6 }}
-                transition={{ duration: 0.22, ease: EASE_PEACE }}
-                role="status"
-                aria-live="polite"
-                className={`rounded-3xl border p-4 sm:p-5 space-y-4 ${
-                  draftResult.verdict === "steady"
-                    ? "border-emerald-400/35 bg-emerald-500/[0.07]"
-                    : draftResult.verdict === "crisis" ||
-                        draftResult.verdict === "safety"
-                      ? "border-rose-400/45 bg-rose-500/10"
-                      : "border-amber-400/35 bg-amber-500/[0.07]"
-                }`}
-              >
+          <div ref={draftResultRef} className="scroll-mt-20">
+            <AnimatePresence mode="wait">
+              {draftResult && (
+                <motion.div
+                  key={`${draftCheckSeq}-${draftResult.headline}`}
+                  initial={{ opacity: 0, y: 10, scale: 0.99 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -6 }}
+                  transition={{ duration: 0.24, ease: EASE_PEACE }}
+                  role="status"
+                  aria-live="polite"
+                  className={`rounded-3xl border p-4 sm:p-5 space-y-4 ${
+                    draftResult.verdict === "steady"
+                      ? "border-emerald-400/35 bg-emerald-500/[0.07]"
+                      : draftResult.verdict === "crisis" ||
+                          draftResult.verdict === "safety"
+                        ? "border-rose-400/45 bg-rose-500/10"
+                        : "border-amber-400/35 bg-amber-500/[0.07]"
+                  }`}
+                >
                 <div className="space-y-1.5">
                   <div className="flex items-center gap-2 text-sm font-medium text-zinc-50">
                     {draftResult.verdict === "steady" ? (
@@ -1435,6 +1544,7 @@ export function WebMobileTalkStage({
               </motion.div>
             )}
           </AnimatePresence>
+          </div>
         </div>
       ) : (
         <>
