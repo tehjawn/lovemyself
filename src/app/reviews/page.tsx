@@ -115,14 +115,14 @@ export default function PatternReviewPage() {
 
   const windowDays = period === "monthly" ? 30 : 14;
 
-  // Match the selected period's newest review if available, or fall back to activeId / newest
+  // Match the selected period's newest review if available (never bleed weekly into monthly)
   const activeReview = useMemo(() => {
     if (activeId) {
-      const match = reviews.find((r) => r.id === activeId);
+      const match = reviews.find((r) => r.id === activeId && r.periodType === period);
       if (match) return match;
     }
     const matchingPeriod = reviews.find((r) => r.periodType === period);
-    return matchingPeriod || reviews[0] || null;
+    return matchingPeriod || null;
   }, [reviews, activeId, period]);
 
   const snapshot = useMemo(
@@ -271,7 +271,7 @@ export default function PatternReviewPage() {
                   sfx.tick(500);
                   setPeriod(item.id);
                   const matching = reviews.find((r) => r.periodType === item.id);
-                  if (matching) setActiveId(matching.id);
+                  setActiveId(matching ? matching.id : null);
                 }}
                 className={`rounded-full px-3 py-1 font-medium whitespace-nowrap transition cursor-pointer ${
                   selected

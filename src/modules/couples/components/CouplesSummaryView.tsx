@@ -676,6 +676,7 @@ export function CouplesSummaryView() {
             data={radarData}
             angleKey="pillar"
             showPrevious={Boolean(previousAssessment)}
+            hideNumericValues={!showScores}
           />
         </div>
 

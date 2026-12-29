@@ -180,7 +180,12 @@ export function InitialLaunchSplash() {
     // offer a polite "App is ready" pill instead of yanking them away mid-word.
     if (window.__lmSplashTyping) {
       setReadyWhileTyping(true);
-      return;
+      return () => {
+        if (window.__lmSplashKeyHandler) {
+          window.removeEventListener("keydown", window.__lmSplashKeyHandler, true);
+          window.__lmSplashKeyHandler = undefined;
+        }
+      };
     }
 
     const prefersReduced = window.matchMedia(
@@ -324,8 +329,13 @@ export function InitialLaunchSplash() {
         {/* Dormant offline mini Quiet Keys fallback (only fades in if loading takes > 3.5s) */}
         <div
           id="lm-splash-fallback"
-          aria-hidden="true"
-          style={{ opacity: 0, pointerEvents: "none" }}
+          suppressHydrationWarning
+          aria-hidden={!readyWhileTyping}
+          style={
+            readyWhileTyping
+              ? { opacity: 1, pointerEvents: "auto" }
+              : { opacity: 0, pointerEvents: "none" }
+          }
           className="mt-4 flex flex-col items-center gap-3 transition-opacity duration-700"
         >
           <p className="text-xs text-zinc-500">

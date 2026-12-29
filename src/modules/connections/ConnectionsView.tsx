@@ -598,6 +598,17 @@ export function ConnectionsView({
     setComposerGroup(group);
   };
 
+  useEffect(() => {
+    if (bookmarks.length < 2) {
+      if (bmFilter !== "all") setBmFilter("all");
+      if (bookmarks.length === 0 && bmQuery) setBmQuery("");
+      return;
+    }
+    if (bmFilter !== "all" && !bookmarks.some((b) => b.kind === bmFilter)) {
+      setBmFilter("all");
+    }
+  }, [bookmarks, bmFilter, bmQuery]);
+
   const openEditConnection = (c: CareConnectionRecord) => {
     sfx.tick(520);
     setDetailConnId(null);
@@ -2367,6 +2378,19 @@ export function ConnectionsView({
                     ? "Save articles, books, talks, or videos that resonate with you - or pick a few from the curated shelf below."
                     : "Try clearing the filter or search term."}
                 </p>
+                {bookmarks.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      sfx.tick(480);
+                      setBmFilter("all");
+                      setBmQuery("");
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] px-3.5 py-1.5 text-xs text-zinc-200 hover:bg-white/[0.06] transition cursor-pointer mt-1"
+                  >
+                    Clear filter
+                  </button>
+                )}
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

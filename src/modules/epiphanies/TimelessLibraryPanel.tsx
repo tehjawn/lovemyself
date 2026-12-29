@@ -412,7 +412,7 @@ export function TimelessLibraryPanel({
         })}
       </div>
 
-      {openItems.length === 0 && !nextUnturnedItem && (
+      {openItems.length === 0 && (Boolean(deferredSearch.trim()) || !nextUnturnedItem) && (
         <div className="mirror-card rounded-3xl p-8 text-center text-xs text-zinc-500">
           No matching epiphanies in this filter. Try clearing your search or switching themes.
         </div>

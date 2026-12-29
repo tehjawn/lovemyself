@@ -15,11 +15,16 @@ import {
   Wind,
 } from "lucide-react";
 import { PatternStatusGlyph } from "@/components/PatternStatusGlyph";
-import { getPersonalNames, type PersonalNames } from "@/lib/appSpace";
+import {
+  getPersonalNames,
+  isOurselvesHidden,
+  setOurselvesHidden,
+  type PersonalNames,
+} from "@/lib/appSpace";
 import { syncPersonalNamesEverywhere } from "@/lib/couplesStore";
 import { updateOnboardingState } from "@/lib/onboarding";
 import { applyThemeId, readDomThemeId, type ThemeId } from "@/lib/theme";
-import { getWorkspacePrefs, updateWorkspacePrefs } from "@/lib/workspacePrefs";
+import { updateWorkspacePrefs } from "@/lib/workspacePrefs";
 import { sfx } from "@/lib/sfx";
 
 const EASE_CALM = [0.22, 1, 0.36, 1] as const;
@@ -72,7 +77,7 @@ export function WelcomeIntroModal({
   useEffect(() => {
     setMounted(true);
     setSelectedTheme(readDomThemeId());
-    setCouplesOptIn(getWorkspacePrefs().showCouplesSpace);
+    setCouplesOptIn(!isOurselvesHidden());
   }, []);
 
   useEffect(() => {
@@ -600,6 +605,7 @@ export function WelcomeIntroModal({
                           const next = !couplesOptIn;
                           sfx.tick(next ? 560 : 480);
                           setCouplesOptIn(next);
+                          setOurselvesHidden(!next);
                           updateWorkspacePrefs({ showCouplesSpace: next });
                         }}
                         className={`text-[11px] rounded-full border px-3 py-1 transition cursor-pointer ${

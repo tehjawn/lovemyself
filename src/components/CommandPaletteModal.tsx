@@ -131,6 +131,21 @@ export function CommandPaletteModal({
   const navigate = (href: string) => {
     sfx.tick(540);
     onClose();
+    if (typeof window !== "undefined") {
+      if (href.startsWith("/insights")) {
+        const url = new URL(href, window.location.origin);
+        const tabParam = url.searchParams.get("tab") || "reviews";
+        window.dispatchEvent(
+          new CustomEvent("lovemyself:journey-tab", { detail: { tab: tabParam } })
+        );
+      } else if (href.startsWith("/connections")) {
+        const url = new URL(href, window.location.origin);
+        const tabParam = url.searchParams.get("tab") || "care";
+        window.dispatchEvent(
+          new CustomEvent("lovemyself:connections-tab", { detail: { tab: tabParam } })
+        );
+      }
+    }
     router.push(href);
   };
 

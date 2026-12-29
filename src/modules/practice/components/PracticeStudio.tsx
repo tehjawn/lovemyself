@@ -1357,6 +1357,7 @@ export function PracticeStudio() {
                 onClick={() => {
                   sfx.tick(520);
                   setFormatFilter(opt.id);
+                  setExpandedMobileGroups({});
                 }}
                 className={`rounded-full px-2.5 sm:px-3 py-1 transition cursor-pointer whitespace-nowrap ${
                   formatFilter === opt.id
@@ -1436,6 +1437,7 @@ export function PracticeStudio() {
             type="button"
             onClick={() => {
               setDimensionFilter("all");
+              setExpandedMobileGroups({});
               sfx.tick(520);
             }}
             className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-xs transition cursor-pointer ${
@@ -1454,6 +1456,7 @@ export function PracticeStudio() {
                 type="button"
                 onClick={() => {
                   setDimensionFilter(dim.id);
+                  setExpandedMobileGroups({});
                   sfx.tick(540);
                 }}
                 className={`shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs transition cursor-pointer ${

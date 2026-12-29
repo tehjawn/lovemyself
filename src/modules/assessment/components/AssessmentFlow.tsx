@@ -1465,6 +1465,7 @@ export function AssessmentFlow() {
             showPrevious={Boolean(previousAttempt)}
             outerRadius="60%"
             tickFontSize={10.5}
+            hideNumericValues={!showScores}
           />
         </div>
 

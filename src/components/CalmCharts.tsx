@@ -21,12 +21,14 @@ export function CalmRadarChart({
   showPrevious = false,
   outerRadius = "62%",
   tickFontSize = 12,
+  hideNumericValues = false,
 }: {
   data: Record<string, string | number | null>[];
   angleKey: string;
   showPrevious?: boolean;
   outerRadius?: string;
   tickFontSize?: number;
+  hideNumericValues?: boolean;
 }) {
   return (
     <ResponsiveContainer width="100%" height="100%">
@@ -44,6 +46,13 @@ export function CalmRadarChart({
         />
         <PolarRadiusAxis domain={[0, 100]} tick={false} axisLine={false} />
         <Tooltip
+          formatter={(value, name) => {
+            const num = Number(value);
+            if (hideNumericValues && Number.isFinite(num)) {
+              return [bandLabelForScore(num), name];
+            }
+            return [value, name];
+          }}
           contentStyle={{
             backgroundColor: "var(--tooltip-bg)",
             border: "1px solid var(--tooltip-border)",

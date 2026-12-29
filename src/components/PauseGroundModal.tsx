@@ -704,6 +704,8 @@ export function PauseGroundModal({
   soundMutedRef.current = soundMuted;
 
   const rhythm = RHYTHMS.find((r) => r.id === rhythmId) ?? RHYTHMS[0];
+  const rhythmRef = useRef(rhythm);
+  rhythmRef.current = rhythm;
   const currentPhase = rhythm.phases[phaseIdx] ?? rhythm.phases[0];
   const currentPhaseCopy = getCyclePhaseCopy(currentPhase, cyclesDone);
 
@@ -1041,7 +1043,7 @@ export function PauseGroundModal({
             clearInterval(prepareCountdownIntervalRef.current);
             prepareCountdownIntervalRef.current = null;
           }
-          beginActiveSession(rhythm, targetAnchor);
+          beginActiveSession(rhythmRef.current, targetAnchor);
         }
       }, BEAT_MS);
     };
@@ -1077,8 +1079,13 @@ export function PauseGroundModal({
 
   const handleContinueLonger = () => {
     setDurationSec(0);
-    breathAudio.playBowl("open");
-    beginActiveBreathing(rhythm);
+    if (anchorMode === "breathe") {
+      breathAudio.startSession(soundBed, soundMuted);
+      breathAudio.playBowl("open");
+    } else {
+      sfx.tick(520);
+    }
+    beginActiveSession(rhythmRef.current, anchorMode);
   };
 
   const scripts = getTailoredScripts(selectedState, space, names);
@@ -1389,6 +1396,9 @@ export function PauseGroundModal({
                               onClick={() => {
                                 setSoundMuted(false);
                                 setSoundBed(bed.id);
+                                if (stage === "breathe" || stage === "prepare") {
+                                  breathAudio.startSession(bed.id, false);
+                                }
                                 sfx.tick(510);
                               }}
                               className={`inline-flex items-center justify-center gap-1.5 rounded-full border px-2 py-1 text-[11px] transition cursor-pointer ${
@@ -1410,9 +1420,17 @@ export function PauseGroundModal({
                       <button
                         type="button"
                         onClick={() => {
-                          const next = !voiceOn;
+                          const currentlyActive = voiceOn && !soundMuted;
+                          const next = !currentlyActive;
                           setVoiceOn(next);
                           voiceOnRef.current = next;
+                          if (next && soundMuted) {
+                            setSoundMuted(false);
+                            soundMutedRef.current = false;
+                            if (stage === "breathe" || stage === "prepare") {
+                              breathAudio.startSession(soundBed, false);
+                            }
+                          }
                           if (!next) {
                             audioSanctuary.stopSpeaking();
                             breathAudio.setVoiceDuck(false);
@@ -1656,7 +1674,8 @@ export function PauseGroundModal({
                                 audioSanctuary.stopSpeaking();
                                 setBilateralSide("left");
                               } else {
-                                setArcKey((k) => k + 1);
+                                breathAudio.startSession(soundBed, soundMuted);
+                                beginActiveBreathing(rhythmRef.current);
                               }
                             }}
                             className={`rounded-full px-3 py-1 font-medium transition cursor-pointer ${
@@ -2316,6 +2335,10 @@ export function PauseGroundModal({
                   type="button"
                   onClick={() => {
                     sfx.tick(460);
+                    if (durationSec > 0 && elapsedSecRef.current >= durationSec) {
+                      elapsedSecRef.current = 0;
+                      setElapsedSec(0);
+                    }
                     setStage("breathe");
                   }}
                   className="inline-flex items-center gap-1.5 text-xs text-zinc-400 hover:text-zinc-100 transition cursor-pointer py-1"

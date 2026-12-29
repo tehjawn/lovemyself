@@ -239,11 +239,17 @@ export function computeEmotionalSnapshot(
   allWins: SmallWinRecord[],
   windowDays: number
 ): EmotionalSnapshot {
+  const toLocalKey = (d: Date) => {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
+  };
   const end = new Date();
   const start = new Date();
   start.setDate(end.getDate() - windowDays);
-  const startDate = start.toISOString().slice(0, 10);
-  const endDate = end.toISOString().slice(0, 10);
+  const startDate = toLocalKey(start);
+  const endDate = toLocalKey(end);
 
   const inWindowCheckIns = allCheckIns.filter(
     (c) => c.entryDate >= startDate && c.entryDate <= endDate

@@ -984,6 +984,7 @@ export function ScorecardView() {
             data={radarData}
             angleKey="dimension"
             showPrevious={Boolean(previousAttempt)}
+            hideNumericValues={!showScores}
           />
         </div>
 

@@ -1348,8 +1348,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     }
     return MYSELF_ROOMS;
   }, [space, workspacePrefs.depth]);
+  const allSpaceRooms = space === "ourselves" ? OURSELVES_ROOMS : MYSELF_ROOMS;
   const activeRoomId = getActiveRoomId(pathname, space, connectionsTab);
-  const activeRoom = rooms.find((r) => r.id === activeRoomId) || null;
+  const activeRoom = allSpaceRooms.find((r) => r.id === activeRoomId) || null;
   const navigateMobileRoomItem = (item: RoomPageItem, roomId: RoomId) => {
     const active = isRoomItemActive(pathname, journeyTab, connectionsTab, item);
     sfx.tick(active ? 440 : 540);
@@ -1378,7 +1379,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const isAppendixActive = pathname.startsWith("/appendix");
   const sidebarCollapsed = onboarding.sidebarCollapsed;
   const sidebarShortcutLabel = isMac ? "⌘B" : "Ctrl+B";
-  const mobilePageLabel = getMobilePageLabel(pathname, rooms, journeyTab, connectionsTab);
+  const mobilePageLabel = getMobilePageLabel(
+    pathname,
+    allSpaceRooms,
+    journeyTab,
+    connectionsTab
+  );
 
   /** Single serene 4-Accordion-Room Sidebar shared by Desktop Docked, Hover Peek, and Mobile Drawer */
   const renderAccordionSidebar = (mode: "desktop" | "peek" | "mobile") => {

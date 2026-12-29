@@ -463,9 +463,11 @@ export function ReviewStoryDeck({
                           </div>
                           <div className="flex items-center justify-between text-[11px] text-zinc-500 pt-2">
                             <span>{currentSlide.wave[0]?.shortDate}</span>
-                            <span>
-                              {currentSlide.wave[currentSlide.wave.length - 1]?.shortDate}
-                            </span>
+                            {currentSlide.wave.length > 1 && (
+                              <span>
+                                {currentSlide.wave[currentSlide.wave.length - 1]?.shortDate}
+                              </span>
+                            )}
                           </div>
                         </div>
                       )}
