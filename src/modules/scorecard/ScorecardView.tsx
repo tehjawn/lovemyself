@@ -11,12 +11,14 @@ import {
   ClipboardCheck,
   Copy,
   Feather,
+  FileSearch,
   FileText,
   Flower2,
   MessageCircle,
   Plus,
   PlusCircle,
   Sparkles,
+  Wind,
 } from "lucide-react";
 
 const CalmRadarChart = dynamic(
@@ -50,6 +52,7 @@ import {
   webListCheckIns,
   webListEpiphanies,
   webListPractice,
+  webListSoftSpots,
   webListWins,
 } from "@/lib/webStore";
 import {
@@ -68,6 +71,7 @@ import type {
   CheckInRecord,
   EpiphanyRecord,
   SmallWinRecord,
+  SoftSpotRecord,
 } from "@/types/mirror";
 import { getArchetypeGuide } from "@/modules/assessment/archetypes";
 import {
@@ -177,6 +181,7 @@ export function ScorecardView() {
   const [recentCheckIns, setRecentCheckIns] = useState<CheckInRecord[]>([]);
   const [wins, setWins] = useState<SmallWinRecord[]>([]);
   const [epiphanies, setEpiphanies] = useState<EpiphanyRecord[]>([]);
+  const [softSpots, setSoftSpots] = useState<SoftSpotRecord[]>([]);
   const [selectedDim, setSelectedDim] = useState<DimensionId | null>(null);
   const [myName, setMyName] = useState("");
   const [greeting, setGreeting] = useState("");
@@ -210,6 +215,7 @@ export function ScorecardView() {
           setRecentCheckIns(webListCheckIns(60));
           setWins(webListWins());
           setEpiphanies(webListEpiphanies());
+          setSoftSpots(webListSoftSpots());
         })
         .finally(() => {
           if (!cancelled) setLoading(false);
@@ -228,8 +234,9 @@ export function ScorecardView() {
       fetch("/api/check-ins?limit=60").then((r) => (r.ok ? r.json() : { checkIns: [] })),
       fetch("/api/wins").then((r) => (r.ok ? r.json() : { wins: [] })),
       fetch("/api/epiphanies").then((r) => (r.ok ? r.json() : { epiphanies: [] })),
+      fetch("/api/soft-spots").then((r) => (r.ok ? r.json() : { softSpots: [] })),
     ])
-      .then(([att, aData, pData, cData, wData, eData]) => {
+      .then(([att, aData, pData, cData, wData, eData, sData]) => {
         if (cancelled) return;
         setAttempts(att);
         setAnalytics(aData);
@@ -237,6 +244,7 @@ export function ScorecardView() {
         setRecentCheckIns(cData?.checkIns || []);
         setWins(wData?.wins || []);
         setEpiphanies(eData?.epiphanies || []);
+        setSoftSpots(sData?.softSpots || []);
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -368,7 +376,7 @@ export function ScorecardView() {
 
           <div className="flex flex-wrap items-center gap-3 shrink-0">
             <Link
-              href="/practice"
+              href="/practice?start=dry-text-shift"
               onClick={() => sfx.tick(580)}
               className="inline-flex items-center gap-2 rounded-full bg-zinc-100 text-zinc-950 px-5 py-2.5 text-sm font-medium hover:bg-white transition"
             >
@@ -384,6 +392,29 @@ export function ScorecardView() {
               30s tour
             </button>
           </div>
+        </section>
+
+        {/* Quiet 1-Tap Instant Support Strip */}
+        <section className="flex flex-wrap items-center gap-2.5">
+          <Link
+            href="/talk?tab=draft"
+            onClick={() => sfx.tick(540)}
+            className="inline-flex items-center gap-2 rounded-full border border-[var(--border-strong)] bg-white/[0.03] hover:bg-white/[0.07] px-4 py-2 text-xs font-medium text-zinc-200 transition"
+          >
+            <FileSearch className="h-3.5 w-3.5 text-emerald-300" />
+            Check a draft text
+          </Link>
+          <button
+            type="button"
+            onClick={() => {
+              sfx.tick(520);
+              window.dispatchEvent(new CustomEvent("lovemyself:open-pause"));
+            }}
+            className="inline-flex items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] hover:bg-white/[0.06] px-4 py-2 text-xs text-zinc-300 hover:text-zinc-100 transition cursor-pointer"
+          >
+            <Wind className="h-3.5 w-3.5 text-emerald-300/85" />
+            Take a Breath (60s)
+          </button>
         </section>
 
         {/* Warm 3-Step Starting Rhythm */}
@@ -556,16 +587,37 @@ export function ScorecardView() {
       .slice(0, 5)
       .map((w) => `- ${w.title}${w.note ? `: ${w.note}` : ""}`)
       .join("\n");
+    const softSpotLines = softSpots
+      .slice(0, 5)
+      .map(
+        (s) =>
+          `- ${s.title}${s.gentleAnchor ? ` (anchor: ${s.gentleAnchor})` : ""}`
+      )
+      .join("\n");
+    const practiceLines = practiceSessions
+      .slice(0, 5)
+      .map(
+        (p) =>
+          `- ${p.scenarioTitle} (${p.groundedChoices}/${p.totalSteps} calm${p.feeling ? `, felt ${p.feeling}` : ""})`
+      )
+      .join("\n");
     const dimLines = evaluation.dimensions
       .map((d) => `- ${d.label}: ${getDimensionBand(d.percent).label}`)
       .join("\n");
     const feelingSummary =
       recent.length > 0
         ? recent
-            .map(
-              (c) =>
-                `- ${c.entryDate}: ${(c.feelingWords || []).join(", ") || `steadiness ${10 - c.anxietyScore}/10`}${c.journalText ? ` - "${c.journalText.slice(0, 120)}"` : ""}`
-            )
+            .map((c) => {
+              const steadiness =
+                typeof c.moodScore === "number"
+                  ? c.moodScore
+                  : Math.max(1, 10 - c.anxietyScore);
+              const words = (c.feelingWords || []).join(", ");
+              const label = words
+                ? `${words} (steadiness ${steadiness}/10)`
+                : `steadiness ${steadiness}/10`;
+              return `- ${c.entryDate}: ${label}${c.journalText ? ` - "${c.journalText.slice(0, 120)}"` : ""}`;
+            })
             .join("\n")
         : "- No recent check-ins logged yet.";
 
@@ -579,6 +631,8 @@ export function ScorecardView() {
       ``,
       `## Skill Snapshot`,
       dimLines,
+      softSpotLines ? `\n## Active Patterns / Soft Spots\n${softSpotLines}` : "",
+      practiceLines ? `\n## Recent Scenarios Practiced\n${practiceLines}` : "",
       ``,
       `## Recent Check-ins (Last ${recent.length})`,
       feelingSummary,
@@ -733,6 +787,28 @@ export function ScorecardView() {
             </Link>
           </div>
 
+          <div className="grid grid-cols-2 gap-2.5">
+            <Link
+              href="/talk?tab=draft"
+              onClick={() => sfx.tick(540)}
+              className="inline-flex items-center justify-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] px-3.5 py-2 text-xs text-zinc-300 active:scale-[0.99] transition"
+            >
+              <FileSearch className="h-3.5 w-3.5 text-emerald-300/85" />
+              Check a Draft
+            </Link>
+            <button
+              type="button"
+              onClick={() => {
+                sfx.tick(520);
+                window.dispatchEvent(new CustomEvent("lovemyself:open-pause"));
+              }}
+              className="inline-flex items-center justify-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] px-3.5 py-2 text-xs text-zinc-300 active:scale-[0.99] transition cursor-pointer"
+            >
+              <Wind className="h-3.5 w-3.5 text-emerald-300/85" />
+              Take a Breath
+            </button>
+          </div>
+
           <button
             type="button"
             onClick={() => void handleCopyTherapySummary()}
@@ -853,6 +929,14 @@ export function ScorecardView() {
               }
             >
               <Plus className="h-4 w-4" /> Pulse
+            </Link>
+            <Link
+              href="/talk?tab=draft"
+              onClick={() => sfx.tick(540)}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.025] hover:bg-white/[0.07] text-zinc-300 hover:text-zinc-100 px-3.5 py-2.5 text-xs font-medium transition"
+            >
+              <FileSearch className="h-3.5 w-3.5 text-emerald-300/85" />
+              Check a Draft
             </Link>
             <button
               type="button"

@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   ArrowLeft,
   ArrowRight,
@@ -55,6 +55,7 @@ export function WelcomeIntroModal({
   onClose: () => void;
 }) {
   const router = useRouter();
+  const prefersReducedMotion = Boolean(useReducedMotion());
   const [mounted, setMounted] = useState(false);
   const [step, setStep] = useState(0);
   const [draftName, setDraftName] = useState("");
@@ -66,6 +67,7 @@ export function WelcomeIntroModal({
   });
   const modalRef = useRef<HTMLDivElement | null>(null);
   const nameInputRef = useRef<HTMLInputElement | null>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     setMounted(true);
@@ -75,14 +77,27 @@ export function WelcomeIntroModal({
 
   useEffect(() => {
     if (!open) {
+      if (previousFocusRef.current) {
+        previousFocusRef.current.focus();
+        previousFocusRef.current = null;
+      }
       const t = setTimeout(() => {
         setStep(0);
       }, 260);
       return () => clearTimeout(t);
     }
+    previousFocusRef.current = document.activeElement as HTMLElement | null;
     const existing = getPersonalNames();
     setInitialNames(existing);
     setDraftName(existing.myName);
+
+    const focusTimer = setTimeout(() => {
+      if (nameInputRef.current) {
+        nameInputRef.current.focus();
+      } else {
+        modalRef.current?.focus();
+      }
+    }, 60);
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -108,6 +123,7 @@ export function WelcomeIntroModal({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => {
+      clearTimeout(focusTimer);
       window.removeEventListener("keydown", onKeyDown);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -160,6 +176,7 @@ export function WelcomeIntroModal({
         >
           <motion.div
             ref={modalRef}
+            tabIndex={-1}
             role="dialog"
             aria-modal="true"
             aria-label="Welcome to LoveMyself"
@@ -230,8 +247,16 @@ export function WelcomeIntroModal({
                     >
                       <motion.div
                         aria-hidden
-                        animate={{ scale: [1, 1.16, 1], opacity: [0.42, 0.82, 0.42] }}
-                        transition={{ duration: 5.2, repeat: Infinity, ease: "easeInOut" }}
+                        animate={
+                          prefersReducedMotion
+                            ? { opacity: 0.55 }
+                            : { scale: [1, 1.16, 1], opacity: [0.42, 0.82, 0.42] }
+                        }
+                        transition={
+                          prefersReducedMotion
+                            ? undefined
+                            : { duration: 5.2, repeat: Infinity, ease: "easeInOut" }
+                        }
                         style={{
                           background:
                             "radial-gradient(circle, rgba(153,167,141,0.34) 0%, rgba(153,167,141,0.12) 45%, rgba(153,167,141,0) 72%)",
@@ -345,7 +370,7 @@ export function WelcomeIntroModal({
                     <div className="pt-0.5">
                       <button
                         type="button"
-                        onClick={() => finishIntro("/practice")}
+                        onClick={() => finishIntro("/practice?start=dry-text-shift")}
                         className="text-xs text-zinc-400 hover:text-zinc-100 transition cursor-pointer"
                       >
                         Jump straight into a 45s text scenario →
@@ -365,17 +390,17 @@ export function WelcomeIntroModal({
                     className="space-y-6"
                   >
                     <div className="text-center space-y-2.5">
-                      <SpokenLine delay={0.15} className="text-sm text-zinc-400">
+                      <SpokenLine delay={0.04} className="text-sm text-zinc-400">
                         {firstName
                           ? `Glad you're here, ${firstName}.`
                           : "Glad you're here."}
                       </SpokenLine>
-                      <SpokenLine delay={0.7}>
+                      <SpokenLine delay={0.1}>
                         <h2 className="font-serif-soft text-2xl sm:text-3xl text-zinc-50 leading-snug">
                           Two gentle habits are all you need.
                         </h2>
                       </SpokenLine>
-                      <SpokenLine delay={1.25} className="text-xs text-zinc-500">
+                      <SpokenLine delay={0.15} className="text-xs text-zinc-500">
                         No streaks, no pressure - just quiet check-ins at your pace.
                       </SpokenLine>
                     </div>
@@ -384,7 +409,7 @@ export function WelcomeIntroModal({
                       <motion.div
                         initial={{ opacity: 0, y: 8, scale: 0.99 }}
                         animate={{ opacity: 1, y: 0, scale: 1 }}
-                        transition={{ duration: 0.26, delay: 0.12, ease: EASE_CALM }}
+                        transition={{ duration: 0.26, delay: 0.2, ease: EASE_CALM }}
                         className="rounded-3xl border border-[var(--border-subtle)] bg-white/[0.025] p-4 sm:p-5 space-y-2.5 sm:space-y-3.5"
                       >
                         <div className="flex items-center justify-between gap-2">
@@ -408,7 +433,7 @@ export function WelcomeIntroModal({
                       <motion.div
                         initial={{ opacity: 0, y: 8, scale: 0.99 }}
                         animate={{ opacity: 1, y: 0, scale: 1 }}
-                        transition={{ duration: 0.26, delay: 0.18, ease: EASE_CALM }}
+                        transition={{ duration: 0.26, delay: 0.26, ease: EASE_CALM }}
                         className="rounded-3xl border border-[var(--border-subtle)] bg-white/[0.025] p-4 sm:p-5 space-y-2.5 sm:space-y-3.5"
                       >
                         <div className="flex items-center justify-between gap-2">
@@ -443,10 +468,10 @@ export function WelcomeIntroModal({
                     className="space-y-6 text-center"
                   >
                     <div className="space-y-2.5">
-                      <SpokenLine delay={0.15} className="text-sm text-zinc-400">
+                      <SpokenLine delay={0.04} className="text-sm text-zinc-400">
                         Some days feel steady. Others arrive like a wave.
                       </SpokenLine>
-                      <SpokenLine delay={0.8}>
+                      <SpokenLine delay={0.1}>
                         <h2 className="font-serif-soft text-3xl text-zinc-50 leading-snug">
                           Take a Breath is always one tap away.
                         </h2>
@@ -458,7 +483,7 @@ export function WelcomeIntroModal({
                       <motion.span
                         initial={{ opacity: 0, y: 6 }}
                         animate={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.25, delay: 0.1, ease: EASE_CALM }}
+                        transition={{ duration: 0.25, delay: 0.16, ease: EASE_CALM }}
                         className="inline-flex items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-white/[0.025] px-3.5 py-1.5"
                       >
                         <PatternStatusGlyph stage="tender" className="h-5 w-5" showTooltip={false} />

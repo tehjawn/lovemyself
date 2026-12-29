@@ -211,8 +211,8 @@ const SOUND_BEDS: {
 
 const MEDITATION_VOICE_SPEED = 0.74;
 const MEDITATION_VOICE_VOLUME = 0.28;
-/** Unhurried breath beat duration (~15% slower than a rigid stopwatch so it feels calming, not rushed) */
-const BEAT_MS = 1150;
+/** Accurate 1-second breath beat so a 60s reset takes a true 60 seconds */
+const BEAT_MS = 1000;
 const BEAT_SEC = BEAT_MS / 1000;
 
 const PREPARE_VOICE_LINE_DIM =

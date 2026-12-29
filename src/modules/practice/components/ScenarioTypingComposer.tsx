@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import { ArrowUp, Keyboard, Pointer } from "lucide-react";
 import { EASE_PEACE } from "@/lib/motion";
 import { sfx } from "@/lib/sfx";
@@ -65,6 +65,7 @@ export function ScenarioTypingComposer({
   isTextFormat,
   onCompleteChoice,
 }: ScenarioTypingComposerProps) {
+  const prefersReducedMotion = Boolean(useReducedMotion());
   const groundedChoice = useMemo(
     () => choices.find((c) => c.quality === "grounded") ?? choices[0],
     [choices]
@@ -413,11 +414,22 @@ export function ScenarioTypingComposer({
           })}
         </div>
       ) : (
-        /* Ghost-Text Typing Composer */
+        /* Ghost-Text Typing Composer (keyboard-focusable with screen-reader live feedback) */
         <div
+          tabIndex={0}
+          role="textbox"
+          aria-multiline="false"
+          aria-label={`Type the calm response: ${targetText}`}
           onClick={focusTouchInput}
-          className="relative rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-4 py-4 sm:px-5 sm:py-5 cursor-text overflow-hidden"
+          className="relative rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-4 py-4 sm:px-5 sm:py-5 cursor-text overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
         >
+          <span className="sr-only" role="status" aria-live="polite">
+            {readyToSend
+              ? "Response complete. Press Enter or activate Send to submit."
+              : mistypedChar
+                ? `Typed ${mistypedChar.wrongKey}, expected ${targetText[mistypedChar.index] === " " ? "space" : targetText[mistypedChar.index]}.`
+                : ""}
+          </span>
           {/* Hidden mobile input for touch keyboards */}
           <form
             onSubmit={(e) => {
@@ -470,7 +482,11 @@ export function ScenarioTypingComposer({
           <div className="flex items-end justify-between gap-3">
             <motion.div
               key={missNudgeKey}
-              animate={missNudgeKey > 0 ? { x: [0, -3, 3, -1.5, 0] } : undefined}
+              animate={
+                !prefersReducedMotion && missNudgeKey > 0
+                  ? { x: [0, -3, 3, -1.5, 0] }
+                  : undefined
+              }
               transition={{ duration: 0.2, ease: EASE_PEACE }}
               className="font-serif-soft text-[19px] sm:text-[23px] leading-[1.45] tracking-[0.005em] min-w-0 flex-1 select-none"
             >
@@ -488,8 +504,8 @@ export function ScenarioTypingComposer({
                         : isMistyped
                           ? "text-rose-300 underline decoration-rose-400/80 underline-offset-4"
                           : isCurrent
-                            ? "text-zinc-200 border-b-2 border-emerald-300/80 pb-[1px]"
-                            : "text-zinc-500/75"
+                            ? "text-zinc-100 border-b-2 border-emerald-300/85 pb-[1px]"
+                            : "text-zinc-400/90"
                     }
                   >
                     {ch}

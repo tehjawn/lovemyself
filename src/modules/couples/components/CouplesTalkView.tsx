@@ -6,10 +6,8 @@ import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowDown,
   ArrowUp,
-  ArrowUpRight,
   Check,
   Copy,
-  Download,
   History,
   Loader2,
   MessageCircleHeart,
@@ -48,6 +46,7 @@ import { sfx } from "@/lib/sfx";
 import { popReadySentences } from "@/lib/textStream";
 import { isWebMode } from "@/lib/webStore";
 import { PartnerSpeakerPill } from "@/modules/couples/components/PartnerSpeakerPill";
+import { WebMobileTalkStage } from "@/modules/talk/WebMobileTalkStage";
 import type { CouplesTalkMessage, CouplesTalkSession } from "@/modules/couples/types";
 
 const COUPLES_TTS_KEY = "loveourselves_talk_tts_v1";
@@ -307,37 +306,8 @@ export function CouplesTalkView() {
 
   if (webMode) {
     return (
-      <div className="flex-1 min-h-0 overflow-y-auto -mx-3 px-4 sm:-mx-4 sm:px-6 py-6">
-        <div className="max-w-3xl mx-auto space-y-8 text-center">
-          <div className="mx-auto flex h-16 w-20 items-center justify-center rounded-3xl border border-[var(--border-subtle)] bg-white/[0.03]">
-            <OurselvesVennMark />
-          </div>
-          <div className="space-y-2">
-            <h1 className="text-3xl text-zinc-50">Couples Talk</h1>
-            <p className="text-sm text-zinc-400 max-w-lg mx-auto leading-relaxed">
-              A calm, neutral offline facilitator for {labels.pairTitle} powered locally on your
-              Mac via Ollama &amp; whisper.cpp. Nothing you share ever touches the cloud.
-            </p>
-          </div>
-          <div className="flex flex-wrap justify-center gap-3">
-            <a
-              href="https://github.com/tehjawn/lovemyself/releases/latest/download/LoveMyself-macOS.dmg"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-5 py-2.5 text-xs font-medium transition"
-            >
-              <Download className="h-3.5 w-3.5" /> Download Mac App (.dmg)
-            </a>
-            <a
-              href="https://github.com/tehjawn/lovemyself"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] px-5 py-2.5 text-xs text-zinc-200 hover:bg-white/[0.05] transition"
-            >
-              Run locally on GitHub <ArrowUpRight className="h-3.5 w-3.5" />
-            </a>
-          </div>
-        </div>
+      <div className="flex-1 min-h-0 overflow-y-auto -mx-3 px-4 sm:-mx-4 sm:px-6 py-4">
+        <WebMobileTalkStage couplesContext={{ pairTitle: labels.pairTitle }} />
       </div>
     );
   }

@@ -31,6 +31,14 @@ const GENTLE_PROMPTS: { text: string; sticker: WinStickerId }[] = [
 
 const CARD_TILTS = ["-rotate-[0.6deg]", "rotate-[0.5deg]", "-rotate-[0.35deg]", "rotate-[0.65deg]"];
 
+function getLocalDateKey(): string {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
 function formatWinDate(isoDate: string): string {
   try {
     const [y, m, d] = isoDate.split("-").map(Number);
@@ -48,7 +56,7 @@ export function SmallWinsView() {
   const [title, setTitle] = useState("");
   const [note, setNote] = useState("");
   const [sticker, setSticker] = useState<WinStickerId>("daisy");
-  const [winDate, setWinDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [winDate, setWinDate] = useState(() => getLocalDateKey());
   const [showDetails, setShowDetails] = useState(false);
   const [mobileComposerOpen, setMobileComposerOpen] = useState(false);
   const [filterSticker, setFilterSticker] = useState<WinStickerId | "all">("all");

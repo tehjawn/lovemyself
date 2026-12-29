@@ -45,6 +45,10 @@ import {
   webSavePractice,
   webSetPracticeFeeling,
 } from "@/lib/webStore";
+import {
+  getWorkspacePrefs,
+  subscribeWorkspacePrefs,
+} from "@/lib/workspacePrefs";
 import { DimensionIcon } from "@/components/SemanticIcons";
 import { TermTooltip } from "@/components/TermTooltip";
 import { ScenarioVignette } from "./ScenarioVignette";
@@ -152,6 +156,7 @@ export function PracticeStudio() {
   const [interactionMode, setInteractionMode] = useState<InteractionMode>("tap");
   const [formatFilter, setFormatFilter] = useState<FormatFilter>("all");
   const [dimensionFilter, setDimensionFilter] = useState<DimensionId | "all">("all");
+  const [showScores, setShowScores] = useState(false);
 
   const [sessions, setSessions] = useState<PracticeSessionRecord[]>([]);
   const [recommendedDims, setRecommendedDims] = useState<DimensionId[]>([
@@ -268,6 +273,10 @@ export function PracticeStudio() {
   useEffect(() => {
     let active = true;
     setMounted(true);
+    setShowScores(getWorkspacePrefs().showScores);
+    const unsubPrefs = subscribeWorkspacePrefs((p) =>
+      setShowScores(p.showScores)
+    );
 
     try {
       const savedMode = window.localStorage.getItem(INPUT_MODE_KEY);
@@ -341,6 +350,7 @@ export function PracticeStudio() {
     void loadPracticeData();
     return () => {
       active = false;
+      unsubPrefs();
     };
   }, [startScenario]);
 
@@ -968,13 +978,26 @@ export function PracticeStudio() {
           <div className="text-[11px] font-mono text-zinc-500">
             PRACTICE COMPLETE · {activeScenario.dimensionLabel.toUpperCase()}
           </div>
-          <h1 className="text-3xl font-mono font-medium text-zinc-50">
-            {score}%
-          </h1>
-          <p className="text-xs text-zinc-400">
-            {groundedCount} of {stepHistory.length} calm choices
-            {avgTypedWpm ? ` · ${avgTypedWpm} wpm` : ""} · Saved privately
-          </p>
+          {showScores ? (
+            <>
+              <h1 className="text-3xl font-mono font-medium text-zinc-50">
+                {score}%
+              </h1>
+              <p className="text-xs text-zinc-400">
+                {groundedCount} of {stepHistory.length} calm choices
+                {avgTypedWpm ? ` · ${avgTypedWpm} wpm` : ""} · Saved privately
+              </p>
+            </>
+          ) : (
+            <>
+              <h1 className="font-serif-soft text-2xl sm:text-3xl text-zinc-50">
+                {groundedCount} of {stepHistory.length} calm replies
+              </h1>
+              <p className="text-xs text-zinc-400">
+                {avgTypedWpm ? `${avgTypedWpm} wpm · ` : ""}Saved privately on this device
+              </p>
+            </>
+          )}
           {activeScenario.closingReply && (
             <div className="pt-2 flex justify-center">
               <div className="inline-flex items-center gap-2 rounded-2xl border border-[var(--border-subtle)] bg-white/[0.03] px-4 py-2 text-xs text-zinc-300">

@@ -223,8 +223,8 @@ function DailyContent() {
   const [visitedSoftSpotIds, setVisitedSoftSpotIds] = useState<string[]>([]);
   const advanceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Mode B: My Reflection state
-  const [diveCaptureMode, setDiveCaptureMode] = useState<"camera" | "voice" | "write">("camera");
+  // Mode B: My Reflection state (defaults to calm writing; camera & voice are 1-tap opt-ins)
+  const [diveCaptureMode, setDiveCaptureMode] = useState<"camera" | "voice" | "write">("write");
   const [promptMood, setPromptMood] = useState<ReflectionPromptMood>("unwind");
   const [promptIdx, setPromptIdx] = useState(0);
   const [anxietyScore, setAnxietyScore] = useState(5);
