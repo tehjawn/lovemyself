@@ -228,8 +228,14 @@ export function QuietKeysScenariosStage({
   const lastSubmitAtRef = useRef<number>(0);
 
   const focusMobileInput = useCallback(() => {
-    mobileInputRef.current?.focus({ preventScroll: true });
-  }, []);
+    if (soundOn) sfx.warmUp();
+    if (
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(pointer: coarse)").matches
+    ) {
+      mobileInputRef.current?.focus({ preventScroll: true });
+    }
+  }, [soundOn]);
 
   const clearTimers = useCallback(() => {
     for (const id of timersRef.current) {
@@ -243,6 +249,13 @@ export function QuietKeysScenariosStage({
     timersRef.current.push(id);
     return id;
   }, []);
+
+  // Pre-warm Web Audio context & keystroke PCM buffers as soon as stage activates
+  useEffect(() => {
+    if (active && soundOn) {
+      sfx.warmUp();
+    }
+  }, [active, soundOn]);
 
   // Keep conversation scrolled smoothly to the bottom of the window (and re-settle when mobile keyboard opens)
   useEffect(() => {
@@ -534,6 +547,17 @@ export function QuietKeysScenariosStage({
       if (matched) {
         totalCorrectCharsRef.current += 1;
         threadCorrectCharsRef.current += 1;
+
+        // Fire keystroke audio FIRST before React state updates for instant tactile feedback
+        if (soundOn) {
+          sfx.keyThock({
+            spacebar: isSpace,
+            streakIndex: totalCorrectCharsRef.current,
+            intensity: 0.9,
+            flowLevel: Math.min(3, turnIndex + 1) as 1 | 2 | 3,
+          });
+        }
+
         setMistypedChar(null);
 
         const { nextIndex, skipped } = advanceWithGlide(
@@ -543,14 +567,6 @@ export function QuietKeysScenariosStage({
         justSkippedRef.current = skipped;
         setTypedIndex(nextIndex);
 
-        if (soundOn) {
-          sfx.keyThock({
-            spacebar: isSpace,
-            streakIndex: totalCorrectCharsRef.current,
-            intensity: 0.92,
-            flowLevel: Math.min(3, turnIndex + 1) as 1 | 2 | 3,
-          });
-        }
         particleRef.current?.pulseKeystroke(
           Math.min(4, turnIndex + 1) as 1 | 2 | 3 | 4
         );
@@ -665,7 +681,10 @@ export function QuietKeysScenariosStage({
         return;
       }
 
-      if (document.activeElement === mobileInputRef.current) {
+      const isCoarsePointer =
+        typeof window !== "undefined" &&
+        window.matchMedia?.("(pointer: coarse)").matches;
+      if (document.activeElement === mobileInputRef.current && isCoarsePointer) {
         if (e.key === "Enter") {
           e.preventDefault();
           const now = Date.now();

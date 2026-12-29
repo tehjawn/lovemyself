@@ -566,17 +566,18 @@ export function QuietKeysGame({
     [soundOn]
   );
 
-  // Initialize cleanly whenever opened
+  // Initialize cleanly whenever opened & pre-warm Web Audio buffers immediately
   useEffect(() => {
     if (!open) {
       consumedInitialRef.current = null;
       return;
     }
+    if (soundOn) sfx.warmUp();
     const key = initialChar || "__none__";
     if (consumedInitialRef.current === key) return;
     consumedInitialRef.current = key;
     resetSession("calm", initialChar);
-  }, [open, initialChar, resetSession]);
+  }, [open, initialChar, resetSession, soundOn]);
 
   // Quiet background cadence clock (no jarring visual flash; optional soft audio pulse only if opted in)
   useEffect(() => {
@@ -699,11 +700,11 @@ export function QuietKeysGame({
       }
 
       if (!matches) {
+        if (soundOn) sfx.keyMiss();
         triggerMistakeShake();
         setMistypedChar({ index: typedCount, wrongKey: char });
         // Gentle, forgiving step-down in Calm mode; clean reset in Tempo mode
         setStreak((prev) => (mode === "calm" ? Math.max(0, prev - 2) : 0));
-        if (soundOn) sfx.keyMiss();
         if (typeof navigator !== "undefined" && "vibrate" in navigator) {
           try {
             navigator.vibrate(14);
@@ -712,10 +713,6 @@ export function QuietKeysGame({
           }
         }
         return;
-      }
-
-      if (mistypedChar) {
-        setMistypedChar(null);
       }
 
       // Check cadence alignment against current BPM pulse
@@ -727,14 +724,19 @@ export function QuietKeysGame({
       charsTypedRef.current += 1;
       const nextIndex = typedCount + 1;
 
+      // Schedule keystroke audio FIRST before React state updates or canvas ticks
       if (soundOn) {
         sfx.keyThock({
           spacebar: expected === " " || expected === "-",
           streakIndex: nextIndex - 1,
           onBeat,
-          intensity: mode === "tempo" ? 1.02 : 0.94,
+          intensity: mode === "tempo" ? 1.0 : 0.92,
           flowLevel,
         });
+      }
+
+      if (mistypedChar) {
+        setMistypedChar(null);
       }
 
       particleRef.current?.pulseKeystroke(flowLevel);
@@ -896,8 +898,12 @@ export function QuietKeysGame({
         return;
       }
 
-      // If focus is inside our hidden mobile input, let onChange handle mobile IME input
-      if (document.activeElement === mobileInputRef.current) {
+      // On touch/mobile IME, let the hidden input's onChange handle character composition;
+      // on desktop keyboards, always process directly on keydown for zero extra frame lag.
+      const isCoarsePointer =
+        typeof window !== "undefined" &&
+        window.matchMedia?.("(pointer: coarse)").matches;
+      if (document.activeElement === mobileInputRef.current && isCoarsePointer) {
         if (e.key === " ") {
           e.preventDefault();
           processChar(" ");
@@ -999,7 +1005,11 @@ export function QuietKeysGame({
               : undefined
           }
           onClick={() => {
-            if (mode !== "scenarios") {
+            if (soundOn) sfx.warmUp();
+            if (
+              mode !== "scenarios" &&
+              window.matchMedia?.("(pointer: coarse)").matches
+            ) {
               mobileInputRef.current?.focus({ preventScroll: true });
             }
           }}

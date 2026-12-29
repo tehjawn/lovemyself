@@ -6,7 +6,12 @@
  */
 class MirrorSfxEngine {
   private ctx: AudioContext | null = null;
-  private thockNoiseBuf: AudioBuffer | null = null;
+  private keyBufSampleRate = 0;
+  private keyDownBuffers: AudioBuffer[] = [];
+  private spaceDownBuffers: AudioBuffer[] = [];
+  private keyUpBuffer: AudioBuffer | null = null;
+  private keyMissBuffer: AudioBuffer | null = null;
+  private keyVariantCursor = 0;
   public enabled = true;
 
   private ensureContext(): AudioContext | null {
@@ -16,7 +21,11 @@ class MirrorSfxEngine {
         const Ctor =
           window.AudioContext ||
           (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-        this.ctx = new Ctor();
+        try {
+          this.ctx = new Ctor({ latencyHint: "interactive" });
+        } catch {
+          this.ctx = new Ctor();
+        }
       }
       if (this.ctx.state === "suspended") {
         this.ctx.resume().catch(() => {});
@@ -27,22 +36,99 @@ class MirrorSfxEngine {
     }
   }
 
-  /** Lazily allocate one tiny 36ms noise buffer reused across all keystrokes (zero GC churn) */
-  private getNoiseBuffer(ctx: AudioContext): AudioBuffer {
-    if (this.thockNoiseBuf && this.thockNoiseBuf.sampleRate === ctx.sampleRate) {
-      return this.thockNoiseBuf;
+  /** Pre-warm AudioContext and bake keystroke PCM buffers before the first key is pressed */
+  warmUp() {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    this.ensureKeyBuffers(ctx);
+  }
+
+  /** Pre-bake zero-latency Everglide Oreo keystroke PCM buffers (runs once, <1ms, zero filter lag) */
+  private ensureKeyBuffers(ctx: AudioContext) {
+    const sr = ctx.sampleRate;
+    if (this.keyBufSampleRate === sr && this.keyDownBuffers.length > 0) return;
+    this.keyBufSampleRate = sr;
+
+    const bakeKey = (spacebar: boolean, jitter: number): AudioBuffer => {
+      const dur = spacebar ? 0.068 : 0.05;
+      const len = Math.floor(sr * dur);
+      const buf = ctx.createBuffer(1, len, sr);
+      const ch = buf.getChannelData(0);
+
+      const f0 = (spacebar ? 132 : 184) * jitter;
+      const f1 = (spacebar ? 44 : 58) * jitter;
+      const popFreq = (spacebar ? 620 : 920) * jitter;
+      const capFreq = (spacebar ? 1750 : 2250) * jitter;
+      const attackSamples = Math.max(8, Math.floor(sr * 0.00035)); // ~0.35ms crisp tactile onset
+
+      let bodyPhase = 0;
+      let popPhase = 0;
+      let capPhase = 0;
+      let lpNoise = 0;
+
+      for (let i = 0; i < len; i++) {
+        const t = i / sr;
+        const attack = i < attackSamples ? i / attackSamples : 1;
+
+        // 1. Creamy deskmat / nylon housing pitch-drop body
+        const bodyHz = f1 + (f0 - f1) * Math.exp(-t * (spacebar ? 52 : 68));
+        bodyPhase += (2 * Math.PI * bodyHz) / sr;
+        const bodyEnv = Math.exp(-t * (spacebar ? 42 : 58));
+        const body = Math.sin(bodyPhase) * bodyEnv * 0.62;
+
+        // 2. Rounded marbly POM-stem tactile bump pop
+        popPhase += (2 * Math.PI * popFreq) / sr;
+        const white = Math.random() * 2 - 1;
+        lpNoise = lpNoise * 0.68 + white * 0.32;
+        const popEnv = Math.exp(-t * (spacebar ? 115 : 155));
+        const pop = (Math.sin(popPhase) * 0.65 + lpNoise * 0.55) * popEnv * 0.28;
+
+        // 3. Soft thick-PBT keycap micro-transient
+        capPhase += (2 * Math.PI * capFreq) / sr;
+        const capEnv = Math.exp(-t * 360);
+        const cap = (Math.sin(capPhase) * 0.5 + white * 0.5) * capEnv * 0.09;
+
+        const tailFade = i > len - 64 ? (len - i) / 64 : 1;
+        ch[i] = Math.tanh((body + pop + cap) * 1.15) * attack * tailFade;
+      }
+      return buf;
+    };
+
+    const jitters = [0.95, 0.98, 1.0, 1.02, 1.05, 0.97];
+    this.keyDownBuffers = jitters.map((j) => bakeKey(false, j));
+    this.spaceDownBuffers = [bakeKey(true, 0.97), bakeKey(true, 1.03)];
+
+    // Ultra-soft nylon switch top-out buffer
+    const upLen = Math.floor(sr * 0.018);
+    const upBuf = ctx.createBuffer(1, upLen, sr);
+    const upCh = upBuf.getChannelData(0);
+    let upPhase = 0;
+    for (let i = 0; i < upLen; i++) {
+      const t = i / sr;
+      const attack = i < 10 ? i / 10 : 1;
+      upPhase += (2 * Math.PI * 1620) / sr;
+      const white = Math.random() * 2 - 1;
+      upCh[i] =
+        (Math.sin(upPhase) * 0.55 + white * 0.35) *
+        Math.exp(-t * 250) *
+        attack *
+        0.5;
     }
-    const len = Math.floor(ctx.sampleRate * 0.036);
-    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-    const ch = buf.getChannelData(0);
-    for (let i = 0; i < len; i++) {
-      // Fast exponential attack/decay envelope baked into noise for crisp mechanical transient
-      const norm = i / len;
-      const env = Math.pow(1 - norm, 2.2);
-      ch[i] = (Math.random() * 2 - 1) * env;
+    this.keyUpBuffer = upBuf;
+
+    // Soft felt-damped wooden knock for mistypes
+    const missLen = Math.floor(sr * 0.068);
+    const missBuf = ctx.createBuffer(1, missLen, sr);
+    const missCh = missBuf.getChannelData(0);
+    let missPhase = 0;
+    for (let i = 0; i < missLen; i++) {
+      const t = i / sr;
+      const attack = i < 24 ? i / 24 : 1;
+      const hz = 52 + 56 * Math.exp(-t * 48);
+      missPhase += (2 * Math.PI * hz) / sr;
+      missCh[i] = Math.sin(missPhase) * Math.exp(-t * 38) * attack;
     }
-    this.thockNoiseBuf = buf;
-    return buf;
+    this.keyMissBuffer = missBuf;
   }
 
   /** Soft glass tick for sliders & subtle toggles */
@@ -372,11 +458,9 @@ class MirrorSfxEngine {
   }
 
   /**
-   * Physically modeled Everglide Oreo tactile switch downstroke:
-   * - Creamy low-mid case/deskmat thock (pitch-drop body)
-   * - Rounded POM-on-nylon marbly mid-pop
-   * - Crisp PBT keycap micro-transient
-   * - Optional whisper-quiet pentatonic overtone (shimmers when landing on the cadence beat)
+   * Instant-response, whisper-quiet Everglide Oreo tactile switch downstroke:
+   * Plays a pre-baked physical PCM buffer (1 AudioBufferSourceNode, ~0.35ms onset,
+   * zero filter group delay, calibrated to calm low volume).
    */
   keyThock(opts?: {
     spacebar?: boolean;
@@ -387,175 +471,120 @@ class MirrorSfxEngine {
   }) {
     const ctx = this.ensureContext();
     if (!ctx) return;
+    this.ensureKeyBuffers(ctx);
+
     const now = ctx.currentTime;
     const spacebar = Boolean(opts?.spacebar);
     const onBeat = Boolean(opts?.onBeat);
     const intensity = opts?.intensity ?? 1;
     const flowLevel = opts?.flowLevel ?? 1;
-    // Natural per-key pitch jitter (+/- 6%) so rapid typing feels physically alive
-    const jitter = 0.94 + Math.random() * 0.12;
-    const noiseBuf = this.getNoiseBuffer(ctx);
 
-    // 1. Deep creamy deskmat / nylon housing body thock
-    const bodyOsc = ctx.createOscillator();
-    const bodyFilter = ctx.createBiquadFilter();
-    const bodyGain = ctx.createGain();
-    bodyOsc.type = "triangle";
-    const startHz = (spacebar ? 142 : 196) * jitter;
-    const endHz = (spacebar ? 48 : 64) * jitter;
-    const bodyDur = spacebar ? 0.072 : 0.052;
-    bodyOsc.frequency.setValueAtTime(startHz, now);
-    bodyOsc.frequency.exponentialRampToValueAtTime(endHz, now + bodyDur);
-    bodyFilter.type = "lowpass";
-    bodyFilter.frequency.setValueAtTime(spacebar ? 260 : 360, now);
-    bodyGain.gain.setValueAtTime(0.0001, now);
-    bodyGain.gain.linearRampToValueAtTime(
-      (spacebar ? 0.13 : 0.095) * intensity,
-      now + 0.004
-    );
-    bodyGain.gain.exponentialRampToValueAtTime(0.0001, now + bodyDur + 0.012);
-    bodyOsc.connect(bodyFilter);
-    bodyFilter.connect(bodyGain);
-    bodyGain.connect(ctx.destination);
-    bodyOsc.start(now);
-    bodyOsc.stop(now + bodyDur + 0.02);
+    const pool = spacebar ? this.spaceDownBuffers : this.keyDownBuffers;
+    const buf = pool[this.keyVariantCursor++ % pool.length];
+    if (buf) {
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      // Subtle playback-rate micro-variation keeps fast typing feeling physically organic
+      src.playbackRate.value = 0.98 + Math.random() * 0.04;
 
-    // 2. Rounded marbly POM-stem tactile bump pop
-    const popSrc = ctx.createBufferSource();
-    popSrc.buffer = noiseBuf;
-    const popFilter = ctx.createBiquadFilter();
-    popFilter.type = "bandpass";
-    popFilter.frequency.setValueAtTime((spacebar ? 740 : 1040) * jitter, now);
-    popFilter.Q.setValueAtTime(spacebar ? 2.4 : 2.9, now);
-    const popGain = ctx.createGain();
-    popGain.gain.setValueAtTime(0.0001, now);
-    popGain.gain.linearRampToValueAtTime(
-      (spacebar ? 0.12 : 0.095) * intensity,
-      now + 0.002
-    );
-    popGain.gain.exponentialRampToValueAtTime(0.0001, now + (spacebar ? 0.028 : 0.02));
-    popSrc.connect(popFilter);
-    popFilter.connect(popGain);
-    popGain.connect(ctx.destination);
-    popSrc.start(now);
+      const gain = ctx.createGain();
+      gain.gain.value = (spacebar ? 0.05 : 0.04) * intensity;
 
-    // 3. Crisp thick-PBT keycap contact transient (softened for low-energy calm)
-    const capSrc = ctx.createBufferSource();
-    capSrc.buffer = noiseBuf;
-    const capFilter = ctx.createBiquadFilter();
-    capFilter.type = "bandpass";
-    capFilter.frequency.setValueAtTime((spacebar ? 1950 : 2550) * jitter, now);
-    capFilter.Q.setValueAtTime(1.5, now);
-    const capGain = ctx.createGain();
-    capGain.gain.setValueAtTime(0.0001, now);
-    capGain.gain.linearRampToValueAtTime(
-      (spacebar ? 0.024 : 0.03) * intensity,
-      now + 0.0015
-    );
-    capGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.009);
-    capSrc.connect(capFilter);
-    capFilter.connect(capGain);
-    capGain.connect(ctx.destination);
-    capSrc.start(now);
+      src.connect(gain);
+      gain.connect(ctx.destination);
+      src.start(now);
+    }
 
-    // 4. Optional whisper-quiet pentatonic kalimba resonance (warms gently with flow tier)
+    // Optional whisper-quiet pentatonic kalimba resonance (crisp 2ms onset, soft tail)
     if (opts?.streakIndex !== undefined && opts.streakIndex >= 0) {
       const pentatonic = [261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 587.33, 659.25];
       const baseNote = pentatonic[opts.streakIndex % pentatonic.length];
       const freq = onBeat ? baseNote * 1.5 : baseNote;
-      const flowBoost = 1 + (flowLevel - 1) * 0.14;
+      const flowBoost = 1 + (flowLevel - 1) * 0.1;
       const toneOsc = ctx.createOscillator();
       const toneGain = ctx.createGain();
       toneOsc.type = "sine";
       toneOsc.frequency.setValueAtTime(freq, now);
       toneGain.gain.setValueAtTime(0.0001, now);
       toneGain.gain.linearRampToValueAtTime(
-        (onBeat ? 0.022 : 0.013) * intensity * flowBoost,
-        now + 0.009
+        (onBeat ? 0.01 : 0.0062) * intensity * flowBoost,
+        now + 0.0025
       );
-      toneGain.gain.exponentialRampToValueAtTime(0.0001, now + (onBeat ? 0.25 : 0.16));
+      toneGain.gain.exponentialRampToValueAtTime(0.0001, now + (onBeat ? 0.2 : 0.13));
       toneOsc.connect(toneGain);
       toneGain.connect(ctx.destination);
       toneOsc.start(now);
-      toneOsc.stop(now + 0.27);
+      toneOsc.stop(now + 0.22);
 
       // At Luminous Tier 4, add an ultra-soft airy octave shimmer on every 3rd keystroke
       if (flowLevel >= 4 && opts.streakIndex % 3 === 2) {
         const airOsc = ctx.createOscillator();
         const airGain = ctx.createGain();
         airOsc.type = "sine";
-        airOsc.frequency.setValueAtTime(baseNote * 2, now + 0.015);
-        airGain.gain.setValueAtTime(0.0001, now + 0.015);
-        airGain.gain.linearRampToValueAtTime(0.007 * intensity, now + 0.035);
-        airGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.28);
+        airOsc.frequency.setValueAtTime(baseNote * 2, now + 0.006);
+        airGain.gain.setValueAtTime(0.0001, now + 0.006);
+        airGain.gain.linearRampToValueAtTime(0.0038 * intensity, now + 0.016);
+        airGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
         airOsc.connect(airGain);
         airGain.connect(ctx.destination);
-        airOsc.start(now + 0.015);
-        airOsc.stop(now + 0.3);
+        airOsc.start(now + 0.006);
+        airOsc.stop(now + 0.24);
       }
     }
   }
 
-  /** Subtle nylon-housing switch top-out click on keyup (gives physical mechanical realism) */
+  /** Ultra-subtle nylon-housing switch top-out on keyup */
   keyUp() {
     const ctx = this.ensureContext();
     if (!ctx) return;
-    const now = ctx.currentTime;
-    const jitter = 0.95 + Math.random() * 0.1;
+    this.ensureKeyBuffers(ctx);
+    if (!this.keyUpBuffer) return;
+
     const src = ctx.createBufferSource();
-    src.buffer = this.getNoiseBuffer(ctx);
-    const filter = ctx.createBiquadFilter();
-    filter.type = "bandpass";
-    filter.frequency.setValueAtTime(1760 * jitter, now);
-    filter.Q.setValueAtTime(2.6, now);
+    src.buffer = this.keyUpBuffer;
+    src.playbackRate.value = 0.96 + Math.random() * 0.08;
     const gain = ctx.createGain();
-    gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(0.024, now + 0.0015);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.014);
-    src.connect(filter);
-    filter.connect(gain);
+    gain.gain.value = 0.008;
+    src.connect(gain);
     gain.connect(ctx.destination);
-    src.start(now);
+    src.start(ctx.currentTime);
   }
 
-  /** Muted felt-damped wooden knock for a mistyped letter or missed cadence (never harsh) */
+  /** Soft felt-damped wooden knock for a mistyped letter or missed cadence */
   keyMiss() {
     const ctx = this.ensureContext();
     if (!ctx) return;
-    const now = ctx.currentTime;
-    const osc = ctx.createOscillator();
+    this.ensureKeyBuffers(ctx);
+    if (!this.keyMissBuffer) return;
+
+    const src = ctx.createBufferSource();
+    src.buffer = this.keyMissBuffer;
     const gain = ctx.createGain();
-    osc.type = "sine";
-    osc.frequency.setValueAtTime(112, now);
-    osc.frequency.exponentialRampToValueAtTime(56, now + 0.075);
-    gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(0.068, now + 0.006);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.09);
-    osc.connect(gain);
+    gain.gain.value = 0.028;
+    src.connect(gain);
     gain.connect(ctx.destination);
-    osc.start(now);
-    osc.stop(now + 0.1);
+    src.start(ctx.currentTime);
   }
 
-  /** Deep spacebar settle + warm wood-marimba bloom when completing a concept word */
+  /** Soft settle + warm wood-marimba bloom when completing a concept word */
   wordBloom(flowLevel = 1) {
     const ctx = this.ensureContext();
     if (!ctx) return;
     const now = ctx.currentTime;
 
-    // Grounded low thud
+    // Gentle low settle
     const sub = ctx.createOscillator();
     const subGain = ctx.createGain();
     sub.type = "triangle";
-    sub.frequency.setValueAtTime(128, now);
-    sub.frequency.exponentialRampToValueAtTime(52, now + 0.09);
+    sub.frequency.setValueAtTime(124, now);
+    sub.frequency.exponentialRampToValueAtTime(52, now + 0.08);
     subGain.gain.setValueAtTime(0.0001, now);
-    subGain.gain.linearRampToValueAtTime(0.085, now + 0.006);
-    subGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.11);
+    subGain.gain.linearRampToValueAtTime(0.032, now + 0.003);
+    subGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.095);
     sub.connect(subGain);
     subGain.connect(ctx.destination);
     sub.start(now);
-    sub.stop(now + 0.12);
+    sub.stop(now + 0.11);
 
     // Warm resonant triad that subtly brightens as flow climbs (1 -> 4)
     const chords: number[][] = [
@@ -568,16 +597,16 @@ class MirrorSfxEngine {
     notes.forEach((freq, idx) => {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
-      const t = now + idx * 0.036;
+      const t = now + idx * 0.032;
       osc.type = "sine";
       osc.frequency.setValueAtTime(freq, t);
       gain.gain.setValueAtTime(0.0001, t);
-      gain.gain.linearRampToValueAtTime(0.028, t + 0.018);
-      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.48);
+      gain.gain.linearRampToValueAtTime(0.015, t + 0.014);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.42);
       osc.connect(gain);
       gain.connect(ctx.destination);
       osc.start(t);
-      osc.stop(t + 0.52);
+      osc.stop(t + 0.46);
     });
   }
 
