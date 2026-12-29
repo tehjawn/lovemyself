@@ -2045,15 +2045,15 @@ export function TalkView() {
                   animate={{ opacity: 1, y: 0 }}
                   className="min-h-full flex flex-col items-center justify-center text-center space-y-4 sm:space-y-7 pt-2 sm:pt-4 pb-3 sm:pb-6"
                 >
-                  {/* Calm Fixed-Size Presence Emblem (pure opacity breathe) */}
-                  <div className="relative flex h-12 w-12 sm:h-20 sm:w-20 items-center justify-center">
+                  {/* Calm Fixed-Size Presence Emblem (self-contained glow box, zero clipping) */}
+                  <div className="relative flex h-24 w-24 sm:h-28 sm:w-28 items-center justify-center shrink-0">
                     <span
                       aria-hidden
                       style={{
                         background:
-                          "radial-gradient(circle, rgba(153,167,141,0.3) 0%, rgba(153,167,141,0.1) 44%, transparent 68%)",
+                          "radial-gradient(circle, rgba(153,167,141,0.3) 0%, rgba(153,167,141,0.1) 42%, transparent 68%)",
                       }}
-                      className="pointer-events-none absolute -inset-6 sm:-inset-7 rounded-full mirror-breathe"
+                      className="pointer-events-none absolute inset-0 rounded-full mirror-breathe"
                     />
                     <span className="relative h-10 w-10 sm:h-12 sm:w-12 rounded-full border border-emerald-400/30 bg-emerald-400/10 flex items-center justify-center">
                       <span className="h-2.5 w-2.5 rounded-full bg-emerald-300/85" />

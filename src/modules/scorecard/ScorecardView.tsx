@@ -324,16 +324,16 @@ export function ScorecardView() {
       >
         <section className="flex flex-col sm:flex-row sm:items-center justify-between gap-6 pb-8 border-b border-[var(--border-subtle)]">
           <div className="flex flex-col sm:flex-row items-start sm:items-center gap-5 sm:gap-6">
-            <div className="relative flex h-20 w-20 sm:h-24 sm:w-24 items-center justify-center shrink-0">
+            <div className="relative flex h-24 w-24 sm:h-28 sm:w-28 items-center justify-center shrink-0">
               <motion.div
                 aria-hidden
-                animate={{ scale: [1, 1.12, 1], opacity: [0.4, 0.8, 0.4] }}
+                animate={{ scale: [0.95, 1.04, 0.95], opacity: [0.4, 0.8, 0.4] }}
                 transition={{ duration: 4.8, repeat: Infinity, ease: "easeInOut" }}
                 style={{
                   background:
-                    "radial-gradient(circle, rgba(153,167,141,0.34) 0%, rgba(153,167,141,0.12) 45%, rgba(153,167,141,0) 72%)",
+                    "radial-gradient(circle, rgba(153,167,141,0.34) 0%, rgba(153,167,141,0.12) 42%, rgba(153,167,141,0) 68%)",
                 }}
-                className="pointer-events-none absolute -inset-6 rounded-full"
+                className="pointer-events-none absolute inset-0 rounded-full"
               />
               <svg width={96} height={96} className="-rotate-90 overflow-visible">
                 <circle

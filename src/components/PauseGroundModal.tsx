@@ -1361,15 +1361,15 @@ export function PauseGroundModal({
                     transition={PURE_FADE}
                     className="flex flex-1 min-h-[320px] sm:min-h-[360px] flex-col items-center justify-center text-center space-y-5 sm:space-y-7 py-3 sm:py-5"
                   >
-                    {/* Fixed-size calm breathing glow emblem */}
-                    <div className="relative flex h-24 w-24 items-center justify-center">
+                    {/* Fixed-size calm breathing glow emblem (self-contained so radial glow never clips) */}
+                    <div className="relative flex h-32 w-32 items-center justify-center shrink-0">
                       <span
                         aria-hidden
                         style={{
                           background:
-                            "radial-gradient(circle, rgba(153,167,141,0.32) 0%, rgba(153,167,141,0.08) 52%, transparent 74%)",
+                            "radial-gradient(circle, rgba(153,167,141,0.32) 0%, rgba(153,167,141,0.08) 46%, transparent 68%)",
                         }}
-                        className="pointer-events-none absolute -inset-6 rounded-full mirror-breathe"
+                        className="pointer-events-none absolute inset-0 rounded-full mirror-breathe"
                       />
                       <span className="relative flex h-16 w-16 items-center justify-center rounded-full border border-emerald-300/25 bg-emerald-500/10 text-emerald-200">
                         <Wind className="h-6 w-6" />
@@ -1424,8 +1424,8 @@ export function PauseGroundModal({
                     transition={PURE_FADE}
                     className="flex flex-1 min-h-[320px] sm:min-h-[360px] flex-col items-center justify-center text-center space-y-5 sm:space-y-6 py-4 sm:py-7"
                   >
-                    {/* Fixed-size warm luminous circle settling in (shows soft 3..2..1 countdown once ready) */}
-                    <div className="relative flex h-28 w-28 items-center justify-center">
+                    {/* Fixed-size warm luminous circle settling in (self-contained glow box) */}
+                    <div className="relative flex h-36 w-36 items-center justify-center shrink-0">
                       <motion.span
                         aria-hidden
                         initial={{ opacity: 0.15 }}
@@ -1433,9 +1433,9 @@ export function PauseGroundModal({
                         transition={{ duration: 1.6, ease: EASE_PEACE }}
                         style={{
                           background:
-                            "radial-gradient(circle, rgba(223,201,174,0.32) 0%, rgba(153,167,141,0.12) 52%, transparent 74%)",
+                            "radial-gradient(circle, rgba(223,201,174,0.32) 0%, rgba(153,167,141,0.12) 46%, transparent 68%)",
                         }}
-                        className="pointer-events-none absolute -inset-8 rounded-full"
+                        className="pointer-events-none absolute inset-0 rounded-full"
                       />
                       <span className="relative flex h-20 w-20 items-center justify-center rounded-full border border-emerald-300/25 bg-emerald-500/[0.07]">
                         <AnimatePresence mode="wait">
@@ -1717,14 +1717,14 @@ export function PauseGroundModal({
                     transition={PURE_FADE}
                     className="flex flex-1 min-h-[320px] sm:min-h-[360px] flex-col items-center justify-center text-center space-y-5 sm:space-y-6 py-3 sm:py-5"
                   >
-                    <div className="relative flex h-20 w-20 items-center justify-center">
+                    <div className="relative flex h-28 w-28 items-center justify-center shrink-0">
                       <span
                         aria-hidden
                         style={{
                           background:
-                            "radial-gradient(circle, rgba(153,167,141,0.34) 0%, rgba(223,201,174,0.12) 52%, transparent 74%)",
+                            "radial-gradient(circle, rgba(153,167,141,0.34) 0%, rgba(223,201,174,0.12) 46%, transparent 68%)",
                         }}
-                        className="pointer-events-none absolute -inset-6 rounded-full"
+                        className="pointer-events-none absolute inset-0 rounded-full"
                       />
                       <span className="relative flex h-14 w-14 items-center justify-center rounded-full border border-emerald-400/35 bg-emerald-500/12 text-emerald-200">
                         <Check className="h-6 w-6" />

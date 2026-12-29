@@ -551,15 +551,15 @@ export function AssessmentFlow() {
       >
         {/* Focused Narrative Sanctuary Invitation */}
         <section className="flex flex-col items-center text-center space-y-4 sm:space-y-6">
-          {/* Calm fixed-size luminous mirror emblem (pure opacity breathe, zero scaling) */}
-          <div className="relative flex h-12 w-12 sm:h-16 sm:w-16 items-center justify-center">
+          {/* Calm fixed-size luminous mirror emblem (self-contained glow box, zero clipping) */}
+          <div className="relative flex h-24 w-24 sm:h-28 sm:w-28 items-center justify-center shrink-0">
             <span
               aria-hidden
               style={{
                 background:
-                  "radial-gradient(circle, rgba(153,167,141,0.28) 0%, rgba(223,201,174,0.1) 42%, transparent 66%)",
+                  "radial-gradient(circle, rgba(153,167,141,0.28) 0%, rgba(223,201,174,0.1) 42%, transparent 68%)",
               }}
-              className="pointer-events-none absolute -inset-6 sm:-inset-8 rounded-full mirror-breathe"
+              className="pointer-events-none absolute inset-0 rounded-full mirror-breathe"
             />
             <span className="relative flex h-11 w-11 sm:h-13 sm:w-13 items-center justify-center rounded-full border border-emerald-300/25 bg-emerald-500/[0.08]">
               <span className="flex h-6 w-6 sm:h-7 sm:w-7 items-center justify-center rounded-full border border-emerald-200/25 bg-white/[0.03]">

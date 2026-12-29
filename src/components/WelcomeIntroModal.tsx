@@ -238,19 +238,19 @@ export function WelcomeIntroModal({
                     transition={{ duration: 0.36, ease: EASE_CALM }}
                     className="flex flex-col items-center text-center space-y-6"
                   >
-                    {/* Soft Breathing Orb */}
+                    {/* Soft Breathing Orb (self-contained glow box so radial gradient never clips) */}
                     <motion.div
-                      initial={{ opacity: 0, scale: 0.86 }}
+                      initial={{ opacity: 0, scale: 0.9 }}
                       animate={{ opacity: 1, scale: 1 }}
-                      transition={{ duration: 0.8, delay: 0.1, ease: EASE_CALM }}
-                      className="relative flex h-24 w-24 items-center justify-center"
+                      transition={{ duration: 0.55, delay: 0.06, ease: EASE_CALM }}
+                      className="relative flex h-28 w-28 items-center justify-center shrink-0"
                     >
                       <motion.div
                         aria-hidden
                         animate={
                           prefersReducedMotion
                             ? { opacity: 0.55 }
-                            : { scale: [1, 1.16, 1], opacity: [0.42, 0.82, 0.42] }
+                            : { scale: [0.94, 1.04, 0.94], opacity: [0.42, 0.82, 0.42] }
                         }
                         transition={
                           prefersReducedMotion
@@ -259,9 +259,9 @@ export function WelcomeIntroModal({
                         }
                         style={{
                           background:
-                            "radial-gradient(circle, rgba(153,167,141,0.34) 0%, rgba(153,167,141,0.12) 45%, rgba(153,167,141,0) 72%)",
+                            "radial-gradient(circle, rgba(153,167,141,0.34) 0%, rgba(153,167,141,0.12) 42%, rgba(153,167,141,0) 68%)",
                         }}
-                        className="pointer-events-none absolute -inset-6 rounded-full"
+                        className="pointer-events-none absolute inset-0 rounded-full"
                       />
                       <div className="relative flex h-16 w-16 items-center justify-center rounded-full border border-[var(--border-strong)] bg-white/[0.04]">
                         <div className="h-4.5 w-4.5 rounded-full bg-[var(--text-primary)] opacity-85" />
@@ -315,8 +315,8 @@ export function WelcomeIntroModal({
                         <ArrowRight className="h-4 w-4" />
                       </button>
 
-                      {/* Warm Dark / Paper Light / High Contrast right on Step 0 */}
-                      <div className="flex flex-wrap items-center justify-center gap-1.5 pt-1">
+                      {/* Warm Dark / Paper Light / High Contrast on one clean balanced row */}
+                      <div className="flex flex-wrap items-center justify-center gap-1.5 pt-1 -mx-4">
                         <button
                           type="button"
                           onClick={() => {
@@ -324,7 +324,7 @@ export function WelcomeIntroModal({
                             setSelectedTheme("candlelight");
                             applyThemeId("candlelight");
                           }}
-                          className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] transition cursor-pointer ${
+                          className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] whitespace-nowrap transition cursor-pointer ${
                             selectedTheme === "candlelight"
                               ? "border-[var(--border-strong)] bg-white/[0.08] text-zinc-100 font-medium"
                               : "border-[var(--border-subtle)] text-zinc-400 hover:text-zinc-200"
@@ -340,7 +340,7 @@ export function WelcomeIntroModal({
                             setSelectedTheme("sunlit-linen");
                             applyThemeId("sunlit-linen");
                           }}
-                          className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] transition cursor-pointer ${
+                          className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] whitespace-nowrap transition cursor-pointer ${
                             selectedTheme === "sunlit-linen"
                               ? "border-[var(--border-strong)] bg-white/[0.08] text-zinc-100 font-medium"
                               : "border-[var(--border-subtle)] text-zinc-400 hover:text-zinc-200"
@@ -356,7 +356,7 @@ export function WelcomeIntroModal({
                             setSelectedTheme("high-contrast");
                             applyThemeId("high-contrast");
                           }}
-                          className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] transition cursor-pointer ${
+                          className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] whitespace-nowrap transition cursor-pointer ${
                             selectedTheme === "high-contrast"
                               ? "border-[var(--border-strong)] bg-white/[0.12] text-zinc-50 font-medium"
                               : "border-[var(--border-subtle)] text-zinc-400 hover:text-zinc-200"
@@ -558,18 +558,18 @@ export function WelcomeIntroModal({
                     className="flex flex-col items-center text-center space-y-7 py-2"
                   >
                     <motion.div
-                      initial={{ opacity: 0, scale: 0.9 }}
+                      initial={{ opacity: 0, scale: 0.92 }}
                       animate={{ opacity: 1, scale: 1 }}
-                      transition={{ duration: 0.65, delay: 0.1, ease: EASE_CALM }}
-                      className="relative flex h-16 w-16 items-center justify-center"
+                      transition={{ duration: 0.5, delay: 0.06, ease: EASE_CALM }}
+                      className="relative flex h-24 w-24 items-center justify-center shrink-0"
                     >
                       <div
                         aria-hidden
                         style={{
                           background:
-                            "radial-gradient(circle, rgba(153,167,141,0.32) 0%, rgba(153,167,141,0.10) 48%, rgba(153,167,141,0) 74%)",
+                            "radial-gradient(circle, rgba(153,167,141,0.32) 0%, rgba(153,167,141,0.10) 44%, rgba(153,167,141,0) 68%)",
                         }}
-                        className="pointer-events-none absolute -inset-5 rounded-full"
+                        className="pointer-events-none absolute inset-0 rounded-full"
                       />
                       <div className="relative flex h-12 w-12 items-center justify-center rounded-full border border-emerald-400/30 bg-emerald-500/12 text-emerald-300">
                         <PlusCircle className="h-5 w-5" />

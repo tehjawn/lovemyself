@@ -892,13 +892,13 @@ function DailyContent() {
       >
         {/* 1. Emotion-Matched Breathing Halo + Warm Human Acknowledgment */}
         <div className="flex flex-col items-center text-center space-y-3 sm:space-y-4">
-          <div className="relative flex h-16 w-16 sm:h-20 sm:w-20 items-center justify-center">
+          <div className="relative flex h-24 w-24 sm:h-28 sm:w-28 items-center justify-center shrink-0">
             <motion.div
               aria-hidden
-              animate={{ scale: [1, 1.16, 1], opacity: [0.45, 0.85, 0.45] }}
+              animate={{ scale: [0.94, 1.04, 0.94], opacity: [0.45, 0.85, 0.45] }}
               transition={{ duration: 4.8, repeat: Infinity, ease: "easeInOut" }}
               style={{ background: haloGlowGradient }}
-              className="pointer-events-none absolute -inset-6 rounded-full"
+              className="pointer-events-none absolute inset-0 rounded-full"
             />
             <div
               className={`relative flex h-14 w-14 items-center justify-center rounded-full border ${haloRing}`}
@@ -1276,12 +1276,12 @@ function DailyContent() {
                     exit="exit"
                     className="flex flex-col items-center text-center space-y-3.5 sm:space-y-7 py-1 sm:py-6"
                   >
-                    {/* Softly Breathing Halo Orb */}
-                    <div className="relative flex h-14 w-14 sm:h-24 sm:w-24 items-center justify-center">
+                    {/* Softly Breathing Halo Orb (self-contained so radial glow never clips) */}
+                    <div className="relative flex h-24 w-24 sm:h-28 sm:w-28 items-center justify-center shrink-0">
                       <motion.div
                         aria-hidden
                         animate={{
-                          scale: [1, 1.16, 1],
+                          scale: [0.94, 1.04, 0.94],
                           opacity: [0.45, 0.85, 0.45],
                         }}
                         transition={{
@@ -1291,9 +1291,9 @@ function DailyContent() {
                         }}
                         style={{
                           background:
-                            "radial-gradient(circle, rgba(153,167,141,0.34) 0%, rgba(153,167,141,0.12) 45%, rgba(153,167,141,0) 72%)",
+                            "radial-gradient(circle, rgba(153,167,141,0.34) 0%, rgba(153,167,141,0.12) 42%, rgba(153,167,141,0) 68%)",
                         }}
-                        className="pointer-events-none absolute -inset-6 rounded-full"
+                        className="pointer-events-none absolute inset-0 rounded-full"
                       />
                       <motion.div
                         aria-hidden
