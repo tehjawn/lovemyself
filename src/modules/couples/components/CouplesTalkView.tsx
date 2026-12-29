@@ -44,7 +44,7 @@ import { readDraft, useAutoDraft } from "@/lib/draftStore";
 import { isChatSubmitKey } from "@/lib/keyboardShortcuts";
 import { sfx } from "@/lib/sfx";
 import { popReadySentences } from "@/lib/textStream";
-import { isWebMode } from "@/lib/webStore";
+import { isWebMode } from "@/lib/runtime";
 import { PartnerSpeakerPill } from "@/modules/couples/components/PartnerSpeakerPill";
 import { WebMobileTalkStage } from "@/modules/talk/WebMobileTalkStage";
 import type { CouplesTalkMessage, CouplesTalkSession } from "@/modules/couples/types";

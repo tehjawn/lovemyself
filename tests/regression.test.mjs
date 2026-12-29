@@ -174,3 +174,40 @@ test("Typography hygiene: no em dashes in core updated UI files", () => {
     assert.equal(src.includes("\u2014"), false, `Unexpected em dash found in ${file}`);
   }
 });
+
+test("Performance guardrails: zero-dependency SVG CalmCharts, lazy AppShell, throttled storage scan, fast SQLite handle", () => {
+  const chartsSrc = read("src/components/CalmCharts.tsx");
+  assert.doesNotMatch(
+    chartsSrc,
+    /from\s+["']recharts["']/,
+    "CalmCharts should stay pure SVG without pulling Recharts into Home/Assessment/Couples"
+  );
+
+  const shellSrc = read("src/components/AppShell.tsx");
+  assert.doesNotMatch(
+    shellSrc,
+    /^import\s+.*from\s+["']@\/lib\/couplesStore["']/m,
+    "AppShell should lazy-import couplesStore instead of bundling it in /layout"
+  );
+  assert.doesNotMatch(
+    shellSrc,
+    /^import\s+\{\s*OfflineBanner\s*\}\s+from\s+["']@\/components\/OfflineBanner["']/m,
+    "AppShell should dynamically import OfflineBanner"
+  );
+
+  const storageSrc = read("src/lib/storageHealth.ts");
+  const throttleIdx = storageSrc.indexOf("now - lastCheckMs");
+  const measureIdx = storageSrc.indexOf("measureLocalStorage()", throttleIdx);
+  assert.ok(
+    throttleIdx > 0 && measureIdx > throttleIdx,
+    "checkStorageHealthThreshold must check the 10s throttle BEFORE scanning localStorage"
+  );
+
+  const dbSrc = read("src/db/index.ts");
+  const fastPathIdx = dbSrc.indexOf("globalThis.__mirrorSqlite && globalThis.__mirrorSqlite.open");
+  const ensureDirIdx = dbSrc.indexOf("ensureDataDirectories();", fastPathIdx);
+  assert.ok(
+    fastPathIdx > 0 && ensureDirIdx > fastPathIdx,
+    "getSqlite must fast-path an already open handle before calling ensureDataDirectories"
+  );
+});

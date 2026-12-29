@@ -432,6 +432,12 @@ export async function mergeSyncPayloadIntoCurrentRuntime(
     };
   }
 
+  const writeLocalIfChanged = (key: string, nextValue: string) => {
+    if (window.localStorage.getItem(key) !== nextValue) {
+      window.localStorage.setItem(key, nextValue);
+    }
+  };
+
   // Hosted web localStorage merge by ID + freshness + soft-delete tombstones
   const ci = mergeById(
     webListCheckIns(500),
@@ -443,7 +449,7 @@ export async function mergeSyncPayloadIntoCurrentRuntime(
   ci.merged.sort(
     (a, b) => b.entryDate.localeCompare(a.entryDate) || b.createdAt.localeCompare(a.createdAt)
   );
-  window.localStorage.setItem("lovemyself_checkins_v1", JSON.stringify(ci.merged));
+  writeLocalIfChanged("lovemyself_checkins_v1", JSON.stringify(ci.merged));
 
   const as = mergeById(
     webListAssessments(),
@@ -452,7 +458,7 @@ export async function mergeSyncPayloadIntoCurrentRuntime(
     "assessments"
   );
   as.merged.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  window.localStorage.setItem("lovemyself_assessments_v1", JSON.stringify(as.merged));
+  writeLocalIfChanged("lovemyself_assessments_v1", JSON.stringify(as.merged));
 
   const wn = mergeById(
     webListWins(),
@@ -461,7 +467,7 @@ export async function mergeSyncPayloadIntoCurrentRuntime(
     "wins"
   );
   wn.merged.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  window.localStorage.setItem("lovemyself_wins_v1", JSON.stringify(wn.merged));
+  writeLocalIfChanged("lovemyself_wins_v1", JSON.stringify(wn.merged));
 
   const ep = mergeById(
     webListEpiphanies(),
@@ -481,7 +487,7 @@ export async function mergeSyncPayloadIntoCurrentRuntime(
     })
   );
   ep.merged.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  window.localStorage.setItem("lovemyself_epiphanies_v1", JSON.stringify(ep.merged));
+  writeLocalIfChanged("lovemyself_epiphanies_v1", JSON.stringify(ep.merged));
 
   const pt = mergeById(
     webListSoftSpots(),
@@ -498,7 +504,7 @@ export async function mergeSyncPayloadIntoCurrentRuntime(
     }
   );
   pt.merged.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-  window.localStorage.setItem("lovemyself_soft_spots_v1", JSON.stringify(pt.merged));
+  writeLocalIfChanged("lovemyself_soft_spots_v1", JSON.stringify(pt.merged));
 
   const pr = mergeById(
     webListPractice(),
@@ -507,7 +513,7 @@ export async function mergeSyncPayloadIntoCurrentRuntime(
     "practiceSessions"
   );
   pr.merged.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  window.localStorage.setItem("lovemyself_practice_v1", JSON.stringify(pr.merged));
+  writeLocalIfChanged("lovemyself_practice_v1", JSON.stringify(pr.merged));
 
   const cn = mergeById(
     webListConnections(),
@@ -517,7 +523,7 @@ export async function mergeSyncPayloadIntoCurrentRuntime(
     pickFresherByUpdatedAt
   );
   cn.merged.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-  window.localStorage.setItem("lovemyself_connections_v1", JSON.stringify(cn.merged));
+  writeLocalIfChanged("lovemyself_connections_v1", JSON.stringify(cn.merged));
 
   const bm = mergeById(
     webListBookmarks(),
@@ -527,7 +533,7 @@ export async function mergeSyncPayloadIntoCurrentRuntime(
     pickFresherByUpdatedAt
   );
   bm.merged.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-  window.localStorage.setItem("lovemyself_bookmarks_v1", JSON.stringify(bm.merged));
+  writeLocalIfChanged("lovemyself_bookmarks_v1", JSON.stringify(bm.merged));
 
   let mindCanvasUpdated = false;
   if (payload.myself.mindCanvas && Array.isArray(payload.myself.mindCanvas.nodes)) {

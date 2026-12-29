@@ -202,6 +202,18 @@ export function ensureCouplesTables() {
       // non-fatal
     }
   }
+  try {
+    sqlite.exec(`
+      CREATE INDEX IF NOT EXISTS idx_couples_assessments_space_created ON couples_assessments(space_id, created_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_couples_pulses_space_created ON couples_pulses(space_id, created_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_couples_appreciations_space_pinned_created ON couples_appreciations(space_id, pinned DESC, created_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_couples_loops_space_updated ON couples_loops(space_id, updated_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_couples_practice_space_created ON couples_practice_sessions(space_id, created_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_couples_talk_space_created ON couples_talk_messages(space_id, created_at ASC);
+    `);
+  } catch {
+    // non-fatal
+  }
 
   // Bootstrap default space if none exist yet (preserving any legacy partner_name and rows)
   const spaceCount = sqlite

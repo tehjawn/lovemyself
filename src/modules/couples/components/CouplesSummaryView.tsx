@@ -139,15 +139,19 @@ function HarmonyRing({ score, delta }: { score: number; delta: number | null }) 
   );
 }
 
+let couplesSummaryMemoryCache: CouplesDataBundle | null = null;
+
 export function CouplesSummaryView() {
-  const [bundle, setBundle] = useState<CouplesDataBundle | null>(null);
+  const [bundle, setBundle] = useState<CouplesDataBundle | null>(
+    () => couplesSummaryMemoryCache
+  );
   const [names, setNames] = useState<PersonalNames>({ myName: "", partnerName: "" });
   const [draftMe, setDraftMe] = useState("");
   const [draftPartner, setDraftPartner] = useState("");
   const [editingNames, setEditingNames] = useState(false);
   const [selectedPillar, setSelectedPillar] = useState<CouplesPillarId | null>(null);
   const [copied, setCopied] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => couplesSummaryMemoryCache === null);
   const [hidden, setHidden] = useState(false);
   const [newPartnerName, setNewPartnerName] = useState("");
   const [startingChapter, setStartingChapter] = useState(false);
@@ -172,7 +176,10 @@ export function CouplesSummaryView() {
     });
     const refresh = () => {
       loadCouplesData()
-        .then((data) => setBundle(data))
+        .then((data) => {
+          couplesSummaryMemoryCache = data;
+          setBundle(data);
+        })
         .finally(() => setLoading(false));
     };
     refresh();
@@ -224,6 +231,7 @@ export function CouplesSummaryView() {
         partnerName: newPartnerName.trim(),
         makeActive: true,
       });
+      couplesSummaryMemoryCache = state.bundle;
       setBundle(state.bundle);
       setHidden(false);
       setNewPartnerName("");

@@ -462,12 +462,11 @@ function initializeDatabase(sqlite: Database.Database) {
 }
 
 export function getSqlite(): Database.Database {
-  const { dbPath } = ensureDataDirectories();
-
   if (globalThis.__mirrorSqlite && globalThis.__mirrorSqlite.open) {
     return globalThis.__mirrorSqlite;
   }
 
+  const { dbPath } = ensureDataDirectories();
   const sqlite = new Database(dbPath);
   try {
     fs.chmodSync(dbPath, 0o600);

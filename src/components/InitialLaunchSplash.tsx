@@ -3,8 +3,8 @@
 import React, { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 
-const MIN_VISIBLE_MS = 560;
-const FADE_OUT_MS = 340;
+const MIN_VISIBLE_MS = 0;
+const FADE_OUT_MS = 150;
 
 /**
  * Zero-dependency inline fallback script that stays completely dormant on normal fast loads
@@ -191,8 +191,8 @@ export function InitialLaunchSplash() {
     const prefersReduced = window.matchMedia(
       "(prefers-reduced-motion: reduce)"
     ).matches;
-    const holdMs = prefersReduced ? 420 : MIN_VISIBLE_MS;
-    const exitMs = prefersReduced ? 180 : FADE_OUT_MS;
+    const holdMs = MIN_VISIBLE_MS;
+    const exitMs = prefersReduced ? 80 : FADE_OUT_MS;
 
     const exitTimer = setTimeout(() => {
       setPhase("exiting");

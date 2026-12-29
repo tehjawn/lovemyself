@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { isWebMode } from "@/lib/webStore";
+import { isWebMode } from "@/lib/runtime";
 
 const WebMobileTalkStage = dynamic(
   () => import("./WebMobileTalkStage").then((m) => m.WebMobileTalkStage),

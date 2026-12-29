@@ -31,32 +31,32 @@ export const SPRING_GENTLE = {
 };
 
 export const TRANSITION_PAGE = {
-  duration: 0.44,
+  duration: 0.2,
   ease: EASE_PEACE,
 };
 
 export const TRANSITION_TAB = {
-  duration: 0.34,
+  duration: 0.18,
   ease: EASE_SILK,
 };
 
 export const TRANSITION_POPOVER = {
-  duration: 0.28,
+  duration: 0.18,
   ease: EASE_SILK,
 };
 
 export const TRANSITION_MODAL = {
-  duration: 0.36,
+  duration: 0.22,
   ease: EASE_PEACE,
 };
 
 export const TRANSITION_BACKDROP = {
-  duration: 0.32,
+  duration: 0.2,
   ease: EASE_SILK,
 };
 
 export const TRANSITION_CARD = {
-  duration: 0.38,
+  duration: 0.24,
   ease: EASE_SILK,
 };
 

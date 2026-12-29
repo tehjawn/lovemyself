@@ -41,16 +41,13 @@ import {
   Wind,
   X,
 } from "lucide-react";
-import { AudioSanctuaryControl } from "@/components/AudioSanctuaryPopover";
 import {
   BrandSpaceSwitcher,
   MyselfLogoMark,
   OurselvesVennMark,
 } from "@/components/BrandSpaceSwitcher";
 import { InitialLaunchSplash } from "@/components/InitialLaunchSplash";
-import { OfflineBanner } from "@/components/OfflineBanner";
 import { PageErrorBoundary } from "@/components/PageErrorBoundary";
-import { RemindersControl } from "@/components/RemindersPopover";
 import { ThemePickerPopover } from "@/components/ThemePickerPopover";
 import type { SpaceTransitionState } from "@/components/SpaceTransitionOverlay";
 import {
@@ -102,8 +99,29 @@ const PwaDrawerBanner = dynamic(
   () => import("@/components/PwaInstallCard").then((m) => m.PwaDrawerBanner),
   { ssr: false }
 );
+const OfflineBanner = dynamic(
+  () => import("@/components/OfflineBanner").then((m) => m.OfflineBanner),
+  { ssr: false }
+);
+const AudioSanctuaryControl = dynamic(
+  () =>
+    import("@/components/AudioSanctuaryPopover").then(
+      (m) => m.AudioSanctuaryControl
+    ),
+  {
+    ssr: false,
+    loading: () => <span className="inline-block h-7 w-7 shrink-0" aria-hidden />,
+  }
+);
+const RemindersControl = dynamic(
+  () =>
+    import("@/components/RemindersPopover").then((m) => m.RemindersControl),
+  {
+    ssr: false,
+    loading: () => <span className="inline-block h-7 w-7 shrink-0" aria-hidden />,
+  }
+);
 
-import { audioSanctuary } from "@/lib/audioController";
 import {
   getPrivacyLockConfig,
   isSessionUnlocked,
@@ -124,7 +142,6 @@ import {
   type AppSpace,
   type PersonalNames,
 } from "@/lib/appSpace";
-import { loadCouplesSpacesState, selectCouplesSpace } from "@/lib/couplesStore";
 import type { CloudSyncState } from "@/lib/cloudSync";
 import { initPwaLifecycle } from "@/lib/pwaInstall";
 import { CLOUD_SYNCED_EVENT } from "@/lib/syncEvents";
@@ -154,7 +171,6 @@ import {
   TRANSITION_BACKDROP,
   TRANSITION_PAGE,
 } from "@/lib/motion";
-import { subscribeStorageWarnings } from "@/lib/storageHealth";
 import { sfx } from "@/lib/sfx";
 
 const IS_WEB_RUNTIME = process.env.NEXT_PUBLIC_MIRROR_RUNTIME === "web";
@@ -510,6 +526,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     DEFAULT_CLOUD_SYNC_STATE
   );
   const [troubleshootOpen, setTroubleshootOpen] = useState(false);
+  const [isDesktop, setIsDesktop] = useState(true);
   const [pauseOpen, setPauseOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [lockConfig, setLockConfig] = useState<PrivacyLockConfig | null>(null);
@@ -631,6 +648,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+    const mq = window.matchMedia("(min-width: 1024px)");
+    const syncDesktop = () => setIsDesktop(mq.matches);
+    syncDesktop();
+    mq.addEventListener("change", syncDesktop);
+    return () => mq.removeEventListener("change", syncDesktop);
+  }, []);
+
+  useEffect(() => {
     installOfflineResilience();
     const unsubOffline = subscribeOfflineState(setOfflineState);
     const unsubSpace = subscribeActiveSpace(setSpace);
@@ -644,14 +670,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       const shouldLock = Boolean(cfg?.enabled && !isSessionUnlocked());
       setIsLocked(shouldLock);
       if (shouldLock) {
-        audioSanctuary.stopSpeaking();
+        void import("@/lib/audioController").then((m) =>
+          m.audioSanctuary.stopSpeaking()
+        );
       }
     };
     syncLock();
     const unsubLock = subscribePrivacyLock(syncLock);
-    const unsubStorageWarn = subscribeStorageWarnings(() => {
+    const onStorageWarn = () => {
       setHasUnseenStorageWarning(true);
-    });
+    };
+    window.addEventListener("lovemyself:storage-warning", onStorageWarn);
+    const unsubStorageWarn = () => {
+      window.removeEventListener("lovemyself:storage-warning", onStorageWarn);
+    };
     try {
       const savedSeen = window.localStorage.getItem("lovemyself_seen_update_key_v1") || "";
       setSeenUpdateKey(savedSeen);
@@ -736,11 +768,28 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     window.addEventListener("lovemyself:connections-tab-changed", onConnectionsTabChanged);
 
     if (webMode) {
-      void loadCouplesSpacesState();
+      let idleHandle: number | null = null;
+      const warmCouplesSpaces = () => {
+        void import("@/lib/couplesStore").then((m) => m.loadCouplesSpacesState());
+      };
+      if (pathname.startsWith("/us")) {
+        warmCouplesSpaces();
+      } else if (typeof window.requestIdleCallback === "function") {
+        idleHandle = window.requestIdleCallback(warmCouplesSpaces, { timeout: 2500 });
+      } else {
+        idleHandle = window.setTimeout(warmCouplesSpaces, 1200);
+      }
       if (needsOnboardingCheck) {
         applyActivityCheck(hasQuickWebActivity());
       }
       return () => {
+        if (idleHandle !== null) {
+          if (typeof window.cancelIdleCallback === "function") {
+            window.cancelIdleCallback(idleHandle);
+          } else {
+            window.clearTimeout(idleHandle);
+          }
+        }
         if (welcomeTimer) clearTimeout(welcomeTimer);
         unsubOffline();
         unsubSpace();
@@ -1001,7 +1050,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       if (targetSpace !== "myself" && targetSpace !== "ourselves") return;
 
       if (targetSpace === "ourselves" && detail?.couplesSpaceId) {
-        void selectCouplesSpace(detail.couplesSpaceId);
+        const spaceId = detail.couplesSpaceId;
+        void import("@/lib/couplesStore").then((m) => m.selectCouplesSpace(spaceId));
       }
 
       transitionTimersRef.current.forEach((t) => clearTimeout(t));
@@ -1892,26 +1942,28 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           }`}
         >
           {/* ==================== DESKTOP 4-ACCORDION-ROOM SIDEBAR (lg+) ==================== */}
-          <div
-            className={`hidden lg:block sticky top-0 h-screen shrink-0 z-40 overflow-hidden transition-[width] duration-[380ms] ease-[cubic-bezier(0.16,1,0.3,1)] ${
-              sidebarCollapsed ? "lg:w-0" : "lg:w-[284px]"
-            }`}
-          >
-            <aside
-              aria-label="Primary navigation"
-              aria-hidden={sidebarCollapsed}
-              className={`theme-sidebar-surface h-full w-[284px] border-r border-[var(--border-subtle)] bg-[var(--bg-sidebar)] transition-[transform,opacity,visibility,background-color,border-color] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
-                sidebarCollapsed
-                  ? "-translate-x-3 opacity-0 invisible pointer-events-none"
-                  : "translate-x-0 opacity-100 visible"
+          {isDesktop && (
+            <div
+              className={`hidden lg:block sticky top-0 h-screen shrink-0 z-40 overflow-hidden transition-[width] duration-[380ms] ease-[cubic-bezier(0.16,1,0.3,1)] ${
+                sidebarCollapsed ? "lg:w-0" : "lg:w-[284px]"
               }`}
             >
-              {renderAccordionSidebar("desktop")}
-            </aside>
-          </div>
+              <aside
+                aria-label="Primary navigation"
+                aria-hidden={sidebarCollapsed}
+                className={`theme-sidebar-surface h-full w-[284px] border-r border-[var(--border-subtle)] bg-[var(--bg-sidebar)] transition-[transform,opacity,visibility,background-color,border-color] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+                  sidebarCollapsed
+                    ? "-translate-x-3 opacity-0 invisible pointer-events-none"
+                    : "translate-x-0 opacity-100 visible"
+                }`}
+              >
+                {renderAccordionSidebar("desktop")}
+              </aside>
+            </div>
+          )}
 
           {/* Invisible Left-Edge Hover Hotspot when Desktop Sidebar is Hidden */}
-          {sidebarCollapsed && (
+          {isDesktop && sidebarCollapsed && (
             <div
               aria-hidden
               onPointerEnter={schedulePeekOpen}
@@ -1922,7 +1974,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
           {/* Whisper-Subtle Floating Expand Button when Desktop Sidebar is Hidden */}
           <AnimatePresence>
-            {sidebarCollapsed && !sidebarPeekOpen && (
+            {isDesktop && sidebarCollapsed && !sidebarPeekOpen && (
               <motion.button
                 type="button"
                 initial={{ opacity: 0, x: -8 }}
@@ -1943,7 +1995,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
           {/* Compact Floating Accordion Hover Peek */}
           <AnimatePresence>
-            {sidebarCollapsed && sidebarPeekOpen && (
+            {isDesktop && sidebarCollapsed && sidebarPeekOpen && (
               <motion.aside
                 aria-label="Quick navigation sidebar"
                 initial={{ opacity: 0, x: -16, scale: 0.985 }}
@@ -2044,11 +2096,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </div>
             </header>
 
-            <OfflineBanner
-              troubleshootOpen={troubleshootOpen}
-              onCloseTroubleshoot={() => setTroubleshootOpen(false)}
-              onOpenTroubleshoot={() => setTroubleshootOpen(true)}
-            />
+            {!IS_WEB_RUNTIME &&
+              (offlineState.status !== "online" ||
+                offlineState.pendingCount > 0 ||
+                offlineState.lastSyncedCount > 0 ||
+                troubleshootOpen) && (
+                <OfflineBanner
+                  troubleshootOpen={troubleshootOpen}
+                  onCloseTroubleshoot={() => setTroubleshootOpen(false)}
+                  onOpenTroubleshoot={() => setTroubleshootOpen(true)}
+                />
+              )}
 
             <main
               id="main-content"

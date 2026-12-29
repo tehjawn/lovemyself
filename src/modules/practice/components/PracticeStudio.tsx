@@ -52,7 +52,13 @@ import {
 } from "@/lib/workspacePrefs";
 import { DimensionIcon } from "@/components/SemanticIcons";
 import { TermTooltip } from "@/components/TermTooltip";
-import { ScenarioVignette } from "./ScenarioVignette";
+const ScenarioVignette = dynamic(
+  () => import("./ScenarioVignette").then((m) => m.ScenarioVignette),
+  {
+    ssr: false,
+    loading: () => <div className="h-12 w-12 rounded-2xl bg-white/[0.02]" />,
+  }
+);
 
 const ScenarioTypingComposer = dynamic(
   () =>

@@ -19,6 +19,7 @@ class MirrorSfxEngine {
   private gestureHooksInstalled = false;
 
   private bufSampleRate = 0;
+  private typingBufSampleRate = 0;
   private silentBuf: AudioBuffer | null = null;
   private tickBuf: AudioBuffer | null = null;
   private pulseBuf: AudioBuffer | null = null;
@@ -132,7 +133,7 @@ class MirrorSfxEngine {
   private wakeForInteraction() {
     const ctx = this.ensureContext();
     if (!ctx) return;
-    this.ensureBuffers(ctx);
+    this.ensureCoreBuffers(ctx);
     this.startKeepAlive(ctx);
     this.scheduleIdleSuspend();
   }
@@ -154,7 +155,7 @@ class MirrorSfxEngine {
       if (this.ctx.state === "suspended") {
         this.ctx.resume().catch(() => {});
       }
-      this.ensureBuffers(this.ctx);
+      this.ensureCoreBuffers(this.ctx);
       this.startKeepAlive(this.ctx);
       this.scheduleIdleSuspend();
       return this.ctx;
@@ -163,15 +164,17 @@ class MirrorSfxEngine {
     }
   }
 
-  /** Pre-warm AudioContext and bake all PCM buffers before the first click or keystroke */
+  /** Pre-warm AudioContext and bake all PCM buffers (including Quiet Keys) before typing */
   warmUp() {
-    this.wakeForInteraction();
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    this.ensureTypingBuffers(ctx);
   }
 
-  /** Pre-bake zero-latency PCM AudioBuffers once per sampleRate (<1ms total, zero GC churn) */
-  private ensureBuffers(ctx: AudioContext) {
+  /** Pre-bake tiny core UI PCM buffers once per sampleRate (<0.2ms, zero GC churn) */
+  private ensureCoreBuffers(ctx: AudioContext) {
     const sr = ctx.sampleRate;
-    if (this.bufSampleRate === sr && this.tickBuf && this.keyDownBuffers.length > 0) {
+    if (this.bufSampleRate === sr && this.tickBuf) {
       return;
     }
     this.bufSampleRate = sr;
@@ -230,6 +233,15 @@ class MirrorSfxEngine {
       }
       this.cardFlutterBuf = buf;
     }
+  }
+
+  /** Lazily bake Quiet Keys / Trace tactile buffers only when typing or tracing starts */
+  private ensureTypingBuffers(ctx: AudioContext) {
+    const sr = ctx.sampleRate;
+    if (this.typingBufSampleRate === sr && this.keyDownBuffers.length > 0) {
+      return;
+    }
+    this.typingBufSampleRate = sr;
 
     // 4. Everglide Oreo tactile switch PCM buffers (6 key variations + 2 spacebars)
     const bakeKey = (spacebar: boolean, jitter: number): AudioBuffer => {
@@ -650,6 +662,7 @@ class MirrorSfxEngine {
   }) {
     const ctx = this.ensureContext();
     if (!ctx) return;
+    this.ensureTypingBuffers(ctx);
 
     const now = ctx.currentTime;
     const spacebar = Boolean(opts?.spacebar);
@@ -716,7 +729,9 @@ class MirrorSfxEngine {
   /** Ultra-subtle nylon-housing switch top-out on keyup */
   keyUp() {
     const ctx = this.ensureContext();
-    if (!ctx || !this.keyUpBuffer) return;
+    if (!ctx) return;
+    this.ensureTypingBuffers(ctx);
+    if (!this.keyUpBuffer) return;
 
     const src = ctx.createBufferSource();
     src.buffer = this.keyUpBuffer;
@@ -731,7 +746,9 @@ class MirrorSfxEngine {
   /** Soft felt-damped wooden knock for a mistyped letter or missed cadence */
   keyMiss() {
     const ctx = this.ensureContext();
-    if (!ctx || !this.keyMissBuffer) return;
+    if (!ctx) return;
+    this.ensureTypingBuffers(ctx);
+    if (!this.keyMissBuffer) return;
 
     const src = ctx.createBufferSource();
     src.buffer = this.keyMissBuffer;
@@ -942,7 +959,9 @@ class MirrorSfxEngine {
     this.lastTraceAt = nowMs;
 
     const ctx = this.ensureContext();
-    if (!ctx || !this.traceGrainBuf) return;
+    if (!ctx) return;
+    this.ensureTypingBuffers(ctx);
+    if (!this.traceGrainBuf) return;
     const now = ctx.currentTime;
     const v = Math.max(0.1, Math.min(1, velocity));
 

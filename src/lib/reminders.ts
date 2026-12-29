@@ -1,6 +1,6 @@
 "use client";
 
-import { isWebMode } from "@/lib/webStore";
+import { isWebMode } from "@/lib/runtime";
 
 export interface ReminderPrefs {
   dailyEnabled: boolean;

@@ -14,7 +14,7 @@ import {
   RotateCcw,
 } from "lucide-react";
 import { sfx } from "@/lib/sfx";
-import { isWebMode } from "@/lib/webStore";
+import { isWebMode } from "@/lib/runtime";
 
 interface UpdateCommitItem {
   hash: string;

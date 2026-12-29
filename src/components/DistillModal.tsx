@@ -22,7 +22,7 @@ import {
 import { handleActionModEnter, useSubmitShortcutLabel } from "@/lib/keyboardShortcuts";
 import { TRANSITION_BACKDROP, TRANSITION_MODAL } from "@/lib/motion";
 import { sfx } from "@/lib/sfx";
-import { isWebMode } from "@/lib/webStore";
+import { isWebMode } from "@/lib/runtime";
 
 export interface DistillApplySelection {
   clusters: DistillClusterProposal[];

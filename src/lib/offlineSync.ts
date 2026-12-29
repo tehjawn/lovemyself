@@ -1,6 +1,6 @@
 "use client";
 
-import { isWebMode } from "@/lib/webStore";
+import { isWebMode } from "@/lib/runtime";
 import { emitLocalMutation, recordSyncTombstone, type SyncTombstoneCollection } from "@/lib/syncEvents";
 
 export type ServerStatus = "online" | "checking" | "offline";

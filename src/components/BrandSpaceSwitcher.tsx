@@ -18,7 +18,6 @@ import {
   type AppSpace,
   type PersonalNames,
 } from "@/lib/appSpace";
-import { selectCouplesSpace } from "@/lib/couplesStore";
 import { TRANSITION_POPOVER } from "@/lib/motion";
 import { sfx } from "@/lib/sfx";
 import type { CouplesSpaceSummary } from "@/modules/couples/types";
@@ -178,7 +177,9 @@ export function BrandSpaceSwitcher({
     }
 
     if (next === "ourselves" && targetCouplesSpaceId && targetCouplesSpaceId !== activeCouplesId) {
-      await selectCouplesSpace(targetCouplesSpaceId);
+      await import("@/lib/couplesStore").then((m) =>
+        m.selectCouplesSpace(targetCouplesSpaceId)
+      );
     }
 
     const prefersReducedMotion =

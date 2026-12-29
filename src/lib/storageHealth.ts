@@ -105,6 +105,8 @@ const HEALTH_EVENT = "lovemyself:storage-health";
 const WARNING_EVENT = "lovemyself:storage-warning";
 
 let lastCheckMs = 0;
+let lastSnapshot: LocalStorageSnapshot | null = null;
+let idleCheckScheduled = false;
 
 export function formatBytes(bytes: number): string {
   const safe = Math.max(0, bytes);
@@ -293,9 +295,12 @@ function emitWarning(event: StorageWarningEvent) {
 }
 
 export function checkStorageHealthThreshold(force = false): LocalStorageSnapshot {
-  const snap = measureLocalStorage();
   const now = Date.now();
-  if (!force && now - lastCheckMs < 10_000) return snap;
+  if (!force && lastSnapshot && now - lastCheckMs < 10_000) {
+    return lastSnapshot;
+  }
+  const snap = measureLocalStorage();
+  lastSnapshot = snap;
   lastCheckMs = now;
 
   const prefs = getStoragePrefs();
@@ -310,6 +315,20 @@ export function checkStorageHealthThreshold(force = false): LocalStorageSnapshot
     });
   }
   return snap;
+}
+
+function scheduleIdleStorageCheck() {
+  if (typeof window === "undefined" || idleCheckScheduled) return;
+  const now = Date.now();
+  if (lastSnapshot && now - lastCheckMs < 10_000) return;
+  idleCheckScheduled = true;
+  const run = () => {
+    idleCheckScheduled = false;
+    checkStorageHealthThreshold(false);
+  };
+  const ric = (window as unknown as { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => void }).requestIdleCallback;
+  if (ric) ric(run, { timeout: 1500 });
+  else window.setTimeout(run, 250);
 }
 
 function isQuotaError(err: unknown): boolean {
@@ -335,7 +354,7 @@ export function safeSetLocalStorage(key: string, serializedValue: string): boole
   try {
     window.localStorage.setItem(key, serializedValue);
     if (key !== PREFS_KEY && key !== OFFLINE_CACHE_KEY) {
-      checkStorageHealthThreshold(false);
+      scheduleIdleStorageCheck();
     }
     return true;
   } catch (err) {

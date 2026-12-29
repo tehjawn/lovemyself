@@ -275,8 +275,74 @@ export function computeMarkerIndex(markers: MaturityMarker[]): number {
   return Math.round(total / markers.length);
 }
 
+function listCheckInsForAnalytics(limit = 180) {
+  const sqlite = getSqlite();
+  const rows = sqlite
+    .prepare(
+      `SELECT id, entry_date, anxiety_score, mood_score, tension_map_json, context_tags_json, feeling_words_json, linked_marker_ids_json, prosody_json
+       FROM check_ins
+       ORDER BY entry_date DESC, created_at DESC
+       LIMIT ?`
+    )
+    .all(limit) as Record<string, unknown>[];
+
+  if (rows.length === 0) return [];
+
+  const ids = rows.map((r) => String(r.id));
+  const placeholders = ids.map(() => "?").join(", ");
+  const analysisRows = sqlite
+    .prepare(
+      `SELECT check_in_id, defensiveness, hedging, over_explaining, blame_shifting, restraint, emotional_maturity_signal
+       FROM linguistic_analyses
+       WHERE check_in_id IN (${placeholders})
+       ORDER BY created_at DESC`
+    )
+    .all(...ids) as Record<string, unknown>[];
+
+  const latestAnalysisByCheckIn = new Map<
+    string,
+    {
+      defensiveness: number;
+      hedging: number;
+      overExplaining: number;
+      blameShifting: number;
+      restraint: number;
+      emotionalMaturitySignal: number;
+    }
+  >();
+  for (const a of analysisRows) {
+    const cid = String(a.check_in_id);
+    if (!latestAnalysisByCheckIn.has(cid)) {
+      latestAnalysisByCheckIn.set(cid, {
+        defensiveness: Number(a.defensiveness),
+        hedging: Number(a.hedging),
+        overExplaining: Number(a.over_explaining),
+        blameShifting: Number(a.blame_shifting),
+        restraint: Number(a.restraint),
+        emotionalMaturitySignal: Number(a.emotional_maturity_signal),
+      });
+    }
+  }
+
+  return rows.reverse().map((r) => ({
+    id: String(r.id),
+    entryDate: String(r.entry_date),
+    anxietyScore: Number(r.anxiety_score),
+    moodScore: Number(r.mood_score),
+    tensionMap: safeParse<BodyTensionPoint[]>(String(r.tension_map_json || "[]"), []),
+    contextTags: safeParse<string[]>(String(r.context_tags_json || "[]"), []),
+    feelingWords: safeParse<string[]>(String(r.feeling_words_json || "[]"), []),
+    linkedMarkerIds: safeParse<number[]>(String(r.linked_marker_ids_json || "[]"), []),
+    prosody: safeParse<ProsodyMetrics | null>(
+      r.prosody_json ? String(r.prosody_json) : null,
+      null
+    ),
+    analysis: latestAnalysisByCheckIn.get(String(r.id)) || null,
+  }));
+}
+
 export function computeAnalytics() {
-  const checkIns = listCheckIns({ limit: 180 }).reverse(); // chronological
+  const checkIns = listCheckInsForAnalytics(180); // chronological, narrow projection
   const biometrics = listBiometrics(180);
   const markers = listMarkers();
   const bioByDate = new Map(biometrics.map((b) => [b.date, b]));
@@ -438,7 +504,9 @@ export function computeAnalytics() {
   // Assessment history timeline (longitudinal quiz scores over time)
   const sqlite = getSqlite();
   const assessmentRows = sqlite
-    .prepare("SELECT * FROM maturity_assessments ORDER BY created_at ASC LIMIT 50")
+    .prepare(
+      "SELECT id, created_at, overall_score, archetype_name, dimension_scores_json FROM maturity_assessments ORDER BY created_at ASC LIMIT 50"
+    )
     .all() as Record<string, unknown>[];
 
   const assessmentTimeline = assessmentRows.map((r, idx) => {

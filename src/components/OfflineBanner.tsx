@@ -29,7 +29,7 @@ import {
 } from "@/lib/offlineSync";
 import { TRANSITION_BACKDROP, TRANSITION_MODAL } from "@/lib/motion";
 import { sfx } from "@/lib/sfx";
-import { isWebMode } from "@/lib/webStore";
+import { isWebMode } from "@/lib/runtime";
 
 interface NativeServerBridge {
   postMessage: (msg: { action: string }) => void;

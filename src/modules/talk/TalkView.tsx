@@ -58,7 +58,7 @@ import { handleFormModEnter, isChatSubmitKey } from "@/lib/keyboardShortcuts";
 import { sfx } from "@/lib/sfx";
 import { popDisplaySegments, popReadySentences } from "@/lib/textStream";
 import { showCalmToast } from "@/lib/toastStore";
-import { isWebMode } from "@/lib/webStore";
+import { isWebMode } from "@/lib/runtime";
 import { WebMobileTalkStage } from "./WebMobileTalkStage";
 import type { SoftSpotRecord } from "@/types/mirror";
 

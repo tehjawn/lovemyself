@@ -1,7 +1,7 @@
 "use client";
 
 import { sfx } from "@/lib/sfx";
-import { isWebMode } from "@/lib/webStore";
+import { isWebMode } from "@/lib/runtime";
 
 export type VoiceId = "af_bella" | "af_nicole" | "af_sky" | "bf_emma";
 
@@ -140,9 +140,9 @@ class MirrorAudioController {
         this.armAmbientAutoStart();
       }
 
-      // Quietly pre-warm Kokoro-82M in RAM in local Mac mode
-      if (!isWebMode()) {
-        setTimeout(() => this.warmup(), 1200);
+      // Pre-warm Kokoro-82M in RAM only when voice guide is enabled
+      if (!isWebMode() && this.prefs.voiceGuideOn) {
+        setTimeout(() => this.warmup(), 2000);
       }
     }
   }

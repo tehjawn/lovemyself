@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { formatPartnerLabels, getPersonalNames } from "@/lib/appSpace";
-import { isWebMode } from "@/lib/webStore";
+import { isWebMode } from "@/lib/runtime";
 
 const WebMobileTalkStage = dynamic(
   () =>

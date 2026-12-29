@@ -36,7 +36,7 @@ const CalmSparklineChart = dynamic(
 import { SpeakButton } from "@/components/SpeakButton";
 import { getPersonalNames, subscribePersonalNames } from "@/lib/appSpace";
 import { isTodayEntry } from "@/lib/dateUtils";
-import { EASE_PEACE, EASE_SILK, TRANSITION_PAGE } from "@/lib/motion";
+import { EASE_PEACE, EASE_SILK } from "@/lib/motion";
 import { openWelcomeTour } from "@/lib/onboarding";
 import {
   getWorkspacePrefs,
@@ -60,10 +60,23 @@ import {
   computeGentlePresence,
   isEchoDismissedToday,
 } from "@/lib/gentlePresence";
-import { ArchetypeGuideModal } from "@/components/ArchetypeGuideModal";
 import { GentleEchoCard, WeeklyRhythmStrip } from "@/components/GentlePresence";
-import { LensesGrid } from "@/components/LensesGrid";
 import { DimensionIcon } from "@/components/SemanticIcons";
+
+const ArchetypeGuideModal = dynamic(
+  () =>
+    import("@/components/ArchetypeGuideModal").then(
+      (m) => m.ArchetypeGuideModal
+    ),
+  { ssr: false }
+);
+const LensesGrid = dynamic(
+  () => import("@/components/LensesGrid").then((m) => m.LensesGrid),
+  {
+    ssr: false,
+    loading: () => <div className="h-48 w-full rounded-3xl mirror-shimmer" />,
+  }
+);
 import { TermTooltip } from "@/components/TermTooltip";
 import { WinSticker } from "@/components/WinStickers";
 import type {
@@ -98,6 +111,18 @@ interface AnalyticsSnapshot {
   };
   timeline: { label: string; maturitySignal: number }[];
 }
+
+interface ScorecardCacheSnapshot {
+  attempts: AssessmentAttempt[];
+  analytics: AnalyticsSnapshot | null;
+  practiceSessions: PracticeSessionRecord[];
+  recentCheckIns: CheckInRecord[];
+  wins: SmallWinRecord[];
+  epiphanies: EpiphanyRecord[];
+  softSpots: SoftSpotRecord[];
+}
+
+let scorecardMemoryCache: ScorecardCacheSnapshot | null = null;
 
 /** Soft, organic circular maturity ring */
 function MaturityRing({ score, compact = false }: { score: number; compact?: boolean }) {
@@ -174,13 +199,27 @@ function getTimeOfDayGreeting(): string {
 }
 
 export function ScorecardView() {
-  const [attempts, setAttempts] = useState<AssessmentAttempt[]>([]);
-  const [analytics, setAnalytics] = useState<AnalyticsSnapshot | null>(null);
-  const [practiceSessions, setPracticeSessions] = useState<PracticeSessionRecord[]>([]);
-  const [recentCheckIns, setRecentCheckIns] = useState<CheckInRecord[]>([]);
-  const [wins, setWins] = useState<SmallWinRecord[]>([]);
-  const [epiphanies, setEpiphanies] = useState<EpiphanyRecord[]>([]);
-  const [softSpots, setSoftSpots] = useState<SoftSpotRecord[]>([]);
+  const [attempts, setAttempts] = useState<AssessmentAttempt[]>(
+    () => scorecardMemoryCache?.attempts ?? []
+  );
+  const [analytics, setAnalytics] = useState<AnalyticsSnapshot | null>(
+    () => scorecardMemoryCache?.analytics ?? null
+  );
+  const [practiceSessions, setPracticeSessions] = useState<PracticeSessionRecord[]>(
+    () => scorecardMemoryCache?.practiceSessions ?? []
+  );
+  const [recentCheckIns, setRecentCheckIns] = useState<CheckInRecord[]>(
+    () => scorecardMemoryCache?.recentCheckIns ?? []
+  );
+  const [wins, setWins] = useState<SmallWinRecord[]>(
+    () => scorecardMemoryCache?.wins ?? []
+  );
+  const [epiphanies, setEpiphanies] = useState<EpiphanyRecord[]>(
+    () => scorecardMemoryCache?.epiphanies ?? []
+  );
+  const [softSpots, setSoftSpots] = useState<SoftSpotRecord[]>(
+    () => scorecardMemoryCache?.softSpots ?? []
+  );
   const [selectedDim, setSelectedDim] = useState<DimensionId | null>(null);
   const [myName, setMyName] = useState("");
   const [greeting, setGreeting] = useState("");
@@ -192,7 +231,7 @@ export function ScorecardView() {
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [showScores, setShowScores] = useState(false);
   const [therapyCopied, setTherapyCopied] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => scorecardMemoryCache === null);
 
   useEffect(() => {
     let cancelled = false;
@@ -204,17 +243,30 @@ export function ScorecardView() {
     const unsubNames = subscribePersonalNames((n) => setMyName(n.myName));
     const unsubPrefs = subscribeWorkspacePrefs((p) => setShowScores(p.showScores));
 
+    const applySnapshot = (snap: ScorecardCacheSnapshot) => {
+      scorecardMemoryCache = snap;
+      setAttempts(snap.attempts);
+      setAnalytics(snap.analytics);
+      setPracticeSessions(snap.practiceSessions);
+      setRecentCheckIns(snap.recentCheckIns);
+      setWins(snap.wins);
+      setEpiphanies(snap.epiphanies);
+      setSoftSpots(snap.softSpots);
+    };
+
     if (isWebMode()) {
       loadAssessmentAttempts()
         .then((att) => {
           if (cancelled) return;
-          setAttempts(att);
-          setAnalytics(webComputeAnalytics());
-          setPracticeSessions(webListPractice());
-          setRecentCheckIns(webListCheckIns(60));
-          setWins(webListWins());
-          setEpiphanies(webListEpiphanies());
-          setSoftSpots(webListSoftSpots());
+          applySnapshot({
+            attempts: att,
+            analytics: webComputeAnalytics(),
+            practiceSessions: webListPractice(),
+            recentCheckIns: webListCheckIns(60),
+            wins: webListWins(),
+            epiphanies: webListEpiphanies(),
+            softSpots: webListSoftSpots(),
+          });
         })
         .finally(() => {
           if (!cancelled) setLoading(false);
@@ -237,13 +289,15 @@ export function ScorecardView() {
     ])
       .then(([att, aData, pData, cData, wData, eData, sData]) => {
         if (cancelled) return;
-        setAttempts(att);
-        setAnalytics(aData);
-        setPracticeSessions(pData.sessions || []);
-        setRecentCheckIns(cData?.checkIns || []);
-        setWins(wData?.wins || []);
-        setEpiphanies(eData?.epiphanies || []);
-        setSoftSpots(sData?.softSpots || []);
+        applySnapshot({
+          attempts: att,
+          analytics: aData,
+          practiceSessions: pData.sessions || [],
+          recentCheckIns: cData?.checkIns || [],
+          wins: wData?.wins || [],
+          epiphanies: eData?.epiphanies || [],
+          softSpots: sData?.softSpots || [],
+        });
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -325,12 +379,7 @@ export function ScorecardView() {
   // Warm, inviting first-run starting path when the user hasn't completed a Self-Check yet
   if (!evaluation) {
     return (
-      <motion.div
-        initial={{ opacity: 0, y: 8 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={TRANSITION_PAGE}
-        className="max-w-5xl mx-auto space-y-10"
-      >
+      <div className="max-w-5xl mx-auto space-y-10">
         <section className="flex flex-col sm:flex-row sm:items-center justify-between gap-6 pb-8 border-b border-[var(--border-subtle)]">
           <div className="flex flex-col sm:flex-row items-start sm:items-center gap-5 sm:gap-6">
             <div className="relative flex h-24 w-24 sm:h-28 sm:w-28 items-center justify-center shrink-0">
@@ -532,7 +581,7 @@ export function ScorecardView() {
             ))}
           </div>
         </section>
-      </motion.div>
+      </div>
     );
   }
 
@@ -662,12 +711,7 @@ export function ScorecardView() {
   };
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={TRANSITION_PAGE}
-      className="max-w-5xl mx-auto space-y-7 sm:space-y-12"
-    >
+    <div className="max-w-5xl mx-auto space-y-7 sm:space-y-12">
       {/* 1. WARM ARRIVAL + SERENE HERO */}
       <div className="space-y-5 sm:space-y-7 pb-6 sm:pb-9 border-b border-[var(--border-subtle)]">
         {(greeting || presence.totalDaysPresent > 0) && (
@@ -1295,11 +1339,13 @@ export function ScorecardView() {
         </div>
       </section>
 
-      <ArchetypeGuideModal
-        open={archetypeModalOpen}
-        onClose={() => setArchetypeModalOpen(false)}
-        currentArchetypeName={evaluation.archetype.name}
-      />
-    </motion.div>
+      {archetypeModalOpen && (
+        <ArchetypeGuideModal
+          open={archetypeModalOpen}
+          onClose={() => setArchetypeModalOpen(false)}
+          currentArchetypeName={evaluation.archetype.name}
+        />
+      )}
+    </div>
   );
 }

@@ -12,7 +12,7 @@ import {
   type PersonalNames,
 } from "@/lib/appSpace";
 import { formatCouplesSpaceExport } from "@/lib/couplesExport";
-import { isWebMode } from "@/lib/webStore";
+import { isWebMode } from "@/lib/runtime";
 import { safeSetLocalStorage } from "@/lib/storageHealth";
 import type { CouplesPillarId } from "@/modules/couples/pillars";
 import type {
@@ -33,6 +33,9 @@ import type { SoftSpotEmblemId } from "@/types/mirror";
 
 const LEGACY_COUPLES_STORAGE_KEY = "loveourselves_data_v1";
 const SPACES_STORAGE_KEY = "loveourselves_spaces_v2";
+
+let cachedSpacesRaw: string | null = null;
+let cachedSpacesStore: LocalSpacesStore | null = null;
 
 interface LocalSpaceSlice {
   pulses: CouplesPulseRecord[];
@@ -124,9 +127,12 @@ function readLocalSpacesStore(): LocalSpacesStore {
   try {
     const raw = window.localStorage.getItem(SPACES_STORAGE_KEY);
     if (raw) {
+      if (raw === cachedSpacesRaw && cachedSpacesStore) {
+        return cachedSpacesStore;
+      }
       const parsed = JSON.parse(raw) as Partial<LocalSpacesStore>;
       if (parsed && Array.isArray(parsed.spaces)) {
-        return {
+        const normalized: LocalSpacesStore = {
           version: 2,
           activeSpaceId: typeof parsed.activeSpaceId === "string" ? parsed.activeSpaceId : "",
           ourselvesHidden: Boolean(parsed.ourselvesHidden),
@@ -136,6 +142,9 @@ function readLocalSpacesStore(): LocalSpacesStore {
               ? parsed.dataBySpace
               : {},
         };
+        cachedSpacesRaw = raw;
+        cachedSpacesStore = normalized;
+        return normalized;
       }
     }
   } catch {
@@ -232,7 +241,10 @@ function buildLocalBundle(store: LocalSpacesStore, requestedSpaceId?: string): C
 
 function writeLocalSpacesStore(store: LocalSpacesStore) {
   if (typeof window === "undefined") return;
-  safeSetLocalStorage(SPACES_STORAGE_KEY, JSON.stringify(store));
+  const serialized = JSON.stringify(store);
+  cachedSpacesRaw = serialized;
+  cachedSpacesStore = store;
+  safeSetLocalStorage(SPACES_STORAGE_KEY, serialized);
   const summaries = toSpaceSummaries(store);
   saveCachedCouplesSpaces(summaries);
   setOurselvesHidden(store.ourselvesHidden);
@@ -240,8 +252,6 @@ function writeLocalSpacesStore(store: LocalSpacesStore) {
   if (activeId) {
     setActiveCouplesSpaceId(activeId);
   }
-  const activeBundle = buildLocalBundle(store, activeId);
-  safeSetLocalStorage(LEGACY_COUPLES_STORAGE_KEY, JSON.stringify(activeBundle));
 }
 
 function syncClientFromBundle(bundle: CouplesDataBundle) {

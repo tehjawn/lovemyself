@@ -17,7 +17,7 @@ import {
   WEEKDAY_LABELS,
   type ReminderPrefs,
 } from "@/lib/reminders";
-import { isWebMode } from "@/lib/webStore";
+import { isWebMode } from "@/lib/runtime";
 import { sfx } from "@/lib/sfx";
 
 // Singleton interval shared across desktop + mobile mounted RemindersControl instances

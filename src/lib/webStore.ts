@@ -62,9 +62,8 @@ const KEYS = {
   bookmarks: "lovemyself_bookmarks_v1",
 } as const;
 
-export function isWebMode(): boolean {
-  return process.env.NEXT_PUBLIC_MIRROR_RUNTIME === "web";
-}
+import { isWebMode } from "@/lib/runtime";
+export { isWebMode };
 
 const parsedJsonCache = new Map<string, { raw: string; parsed: unknown }>();
 

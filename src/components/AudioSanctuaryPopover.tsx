@@ -15,7 +15,7 @@ import {
   type VoiceId,
 } from "@/lib/audioController";
 import { sfx } from "@/lib/sfx";
-import { isWebMode } from "@/lib/webStore";
+import { isWebMode } from "@/lib/runtime";
 
 const VOICES: { id: VoiceId; label: string; note: string }[] = [
   { id: "af_nicole", label: "Nicole", note: "Soft" },

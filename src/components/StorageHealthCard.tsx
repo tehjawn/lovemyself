@@ -40,7 +40,7 @@ import {
   type StorageHealthPrefs,
   type WarnThresholdPct,
 } from "@/lib/storageHealth";
-import { isWebMode } from "@/lib/webStore";
+import { isWebMode } from "@/lib/runtime";
 
 const THRESHOLD_OPTIONS: { value: WarnThresholdPct; label: string }[] = [
   { value: 70, label: "70%" },

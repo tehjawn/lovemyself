@@ -2,7 +2,14 @@
 // Caches the app shell, static chunks, RSC payloads, and pages so the UI stays
 // usable even while offline or while the local Mac server is paused/restarting.
 
-const CACHE_NAME = "lovemyself-shell-v16";
+const CACHE_NAME = "lovemyself-shell-v17";
+const BOOT_ROUTES = [
+  "/",
+  "/manifest.webmanifest",
+  "/icons/icon-192.png",
+  "/icons/icon-512.png",
+  "/icons/apple-touch-icon.png",
+];
 const CORE_ROUTES = [
   "/",
   "/check-in",
@@ -80,28 +87,25 @@ self.addEventListener("install", (event) => {
       const cache = await caches.open(CACHE_NAME);
       const discoveredAssets = new Set();
 
-      // Precache in gentle batches of 4 so local single-process servers never drop requests
-      for (let i = 0; i < CORE_ROUTES.length; i += 4) {
-        const batch = CORE_ROUTES.slice(i, i + 4);
-        await Promise.allSettled(
-          batch.map(async (route) => {
-            try {
-              const res = await fetchWithTimeout(route, 6000, { cache: "no-store" });
-              if (!res || !res.ok) return;
-              const contentType = res.headers.get("content-type") || "";
-              if (route === "/" && contentType.includes("text/html")) {
-                const html = await res.clone().text();
-                for (const asset of extractNextStaticAssets(html)) {
-                  discoveredAssets.add(asset);
-                }
+      // Precache only the root shell + icons during install so first load never contends with a 24-route storm
+      await Promise.allSettled(
+        BOOT_ROUTES.map(async (route) => {
+          try {
+            const res = await fetchWithTimeout(route, 5000, { cache: "no-store" });
+            if (!res || !res.ok) return;
+            const contentType = res.headers.get("content-type") || "";
+            if (route === "/" && contentType.includes("text/html")) {
+              const html = await res.clone().text();
+              for (const asset of extractNextStaticAssets(html)) {
+                discoveredAssets.add(asset);
               }
-              await storeCleanResponse(cache, route, res);
-            } catch {
-              // ignore individual offline failures during install
             }
-          })
-        );
-      }
+            await storeCleanResponse(cache, route, res);
+          } catch {
+            // ignore individual offline failures during install
+          }
+        })
+      );
 
       // Precache core JS/CSS chunks discovered from `/` so cold offline boots always render
       const assetList = Array.from(discoveredAssets);
@@ -110,7 +114,7 @@ self.addEventListener("install", (event) => {
         await Promise.allSettled(
           batch.map(async (assetUrl) => {
             try {
-              const res = await fetchWithTimeout(assetUrl, 6000);
+              const res = await fetchWithTimeout(assetUrl, 5000);
               if (res && res.ok) await cache.put(assetUrl, res.clone());
             } catch {
               // ignore
@@ -139,6 +143,28 @@ self.addEventListener("activate", (event) => {
         );
       }
       await self.clients.claim();
+
+      // Gently warm secondary routes in small background batches after activation
+      const secondaryRoutes = CORE_ROUTES.filter((r) => !BOOT_ROUTES.includes(r));
+      void (async () => {
+        for (let i = 0; i < secondaryRoutes.length; i += 2) {
+          const batch = secondaryRoutes.slice(i, i + 2);
+          await Promise.allSettled(
+            batch.map(async (route) => {
+              try {
+                const existing = await currentCache.match(route, { ignoreVary: true });
+                if (existing) return;
+                const res = await fetchWithTimeout(route, 4500);
+                if (res && res.ok) {
+                  await storeCleanResponse(currentCache, route, res);
+                }
+              } catch {
+                // ignore background warm failures
+              }
+            })
+          );
+        }
+      })();
     })()
   );
 });
@@ -287,7 +313,7 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       (async () => {
         try {
-          const response = await fetchWithTimeout(request, 3000, { cache: "no-store" });
+          const response = await fetchWithTimeout(request, 1800, { cache: "no-store" });
           if (response && response.ok) {
             const cache = await caches.open(CACHE_NAME);
             void storeCleanResponse(cache, rscCacheKey, response.clone());

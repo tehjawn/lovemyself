@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import {
   animate,
@@ -14,6 +15,7 @@ import {
 import {
   ArrowLeft,
   ArrowRight,
+  ArrowUpRight,
   BookCopy,
   Bookmark,
   Check,
@@ -32,7 +34,11 @@ import { showCalmToast } from "@/lib/toastStore";
 import { ASSESSMENT_DIMENSIONS } from "@/modules/assessment/questions";
 import type { DimensionId } from "@/modules/assessment/types";
 import { DEFAULT_ACTIVE_DECK_IDS, getTagToneClass } from "./deck";
-import { IndexCardLibrary } from "./IndexCardLibrary";
+
+const IndexCardLibrary = dynamic(
+  () => import("./IndexCardLibrary").then((m) => m.IndexCardLibrary),
+  { ssr: false }
+);
 import {
   buildBalancedRandomDeck,
   createCustomCardId,
@@ -170,6 +176,7 @@ export function FlashcardsView() {
   const [shufflePhase, setShufflePhase] = useState<"idle" | "fan" | "gather">("idle");
   const [shuffleSeq, setShuffleSeq] = useState(0);
   const [libraryModalOpen, setLibraryModalOpen] = useState(false);
+  const [libraryMounted, setLibraryMounted] = useState(false);
   const [externalEditCardId, setExternalEditCardId] = useState<string | null>(null);
 
   const deckStageRef = useRef<HTMLDivElement | null>(null);
@@ -1206,7 +1213,10 @@ export function FlashcardsView() {
         {/* Mobile Inline Library Button (Left side, aligned with Shuffle on Right) */}
         <button
           type="button"
-          onClick={() => setExternalEditCardId("__open__")}
+          onClick={() => {
+            setLibraryMounted(true);
+            setExternalEditCardId("__open__");
+          }}
           className="sm:hidden inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-white/[0.03] hover:bg-white/[0.07] px-3 py-1.5 text-xs text-zinc-200 transition-colors cursor-pointer shrink-0"
         >
           <BookCopy className="h-3.5 w-3.5 text-emerald-300/85" />
@@ -1300,14 +1310,20 @@ export function FlashcardsView() {
               </button>
               <button
                 type="button"
-                onClick={() => setExternalEditCardId("__open__")}
+                onClick={() => {
+                  setLibraryMounted(true);
+                  setExternalEditCardId("__open__");
+                }}
                 className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-white/[0.03] hover:bg-white/[0.07] px-4 py-2 text-xs sm:text-sm text-zinc-200 transition-colors cursor-pointer"
               >
                 <span>Open Library</span>
               </button>
               <button
                 type="button"
-                onClick={() => setExternalEditCardId("__new__")}
+                onClick={() => {
+                  setLibraryMounted(true);
+                  setExternalEditCardId("__new__");
+                }}
                 className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] hover:bg-white/[0.06] px-4 py-2 text-xs sm:text-sm text-zinc-300 transition-colors cursor-pointer"
               >
                 <Plus className="h-3.5 w-3.5" />
@@ -1902,27 +1918,65 @@ export function FlashcardsView() {
       </div>
 
       {/* ==================== INDEX CARD LIBRARY FLOATING MODAL ==================== */}
-      <IndexCardLibrary
-        cards={libraryCards}
-        activeDeckIds={activeDeckIds}
-        activeCardId={activeCard?.id ?? null}
-        statuses={statuses}
-        externalEditCardId={externalEditCardId}
-        onClearExternalEdit={() => setExternalEditCardId(null)}
-        onOpenChange={setLibraryModalOpen}
-        onJumpToCard={handleJumpToCard}
-        onToggleInDeck={handleToggleInDeck}
-        onAddMultipleToDeck={handleAddMultipleToDeck}
-        onAddRandomCards={handleAddRandomCards}
-        onDealFreshDeck={handleDealFreshDeck}
-        onShuffleDeck={handleShuffleDeckFromLibrary}
-        onResetDefaultDeck={handleResetDefaultDeck}
-        onCycleCardStatus={handleCycleCardStatus}
-        onCreateCard={handleCreateCard}
-        onUpdateCard={handleUpdateCard}
-        onDeleteCustomCard={handleDeleteCustomCard}
-        onRestoreBuiltinCard={handleRestoreBuiltinCard}
-      />
+      {!libraryMounted ? (
+        <section aria-label="Index Card Library" className="pt-1">
+          <button
+            type="button"
+            onClick={() => {
+              sfx.tick(520);
+              setLibraryMounted(true);
+              setExternalEditCardId("__open__");
+            }}
+            className="hidden sm:flex group w-full rounded-2xl border border-[var(--border-subtle)] bg-white/[0.015] hover:bg-white/[0.04] hover:border-[var(--border-strong)] px-4 sm:px-5 py-3.5 sm:py-4 items-center justify-between gap-3 text-left transition-colors cursor-pointer"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-white/[0.03] text-zinc-300">
+                <BookCopy className="h-4 w-4 text-emerald-300/85" />
+              </div>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-sm font-medium text-zinc-100">
+                    Index Card Library
+                  </span>
+                  <span className="text-xs text-zinc-500">
+                    {activeDeckIds.length} of {libraryCards.length} in deck
+                  </span>
+                </div>
+                <p className="text-xs text-zinc-500 truncate mt-0.5">
+                  Swap cards in or out, explore by skill, or write your own.
+                </p>
+              </div>
+            </div>
+
+            <span className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] group-hover:bg-white/[0.07] px-2.5 py-1 text-[11px] text-zinc-400 group-hover:text-zinc-100 transition-colors shrink-0">
+              <span>Open</span>
+              <ArrowUpRight className="h-3.5 w-3.5" />
+            </span>
+          </button>
+        </section>
+      ) : (
+        <IndexCardLibrary
+          cards={libraryCards}
+          activeDeckIds={activeDeckIds}
+          activeCardId={activeCard?.id ?? null}
+          statuses={statuses}
+          externalEditCardId={externalEditCardId}
+          onClearExternalEdit={() => setExternalEditCardId(null)}
+          onOpenChange={setLibraryModalOpen}
+          onJumpToCard={handleJumpToCard}
+          onToggleInDeck={handleToggleInDeck}
+          onAddMultipleToDeck={handleAddMultipleToDeck}
+          onAddRandomCards={handleAddRandomCards}
+          onDealFreshDeck={handleDealFreshDeck}
+          onShuffleDeck={handleShuffleDeckFromLibrary}
+          onResetDefaultDeck={handleResetDefaultDeck}
+          onCycleCardStatus={handleCycleCardStatus}
+          onCreateCard={handleCreateCard}
+          onUpdateCard={handleUpdateCard}
+          onDeleteCustomCard={handleDeleteCustomCard}
+          onRestoreBuiltinCard={handleRestoreBuiltinCard}
+        />
+      )}
 
       {/* ==================== QUIET DELIBERATE PRACTICE LINKS (Desktop) ==================== */}
       <footer className="hidden sm:flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)] pt-5 text-xs text-zinc-500">
