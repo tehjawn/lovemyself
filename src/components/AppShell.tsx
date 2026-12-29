@@ -189,7 +189,7 @@ const DEFAULT_CLOUD_SYNC_STATE: CloudSyncState = {
 
 type RoomId = "home" | "practice" | "keep" | "journey" | "connections";
 type JourneyTabId = "trends" | "canvas" | "markers" | "reviews";
-type ConnectionsTabId = "care" | "circle" | "library";
+type ConnectionsTabId = "care" | "circle";
 
 interface RoomPageItem {
   href: string;
@@ -239,6 +239,7 @@ const MYSELF_ROOMS: NavRoom[] = [
       { href: "/wins", label: "Small Wins", icon: Flower2 },
       { href: "/patterns", label: "Patterns", icon: Feather },
       { href: "/epiphanies", label: "Epiphanies", icon: BookOpen },
+      { href: "/library", label: "Library", icon: Library },
     ],
   },
   {
@@ -285,12 +286,6 @@ const MYSELF_ROOMS: NavRoom[] = [
         label: "Support Circle",
         icon: Users,
         connectionsTab: "circle",
-      },
-      {
-        href: "/connections?tab=library",
-        label: "Library",
-        icon: Library,
-        connectionsTab: "library",
       },
     ],
   },
@@ -384,7 +379,8 @@ function getActiveRoomId(
     pathname.startsWith("/patterns") ||
     pathname.startsWith("/soft-spots") ||
     pathname.startsWith("/wins") ||
-    pathname.startsWith("/epiphanies")
+    pathname.startsWith("/epiphanies") ||
+    pathname.startsWith("/library")
   ) {
     return "keep";
   }
@@ -738,9 +734,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
     const onConnectionsTabChanged = (ev: Event) => {
       const next = (ev as CustomEvent<{ tab?: ConnectionsTabId }>).detail?.tab;
-      if (next === "care" || next === "circle" || next === "library") {
+      if (next === "care" || next === "circle") {
         setConnectionsTab(next);
-        setExpandedRoomId(next === "library" ? "keep" : "connections");
+        setExpandedRoomId("connections");
       }
     };
     window.addEventListener("lovemyself:connections-tab-changed", onConnectionsTabChanged);
@@ -918,7 +914,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     if (typeof window !== "undefined" && pathname.startsWith("/connections")) {
       const sp = new URLSearchParams(window.location.search);
       const t = sp.get("tab");
-      if (t === "circle" || t === "library") {
+      if (t === "circle") {
         nextConnectionsTab = t;
       } else {
         nextConnectionsTab = "care";

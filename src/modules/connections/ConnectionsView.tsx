@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowUpRight,
@@ -326,20 +327,34 @@ function ConnectionFreshnessDots({ iso }: { iso: string | null | undefined }) {
   );
 }
 
-export function ConnectionsView() {
+export function ConnectionsView({
+  fixedTab,
+}: {
+  fixedTab?: "library";
+} = {}) {
+  const router = useRouter();
   const webMode = isWebMode();
 
-  const [tab, setTab] = useState<ConnectionsTab>("care");
+  const [tab, setTab] = useState<ConnectionsTab>(fixedTab ?? "care");
   const [loading, setLoading] = useState(true);
 
-  // Sync active sub-section with URL (?tab=care|circle|library) & sidebar events
+  // Sync active sub-section with URL (?tab=care|circle) & sidebar events;
+  // redirect legacy /connections?tab=library links cleanly to /library
   useEffect(() => {
     if (typeof window === "undefined") return;
+    if (fixedTab === "library") {
+      setTab("library");
+      return;
+    }
+
     const readFromUrl = () => {
       const sp = new URLSearchParams(window.location.search);
       const t = sp.get("tab");
-      const next: ConnectionsTab =
-        t === "circle" || t === "library" ? t : "care";
+      if (t === "library") {
+        router.replace("/library");
+        return;
+      }
+      const next: ConnectionsTab = t === "circle" ? "circle" : "care";
       setTab(next);
       window.dispatchEvent(
         new CustomEvent("lovemyself:connections-tab-changed", {
@@ -351,7 +366,11 @@ export function ConnectionsView() {
 
     const onTabEvent = (ev: Event) => {
       const next = (ev as CustomEvent<{ tab?: ConnectionsTab }>).detail?.tab;
-      if (next === "care" || next === "circle" || next === "library") {
+      if (next === "library") {
+        router.push("/library");
+        return;
+      }
+      if (next === "care" || next === "circle") {
         setTab(next);
         const nextUrl = next === "care" ? "/connections" : `/connections?tab=${next}`;
         try {
@@ -373,7 +392,7 @@ export function ConnectionsView() {
       window.removeEventListener("lovemyself:connections-tab", onTabEvent);
       window.removeEventListener("popstate", readFromUrl);
     };
-  }, []);
+  }, [fixedTab, router]);
   const [connections, setConnections] = useState<CareConnectionRecord[]>([]);
   const [bookmarks, setBookmarks] = useState<ResourceBookmarkRecord[]>([]);
 
@@ -744,6 +763,11 @@ export function ConnectionsView() {
       }
     }
     sfx.tick(520);
+    showCalmToast({
+      message: `Saved session notes for ${conn.name}`,
+      tone: "sage",
+      durationMs: 2400,
+    });
   };
 
   const handleSetLastConnected = async (
@@ -2157,7 +2181,7 @@ export function ConnectionsView() {
             <header className="flex items-center sm:items-end justify-between gap-3 sm:gap-4 sm:border-b sm:border-[var(--border-subtle)] sm:pb-6">
               <div className="space-y-1.5 min-w-0">
                 <div className="hidden sm:block text-[11px] uppercase tracking-[0.15em] text-zinc-500">
-                  Remember
+                  Notes
                 </div>
                 <span className="sm:hidden text-xs text-zinc-400">
                   {bookmarks.length > 0

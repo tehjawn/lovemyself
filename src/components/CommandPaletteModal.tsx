@@ -311,11 +311,11 @@ export function CommandPaletteModal({
       {
         id: "nav-connections-library",
         group: "Go to",
-        title: "Remember · Library",
+        title: "Notes · Library",
         subtitle: "Bookmarked books, articles, videos, and podcasts",
-        keywords: "remember connections library bookmarks books articles videos podcasts reading resources",
+        keywords: "notes remember library bookmarks books articles videos podcasts reading resources",
         icon: BookOpen,
-        run: () => navigate("/connections?tab=library"),
+        run: () => navigate("/library"),
       },
       {
         id: "nav-private-sync",
