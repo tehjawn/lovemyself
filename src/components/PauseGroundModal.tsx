@@ -743,14 +743,17 @@ export function PauseGroundModal({
     }
   }, []);
 
-  const beginActiveBreathing = useCallback(
-    (targetRhythm: BreathRhythm) => {
+  const beginActiveSession = useCallback(
+    (targetRhythm: BreathRhythm, targetAnchor: AnchorMode = "breathe") => {
       clearPrepareTimers();
       const firstPhase = targetRhythm.phases[0];
       phaseRef.current = 0;
       secondsLeftRef.current = firstPhase.seconds;
       elapsedSecRef.current = 0;
       cyclesRef.current = 0;
+      setAnchorMode(targetAnchor);
+      setBilateralSide("left");
+      setBilateralTapPulse(null);
       setPhaseIdx(0);
       setSecondsLeft(firstPhase.seconds);
       setElapsedSec(0);
@@ -758,6 +761,14 @@ export function PauseGroundModal({
       setPaused(false);
       setArcKey((k) => k + 1);
       setStage("breathe");
+
+      if (targetAnchor === "bilateral") {
+        audioSanctuary.stopSpeaking();
+        if (!soundMutedRef.current) {
+          sfx.bilateralTone("left");
+        }
+        return;
+      }
 
       breathAudio.playBreathPhase(firstPhase.kind, firstPhase.seconds * BEAT_SEC);
       breathAudio.playSecondTick(firstPhase.kind, 0);
@@ -767,6 +778,13 @@ export function PauseGroundModal({
       }
     },
     [clearPrepareTimers, speakSoftWhisper]
+  );
+
+  const beginActiveBreathing = useCallback(
+    (targetRhythm: BreathRhythm) => {
+      beginActiveSession(targetRhythm, "breathe");
+    },
+    [beginActiveSession]
   );
 
   // Reset calmly on open & clean up audio on close
@@ -779,7 +797,7 @@ export function PauseGroundModal({
       return;
     }
 
-    setStage("breathe");
+    setStage("invite");
     setAnchorMode("breathe");
     setBilateralSide("left");
     setBilateralTapPulse(null);
@@ -978,24 +996,31 @@ export function PauseGroundModal({
   };
 
   /**
-   * Step 1 -> Step 2: Accept invitation, start Warm Drone + singing bowl, let TTS finish
-   * speaking "Find a comfortable spot...", and then count down gently (3..2..1) before Breath 1.
+   * Step 1 -> Step 2: Accept invitation, start gentle settle pause, let soft voice finish
+   * speaking "Find a comfortable spot...", and count down gently (3..2..1) before starting.
    */
-  const handleAcceptInvitation = () => {
+  const handleAcceptInvitation = (targetAnchor: AnchorMode = "breathe") => {
     clearPrepareTimers();
     const runId = prepareRunIdRef.current;
+    setAnchorMode(targetAnchor);
     setSettingsOpen(false);
     setStage("prepare");
     audioSanctuary.setAmbientSuspended(true);
-    breathAudio.startSession(soundBed, soundMuted);
-    breathAudio.playBowl("open");
-    prefetchVoiceCues();
+    if (targetAnchor === "breathe") {
+      breathAudio.startSession(soundBed, soundMuted);
+      breathAudio.playBowl("open");
+      prefetchVoiceCues();
+    } else {
+      sfx.tick(520);
+    }
 
     const startThreeSecondCountdown = () => {
       if (prepareRunIdRef.current !== runId) return;
       let remaining = 3;
       setPrepareCountdown(3);
-      breathAudio.playSecondTick("countdown", 0);
+      if (targetAnchor === "breathe") {
+        breathAudio.playSecondTick("countdown", 0);
+      }
 
       prepareCountdownIntervalRef.current = setInterval(() => {
         if (prepareRunIdRef.current !== runId) {
@@ -1008,32 +1033,35 @@ export function PauseGroundModal({
         remaining -= 1;
         if (remaining >= 1) {
           setPrepareCountdown(remaining);
-          breathAudio.playSecondTick("countdown", 3 - remaining);
+          if (targetAnchor === "breathe") {
+            breathAudio.playSecondTick("countdown", 3 - remaining);
+          }
         } else {
           if (prepareCountdownIntervalRef.current) {
             clearInterval(prepareCountdownIntervalRef.current);
             prepareCountdownIntervalRef.current = null;
           }
-          beginActiveBreathing(rhythm);
+          beginActiveSession(rhythm, targetAnchor);
         }
       }, BEAT_MS);
     };
 
-    const settleLine = dimRoom ? PREPARE_VOICE_LINE_DIM : PREPARE_VOICE_LINE_OPEN;
+    const settleLine =
+      targetAnchor === "bilateral" || !dimRoom
+        ? PREPARE_VOICE_LINE_OPEN
+        : PREPARE_VOICE_LINE_DIM;
 
-    // Give user time to read the settle words before soft voice begins
+    // Give user a kind beat to read the settle words before the 3..2..1 starts
     prepareVoiceTimerRef.current = setTimeout(() => {
       if (prepareRunIdRef.current !== runId) return;
       void speakSoftWhisper(settleLine).then((spoken) => {
         if (prepareRunIdRef.current !== runId) return;
-        // Once Kokoro finishes speaking (or after a gentle reading pause if voice is off/unavailable),
-        // pause briefly and start the calm 3-second countdown.
-        const postDelayMs = spoken ? 650 : 2800;
+        const postDelayMs = spoken ? 550 : 1400;
         prepareTimerRef.current = setTimeout(() => {
           startThreeSecondCountdown();
         }, postDelayMs);
       });
-    }, 880);
+    }, 600);
   };
 
   const handleSelectRhythm = (nextId: RhythmId) => {
@@ -1469,27 +1497,36 @@ export function PauseGroundModal({
 
                     <div className="space-y-2.5 max-w-sm">
                       <h2 className="font-serif-soft text-2xl text-zinc-50 leading-snug">
-                        Would you like to spend{" "}
+                        Take{" "}
                         {durationSec === 0
                           ? "a quiet moment"
                           : durationSec === 60
-                            ? "a minute"
-                            : `${Math.round(durationSec / 60)} minutes`}{" "}
-                        to relax?
+                            ? "a quiet minute"
+                            : `${Math.round(durationSec / 60)} quiet minutes`}{" "}
+                        to settle.
                       </h2>
                       <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed">
-                        Just press begin and let your eyes rest. Soft voice and warm sound will guide you gently.
+                        Drop your shoulders and choose whichever feels gentler right now.
                       </p>
                     </div>
 
-                    <div className="flex flex-col items-center gap-3 pt-1">
-                      <button
-                        type="button"
-                        onClick={handleAcceptInvitation}
-                        className="inline-flex items-center gap-2 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-7 py-3 text-sm font-medium transition cursor-pointer"
-                      >
-                        Yes, let&apos;s relax
-                      </button>
+                    <div className="flex flex-col items-center gap-3 pt-1 w-full max-w-xs">
+                      <div className="grid grid-cols-2 gap-2.5 w-full">
+                        <button
+                          type="button"
+                          onClick={() => handleAcceptInvitation("breathe")}
+                          className="inline-flex items-center justify-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-4 py-2.5 text-sm font-medium whitespace-nowrap transition cursor-pointer"
+                        >
+                          Breathe
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleAcceptInvitation("bilateral")}
+                          className="inline-flex items-center justify-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-white/[0.03] hover:bg-white/[0.08] px-4 py-2.5 text-sm font-medium text-zinc-200 whitespace-nowrap transition cursor-pointer"
+                        >
+                          Bilateral
+                        </button>
+                      </div>
 
                       <button
                         type="button"
@@ -1499,7 +1536,7 @@ export function PauseGroundModal({
                         }}
                         className="text-xs text-zinc-500 hover:text-zinc-200 transition cursor-pointer py-1"
                       >
-                        Skip breathing &middot; just show calm words
+                        Skip · just show calm words
                       </button>
                     </div>
                   </motion.div>
@@ -1560,12 +1597,12 @@ export function PauseGroundModal({
                       <motion.p
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
-                        transition={{ duration: 0.9, delay: 1.25, ease: EASE_PEACE }}
+                        transition={{ duration: 0.9, delay: 0.75, ease: EASE_PEACE }}
                         className="text-sm text-zinc-400 leading-relaxed"
                       >
-                        {dimRoom
-                          ? "Let your shoulders drop, and gently close your eyes."
-                          : "Let your shoulders drop, and let your gaze soften."}
+                        {anchorMode === "bilateral" || !dimRoom
+                          ? "Let your shoulders drop, and let your gaze soften."
+                          : "Let your shoulders drop, and gently close your eyes."}
                       </motion.p>
                     </div>
 
@@ -1573,8 +1610,8 @@ export function PauseGroundModal({
                       type="button"
                       initial={{ opacity: 0 }}
                       animate={{ opacity: 1 }}
-                      transition={{ duration: 0.6, delay: 2.0 }}
-                      onClick={() => beginActiveBreathing(rhythm)}
+                      transition={{ duration: 0.45, delay: 0.5 }}
+                      onClick={() => beginActiveSession(rhythm, anchorMode)}
                       className="text-[11px] text-zinc-500 hover:text-zinc-300 transition cursor-pointer pt-2"
                     >
                       Begin now

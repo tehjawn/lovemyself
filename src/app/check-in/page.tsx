@@ -202,7 +202,7 @@ function DailyContent() {
 
   // Mode A: Guided Step-by-Step 20s Daily Pulse state
   // 0 = calming arrival intro, 1 = feeling, 2..4 = 3 reflections, 5 = optional note & context
-  const [pulseStep, setPulseStep] = useState(1);
+  const [pulseStep, setPulseStep] = useState(0);
   const [steadinessOpen, setSteadinessOpen] = useState(false);
   const [stepDirection, setStepDirection] = useState(1);
   const [greeting, setGreeting] = useState("Take a quiet breath");
@@ -1332,12 +1332,12 @@ function DailyContent() {
                       </h1>
                       <p className="text-sm text-zinc-400 leading-relaxed">
                         {highStressToday
-                          ? "You've checked in a few times while things feel heavy. You can log another pulse anytime, or pause tracking for a 60-second breath."
+                          ? "You've checked in a few times while things feel heavy. You can log another pulse anytime, or pause for a 60-second breath."
                           : latestTodayPulse
                             ? "Check in as often as you need today. Watching how your mood moves helps remind you that hard waves pass."
                             : isWarmReturn
-                              ? "Good to see you again. No catching up needed - five quiet taps to notice how you feel right now."
-                              : "Take one slow breath. Check in as often as you need today - five quiet taps to notice how you feel right now."}
+                              ? "Good to see you again. No catching up needed - a couple of quiet taps to notice how you feel right now."
+                              : "Take one slow breath. Save in two quick taps, or linger a little longer whenever you'd like."}
                       </p>
                     </div>
 
@@ -1354,7 +1354,7 @@ function DailyContent() {
                           type="button"
                           onClick={() => {
                             sfx.tick(520);
-                            setSteadinessOpen(true);
+                            goToStep(1);
                           }}
                           className={
                             latestTodayPulse
