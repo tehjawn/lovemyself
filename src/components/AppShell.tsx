@@ -202,7 +202,7 @@ const DEFAULT_CLOUD_SYNC_STATE: CloudSyncState = {
 };
 
 type RoomId = "home" | "practice" | "keep" | "journey" | "connections";
-type JourneyTabId = "trends" | "canvas" | "markers" | "reviews";
+type JourneyTabId = "trends" | "canvas" | "markers" | "reviews" | "yearbook";
 type ConnectionsTabId = "care" | "circle";
 
 interface RoomPageItem {
@@ -273,6 +273,12 @@ const MYSELF_ROOMS: NavRoom[] = [
         label: "Trends",
         icon: BarChart3,
         journeyTab: "trends",
+      },
+      {
+        href: "/insights?tab=yearbook",
+        label: "Yearbook",
+        icon: BookMarked,
+        journeyTab: "yearbook",
       },
     ],
   },
@@ -445,6 +451,7 @@ function getMobilePageLabel(
   if (pathname.startsWith("/markers")) return "20 Markers";
   if (pathname.startsWith("/insights") && journeyTab === "canvas") return "Mind Canvas";
   if (pathname.startsWith("/insights") && journeyTab === "markers") return "20 Markers";
+  if (pathname.startsWith("/insights") && journeyTab === "yearbook") return "Yearbook";
   if (pathname.startsWith("/check-in") || pathname.startsWith("/live")) return "Check-in";
   for (const room of rooms) {
     for (const item of room.items) {
@@ -751,7 +758,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         next === "trends" ||
         next === "canvas" ||
         next === "markers" ||
-        next === "reviews"
+        next === "reviews" ||
+        next === "yearbook"
       ) {
         setJourneyTab(next);
       }
@@ -971,7 +979,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     if (typeof window !== "undefined" && pathname.startsWith("/insights")) {
       const sp = new URLSearchParams(window.location.search);
       const t = sp.get("tab");
-      if (t === "canvas" || t === "markers" || t === "reviews" || t === "trends") {
+      if (
+        t === "canvas" ||
+        t === "markers" ||
+        t === "reviews" ||
+        t === "trends" ||
+        t === "yearbook"
+      ) {
         setJourneyTab(t);
       } else {
         setJourneyTab("reviews");

@@ -39,7 +39,21 @@ const PatternReviewPage = dynamic(() => import("@/app/reviews/page"), {
   ),
 });
 
-type JourneyTab = "trends" | "canvas" | "markers" | "reviews";
+const YearbookView = dynamic(
+  () => import("@/modules/yearbook/YearbookView").then((m) => m.YearbookView),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="space-y-4">
+        <div className="h-9 w-56 rounded-2xl mirror-shimmer" />
+        <div className="h-44 rounded-3xl mirror-shimmer" />
+        <div className="h-64 rounded-3xl mirror-shimmer" />
+      </div>
+    ),
+  }
+);
+
+type JourneyTab = "trends" | "canvas" | "markers" | "reviews" | "yearbook";
 
 const prefetchedTabs = new Set<JourneyTab>();
 function prefetchTabChunk(id: JourneyTab) {
@@ -48,6 +62,7 @@ function prefetchTabChunk(id: JourneyTab) {
   if (id === "canvas") void import("@/modules/canvas/MindCanvasView");
   else if (id === "markers") void import("@/app/markers/page");
   else if (id === "reviews") void import("@/app/reviews/page");
+  else if (id === "yearbook") void import("@/modules/yearbook/YearbookView");
   else void import("@/app/analytics/page");
 }
 
@@ -57,6 +72,7 @@ export default function InsightsPage() {
   const [visited, setVisited] = useState<Record<JourneyTab, boolean>>({
     reviews: true,
     trends: false,
+    yearbook: false,
     canvas: false,
     markers: false,
   });
@@ -82,7 +98,8 @@ export default function InsightsPage() {
         initial === "trends" ||
         initial === "canvas" ||
         initial === "markers" ||
-        initial === "reviews"
+        initial === "reviews" ||
+        initial === "yearbook"
       ) {
         selectTab(initial, false);
       } else {
@@ -97,7 +114,8 @@ export default function InsightsPage() {
         next === "trends" ||
         next === "canvas" ||
         next === "markers" ||
-        next === "reviews"
+        next === "reviews" ||
+        next === "yearbook"
       ) {
         selectTab(next, true);
       }
@@ -108,7 +126,8 @@ export default function InsightsPage() {
         next === "trends" ||
         next === "canvas" ||
         next === "markers" ||
-        next === "reviews"
+        next === "reviews" ||
+        next === "yearbook"
       ) {
         prefetchTabChunk(next);
       }
@@ -156,6 +175,14 @@ export default function InsightsPage() {
           aria-hidden={tab !== "reviews"}
         >
           <PatternReviewPage />
+        </div>
+      )}
+      {visited.yearbook && (
+        <div
+          className={tab === "yearbook" ? "block tab-panel-enter" : "hidden"}
+          aria-hidden={tab !== "yearbook"}
+        >
+          <YearbookView />
         </div>
       )}
     </div>

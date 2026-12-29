@@ -297,6 +297,15 @@ export function CommandPaletteModal({
         run: () => navigate("/insights?tab=trends"),
       },
       {
+        id: "nav-yearbook",
+        group: "Go to",
+        title: "Journey · Yearbook",
+        subtitle: "Annual reflection chapters, year-to-year peek, and keepsake story",
+        keywords: "journey yearbook annual year review reflection chapters keepsake goals gratitude",
+        icon: BookOpen,
+        run: () => navigate("/insights?tab=yearbook"),
+      },
+      {
         id: "nav-canvas",
         group: "Go to",
         title: "Mind Canvas (Visual Map)",

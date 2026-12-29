@@ -296,6 +296,13 @@ CREATE TABLE IF NOT EXISTS resource_bookmarks (
 );
 
 CREATE INDEX IF NOT EXISTS idx_resource_bookmarks_order ON resource_bookmarks(pinned DESC, updated_at DESC);
+
+CREATE TABLE IF NOT EXISTS yearbook_entries (
+  year INTEGER PRIMARY KEY,
+  payload_json TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
 `;
 
 declare global {

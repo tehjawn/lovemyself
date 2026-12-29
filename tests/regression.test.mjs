@@ -211,3 +211,26 @@ test("Performance guardrails: zero-dependency SVG CalmCharts, lazy AppShell, thr
     "getSqlite must fast-path an already open handle before calling ensureDataDirectories"
   );
 });
+
+test("Yearbook: Journey navigation, encrypted sync, clean prompts, and zero em dashes", () => {
+  const shellSrc = read("src/components/AppShell.tsx");
+  assert.match(shellSrc, /href:\s*["']\/insights\?tab=yearbook["']/);
+  assert.match(shellSrc, /journeyTab:\s*["']yearbook["']/);
+
+  const insightsSrc = read("src/app/insights/page.tsx");
+  assert.match(insightsSrc, /YearbookView/);
+  assert.match(insightsSrc, /visited\.yearbook/);
+
+  const syncSrc = read("src/lib/encryptedSync.ts");
+  assert.match(syncSrc, /mergeYearbookStores/);
+  assert.match(syncSrc, /yearbook:\s*localYearbook/);
+
+  for (const file of [
+    "src/modules/yearbook/prompts.ts",
+    "src/modules/yearbook/storage.ts",
+    "src/modules/yearbook/YearbookView.tsx",
+  ]) {
+    const src = read(file);
+    assert.equal(src.includes("\u2014"), false, `Unexpected em dash found in ${file}`);
+  }
+});

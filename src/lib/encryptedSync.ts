@@ -33,6 +33,12 @@ import {
   saveFlashcardsState,
   type FlashcardsState,
 } from "@/modules/flashcards/storage";
+import {
+  loadYearbookStore,
+  mergeYearbookStores,
+  saveYearbookStore,
+} from "@/modules/yearbook/storage";
+import type { YearbookStore } from "@/modules/yearbook/types";
 import type { PracticeSessionRecord } from "@/modules/practice/types";
 import type {
   CareConnectionRecord,
@@ -62,6 +68,7 @@ export interface SyncPayload {
     mindCanvas?: CanvasDocument | null;
     flashcards?: FlashcardsState | null;
     appendixReviews?: AppendixReviewsState | null;
+    yearbook?: YearbookStore | null;
   };
   ourselves: CouplesDataBundle;
   ourselvesSpaces?: CouplesSpaceSyncBundle[];
@@ -81,6 +88,7 @@ export interface SyncMergeCounts {
   mindCanvasUpdated?: boolean;
   flashcardsUpdated?: boolean;
   appendixReviewsUpdated?: boolean;
+  yearbookUpdated?: boolean;
   couplesPulses: number;
   couplesAssessments: number;
   couplesAppreciations: number;
@@ -257,6 +265,7 @@ export async function collectSyncPayloadForCurrentRuntime(): Promise<SyncPayload
   const tombstones = readSyncTombstones();
   const localFlashcards = loadFlashcardsState();
   const localAppendixReviews = loadAppendixReviews();
+  const localYearbook = loadYearbookStore();
 
   if (!isWebMode()) {
     const res = await fetch("/api/sovereignty/sync", {
@@ -273,6 +282,7 @@ export async function collectSyncPayloadForCurrentRuntime(): Promise<SyncPayload
         ...payload.myself,
         flashcards: localFlashcards,
         appendixReviews: localAppendixReviews,
+        yearbook: localYearbook,
       },
       tombstones: { ...(payload.tombstones || {}), ...tombstones },
     };
@@ -298,6 +308,7 @@ export async function collectSyncPayloadForCurrentRuntime(): Promise<SyncPayload
       mindCanvas: readLocalCanvasForSync(),
       flashcards: localFlashcards,
       appendixReviews: localAppendixReviews,
+      yearbook: localYearbook,
     },
     ourselves,
     ourselvesSpaces,
@@ -425,10 +436,29 @@ export async function mergeSyncPayloadIntoCurrentRuntime(
         appendixReviewsUpdated = true;
       }
     }
+    let yearbookUpdated = false;
+    if (payload.myself.yearbook && typeof window !== "undefined") {
+      const { merged, changed } = mergeYearbookStores(
+        loadYearbookStore(),
+        payload.myself.yearbook
+      );
+      if (changed) {
+        saveYearbookStore(merged, { silentSync: true });
+        yearbookUpdated = true;
+        for (const entry of Object.values(merged.entries)) {
+          void fetch("/api/yearbook", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ entry }),
+          }).catch(() => {});
+        }
+      }
+    }
     return {
       ...(data.added as SyncMergeCounts),
       flashcardsUpdated,
       appendixReviewsUpdated,
+      yearbookUpdated,
     };
   }
 
@@ -574,6 +604,18 @@ export async function mergeSyncPayloadIntoCurrentRuntime(
     }
   }
 
+  let yearbookUpdated = false;
+  if (payload.myself.yearbook) {
+    const { merged, changed } = mergeYearbookStores(
+      loadYearbookStore(),
+      payload.myself.yearbook
+    );
+    if (changed) {
+      saveYearbookStore(merged, { silentSync: true });
+      yearbookUpdated = true;
+    }
+  }
+
   let cCounts = {
     couplesPulses: 0,
     couplesAssessments: 0,
@@ -621,6 +663,7 @@ export async function mergeSyncPayloadIntoCurrentRuntime(
     mindCanvasUpdated,
     flashcardsUpdated,
     appendixReviewsUpdated,
+    yearbookUpdated,
     ...cCounts,
   };
 }
