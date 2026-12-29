@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
@@ -14,18 +14,21 @@ import {
 import {
   ArrowLeft,
   ArrowRight,
-  ArrowUpRight,
   Check,
   ChevronDown,
   Feather,
   Heart,
+  Keyboard,
   Layers,
+  MessageCircle,
   MessageCircleHeart,
+  Pointer,
   RotateCcw,
   Shuffle,
   Sparkles,
   Sun,
   Trash2,
+  Users,
   Wind,
   X,
 } from "lucide-react";
@@ -45,7 +48,7 @@ import {
 import { DimensionIcon } from "@/components/SemanticIcons";
 import { TermTooltip } from "@/components/TermTooltip";
 import { ScenarioVignette } from "./ScenarioVignette";
-import { TextThreadsPlayer } from "./TextThreadsPlayer";
+import { ScenarioTypingComposer } from "./ScenarioTypingComposer";
 import { DIMENSION_TOOLTIPS } from "@/modules/assessment/frameworks";
 import { loadAssessmentAttempts } from "@/modules/assessment/storage";
 import { evaluateAssessment } from "@/modules/assessment/scoring";
@@ -59,12 +62,30 @@ import {
   prefetchExtraScenarioChunk,
   type ExtraScenarioMeta,
 } from "../scenarioCatalog";
+import { TEXT_THREAD_SCENARIOS } from "../threadAdapter";
 import type {
   PracticeFeeling,
   PracticeSessionRecord,
   ScenarioChain,
   ScenarioChoice,
 } from "../types";
+
+type InteractionMode = "tap" | "type";
+type FormatFilter = "all" | "text" | "scene";
+
+const INPUT_MODE_KEY = "lovemyself_scenario_input_mode_v1";
+
+interface CatalogEntry {
+  id: string;
+  title: string;
+  dimension: DimensionId;
+  dimensionLabel: string;
+  durationLabel: string;
+  hook: string;
+  format: "text" | "scene";
+  chain?: ScenarioChain;
+  extraMeta?: ExtraScenarioMeta;
+}
 
 const POST_PRACTICE_FEELINGS: {
   id: PracticeFeeling;
@@ -108,9 +129,30 @@ const POST_PRACTICE_FEELINGS: {
   },
 ];
 
+/** Top 1-per-skill text thread picks so Featured stays balanced across skills */
+const FEATURED_TEXT_IDS = new Set([
+  "dry-text-shift",
+  "roommate-dishes-direct",
+  "forgot-birthday-dinner",
+  "parent-guilt-visit",
+  "argument-spiraling-text",
+  "after-snappy-friend-text",
+]);
+
+/** Curated mixed Featured set (3 text threads + 3 in-person scenes, 1 per skill) */
+const MIXED_FEATURED_TEXT_DIMS = new Set<DimensionId>([
+  "non_reactive",
+  "ownership",
+  "repair",
+]);
+
 export function PracticeStudio() {
   const submitShortcut = useSubmitShortcutLabel();
-  const [studioTab, setStudioTab] = useState<"threads" | "scenes">("threads");
+
+  const [interactionMode, setInteractionMode] = useState<InteractionMode>("tap");
+  const [formatFilter, setFormatFilter] = useState<FormatFilter>("all");
+  const [dimensionFilter, setDimensionFilter] = useState<DimensionId | "all">("all");
+
   const [sessions, setSessions] = useState<PracticeSessionRecord[]>([]);
   const [recommendedDims, setRecommendedDims] = useState<DimensionId[]>([
     "non_reactive",
@@ -120,7 +162,12 @@ export function PracticeStudio() {
   const [currentNodeId, setCurrentNodeId] = useState<string>("t1");
   const [pickedChoice, setPickedChoice] = useState<ScenarioChoice | null>(null);
   const [stepHistory, setStepHistory] = useState<
-    { step: number; choice: ScenarioChoice }[]
+    {
+      step: number;
+      speakerLine: string;
+      choice: ScenarioChoice;
+      typedStats?: { wpm: number; accuracy: number };
+    }[]
   >([]);
   const [completed, setCompleted] = useState(false);
   const [showTurnRecap, setShowTurnRecap] = useState(false);
@@ -133,22 +180,118 @@ export function PracticeStudio() {
   const [customModalOpen, setCustomModalOpen] = useState(false);
   const [customSituation, setCustomSituation] = useState("");
   const [customDim, setCustomDim] = useState<DimensionId>("non_reactive");
-  const [selectedSoftSpot, setSelectedSoftSpot] = useState<SoftSpotRecord | null>(null);
+  const [selectedSoftSpot, setSelectedSoftSpot] = useState<SoftSpotRecord | null>(
+    null
+  );
   const [generating, setGenerating] = useState(false);
   const [genError, setGenError] = useState<string | null>(null);
-  const [dimensionFilter, setDimensionFilter] = useState<DimensionId | "all">("all");
   const [mounted, setMounted] = useState(false);
   const [loading, setLoading] = useState(true);
   const reactionCardRef = useRef<HTMLDivElement | null>(null);
 
+  const setPersistedInteractionMode = useCallback((next: InteractionMode) => {
+    setInteractionMode(next);
+    sfx.tick(next === "type" ? 560 : 520);
+    if (next === "type") sfx.warmUp();
+    try {
+      window.localStorage.setItem(INPUT_MODE_KEY, next);
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  // Unified catalog of all 44 built-in scenarios (18 Text Threads + 6 Featured Scenes + 20 Extra Scenes)
+  const unifiedCatalog = useMemo<CatalogEntry[]>(() => {
+    const textEntries: CatalogEntry[] = TEXT_THREAD_SCENARIOS.map((s) => ({
+      id: s.id,
+      title: s.title,
+      dimension: s.dimension,
+      dimensionLabel: s.dimensionLabel,
+      durationLabel: s.durationLabel,
+      hook: s.hook,
+      format: "text",
+      chain: s,
+    }));
+    const featuredSceneEntries: CatalogEntry[] = FEATURED_SCENARIOS.map((s) => ({
+      id: s.id,
+      title: s.title,
+      dimension: s.dimension,
+      dimensionLabel: s.dimensionLabel,
+      durationLabel: s.durationLabel,
+      hook: s.hook,
+      format: "scene",
+      chain: { ...s, format: "scene" },
+    }));
+    const extraSceneEntries: CatalogEntry[] = EXTRA_SCENARIO_CATALOG.map((m) => ({
+      id: m.id,
+      title: m.title,
+      dimension: m.dimension,
+      dimensionLabel: m.dimensionLabel,
+      durationLabel: m.durationLabel,
+      hook: m.hook,
+      format: "scene",
+      extraMeta: m,
+    }));
+    return [...textEntries, ...featuredSceneEntries, ...extraSceneEntries];
+  }, []);
+
+  const startScenario = useCallback((scenario: ScenarioChain) => {
+    setActiveScenario(scenario);
+    setCurrentNodeId(scenario.nodes[0].id);
+    setPickedChoice(null);
+    setStepHistory([]);
+    setCompleted(false);
+    setShowTurnRecap(false);
+    setLastSessionId(null);
+    setPostFeeling(null);
+    setGenError(null);
+    sfx.tick(560);
+  }, []);
+
+  const startCatalogEntry = useCallback(
+    async (entry: CatalogEntry) => {
+      if (entry.chain) {
+        startScenario(entry.chain);
+        return;
+      }
+      if (entry.extraMeta) {
+        const loaded = await loadExtraScenarioById(
+          entry.extraMeta.id,
+          entry.extraMeta.chunk
+        );
+        if (loaded) startScenario({ ...loaded, format: "scene" });
+      }
+    },
+    [startScenario]
+  );
+
   useEffect(() => {
     let active = true;
     setMounted(true);
+
     try {
+      const savedMode = window.localStorage.getItem(INPUT_MODE_KEY);
+      if (savedMode === "tap" || savedMode === "type") {
+        setInteractionMode(savedMode);
+      }
+
       const params = new URLSearchParams(window.location.search);
       const dim = params.get("dimension") as DimensionId | null;
       if (dim && ASSESSMENT_DIMENSIONS.some((d) => d.id === dim)) {
         setDimensionFilter(dim);
+      }
+      const modeParam = params.get("mode");
+      if (modeParam === "tap" || modeParam === "type") {
+        setInteractionMode(modeParam);
+      }
+      const startId = params.get("start");
+      if (startId) {
+        const directMatch =
+          TEXT_THREAD_SCENARIOS.find((s) => s.id === startId) ??
+          FEATURED_SCENARIOS.find((s) => s.id === startId);
+        if (directMatch) {
+          startScenario(directMatch);
+        }
       }
     } catch {
       // ignore
@@ -199,7 +342,7 @@ export function PracticeStudio() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [startScenario]);
 
   useEffect(() => {
     if (!customModalOpen) return;
@@ -210,7 +353,7 @@ export function PracticeStudio() {
     return () => window.removeEventListener("keydown", onKey);
   }, [customModalOpen, generating]);
 
-  // Auto-speak scenario spoken line gently after the turn card settles on screen
+  // Auto-speak spoken line only when audio sanctuary voice is explicitly enabled
   useEffect(() => {
     if (!activeScenario || completed) {
       audioSanctuary.stopSpeaking();
@@ -226,63 +369,87 @@ export function PracticeStudio() {
     };
   }, [activeScenario, currentNodeId, completed]);
 
-  const startScenario = (scenario: ScenarioChain) => {
-    setActiveScenario(scenario);
-    setCurrentNodeId(scenario.nodes[0].id);
-    setPickedChoice(null);
-    setStepHistory([]);
-    setCompleted(false);
-    setShowTurnRecap(false);
-    setLastSessionId(null);
-    setPostFeeling(null);
-    setGenError(null);
-    sfx.tick(560);
-  };
-
-  const startExtraScenario = async (meta: ExtraScenarioMeta) => {
-    const loaded = await loadExtraScenarioById(meta.id, meta.chunk);
-    if (loaded) startScenario(loaded);
-  };
-
   const startRandomScenario = async () => {
-    const allPool: (ScenarioChain | ExtraScenarioMeta)[] = [
-      ...FEATURED_SCENARIOS,
-      ...EXTRA_SCENARIO_CATALOG,
-      ...customScenarios,
+    const filteredPool: (CatalogEntry | ScenarioChain)[] = [
+      ...unifiedCatalog.filter(
+        (item) =>
+          (formatFilter === "all" || item.format === formatFilter) &&
+          (dimensionFilter === "all" || item.dimension === dimensionFilter)
+      ),
+      ...customScenarios.filter(
+        (c) =>
+          (formatFilter === "all" || formatFilter === "scene") &&
+          (dimensionFilter === "all" || c.dimension === dimensionFilter)
+      ),
     ];
+
+    const fallbackPool = filteredPool.length > 0 ? filteredPool : unifiedCatalog;
     const excludeId = activeScenario?.id ?? sessions[0]?.scenarioId;
-    const pool = allPool.filter((s) => s.id !== excludeId);
-    const source = pool.length > 0 ? pool : allPool;
+    const pool = fallbackPool.filter((s) => s.id !== excludeId);
+    const source = pool.length > 0 ? pool : fallbackPool;
     const picked = source[Math.floor(Math.random() * source.length)];
+
     if ("nodes" in picked) {
       startScenario(picked);
     } else {
-      await startExtraScenario(picked);
+      await startCatalogEntry(picked);
     }
   };
 
-  const handleChoose = (choice: ScenarioChoice) => {
-    if (pickedChoice) return;
-    setPickedChoice(choice);
-    sfx.tick(choice.quality === "grounded" ? 640 : choice.quality === "mixed" ? 500 : 380);
-    setTimeout(() => {
-      reactionCardRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-    }, 120);
-  };
+  const handleChoose = useCallback(
+    (choice: ScenarioChoice, typedStats?: { wpm: number; accuracy: number }) => {
+      if (pickedChoice) return;
+      setPickedChoice(choice);
+      if (typedStats) {
+        // Attach typed stats temporarily onto stepHistory when advancing via ref
+        pendingTypedStatsRef.current = typedStats;
+      } else {
+        pendingTypedStatsRef.current = undefined;
+        sfx.tick(
+          choice.quality === "grounded"
+            ? 640
+            : choice.quality === "mixed"
+              ? 500
+              : 380
+        );
+      }
+      setTimeout(() => {
+        reactionCardRef.current?.scrollIntoView({
+          behavior: "smooth",
+          block: "nearest",
+        });
+      }, 120);
+    },
+    [pickedChoice]
+  );
 
-  const handleAdvance = async () => {
+  const pendingTypedStatsRef = useRef<
+    { wpm: number; accuracy: number } | undefined
+  >(undefined);
+
+  const handleAdvance = useCallback(async () => {
     if (!activeScenario || !pickedChoice) return;
     const node = activeScenario.nodes.find((n) => n.id === currentNodeId);
     const nextHistory = [
       ...stepHistory,
-      { step: node?.stepNumber ?? stepHistory.length + 1, choice: pickedChoice },
+      {
+        step: node?.stepNumber ?? stepHistory.length + 1,
+        speakerLine: node?.speakerLine ?? "",
+        choice: pickedChoice,
+        typedStats: pendingTypedStatsRef.current,
+      },
     ];
+    pendingTypedStatsRef.current = undefined;
     setStepHistory(nextHistory);
 
     if (pickedChoice.nextNodeId) {
       setCurrentNodeId(pickedChoice.nextNodeId);
       setPickedChoice(null);
-      sfx.tick(540);
+      if (activeScenario.format === "text") {
+        sfx.messageArrive();
+      } else {
+        sfx.tick(540);
+      }
       return;
     }
 
@@ -346,7 +513,48 @@ export function PracticeStudio() {
     } catch {
       // non-fatal
     }
-  };
+  }, [activeScenario, currentNodeId, pickedChoice, stepHistory]);
+
+  // Smooth keyboard shortcuts while in an active scenario (1/2/3 in Tap mode, Enter to advance reaction)
+  useEffect(() => {
+    if (!activeScenario || completed) return;
+    const node =
+      activeScenario.nodes.find((n) => n.id === currentNodeId) ??
+      activeScenario.nodes[0];
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+
+      if (pickedChoice) {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          void handleAdvance();
+        }
+        return;
+      }
+
+      if (interactionMode === "tap" && ["1", "2", "3"].includes(e.key)) {
+        const choice = node.choices[Number(e.key) - 1];
+        if (choice) {
+          e.preventDefault();
+          handleChoose(choice);
+        }
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [
+    activeScenario,
+    completed,
+    currentNodeId,
+    handleAdvance,
+    handleChoose,
+    interactionMode,
+    pickedChoice,
+  ]);
 
   const handleSelectPostFeeling = async (feeling: PracticeFeeling) => {
     setPostFeeling(feeling);
@@ -396,9 +604,11 @@ export function PracticeStudio() {
       setCustomModalOpen(false);
       setCustomSituation("");
       setSelectedSoftSpot(null);
-      startScenario(data.scenario);
+      startScenario({ ...data.scenario, format: "scene" });
     } catch (err) {
-      setGenError(err instanceof Error ? err.message : "Could not create scenario");
+      setGenError(
+        err instanceof Error ? err.message : "Could not create scenario"
+      );
     } finally {
       setGenerating(false);
     }
@@ -410,9 +620,10 @@ export function PracticeStudio() {
     const snapshot = customScenarios;
     setCustomScenarios((prev) => prev.filter((s) => s.id !== id));
     try {
-      const res = await fetch(`/api/practice?customScenarioId=${encodeURIComponent(id)}`, {
-        method: "DELETE",
-      });
+      const res = await fetch(
+        `/api/practice?customScenarioId=${encodeURIComponent(id)}`,
+        { method: "DELETE" }
+      );
       if (res.ok) {
         const data = await res.json();
         setCustomScenarios(data.customScenarios || []);
@@ -424,12 +635,14 @@ export function PracticeStudio() {
     }
   };
 
-  // ==================== ACTIVE SCENARIO CHAIN ====================
+  // ==================== UNIFIED ACTIVE SCENARIO PLAYER (TAP + TYPE) ====================
   if (activeScenario && !completed) {
     const node =
       activeScenario.nodes.find((n) => n.id === currentNodeId) ??
       activeScenario.nodes[0];
-    const progressPct = (node.stepNumber / 3) * 100;
+    const isTextFormat = activeScenario.format === "text";
+    const totalTurns = Math.max(3, activeScenario.nodes.length > 3 ? 3 : activeScenario.nodes.length);
+    const progressPct = Math.min(100, (node.stepNumber / totalTurns) * 100);
 
     return (
       <motion.div
@@ -437,9 +650,10 @@ export function PracticeStudio() {
         initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
         transition={TRANSITION_PAGE}
-        className="max-w-3xl mx-auto space-y-3.5 sm:space-y-8 py-0.5 sm:py-2"
+        className="max-w-3xl mx-auto space-y-4 sm:space-y-6 py-0.5 sm:py-2"
       >
-        <div className="space-y-2 sm:space-y-3">
+        {/* Top Bar with live Tap / Type switcher */}
+        <div className="space-y-2.5">
           <div className="flex items-center justify-between gap-2 text-[11px] font-mono text-zinc-500">
             <div className="flex items-center gap-2 min-w-0">
               <button
@@ -453,12 +667,52 @@ export function PracticeStudio() {
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
               </button>
-              <span className="truncate">
-                {activeScenario.title} · Turn {node.stepNumber} / 3
+              <span className="truncate text-zinc-300 font-sans text-xs sm:text-[13px] font-medium">
+                {activeScenario.title}
+              </span>
+              <span className="text-zinc-600 shrink-0">·</span>
+              <span className="shrink-0">
+                Turn {node.stepNumber} / {totalTurns}
               </span>
             </div>
-            <span className="shrink-0">{activeScenario.dimensionLabel}</span>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <div
+                role="group"
+                aria-label="Interaction mode"
+                className="inline-flex items-center rounded-full border border-[var(--border-subtle)] bg-white/[0.03] p-0.5 font-sans text-[11px]"
+              >
+                <button
+                  type="button"
+                  onClick={() => setPersistedInteractionMode("tap")}
+                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 transition cursor-pointer ${
+                    interactionMode === "tap"
+                      ? "bg-zinc-100 text-zinc-950 font-medium"
+                      : "text-zinc-400 hover:text-zinc-200"
+                  }`}
+                >
+                  <Pointer className="h-2.5 w-2.5" />
+                  Tap
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPersistedInteractionMode("type")}
+                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 transition cursor-pointer ${
+                    interactionMode === "type"
+                      ? "bg-zinc-100 text-zinc-950 font-medium"
+                      : "text-zinc-400 hover:text-zinc-200"
+                  }`}
+                >
+                  <Keyboard className="h-2.5 w-2.5" />
+                  Type
+                </button>
+              </div>
+              <span className="hidden sm:inline shrink-0">
+                {activeScenario.dimensionLabel}
+              </span>
+            </div>
           </div>
+
           <div className="h-[2px] w-full overflow-hidden rounded-full bg-white/[0.08]">
             <div
               style={{ width: `${progressPct}%` }}
@@ -467,21 +721,48 @@ export function PracticeStudio() {
           </div>
         </div>
 
-        {/* Hand-drawn 3-frame animated editorial vignette for this scenario */}
-        <div className="flex justify-center pt-0 sm:pt-1">
-          <ScenarioVignette
-            scenarioId={activeScenario.id}
-            dimension={activeScenario.dimension}
-            size="sm"
-            className="sm:hidden"
-          />
-          <ScenarioVignette
-            scenarioId={activeScenario.id}
-            dimension={activeScenario.dimension}
-            size="md"
-            className="hidden sm:inline-flex"
-          />
-        </div>
+        {/* Visual Cue: Hand-drawn editorial vignette for in-person scenes; clean context strip for text threads */}
+        {!isTextFormat ? (
+          <div className="flex justify-center pt-0 sm:pt-1">
+            <ScenarioVignette
+              scenarioId={activeScenario.id}
+              dimension={activeScenario.dimension}
+              size="sm"
+              className="sm:hidden"
+            />
+            <ScenarioVignette
+              scenarioId={activeScenario.id}
+              dimension={activeScenario.dimension}
+              size="md"
+              className="hidden sm:inline-flex"
+            />
+          </div>
+        ) : (
+          <div className="flex items-center gap-2 text-xs text-zinc-400">
+            <MessageCircle className="h-3.5 w-3.5 text-emerald-300/80 shrink-0" />
+            <span>{activeScenario.hook}</span>
+          </div>
+        )}
+
+        {/* Prior Turns Thread (keeps conversation feeling continuous across both formats) */}
+        {stepHistory.length > 0 && (
+          <div className="space-y-2.5 opacity-75">
+            {stepHistory.map((item) => (
+              <div key={item.step} className="space-y-1.5">
+                <div className="flex justify-start">
+                  <div className="max-w-[85%] rounded-2xl rounded-bl-sm bg-white/[0.03] px-3.5 py-2 text-xs text-zinc-400 leading-relaxed">
+                    {item.speakerLine}
+                  </div>
+                </div>
+                <div className="flex justify-end">
+                  <div className="max-w-[85%] rounded-2xl rounded-br-sm border border-emerald-300/15 bg-emerald-400/[0.07] px-3.5 py-2 text-xs text-zinc-200 leading-relaxed">
+                    {item.choice.label}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
 
         <AnimatePresence mode="wait">
           <motion.div
@@ -490,72 +771,96 @@ export function PracticeStudio() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}
             transition={TRANSITION_CARD}
-            className="space-y-3.5 sm:space-y-6"
+            className="space-y-4 sm:space-y-5"
           >
-            {/* Scene Context + Spoken Line */}
-            <div className="space-y-2 sm:space-y-3">
-              <p className="text-xs text-zinc-500 leading-relaxed">{node.context}</p>
-              <div className="rounded-2xl border border-white/[0.08] bg-white/[0.025] px-3.5 py-3 sm:px-5 sm:py-4 flex items-start justify-between gap-2.5 sm:gap-3">
-                <span className="font-serif-soft text-[17px] sm:text-xl text-zinc-100 leading-snug">
-                  {node.speakerLine}
-                </span>
-                <SpeakButton
-                  text={node.speakerLine.replace(/^["(]|[")]$/g, "")}
-                  variant="subtle"
-                  className="shrink-0"
-                  title="Listen"
-                />
+            {/* Scene Context + Active Incoming/Spoken Line */}
+            <div className="space-y-2">
+              {!isTextFormat && node.context && (
+                <p className="text-xs text-zinc-500 leading-relaxed">
+                  {node.context}
+                </p>
+              )}
+              <div
+                className={
+                  isTextFormat
+                    ? "flex justify-start"
+                    : "block"
+                }
+              >
+                <div
+                  className={`rounded-2xl border border-[var(--border-strong)] bg-white/[0.04] px-4 py-3 sm:px-5 sm:py-4 flex items-start justify-between gap-2.5 sm:gap-3 ${
+                    isTextFormat ? "rounded-bl-sm max-w-[92%]" : "w-full"
+                  }`}
+                >
+                  <span className="font-serif-soft text-[17px] sm:text-xl text-zinc-50 leading-snug">
+                    {node.speakerLine}
+                  </span>
+                  <SpeakButton
+                    text={node.speakerLine.replace(/^["(]|[")]$/g, "")}
+                    variant="subtle"
+                    className="shrink-0"
+                    title="Listen"
+                  />
+                </div>
               </div>
             </div>
 
-            {/* Multiple-Choice Options */}
-            <div className="space-y-2 sm:space-y-2.5">
-              {node.choices.map((choice, idx) => {
-                const isPicked = pickedChoice?.id === choice.id;
-                const qualityRing =
-                  choice.quality === "grounded"
-                    ? "border-emerald-400/50 bg-emerald-500/10 text-emerald-50"
-                    : choice.quality === "mixed"
-                      ? "border-amber-400/45 bg-amber-500/10 text-amber-50"
-                      : "border-rose-400/45 bg-rose-500/10 text-rose-50";
-
-                return (
-                  <button
-                    key={choice.id}
-                    type="button"
-                    disabled={Boolean(pickedChoice)}
-                    onClick={() => handleChoose(choice)}
-                    className={`w-full rounded-2xl border px-3.5 py-2.5 sm:px-4 sm:py-3.5 text-left transition cursor-pointer ${
-                      isPicked
-                        ? qualityRing
-                        : pickedChoice
-                          ? "border-white/[0.04] bg-white/[0.01] text-zinc-600"
-                          : "border-white/[0.07] bg-white/[0.015] text-zinc-200 hover:border-white/20 hover:bg-white/[0.04]"
+            {/* Active Response Area: Tap Choices OR Type Composer (unless reaction is already shown) */}
+            {!pickedChoice ? (
+              interactionMode === "type" ? (
+                <ScenarioTypingComposer
+                  turnKey={`${activeScenario.id}-${node.id}`}
+                  choices={node.choices}
+                  isTextFormat={isTextFormat}
+                  onCompleteChoice={(choice, stats) =>
+                    handleChoose(choice, stats)
+                  }
+                />
+              ) : (
+                <div className="space-y-2 sm:space-y-2.5">
+                  {node.choices.map((choice, idx) => (
+                    <button
+                      key={choice.id}
+                      type="button"
+                      onClick={() => handleChoose(choice)}
+                      className="w-full rounded-2xl border border-[var(--border-subtle)] bg-white/[0.02] hover:border-[var(--border-strong)] hover:bg-white/[0.05] px-3.5 py-2.5 sm:px-4 sm:py-3.5 text-left text-zinc-100 transition cursor-pointer"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <span className="text-[13px] sm:text-sm leading-snug sm:leading-relaxed">
+                          {choice.label}
+                        </span>
+                        <span className="hidden sm:inline font-mono text-[11px] text-zinc-600 shrink-0 mt-0.5">
+                          {idx + 1}
+                        </span>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )
+            ) : (
+              /* User's Chosen/Typed Reply Bubble + Immediate Reaction & Insight */
+              <div className="space-y-3">
+                <div className="flex justify-end">
+                  <div
+                    className={`max-w-[90%] rounded-2xl rounded-br-sm border px-4 py-3 text-sm leading-relaxed ${
+                      pickedChoice.quality === "grounded"
+                        ? "border-emerald-400/40 bg-emerald-500/12 text-emerald-50"
+                        : pickedChoice.quality === "mixed"
+                          ? "border-amber-400/40 bg-amber-500/10 text-amber-50"
+                          : "border-rose-400/40 bg-rose-500/10 text-rose-50"
                     }`}
                   >
-                    <div className="flex items-start justify-between gap-3">
-                      <span className="text-[13px] sm:text-sm leading-snug sm:leading-relaxed">
-                        {choice.label}
-                      </span>
-                      <span className="hidden sm:inline font-mono text-[11px] text-zinc-600 shrink-0 mt-0.5">
-                        {idx + 1}
-                      </span>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
+                    {pickedChoice.label}
+                  </div>
+                </div>
 
-            {/* Immediate Branch Reaction & Concise Coaching Insight */}
-            <AnimatePresence>
-              {pickedChoice && (
                 <motion.div
                   ref={reactionCardRef}
                   key={pickedChoice.id}
                   initial={{ opacity: 0, y: 8, scale: 0.99 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: -4 }}
-                  transition={{ duration: 0.36, ease: EASE_SILK }}
+                  transition={{ duration: 0.32, ease: EASE_SILK }}
                   className="rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-4 sm:p-5 space-y-2.5 sm:space-y-3"
                 >
                   <div className="flex items-center justify-between text-[11px] font-mono">
@@ -574,6 +879,13 @@ export function PracticeStudio() {
                           ? "CLOSER"
                           : "OLD HABIT"}
                     </span>
+                    {pendingTypedStatsRef.current &&
+                      pendingTypedStatsRef.current.wpm > 0 && (
+                        <span className="text-zinc-500">
+                          {pendingTypedStatsRef.current.wpm} wpm ·{" "}
+                          {pendingTypedStatsRef.current.accuracy}%
+                        </span>
+                      )}
                   </div>
                   <p className="text-[13px] sm:text-sm text-zinc-200 leading-relaxed">
                     {pickedChoice.partnerReaction}
@@ -585,7 +897,7 @@ export function PracticeStudio() {
                   <div className="pt-1.5 sm:pt-2 flex justify-end">
                     <button
                       type="button"
-                      onClick={handleAdvance}
+                      onClick={() => void handleAdvance()}
                       className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 px-5 py-2.5 sm:py-2 text-xs font-medium hover:bg-white transition cursor-pointer"
                     >
                       {pickedChoice.nextNodeId ? "Next turn" : "Finish"}
@@ -593,12 +905,12 @@ export function PracticeStudio() {
                     </button>
                   </div>
                 </motion.div>
-              )}
-            </AnimatePresence>
+              </div>
+            )}
           </motion.div>
         </AnimatePresence>
 
-        <div className="hidden sm:block border-t border-white/[0.06] pt-4">
+        <div className="hidden sm:flex items-center justify-between border-t border-white/[0.06] pt-4">
           <button
             type="button"
             onClick={() => {
@@ -609,12 +921,19 @@ export function PracticeStudio() {
           >
             <ArrowLeft className="h-3.5 w-3.5" /> All scenarios
           </button>
+          <span className="text-[11px] text-zinc-500">
+            {pickedChoice
+              ? "Press Enter to continue"
+              : interactionMode === "tap"
+                ? "Keys 1-3 to pick · switch to Type anytime"
+                : "Switch to Tap anytime"}
+          </span>
         </div>
       </motion.div>
     );
   }
 
-  // ==================== SCENARIO COMPLETE SUMMARY ====================
+  // ==================== UNIFIED SCENARIO COMPLETE SUMMARY ====================
   if (activeScenario && completed) {
     const score = Math.round(
       stepHistory.reduce((s, h) => s + h.choice.points, 0) /
@@ -623,6 +942,16 @@ export function PracticeStudio() {
     const groundedCount = stepHistory.filter(
       (h) => h.choice.quality === "grounded"
     ).length;
+    const typedTurns = stepHistory.filter(
+      (h) => h.typedStats && h.typedStats.wpm > 0
+    );
+    const avgTypedWpm =
+      typedTurns.length > 0
+        ? Math.round(
+            typedTurns.reduce((sum, h) => sum + (h.typedStats?.wpm ?? 0), 0) /
+              typedTurns.length
+          )
+        : null;
 
     return (
       <motion.div
@@ -639,10 +968,21 @@ export function PracticeStudio() {
           <div className="text-[11px] font-mono text-zinc-500">
             PRACTICE COMPLETE · {activeScenario.dimensionLabel.toUpperCase()}
           </div>
-          <h1 className="text-3xl font-mono font-medium text-zinc-50">{score}%</h1>
+          <h1 className="text-3xl font-mono font-medium text-zinc-50">
+            {score}%
+          </h1>
           <p className="text-xs text-zinc-400">
-            {groundedCount} of {stepHistory.length} calm choices · Saved privately
+            {groundedCount} of {stepHistory.length} calm choices
+            {avgTypedWpm ? ` · ${avgTypedWpm} wpm` : ""} · Saved privately
           </p>
+          {activeScenario.closingReply && (
+            <div className="pt-2 flex justify-center">
+              <div className="inline-flex items-center gap-2 rounded-2xl border border-[var(--border-subtle)] bg-white/[0.03] px-4 py-2 text-xs text-zinc-300">
+                <MessageCircle className="h-3.5 w-3.5 text-emerald-300/80 shrink-0" />
+                <span>&ldquo;{activeScenario.closingReply}&rdquo;</span>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Icon-Forward Post-Practice Reflection */}
@@ -734,7 +1074,9 @@ export function PracticeStudio() {
                     </span>
                   </div>
                   <div className="text-xs text-zinc-200">{h.choice.label}</div>
-                  <div className="text-[11px] text-zinc-500">{h.choice.insight}</div>
+                  <div className="text-[11px] text-zinc-500">
+                    {h.choice.insight}
+                  </div>
                 </div>
               ))}
             </div>
@@ -771,7 +1113,7 @@ export function PracticeStudio() {
         <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3">
           <button
             type="button"
-            onClick={startRandomScenario}
+            onClick={() => void startRandomScenario()}
             className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 px-5 py-2.5 sm:py-2 text-xs font-medium hover:bg-white cursor-pointer"
           >
             <Shuffle className="h-3.5 w-3.5" />
@@ -803,7 +1145,7 @@ export function PracticeStudio() {
     );
   }
 
-  // ==================== SCENARIO PICKER ====================
+  // ==================== UNIFIED SCENARIO PICKER ====================
   if (loading) {
     return (
       <div className="space-y-10">
@@ -838,29 +1180,70 @@ export function PracticeStudio() {
     }
   }
 
-  const featuredScenarios = [...FEATURED_SCENARIOS].sort((a, b) => {
-    const aRec = recommendedDims.includes(a.dimension) ? 1 : 0;
-    const bRec = recommendedDims.includes(b.dimension) ? 1 : 0;
-    return bRec - aRec;
-  });
-
   const orderedDimensions = [...ASSESSMENT_DIMENSIONS].sort((a, b) => {
     const aRec = recommendedDims.includes(a.id) ? 1 : 0;
     const bRec = recommendedDims.includes(b.id) ? 1 : 0;
     return bRec - aRec;
   });
 
+  // 6 Curated Featured Scenarios (1 per skill, adapts cleanly to All / Text / In-Person filter)
+  const featuredEntries: CatalogEntry[] = orderedDimensions
+    .map((dim) => {
+      if (formatFilter === "text") {
+        return unifiedCatalog.find(
+          (e) =>
+            e.format === "text" &&
+            e.dimension === dim.id &&
+            FEATURED_TEXT_IDS.has(e.id)
+        );
+      }
+      if (formatFilter === "scene") {
+        return unifiedCatalog.find(
+          (e) =>
+            e.format === "scene" &&
+            e.dimension === dim.id &&
+            e.chain?.featured
+        );
+      }
+      // "all": mix 3 text threads + 3 in-person scenes, 1 per skill
+      if (MIXED_FEATURED_TEXT_DIMS.has(dim.id)) {
+        return unifiedCatalog.find(
+          (e) =>
+            e.format === "text" &&
+            e.dimension === dim.id &&
+            FEATURED_TEXT_IDS.has(e.id)
+        );
+      }
+      return unifiedCatalog.find(
+        (e) =>
+          e.format === "scene" && e.dimension === dim.id && e.chain?.featured
+      );
+    })
+    .filter((e): e is CatalogEntry => Boolean(e));
+
+  const featuredIdSet = new Set(featuredEntries.map((e) => e.id));
+
   const visibleDimensionGroups = orderedDimensions
     .filter((dim) => dimensionFilter === "all" || dim.id === dimensionFilter)
     .map((dim) => ({
       dim,
-      scenarios: EXTRA_SCENARIO_CATALOG.filter((s) => s.dimension === dim.id),
+      scenarios: unifiedCatalog.filter(
+        (s) =>
+          s.dimension === dim.id &&
+          (formatFilter === "all" || s.format === formatFilter) &&
+          // Avoid duplicating featured cards in the full list when viewing "All" unfiltered
+          !(dimensionFilter === "all" && featuredIdSet.has(s.id))
+      ),
     }))
     .filter((group) => group.scenarios.length > 0);
 
+  const totalVisibleCount =
+    (dimensionFilter === "all" ? featuredEntries.length : 0) +
+    visibleDimensionGroups.reduce((sum, g) => sum + g.scenarios.length, 0);
+
   return (
-    <div className="space-y-5 sm:space-y-10">
-      {/* Mobile Compact Utility Row (eliminates duplicate title & 2-row stats wall) */}
+    <div className="space-y-5 sm:space-y-8">
+      {/* Mobile Compact Utility Row */}
       <div className="flex sm:hidden items-center justify-between gap-2">
         <div className="min-w-0 text-xs text-zinc-400 truncate">
           {sessions.length > 0 ? (
@@ -868,7 +1251,9 @@ export function PracticeStudio() {
               <span className="font-mono text-zinc-100">{sessions.length}</span>{" "}
               <span>practiced</span>
               <span className="mx-1.5 text-zinc-600">·</span>
-              <span className="font-mono text-emerald-300">{avgPracticeScore}%</span>{" "}
+              <span className="font-mono text-emerald-300">
+                {avgPracticeScore}%
+              </span>{" "}
               <span>calm</span>
             </>
           ) : (
@@ -879,7 +1264,7 @@ export function PracticeStudio() {
         <div className="flex items-center gap-1.5 shrink-0">
           <button
             type="button"
-            onClick={startRandomScenario}
+            onClick={() => void startRandomScenario()}
             className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-3 py-1.5 text-xs font-medium transition cursor-pointer shrink-0"
           >
             <Shuffle className="h-3.5 w-3.5" />
@@ -910,14 +1295,15 @@ export function PracticeStudio() {
             Scenarios
           </h1>
           <p className="text-sm text-zinc-500">
-            One-minute everyday conversations to rehearse calm, honest responses.
+            Everyday texts and real-life conversations - tap or type calm, honest
+            responses.
           </p>
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
-            onClick={startRandomScenario}
+            onClick={() => void startRandomScenario()}
             className="inline-flex items-center gap-2 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-4 py-2 text-xs font-medium transition cursor-pointer shrink-0"
           >
             <Shuffle className="h-3.5 w-3.5" />
@@ -952,52 +1338,112 @@ export function PracticeStudio() {
         </div>
       </div>
 
-      {/* Primary Practice Mode Switcher: 18 Natural Text Threads vs. Branching Scenes */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <div
-          role="tablist"
-          aria-label="Scenario format"
-          className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-white/[0.025] p-1 text-xs"
-        >
+      {/* Unified Calm Control Bar: Format + Tap/Type + Skill Filters */}
+      <div className="space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {/* Format Filter: All · Texts · In-Person */}
+          <div
+            role="group"
+            aria-label="Filter by scenario format"
+            className="inline-flex items-center rounded-full border border-[var(--border-subtle)] bg-white/[0.025] p-0.5 text-xs"
+          >
+            {(
+              [
+                { id: "all", label: `All (${unifiedCatalog.length})` },
+                { id: "text", label: "Texts" },
+                { id: "scene", label: "In-person" },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => {
+                  sfx.tick(520);
+                  setFormatFilter(opt.id);
+                }}
+                className={`rounded-full px-3 py-1 transition cursor-pointer ${
+                  formatFilter === opt.id
+                    ? "bg-white/[0.12] text-zinc-100 font-medium"
+                    : "text-zinc-400 hover:text-zinc-200"
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Persistent Tap | Type Toggle (applies to every scenario) */}
+          <div
+            role="group"
+            aria-label="Practice interaction mode"
+            className="inline-flex items-center rounded-full border border-[var(--border-subtle)] bg-white/[0.025] p-0.5 text-xs shrink-0"
+          >
+            <button
+              type="button"
+              onClick={() => setPersistedInteractionMode("tap")}
+              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 transition cursor-pointer ${
+                interactionMode === "tap"
+                  ? "bg-zinc-100 text-zinc-950 font-medium"
+                  : "text-zinc-400 hover:text-zinc-200"
+              }`}
+            >
+              <Pointer className="h-3 w-3" />
+              Tap
+            </button>
+            <button
+              type="button"
+              onClick={() => setPersistedInteractionMode("type")}
+              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 transition cursor-pointer ${
+                interactionMode === "type"
+                  ? "bg-zinc-100 text-zinc-950 font-medium"
+                  : "text-zinc-400 hover:text-zinc-200"
+              }`}
+            >
+              <Keyboard className="h-3 w-3" />
+              Type
+            </button>
+          </div>
+        </div>
+
+        {/* Calm Skill Filter Pills */}
+        <div className="flex flex-nowrap overflow-x-auto no-scrollbar -mx-4 px-4 pb-0.5 sm:mx-0 sm:px-0 sm:pb-0 sm:flex-wrap items-center gap-1.5">
           <button
             type="button"
-            role="tab"
-            aria-selected={studioTab === "threads"}
             onClick={() => {
+              setDimensionFilter("all");
               sfx.tick(520);
-              setStudioTab("threads");
             }}
-            className={`rounded-full px-3.5 py-1.5 font-medium transition cursor-pointer ${
-              studioTab === "threads"
-                ? "bg-zinc-100 text-zinc-950"
-                : "text-zinc-400 hover:text-zinc-100"
+            className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-xs transition cursor-pointer ${
+              dimensionFilter === "all"
+                ? "bg-white/[0.12] text-zinc-100 font-medium border border-[var(--border-strong)]"
+                : "border border-[var(--border-subtle)] text-zinc-400 hover:text-zinc-200 hover:border-[var(--border-strong)]"
             }`}
           >
-            Text Threads (18)
+            All skills
           </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={studioTab === "scenes"}
-            onClick={() => {
-              sfx.tick(560);
-              setStudioTab("scenes");
-            }}
-            className={`rounded-full px-3.5 py-1.5 font-medium transition cursor-pointer ${
-              studioTab === "scenes"
-                ? "bg-zinc-100 text-zinc-950"
-                : "text-zinc-400 hover:text-zinc-100"
-            }`}
-          >
-            Branching Scenes
-          </button>
+          {orderedDimensions.map((dim) => {
+            const active = dimensionFilter === dim.id;
+            return (
+              <button
+                key={dim.id}
+                type="button"
+                onClick={() => {
+                  setDimensionFilter(dim.id);
+                  sfx.tick(540);
+                }}
+                className={`shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs transition cursor-pointer ${
+                  active
+                    ? "bg-white/[0.12] text-zinc-100 font-medium border border-[var(--border-strong)]"
+                    : "border border-[var(--border-subtle)] text-zinc-400 hover:text-zinc-200 hover:border-[var(--border-strong)]"
+                }`}
+              >
+                <DimensionIcon dimension={dim.id} className="h-3 w-3" />
+                {dim.shortLabel}
+              </button>
+            );
+          })}
         </div>
       </div>
-
-      {studioTab === "threads" ? (
-        <TextThreadsPlayer />
-      ) : (
-        <>
 
       {genError && (
         <div className="text-xs text-rose-300 border border-rose-500/20 bg-rose-500/10 rounded-xl px-4 py-2.5">
@@ -1007,14 +1453,16 @@ export function PracticeStudio() {
 
       {/* Desktop Stats Bar */}
       {sessions.length > 0 && (
-        <div className="hidden sm:flex flex-wrap items-center gap-6 border-y border-white/[0.06] py-4 text-xs">
+        <div className="hidden sm:flex flex-wrap items-center gap-6 border-y border-white/[0.06] py-3.5 text-xs">
           <div>
             <span className="text-zinc-500 mr-2">Practiced</span>
             <span className="font-mono text-zinc-100">{sessions.length}</span>
           </div>
           <div>
             <span className="text-zinc-500 mr-2">Calm avg</span>
-            <span className="font-mono text-emerald-300">{avgPracticeScore}%</span>
+            <span className="font-mono text-emerald-300">
+              {avgPracticeScore}%
+            </span>
           </div>
           <div>
             <span className="text-zinc-500 mr-2">Last</span>
@@ -1025,124 +1473,149 @@ export function PracticeStudio() {
         </div>
       )}
 
-      {/* 6 Featured Scenario Cards (Horizontal Snap Rail on Mobile, 2-Col Grid on Desktop) */}
-      <section className="space-y-3 sm:space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-[11px] sm:text-xs uppercase tracking-[0.14em] text-zinc-500 font-medium">
-            Featured
-          </h2>
-          <span className="md:hidden text-[11px] text-zinc-500">Swipe for more</span>
-          <span className="hidden md:inline text-xs text-zinc-500">1 per skill</span>
-        </div>
+      {/* 6 Featured Cards (only when showing All Skills) */}
+      {dimensionFilter === "all" && featuredEntries.length > 0 && (
+        <section className="space-y-3 sm:space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-[11px] sm:text-xs uppercase tracking-[0.14em] text-zinc-500 font-medium">
+              Featured
+            </h2>
+            <span className="md:hidden text-[11px] text-zinc-500">
+              Swipe for more
+            </span>
+            <span className="hidden md:inline text-xs text-zinc-500">
+              1 per skill · {interactionMode === "type" ? "Typing mode" : "Tap mode"}
+            </span>
+          </div>
 
-        <div className="flex md:grid md:grid-cols-2 gap-3 md:gap-4 overflow-x-auto md:overflow-visible snap-x snap-mandatory no-scrollbar -mx-4 px-4 md:mx-0 md:px-0 pb-1 md:pb-0">
-          {featuredScenarios.map((scenario, idx) => {
-            const isRecommended = recommendedDims.includes(scenario.dimension);
-            const isTopPick = idx === 0 && isRecommended;
-            const bestScore = bestScoreByScenario.get(scenario.id);
+          <div className="flex md:grid md:grid-cols-2 gap-3 md:gap-4 overflow-x-auto md:overflow-visible snap-x snap-mandatory no-scrollbar -mx-4 px-4 md:mx-0 md:px-0 pb-1 md:pb-0">
+            {featuredEntries.map((scenario, idx) => {
+              const isRecommended = recommendedDims.includes(scenario.dimension);
+              const isTopPick = idx === 0 && isRecommended;
+              const bestScore = bestScoreByScenario.get(scenario.id);
 
-            return (
-              <button
-                key={scenario.id}
-                type="button"
-                onClick={() => startScenario(scenario)}
-                className="group mirror-card rounded-2xl hover:border-[var(--border-strong)] md:hover:-translate-y-0.5 p-4 md:p-5 text-left transition duration-200 space-y-2.5 md:space-y-3 cursor-pointer flex flex-col justify-between w-[82vw] max-w-[296px] md:w-auto md:max-w-none shrink-0 snap-start"
-              >
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between gap-2 text-[11px]">
-                    <span className="inline-flex items-center gap-1.5 sm:gap-2 text-zinc-400">
-                      <span
-                        className={`inline-flex h-5 w-5 items-center justify-center rounded-full ${
-                          isRecommended
-                            ? "bg-amber-500/15 text-amber-300"
-                            : "bg-emerald-500/12 text-emerald-400"
-                        }`}
-                      >
-                        <DimensionIcon dimension={scenario.dimension} className="h-3 w-3" />
+              return (
+                <button
+                  key={scenario.id}
+                  type="button"
+                  onClick={() => void startCatalogEntry(scenario)}
+                  className="group mirror-card rounded-2xl hover:border-[var(--border-strong)] md:hover:-translate-y-0.5 p-4 md:p-5 text-left transition duration-200 space-y-2.5 md:space-y-3 cursor-pointer flex flex-col justify-between w-[82vw] max-w-[296px] md:w-auto md:max-w-none shrink-0 snap-start"
+                >
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2 text-[11px]">
+                      <span className="inline-flex items-center gap-1.5 sm:gap-2 text-zinc-400">
+                        <span
+                          className={`inline-flex h-5 w-5 items-center justify-center rounded-full ${
+                            isRecommended
+                              ? "bg-amber-500/15 text-amber-300"
+                              : "bg-emerald-500/12 text-emerald-400"
+                          }`}
+                        >
+                          <DimensionIcon
+                            dimension={scenario.dimension}
+                            className="h-3 w-3"
+                          />
+                        </span>
+                        <TermTooltip
+                          title={scenario.dimensionLabel}
+                          definition={DIMENSION_TOOLTIPS[scenario.dimension]}
+                        >
+                          <span>{scenario.dimensionLabel}</span>
+                        </TermTooltip>
+                        <span className="inline-flex items-center gap-1 rounded-full bg-white/[0.04] px-2 py-0.5 text-[10px] text-zinc-400">
+                          {scenario.format === "text" ? (
+                            <>
+                              <MessageCircle className="h-2.5 w-2.5" />
+                              Text
+                            </>
+                          ) : (
+                            <>
+                              <Users className="h-2.5 w-2.5" />
+                              In-person
+                            </>
+                          )}
+                        </span>
                       </span>
-                      <TermTooltip
-                        title={scenario.dimensionLabel}
-                        definition={DIMENSION_TOOLTIPS[scenario.dimension]}
-                      >
-                        <span>{scenario.dimensionLabel}</span>
-                      </TermTooltip>
-                    </span>
 
-                    {/* Mobile compact right cue: Top pick on #1 only, otherwise score or ~1 min */}
-                    <span className="md:hidden">
-                      {isTopPick ? (
-                        <span className="text-amber-300 font-medium">Top pick</span>
-                      ) : bestScore !== undefined ? (
-                        <span className="font-mono text-emerald-300">{bestScore}%</span>
-                      ) : (
-                        <span className="font-mono text-zinc-500">~1 min</span>
+                      <span className="md:hidden">
+                        {isTopPick ? (
+                          <span className="text-amber-300 font-medium">
+                            Top pick
+                          </span>
+                        ) : bestScore !== undefined ? (
+                          <span className="font-mono text-emerald-300">
+                            {bestScore}%
+                          </span>
+                        ) : (
+                          <span className="font-mono text-zinc-500">~1 min</span>
+                        )}
+                      </span>
+
+                      {isRecommended && (
+                        <span className="hidden md:inline text-amber-300 font-medium">
+                          Suggested
+                        </span>
                       )}
-                    </span>
+                    </div>
 
-                    {/* Desktop badge */}
-                    {isRecommended && (
-                      <span className="hidden md:inline text-amber-300 font-medium">
-                        Suggested for you
-                      </span>
-                    )}
-                  </div>
+                    {/* Mobile layout */}
+                    <div className="md:hidden space-y-2">
+                      <div className="flex items-center justify-between gap-2.5">
+                        <div className="font-serif-soft text-[17px] leading-snug text-zinc-50 min-w-0 flex-1">
+                          {scenario.title}
+                        </div>
+                        <ScenarioVignette
+                          scenarioId={scenario.id}
+                          dimension={scenario.dimension}
+                          size="sm"
+                          className="shrink-0 opacity-85"
+                        />
+                      </div>
+                      <p className="text-xs text-zinc-400 leading-relaxed line-clamp-2">
+                        {scenario.hook}
+                      </p>
+                    </div>
 
-                  {/* Mobile layout: Title + Vignette paired cleanly, full-width 2-line hook underneath */}
-                  <div className="md:hidden space-y-2">
-                    <div className="flex items-center justify-between gap-2.5">
-                      <div className="font-serif-soft text-[17px] leading-snug text-zinc-50 min-w-0 flex-1">
-                        {scenario.title}
+                    {/* Desktop layout */}
+                    <div className="hidden md:flex items-start justify-between gap-3">
+                      <div className="min-w-0 space-y-1.5 flex-1">
+                        <div className="font-serif-soft text-lg text-zinc-50 group-hover:text-zinc-100 transition">
+                          {scenario.title}
+                        </div>
+                        <p className="text-xs text-zinc-400 leading-relaxed">
+                          {scenario.hook}
+                        </p>
                       </div>
                       <ScenarioVignette
                         scenarioId={scenario.id}
                         dimension={scenario.dimension}
                         size="sm"
-                        className="shrink-0 opacity-85"
+                        className="shrink-0 opacity-85 group-hover:opacity-100 transition-opacity"
                       />
                     </div>
-                    <p className="text-xs text-zinc-400 leading-relaxed line-clamp-2">
-                      {scenario.hook}
-                    </p>
                   </div>
 
-                  {/* Desktop layout */}
-                  <div className="hidden md:flex items-start justify-between gap-3">
-                    <div className="min-w-0 space-y-1.5 flex-1">
-                      <div className="font-serif-soft text-lg text-zinc-50 group-hover:text-zinc-100 transition">
-                        {scenario.title}
-                      </div>
-                      <p className="text-xs text-zinc-400 leading-relaxed">
-                        {scenario.hook}
-                      </p>
-                    </div>
-                    <ScenarioVignette
-                      scenarioId={scenario.id}
-                      dimension={scenario.dimension}
-                      size="sm"
-                      className="shrink-0 opacity-85 group-hover:opacity-100 transition-opacity"
-                    />
+                  <div className="hidden md:flex items-center justify-between pt-2 text-xs text-zinc-500 border-t border-[var(--border-subtle)]">
+                    <span className="font-mono text-[11px]">
+                      {bestScore !== undefined
+                        ? `${bestScore}% calm`
+                        : scenario.durationLabel}
+                    </span>
+                    <span className="inline-flex items-center gap-1 text-zinc-200 font-medium transition">
+                      {interactionMode === "type" ? "Type" : "Start"}{" "}
+                      <ArrowRight className="h-3.5 w-3.5 group-hover:translate-x-0.5 transition-transform" />
+                    </span>
                   </div>
-                </div>
-
-                {/* Desktop Footer (hidden on mobile since whole card is tappable & meta is up top) */}
-                <div className="hidden md:flex items-center justify-between pt-2 text-xs text-zinc-500 border-t border-[var(--border-subtle)]">
-                  <span className="font-mono text-[11px]">
-                    {bestScore !== undefined ? `${bestScore}% calm` : scenario.durationLabel}
-                  </span>
-                  <span className="inline-flex items-center gap-1 text-zinc-200 font-medium transition">
-                    Start{" "}
-                    <ArrowRight className="h-3.5 w-3.5 group-hover:translate-x-0.5 transition-transform" />
-                  </span>
-                </div>
-              </button>
-            );
-          })}
-        </div>
-      </section>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {/* Saved Custom Scenarios (Local Mac) */}
       {customScenarios.length > 0 && (
-        <section className="space-y-3 border-t border-[var(--border-subtle)] pt-5 sm:pt-8">
+        <section className="space-y-3 border-t border-[var(--border-subtle)] pt-5 sm:pt-7">
           <div className="flex items-center justify-between">
             <h2 className="text-[11px] sm:text-xs uppercase tracking-[0.14em] text-zinc-500 font-medium">
               Your Custom Scenarios
@@ -1162,7 +1635,7 @@ export function PracticeStudio() {
                 >
                   <button
                     type="button"
-                    onClick={() => startScenario(scenario)}
+                    onClick={() => startScenario({ ...scenario, format: "scene" })}
                     className="min-w-0 flex-1 text-left space-y-0.5 sm:space-y-1 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] rounded-lg"
                   >
                     <div className="flex flex-wrap items-center gap-2">
@@ -1195,7 +1668,7 @@ export function PracticeStudio() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => startScenario(scenario)}
+                      onClick={() => startScenario({ ...scenario, format: "scene" })}
                       aria-label={`Start ${scenario.title}`}
                       className="rounded-lg p-1 text-zinc-500 hover:text-zinc-200 transition cursor-pointer"
                     >
@@ -1209,57 +1682,15 @@ export function PracticeStudio() {
         </section>
       )}
 
-      {/* More Scenarios Grouped by Dimension */}
-      <section className="space-y-4 sm:space-y-6 border-t border-[var(--border-subtle)] pt-5 sm:pt-9">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 sm:gap-4">
-          <div className="flex items-baseline justify-between sm:block sm:space-y-1">
-            <h2 className="text-[11px] sm:text-xl uppercase sm:normal-case tracking-[0.14em] sm:tracking-normal font-medium sm:font-serif-soft text-zinc-500 sm:text-zinc-100">
-              <span className="sm:hidden">By Skill</span>
-              <span className="hidden sm:inline">More Scenarios</span>
-            </h2>
-            <p className="text-[11px] sm:text-xs text-zinc-500">
-              {EXTRA_SCENARIO_CATALOG.length} scenarios
-            </p>
-          </div>
-
-          {/* Calm Dimension Filter Pills */}
-          <div className="flex flex-nowrap overflow-x-auto no-scrollbar -mx-4 px-4 pb-0.5 sm:mx-0 sm:px-0 sm:pb-0 sm:flex-wrap items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => {
-                setDimensionFilter("all");
-                sfx.tick(520);
-              }}
-              className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-xs transition cursor-pointer ${
-                dimensionFilter === "all"
-                  ? "bg-zinc-100 text-zinc-950 font-medium"
-                  : "border border-[var(--border-subtle)] text-zinc-400 hover:text-zinc-200 hover:border-[var(--border-strong)]"
-              }`}
-            >
-              All
-            </button>
-            {orderedDimensions.map((dim) => {
-              const active = dimensionFilter === dim.id;
-              return (
-                <button
-                  key={dim.id}
-                  type="button"
-                  onClick={() => {
-                    setDimensionFilter(dim.id);
-                    sfx.tick(540);
-                  }}
-                  className={`shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs transition cursor-pointer ${
-                    active
-                      ? "bg-zinc-100 text-zinc-950 font-medium"
-                      : "border border-[var(--border-subtle)] text-zinc-400 hover:text-zinc-200 hover:border-[var(--border-strong)]"
-                  }`}
-                >
-                  <DimensionIcon dimension={dim.id} className="h-3 w-3" />
-                  {dim.shortLabel}
-                </button>
-              );
-            })}
-          </div>
+      {/* All Scenarios Grouped by Skill */}
+      <section className="space-y-4 sm:space-y-6 border-t border-[var(--border-subtle)] pt-5 sm:pt-7">
+        <div className="flex items-baseline justify-between gap-3">
+          <h2 className="text-[11px] sm:text-lg uppercase sm:normal-case tracking-[0.14em] sm:tracking-normal font-medium sm:font-serif-soft text-zinc-500 sm:text-zinc-100">
+            {dimensionFilter === "all" ? "More Scenarios" : "Scenarios"}
+          </h2>
+          <p className="text-[11px] sm:text-xs text-zinc-500">
+            {totalVisibleCount} total
+          </p>
         </div>
 
         <div className="space-y-4 sm:space-y-6">
@@ -1280,13 +1711,18 @@ export function PracticeStudio() {
                           : "bg-emerald-500/12 text-emerald-400"
                       }`}
                     >
-                      <DimensionIcon dimension={dim.id} className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+                      <DimensionIcon
+                        dimension={dim.id}
+                        className="h-3 w-3 sm:h-3.5 sm:w-3.5"
+                      />
                     </span>
                     <TermTooltip
                       title={dim.label}
                       definition={DIMENSION_TOOLTIPS[dim.id]}
                     >
-                      <span className="font-medium text-zinc-200">{dim.shortLabel}</span>
+                      <span className="font-medium text-zinc-200">
+                        {dim.shortLabel}
+                      </span>
                     </TermTooltip>
                     {isRecommended && (
                       <span className="hidden sm:inline text-[11px] text-amber-300 font-medium">
@@ -1308,9 +1744,21 @@ export function PracticeStudio() {
                       <button
                         key={scenario.id}
                         type="button"
-                        onMouseEnter={() => void prefetchExtraScenarioChunk(scenario.chunk)}
-                        onFocus={() => void prefetchExtraScenarioChunk(scenario.chunk)}
-                        onClick={() => void startExtraScenario(scenario)}
+                        onMouseEnter={() => {
+                          if (scenario.extraMeta) {
+                            void prefetchExtraScenarioChunk(
+                              scenario.extraMeta.chunk
+                            );
+                          }
+                        }}
+                        onFocus={() => {
+                          if (scenario.extraMeta) {
+                            void prefetchExtraScenarioChunk(
+                              scenario.extraMeta.chunk
+                            );
+                          }
+                        }}
+                        onClick={() => void startCatalogEntry(scenario)}
                         className="group w-full px-4 py-3 sm:px-5 sm:py-4 text-left hover:bg-white/[0.03] transition flex items-center justify-between gap-3 sm:gap-4 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--focus-ring)]"
                       >
                         <div className="flex items-center gap-3.5 min-w-0">
@@ -1321,8 +1769,23 @@ export function PracticeStudio() {
                             className="hidden sm:inline-flex shrink-0 opacity-80 group-hover:opacity-100 transition-opacity"
                           />
                           <div className="min-w-0 space-y-0.5 sm:space-y-1">
-                            <div className="font-serif-soft text-[15px] sm:text-base text-zinc-100 group-hover:text-zinc-50 transition truncate">
-                              {scenario.title}
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span className="font-serif-soft text-[15px] sm:text-base text-zinc-100 group-hover:text-zinc-50 transition truncate">
+                                {scenario.title}
+                              </span>
+                              <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-white/[0.04] px-2 py-0.5 text-[10px] text-zinc-400">
+                                {scenario.format === "text" ? (
+                                  <>
+                                    <MessageCircle className="h-2.5 w-2.5" />
+                                    Text
+                                  </>
+                                ) : (
+                                  <>
+                                    <Users className="h-2.5 w-2.5" />
+                                    In-person
+                                  </>
+                                )}
+                              </span>
                             </div>
                             <p className="text-xs text-zinc-400 leading-relaxed line-clamp-1 sm:line-clamp-none">
                               {scenario.hook}
@@ -1351,8 +1814,6 @@ export function PracticeStudio() {
           })}
         </div>
       </section>
-        </>
-      )}
 
       {/* Custom Scenario Setup Modal (Portaled to document.body) */}
       {mounted &&
@@ -1383,7 +1844,8 @@ export function PracticeStudio() {
                         Build a Custom Scenario
                       </h2>
                       <p className="text-xs text-zinc-400">
-                        Describe a real moment you want to rehearse, or pick one of your Patterns.
+                        Describe a real moment you want to rehearse, or pick one
+                        of your Patterns.
                       </p>
                     </div>
                     <button
@@ -1471,7 +1933,9 @@ export function PracticeStudio() {
                                           (d) => d.id === spot.dimension
                                         )
                                       ) {
-                                        setCustomDim(spot.dimension as DimensionId);
+                                        setCustomDim(
+                                          spot.dimension as DimensionId
+                                        );
                                       }
                                     }
                                   }}
@@ -1482,7 +1946,9 @@ export function PracticeStudio() {
                                   }`}
                                 >
                                   <Feather className="h-3 w-3 text-amber-300 shrink-0" />
-                                  <span className="truncate max-w-[230px]">{spot.title}</span>
+                                  <span className="truncate max-w-[230px]">
+                                    {spot.title}
+                                  </span>
                                 </button>
                               );
                             })}
@@ -1491,7 +1957,9 @@ export function PracticeStudio() {
                       )}
 
                       <div className="space-y-2">
-                        <div className="text-xs text-zinc-500">Skill to practice</div>
+                        <div className="text-xs text-zinc-500">
+                          Skill to practice
+                        </div>
                         <div className="flex flex-wrap gap-1.5">
                           {ASSESSMENT_DIMENSIONS.map((dim) => {
                             const active = customDim === dim.id;
@@ -1509,7 +1977,10 @@ export function PracticeStudio() {
                                     : "border-transparent bg-white/[0.03] text-zinc-400 hover:text-zinc-200"
                                 }`}
                               >
-                                <DimensionIcon dimension={dim.id} className="h-3 w-3" />
+                                <DimensionIcon
+                                  dimension={dim.id}
+                                  className="h-3 w-3"
+                                />
                                 {dim.shortLabel}
                               </button>
                             );

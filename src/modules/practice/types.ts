@@ -23,6 +23,8 @@ export interface ScenarioNode {
   choices: ScenarioChoice[];
 }
 
+export type ScenarioFormat = "text" | "scene";
+
 export interface ScenarioChain {
   id: string;
   title: string;
@@ -30,6 +32,10 @@ export interface ScenarioChain {
   dimensionLabel: string;
   durationLabel: string;
   hook: string;
+  /** "text" = text-message thread; "scene" = in-person/spoken branching scene */
+  format?: ScenarioFormat;
+  /** Optional warm closing message shown after the final turn completes */
+  closingReply?: string;
   featured?: boolean;
   isCustom?: boolean;
   promptContext?: string;

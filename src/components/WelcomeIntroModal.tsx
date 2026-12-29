@@ -570,7 +570,7 @@ export function WelcomeIntroModal({
                     <SpokenLine delay={0.22} className="w-full max-w-xs flex flex-col items-center gap-2.5 pt-1">
                       <button
                         type="button"
-                        onClick={() => finishIntro("/practice")}
+                        onClick={() => finishIntro("/practice?start=dry-text-shift")}
                         className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-6 py-3 text-sm font-medium transition cursor-pointer"
                       >
                         <MessageCircle className="h-4 w-4" />
