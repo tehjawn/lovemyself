@@ -240,6 +240,27 @@ export function PracticeStudio() {
     return [...textEntries, ...featuredSceneEntries, ...extraSceneEntries];
   }, []);
 
+  const exitActiveScenario = useCallback(() => {
+    setActiveScenario(null);
+    sfx.tick(380);
+    if (typeof window !== "undefined") {
+      try {
+        const url = new URL(window.location.href);
+        if (url.searchParams.has("start")) {
+          url.searchParams.delete("start");
+          window.history.replaceState(
+            null,
+            "",
+            url.pathname + (url.search ? url.search : "")
+          );
+        }
+      } catch {
+        // ignore
+      }
+      window.scrollTo({ top: 0, behavior: "auto" });
+    }
+  }, []);
+
   const startScenario = useCallback((scenario: ScenarioChain) => {
     setActiveScenario(scenario);
     setCurrentNodeId(scenario.nodes[0].id);
@@ -668,10 +689,7 @@ export function PracticeStudio() {
             <div className="flex items-center gap-2 min-w-0">
               <button
                 type="button"
-                onClick={() => {
-                  setActiveScenario(null);
-                  sfx.tick(380);
-                }}
+                onClick={exitActiveScenario}
                 aria-label="Back to all scenarios"
                 className="inline-flex h-7 w-7 sm:h-auto sm:w-auto items-center justify-center rounded-full border border-[var(--border-subtle)] sm:border-0 bg-white/[0.03] sm:bg-transparent text-zinc-400 hover:text-zinc-100 transition cursor-pointer shrink-0"
               >
@@ -923,10 +941,7 @@ export function PracticeStudio() {
         <div className="hidden sm:flex items-center justify-between border-t border-white/[0.06] pt-4">
           <button
             type="button"
-            onClick={() => {
-              setActiveScenario(null);
-              sfx.tick(380);
-            }}
+            onClick={exitActiveScenario}
             className="inline-flex items-center gap-1.5 text-xs text-zinc-500 hover:text-zinc-200 cursor-pointer"
           >
             <ArrowLeft className="h-3.5 w-3.5" /> All scenarios
@@ -1152,7 +1167,7 @@ export function PracticeStudio() {
           </button>
           <button
             type="button"
-            onClick={() => setActiveScenario(null)}
+            onClick={exitActiveScenario}
             className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-4 py-2.5 sm:py-2 text-xs text-zinc-200 hover:bg-white/[0.05] cursor-pointer"
           >
             All scenarios
@@ -1511,7 +1526,7 @@ export function PracticeStudio() {
             </span>
           </div>
 
-          <div className="flex md:grid md:grid-cols-2 gap-3 md:gap-4 overflow-x-auto md:overflow-visible snap-x snap-mandatory no-scrollbar -mx-4 px-4 md:mx-0 md:px-0 pb-1 md:pb-0">
+          <div className="flex md:grid md:grid-cols-2 gap-3 md:gap-4 overflow-x-auto md:overflow-visible snap-x snap-mandatory no-scrollbar pb-1 md:pb-0">
             {featuredEntries.map((scenario, idx) => {
               const isRecommended = recommendedDims.includes(scenario.dimension);
               const isTopPick = idx === 0 && isRecommended;
@@ -1791,9 +1806,9 @@ export function PracticeStudio() {
                             size="sm"
                             className="hidden sm:inline-flex shrink-0 opacity-80 group-hover:opacity-100 transition-opacity"
                           />
-                          <div className="min-w-0 space-y-0.5 sm:space-y-1">
-                            <div className="flex items-center gap-2 min-w-0">
-                              <span className="font-serif-soft text-[15px] sm:text-base text-zinc-100 group-hover:text-zinc-50 transition truncate">
+                          <div className="min-w-0 space-y-1">
+                            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
+                              <span className="font-serif-soft text-[15px] sm:text-base leading-snug text-zinc-100 group-hover:text-zinc-50 transition">
                                 {scenario.title}
                               </span>
                               <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-white/[0.04] px-2 py-0.5 text-[10px] text-zinc-400">
@@ -1810,7 +1825,7 @@ export function PracticeStudio() {
                                 )}
                               </span>
                             </div>
-                            <p className="text-xs text-zinc-400 leading-relaxed line-clamp-1 sm:line-clamp-none">
+                            <p className="text-xs text-zinc-400 leading-relaxed line-clamp-2 sm:line-clamp-none">
                               {scenario.hook}
                             </p>
                           </div>

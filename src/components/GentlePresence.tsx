@@ -32,7 +32,7 @@ export function WeeklyRhythmStrip({
       href={href}
       onClick={() => sfx.tick(510)}
       title="Every day you check in, reflect, or keep a small win counts - and never resets."
-      className="group inline-flex flex-wrap items-center gap-3 sm:gap-3.5 sm:rounded-full sm:border sm:border-[var(--border-subtle)] sm:bg-white/[0.018] sm:hover:bg-white/[0.04] sm:hover:border-[var(--border-strong)] py-0.5 sm:px-3.5 sm:py-2 transition-colors"
+      className="group inline-flex flex-wrap sm:flex-nowrap items-center gap-3 sm:gap-3.5 sm:rounded-full sm:border sm:border-[var(--border-subtle)] sm:bg-white/[0.018] sm:hover:bg-white/[0.04] sm:hover:border-[var(--border-strong)] py-0.5 sm:px-3.5 sm:py-2 transition-colors"
     >
       {/* 7 quiet organic day dots */}
       <div
@@ -73,9 +73,9 @@ export function WeeklyRhythmStrip({
         ))}
       </div>
 
-      <span aria-hidden className="h-3.5 w-px bg-[var(--border-subtle)]" />
+      <span aria-hidden className="h-3.5 w-px bg-[var(--border-subtle)] shrink-0" />
 
-      <span className="text-xs text-zinc-400 group-hover:text-zinc-200 transition-colors tabular-nums">
+      <span className="text-xs text-zinc-400 group-hover:text-zinc-200 transition-colors tabular-nums whitespace-nowrap">
         {daysLabel}
       </span>
     </Link>

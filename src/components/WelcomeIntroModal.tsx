@@ -225,7 +225,7 @@ export function WelcomeIntroModal({
             </div>
 
             {/* Narrative Stage */}
-            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain -mx-1 px-1 flex flex-col sm:min-h-[340px]">
+            <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar overscroll-contain -mx-1 px-1 flex flex-col sm:min-h-[340px]">
               <div className="my-auto py-1">
               <AnimatePresence mode="wait">
                 {/* STEP 0: DELIBERATE WARM GREETING & NAME FIRST */}
@@ -234,8 +234,8 @@ export function WelcomeIntroModal({
                     key="narrative-0"
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
-                    exit={{ opacity: 0, y: -8, filter: "blur(3px)" }}
-                    transition={{ duration: 0.36, ease: EASE_CALM }}
+                    exit={{ opacity: 0, y: -6 }}
+                    transition={{ duration: 0.24, ease: EASE_CALM }}
                     className="flex flex-col items-center text-center space-y-6"
                   >
                     {/* Soft Breathing Orb (self-contained glow box so radial gradient never clips) */}
@@ -385,8 +385,8 @@ export function WelcomeIntroModal({
                     key="narrative-1"
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
-                    exit={{ opacity: 0, y: -8, filter: "blur(3px)" }}
-                    transition={{ duration: 0.36, ease: EASE_CALM }}
+                    exit={{ opacity: 0, y: -6 }}
+                    transition={{ duration: 0.24, ease: EASE_CALM }}
                     className="space-y-6"
                   >
                     <div className="text-center space-y-2.5">
@@ -463,8 +463,8 @@ export function WelcomeIntroModal({
                     key="narrative-2"
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
-                    exit={{ opacity: 0, y: -8, filter: "blur(3px)" }}
-                    transition={{ duration: 0.36, ease: EASE_CALM }}
+                    exit={{ opacity: 0, y: -6 }}
+                    transition={{ duration: 0.24, ease: EASE_CALM }}
                     className="space-y-6 text-center"
                   >
                     <div className="space-y-2.5">
@@ -553,8 +553,8 @@ export function WelcomeIntroModal({
                     key="narrative-3"
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
-                    exit={{ opacity: 0, y: -8, filter: "blur(3px)" }}
-                    transition={{ duration: 0.36, ease: EASE_CALM }}
+                    exit={{ opacity: 0, y: -6 }}
+                    transition={{ duration: 0.24, ease: EASE_CALM }}
                     className="flex flex-col items-center text-center space-y-7 py-2"
                   >
                     <motion.div

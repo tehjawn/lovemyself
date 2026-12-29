@@ -1862,8 +1862,8 @@ function DailyContent() {
 
                 {/* Gentle Reflection Prompt Card */}
                 <div className="mirror-card rounded-3xl p-4 sm:p-6 space-y-3 sm:space-y-4">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex flex-nowrap overflow-x-auto no-scrollbar sm:flex-wrap items-center gap-1.5 min-w-0">
+                  <div className="flex items-center justify-between gap-2 min-w-0">
+                    <div className="flex flex-1 flex-nowrap overflow-x-auto no-scrollbar sm:flex-wrap items-center gap-1.5 min-w-0 pr-1">
                       {REFLECTION_MOODS.map((m) => {
                         const active = promptMood === m.id;
                         return (

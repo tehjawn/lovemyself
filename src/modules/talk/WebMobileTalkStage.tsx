@@ -869,7 +869,7 @@ export function WebMobileTalkStage({
     config.lanUrl.trim().startsWith("http://");
 
   return (
-    <div className="max-w-3xl mx-auto flex flex-col min-h-[calc(100dvh-10rem)] sm:min-h-[calc(100dvh-7rem)] space-y-4">
+    <div className="max-w-3xl mx-auto flex flex-col min-h-[calc(100dvh-11rem)] sm:min-h-[calc(100dvh-9rem)] space-y-4">
       {/* Compact Header - never clips the 988 clinical safety note */}
       <div className="flex items-start justify-between gap-3 border-b border-[var(--border-subtle)] pb-3">
         <div className="flex items-start gap-2.5 min-w-0">
@@ -916,6 +916,7 @@ export function WebMobileTalkStage({
               setSettingsOpen((v) => !v);
             }}
             aria-expanded={settingsOpen}
+            aria-label="Talk settings"
             className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.03] hover:bg-white/[0.08] px-3 py-1.5 text-xs text-zinc-300 hover:text-zinc-100 transition cursor-pointer"
           >
             <Settings2 className="h-3.5 w-3.5 text-emerald-300/80" />
