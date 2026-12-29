@@ -39,11 +39,11 @@ const THEME_INIT_SCRIPT = `
       'candlelight': { polarity: 'dark', mood: 'paper', color: '#171513' },
       'break-of-dawn': { polarity: 'light', mood: 'horizon', color: '#e7eff5' },
       'living-dusk': { polarity: 'dark', mood: 'horizon', color: '#141b26' },
-      'minimal-light': { polarity: 'light', mood: 'minimal', color: '#f9f9f8' },
-      'minimal-dark': { polarity: 'dark', mood: 'minimal', color: '#151514' },
-      'high-contrast': { polarity: 'dark', mood: 'minimal', color: '#000000' }
+      'minimal-light': { polarity: 'light', mood: 'minimal', color: '#ffffff' },
+      'minimal-dark': { polarity: 'dark', mood: 'minimal', color: '#080808' }
     };
     var savedId = localStorage.getItem('lovemyself_theme_id_v1');
+    if (savedId === 'high-contrast') savedId = 'minimal-dark';
     var legacy = localStorage.getItem('mirror_theme');
     var themeId = THEME_META[savedId]
       ? savedId

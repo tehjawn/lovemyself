@@ -1596,27 +1596,30 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               );
             })}
 
-            {/* Progressive Disclosure Toggle (Simple 3-room default vs. Full 5-room toolkit) */}
+            {/* Clean Accordion Disclosure Toggle (Show all tools / Hide extra tools) */}
             {space === "myself" && (
-              <div className="pt-2">
+              <div className="pt-2 mt-1 border-t border-[var(--border-subtle)]/60">
                 <button
                   type="button"
+                  aria-expanded={workspacePrefs.depth === "full"}
                   onClick={() => {
                     const nextDepth =
                       workspacePrefs.depth === "simple" ? "full" : "simple";
                     sfx.tick(nextDepth === "full" ? 560 : 480);
                     updateWorkspacePrefs({ depth: nextDepth });
                   }}
-                  className="w-full flex items-center justify-between rounded-xl px-3 py-2 text-[11.5px] text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.04] transition cursor-pointer"
+                  className="group w-full flex items-center justify-between rounded-xl px-3 py-2 text-xs text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.04] transition cursor-pointer"
                 >
                   <span>
                     {workspacePrefs.depth === "simple"
-                      ? "Show full toolkit"
-                      : "Switch to Simple view"}
+                      ? "Show all tools"
+                      : "Hide extra tools"}
                   </span>
-                  <span className="font-mono text-[10px] opacity-70">
-                    {workspacePrefs.depth === "simple" ? "+2 rooms" : "3 rooms"}
-                  </span>
+                  <ChevronDown
+                    className={`h-3.5 w-3.5 text-zinc-500 group-hover:text-zinc-300 transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+                      workspacePrefs.depth === "full" ? "rotate-180" : "rotate-0"
+                    }`}
+                  />
                 </button>
               </div>
             )}

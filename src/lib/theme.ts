@@ -10,8 +10,7 @@ export type ThemeId =
   | "break-of-dawn"
   | "living-dusk"
   | "minimal-light"
-  | "minimal-dark"
-  | "high-contrast";
+  | "minimal-dark";
 
 export interface ThemeMeta {
   id: ThemeId;
@@ -93,11 +92,11 @@ export const THEME_OPTIONS: ThemeMeta[] = [
     mood: "minimal",
     moodLabel: "Minimal",
     polarity: "light",
-    tagline: "Pure matte alabaster and ink - zero glows, pure stillness.",
-    themeColor: "#f9f9f8",
-    swatchSidebar: "#f2f2f0",
-    swatchAccent: "#2c2c2a",
-    swatchInk: "#171716",
+    tagline: "Crisp high-contrast paper & ink (WCAG AAA) - zero glows, pure clarity.",
+    themeColor: "#ffffff",
+    swatchSidebar: "#f4f4f2",
+    swatchAccent: "#171716",
+    swatchInk: "#0c0c0b",
   },
   {
     id: "minimal-dark",
@@ -106,22 +105,9 @@ export const THEME_OPTIONS: ThemeMeta[] = [
     mood: "minimal",
     moodLabel: "Minimal",
     polarity: "dark",
-    tagline: "Matte charcoal and bone - zero ornament, quiet clarity.",
-    themeColor: "#151514",
-    swatchSidebar: "#1a1a19",
-    swatchAccent: "#d4d1ca",
-    swatchInk: "#eceae5",
-  },
-  {
-    id: "high-contrast",
-    name: "High Contrast",
-    shortName: "High Contrast",
-    mood: "minimal",
-    moodLabel: "Accessibility",
-    polarity: "dark",
-    tagline: "WCAG AAA crisp contrast, solid borders, unmistakable focus rings.",
-    themeColor: "#000000",
-    swatchSidebar: "#0a0a0a",
+    tagline: "Crisp high-contrast obsidian & white (WCAG AAA) - zero ornament, maximum legibility.",
+    themeColor: "#080808",
+    swatchSidebar: "#101010",
     swatchAccent: "#7ce8a6",
     swatchInk: "#ffffff",
   },
@@ -151,7 +137,7 @@ export const THEME_GROUPS: Array<{
   {
     mood: "minimal",
     label: "Minimal",
-    description: "Matte monochrome stillness",
+    description: "High-contrast monochrome stillness (WCAG AAA)",
     light: THEME_OPTIONS[4],
     dark: THEME_OPTIONS[5],
   },
@@ -165,6 +151,7 @@ export function getThemeMeta(id: ThemeId): ThemeMeta {
 
 export function resolveThemeId(raw: string | null | undefined): ThemeId | null {
   if (!raw) return null;
+  if (raw === "high-contrast") return "minimal-dark";
   if (THEME_MAP.has(raw as ThemeId)) return raw as ThemeId;
   if (raw === "light") return "sunlit-linen";
   if (raw === "dark") return "candlelight";

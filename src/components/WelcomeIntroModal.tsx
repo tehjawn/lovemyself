@@ -201,10 +201,10 @@ export function WelcomeIntroModal({
                     aria-label={`Go to step ${dot + 1}`}
                     className={`h-1.5 rounded-full transition-[width,background-color] duration-500 cursor-pointer ${
                       dot === step
-                        ? "w-7 bg-zinc-200/90"
+                        ? "w-7 bg-[var(--text-primary)] opacity-85"
                         : dot < step
-                          ? "w-2 bg-emerald-400/70"
-                          : "w-1.5 bg-white/[0.12]"
+                          ? "w-2 bg-emerald-500/80"
+                          : "w-1.5 bg-[var(--border-strong)]"
                     }`}
                   />
                 ))}
