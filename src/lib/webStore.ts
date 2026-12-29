@@ -544,58 +544,92 @@ export function webGenerateReview(periodType: "weekly" | "monthly"): {
     (c) => c.entryDate >= startDate && c.entryDate <= endDate
   );
   const biometrics = webListBiometrics().biometrics;
-  const { markers } = webListMarkers();
   const count = checkIns.length;
 
   const avg = (nums: number[]) =>
     nums.length ? Math.round(nums.reduce((a, b) => a + b, 0) / nums.length) : 0;
 
   let headline =
-    "No check-ins logged in this window yet - capture a few Daily Pulses to see your patterns emerge.";
+    "A quiet stretch waiting to unfold - capture a few quick check-ins to hear your story emerge.";
   const blindSpots: ReviewBlindSpot[] = [];
   const progressMarkers: ReviewProgressMarker[] = [];
   const skillReps: ReviewSkillRep[] = [];
-  let biometricInsight =
-    "Import Oura Ring data or log sleep scores in Vault to connect rest with daily calm.";
+  let biometricInsight = "";
 
   if (count > 0) {
-    const avgStress = Number(
-      (checkIns.reduce((s, c) => s + c.anxietyScore, 0) / count).toFixed(1)
-    );
+    const avgStress = checkIns.reduce((s, c) => s + c.anxietyScore, 0) / count;
     const scored = checkIns.filter((c) => c.analysis);
     const avgRestraint = avg(scored.map((c) => c.analysis!.restraint));
     const avgOverExp = avg(scored.map((c) => c.analysis!.overExplaining));
     const avgDef = avg(scored.map((c) => c.analysis!.defensiveness));
     const avgHedge = avg(scored.map((c) => c.analysis!.hedging));
 
+    // Top feeling words in this stretch
+    const feelingCounts = new Map<string, { label: string; count: number }>();
+    for (const c of checkIns) {
+      for (const w of c.feelingWords || []) {
+        const cleaned = w.trim();
+        if (!cleaned) continue;
+        const k = cleaned.toLowerCase();
+        const prev = feelingCounts.get(k);
+        if (prev) prev.count += 1;
+        else feelingCounts.set(k, { label: cleaned, count: 1 });
+      }
+    }
+    const topWords = [...feelingCounts.values()]
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 2)
+      .map((x) => x.label.toLowerCase());
+
     const sortedByStress = [...checkIns].sort((a, b) => b.anxietyScore - a.anxietyScore);
     const peakEntry = sortedByStress[0];
     const calmEntry = sortedByStress[sortedByStress.length - 1];
 
-    headline = `Across ${count} reflection${count === 1 ? "" : "s"}, Calm Restraint averaged ${avgRestraint}/100 with average stress at ${avgStress}/10.`;
+    if (topWords.length >= 2) {
+      headline =
+        avgStress <= 4.5
+          ? `Mostly ${topWords[0]} and ${topWords[1]} lately - finding a steadier rhythm when it counts.`
+          : `You moved through ${topWords[0]} and ${topWords[1]} moments while staying honest with yourself.`;
+    } else if (topWords.length === 1) {
+      headline =
+        avgStress <= 4.5
+          ? `A stretch colored by feeling ${topWords[0]}, with real calm underneath.`
+          : `Holding ${topWords[0]} moments gently instead of rushing past them.`;
+    } else {
+      headline =
+        avgStress <= 4.5
+          ? "A steadier stretch lately - more space between what happens and how you respond."
+          : "You carried some heavy weather lately and still paused to check in with yourself.";
+    }
 
     blindSpots.push({
       title:
         avgOverExp >= avgDef && avgOverExp >= avgHedge
-          ? `Over-Explaining Under Stress (avg ${avgOverExp}/100)`
+          ? "Wanting to explain away the tension"
           : avgHedge >= avgDef
-            ? `Softening Plain Needs (avg ${avgHedge}/100)`
-            : `Bracing Under Tension (avg ${avgDef}/100)`,
-      detail: `Your highest stress day (${peakEntry.anxietyScore}/10) showed up on ${peakEntry.entryDate}. Slowing down to one or two plain sentences can ease that moment.`,
-      evidenceQuote: peakEntry.journalText.slice(0, 120) || undefined,
+            ? "Softening what you actually need"
+            : "Bracing when things feel sharp",
+      detail: peakEntry.triggerText
+        ? `Things felt tenderest around "${peakEntry.triggerText}". Pausing for a breath and saying one plain, kind sentence can take the pressure off.`
+        : "On your heaviest day lately, tension crept in quickly. Slowing down to one or two plain sentences can soften that moment.",
+      evidenceQuote: peakEntry.journalText.trim().slice(0, 130) || undefined,
     });
 
     progressMarkers.push({
-      title: `Steady Calm Restraint (avg ${avgRestraint}/100)`,
+      title:
+        avgRestraint >= 65
+          ? "Pausing before reacting"
+          : "Noticing feelings as they arrive",
       detail:
-        calmEntry.restraintWin ||
-        "You paused to check in with yourself honestly instead of running on autopilot.",
+        calmEntry.restraintWin?.trim() ||
+        "You took a quiet moment to check in honestly instead of running on autopilot.",
       markerId: 18,
     });
 
     progressMarkers.push({
-      title: `${markers.filter((m) => m.status === "strong").length} Strong & ${markers.filter((m) => m.status === "building").length} Building Signs`,
-      detail: `Showing up across ${count} reflection${count === 1 ? "" : "s"} builds real emotional awareness over time.`,
+      title: "Staying in touch with yourself",
+      detail:
+        "Coming back to name how you actually feel - whether calm or tender - builds quiet self-trust over time.",
       markerId: 19,
     });
 
@@ -605,8 +639,11 @@ export function webGenerateReview(periodType: "weekly" | "monthly"): {
       .filter((p) => p.b && p.b.sleepScore != null);
 
     if (paired.length >= 2) {
-      const avgSleep = avg(paired.map((p) => p.b!.sleepScore!));
-      biometricInsight = `Across ${paired.length} matched sleep days, your average Sleep Score was ${avgSleep} alongside average stress of ${avgStress}/10.`;
+      const rested = paired.filter((p) => (p.b!.sleepScore ?? 0) >= 75);
+      biometricInsight =
+        rested.length >= Math.ceil(paired.length / 2)
+          ? "Better rest seemed to give your nervous system extra cushion across this stretch."
+          : "Lighter sleep showed up right alongside your more stretched days - extra gentleness helps on tired mornings.";
     }
   }
 

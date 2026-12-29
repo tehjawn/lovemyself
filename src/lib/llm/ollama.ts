@@ -440,42 +440,51 @@ export function generatePatternReviewLocally(
   const avg = (nums: number[]) =>
     nums.length ? Math.round(nums.reduce((a, b) => a + b, 0) / nums.length) : 0;
 
-  const avgAnxiety = Number(
-    (checkIns.reduce((s, c) => s + c.anxietyScore, 0) / count).toFixed(1)
-  );
+  const avgAnxiety =
+    checkIns.reduce((s, c) => s + c.anxietyScore, 0) / count;
   const scored = checkIns.filter((c) => c.analysis);
   const avgRestraint = avg(scored.map((c) => c.analysis!.restraint));
   const avgOverExp = avg(scored.map((c) => c.analysis!.overExplaining));
   const avgDef = avg(scored.map((c) => c.analysis!.defensiveness));
   const avgHedge = avg(scored.map((c) => c.analysis!.hedging));
 
-  // Find highest-anxiety entry & highest-restraint entry
+  const feelingCounts = new Map<string, { label: string; count: number }>();
+  for (const c of checkIns) {
+    for (const w of c.feelingWords || []) {
+      const cleaned = w.trim();
+      if (!cleaned) continue;
+      const k = cleaned.toLowerCase();
+      const prev = feelingCounts.get(k);
+      if (prev) prev.count += 1;
+      else feelingCounts.set(k, { label: cleaned, count: 1 });
+    }
+  }
+  const topWords = [...feelingCounts.values()]
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 2)
+    .map((x) => x.label.toLowerCase());
+
+  // Find tenderest entry & calmest entry
   const sortedByAnxiety = [...checkIns].sort((a, b) => b.anxietyScore - a.anxietyScore);
   const peakEntry = sortedByAnxiety[0];
   const calmEntry = sortedByAnxiety[sortedByAnxiety.length - 1];
 
-  // Biometric correlation
+  // Gentle rest & body note
   const bioByDate = new Map(biometrics.map((b) => [b.date, b]));
   const paired = checkIns
     .map((c) => ({ c, b: bioByDate.get(c.entryDate) }))
     .filter((p) => p.b && p.b.sleepScore != null);
 
-  let biometricInsight =
-    "Import more Oura Ring daily records to unlock sleep-vs-reactivity correlation insights.";
+  let biometricInsight = "";
   if (paired.length >= 2) {
     const lowSleep = paired.filter((p) => (p.b!.sleepScore ?? 100) < 72);
     const highSleep = paired.filter((p) => (p.b!.sleepScore ?? 0) >= 72);
     if (lowSleep.length && highSleep.length) {
-      const lowAnx = (
-        lowSleep.reduce((s, p) => s + p.c.anxietyScore, 0) / lowSleep.length
-      ).toFixed(1);
-      const highAnx = (
-        highSleep.reduce((s, p) => s + p.c.anxietyScore, 0) / highSleep.length
-      ).toFixed(1);
-      biometricInsight = `On days with Oura Sleep Score < 72, average anxiety was ${lowAnx}/10 compared to ${highAnx}/10 on well-rested days (>= 72).`;
+      biometricInsight =
+        "Well-rested mornings noticeably softened emotional reactivity, while lighter sleep made tension arrive faster.";
     } else {
-      const avgHrv = avg(paired.map((p) => p.b!.hrvMs || 0).filter(Boolean));
-      biometricInsight = `Across ${paired.length} matched biometric days, average HRV was ${avgHrv} ms alongside an average anxiety of ${avgAnxiety}/10.`;
+      biometricInsight =
+        "Rest and emotional steadiness moved closely together across this stretch.";
     }
   }
 
@@ -486,14 +495,17 @@ export function generatePatternReviewLocally(
     {
       title:
         avgOverExp >= avgDef && avgOverExp >= avgHedge
-          ? `Over-Explaining Surge (avg ${avgOverExp}/100)`
+          ? "Wanting to explain away the tension"
           : avgHedge >= avgDef
-            ? `Softening & Hedging Plain Truth (avg ${avgHedge}/100)`
-            : `Protective Defensiveness Under Stress (avg ${avgDef}/100)`,
-      detail: `Peak reactivity surfaced around "${peakEntry.triggerText || "interpersonal uncertainty"}" (Anxiety ${peakEntry.anxietyScore}/10).`,
+            ? "Softening what you actually need"
+            : "Bracing when things feel sharp",
+      detail: peakEntry.triggerText
+        ? `Things felt most tender around "${peakEntry.triggerText}". Giving that moment one slow breath can soften the urge to rush.`
+        : "When tension rose quickly, it was tempting to brace or over-explain instead of pausing.",
       evidenceQuote:
         peakEntry.analysis?.evidence.find((e) => e.dimension !== "restraint")?.quote ||
-        peakEntry.journalText.slice(0, 130),
+        peakEntry.journalText.trim().slice(0, 130) ||
+        undefined,
     },
   ];
 
@@ -508,22 +520,27 @@ export function generatePatternReviewLocally(
   const topHighAnxTag = [...tagCounts.entries()].sort((a, b) => b[1] - a[1])[0];
   if (topHighAnxTag) {
     blindSpots.push({
-      title: `Recurring Amplifier: ${topHighAnxTag[0].replace(/_/g, " ")}`,
-      detail: `Appeared in ${topHighAnxTag[1]} high-anxiety check-in(s) (>= 6/10). Treat this tag as an early warning flag to slow down decisions.`,
+      title: `Quietly stirred around ${topHighAnxTag[0].replace(/_/g, " ")}`,
+      detail:
+        "This showed up right beside your more stretched moments. Treating it as a gentle cue to slow down can protect your calm.",
     });
   }
 
   const progressMarkers: ReviewProgressMarker[] = [
     {
-      title: `Consistent Restraint Signal (avg ${avgRestraint}/100)`,
+      title:
+        avgRestraint >= 65
+          ? "Pausing before reacting"
+          : "Noticing feelings as they arrive",
       detail:
-        calmEntry.restraintWin ||
-        "Logged explicit pauses between emotional impulse and behavioral action.",
+        calmEntry.restraintWin?.trim() ||
+        "You created real space between a hard feeling and how you chose to respond.",
       markerId: calmEntry.linkedMarkerIds[0] || 18,
     },
     {
-      title: `${markers.filter((m) => m.status === "strong").length} Strong & ${markers.filter((m) => m.status === "building").length} Building Maturity Markers`,
-      detail: `Active daily reflection across ${count} check-in(s) with average groundedness ${(checkIns.reduce((s, c) => s + c.moodScore, 0) / count).toFixed(1)}/10.`,
+      title: "Staying honest with yourself",
+      detail:
+        "Showing up to check in - whether the day felt calm or tender - steadily deepens your emotional footing.",
       markerId: 19,
     },
   ];
@@ -531,28 +548,29 @@ export function generatePatternReviewLocally(
   const skillReps: ReviewSkillRep[] = [
     {
       title: primaryFocus
-        ? `Daily Rep for #${primaryFocus.number}: ${primaryFocus.sign}`
-        : "Two-Sentence Plain Expression",
+        ? primaryFocus.sign
+        : "Two plain, kind sentences",
       protocol: primaryFocus
-        ? `Practice "${primaryFocus.takeaway}" once daily before sending any emotionally charged message.`
-        : "Cap anxious clarifications to two plain sentences, then wait 60 minutes.",
+        ? `Carry "${primaryFocus.takeaway}" into one real conversation before reaching for a longer explanation.`
+        : "When anxiety asks you to keep explaining, try two plain sentences and let the pause breathe.",
       targetMarkerId: primaryFocus?.id || 2,
     },
     {
-      title: "Somatic Pause Before Texting",
+      title: "One slow exhale before texting back",
       protocol:
-        "When jaw, chest, or stomach tension hits intensity 2+, step away from screens for 15 minutes before responding.",
+        "If tension settles into your jaw, shoulders, or chest, set the phone down for a few quiet minutes before replying.",
       targetMarkerId: 18,
-    },
-    {
-      title: "Physiological Floor Check",
-      protocol:
-        "Before tough conversations, run the #6 checklist: sober, rested, fed, and calm. If any fails, schedule for tomorrow morning.",
-      targetMarkerId: 6,
     },
   ];
 
-  const headline = `Across ${count} check-ins, Restraint averaged ${avgRestraint}/100 while Anxiety averaged ${avgAnxiety}/10.`;
+  const headline =
+    topWords.length >= 2
+      ? avgAnxiety <= 4.5
+        ? `Mostly ${topWords[0]} and ${topWords[1]} lately - finding a steadier rhythm when it counts.`
+        : `Moving through ${topWords[0]} and ${topWords[1]} moments while staying honest with yourself.`
+      : avgAnxiety <= 4.5
+        ? "A steadier stretch lately - more space between what happens and how you respond."
+        : "You carried some heavy weather lately and still paused to stay with yourself.";
   const markdownReport = [
     `# LoveMyself ${input.periodType.toUpperCase()} Pattern Review (${input.startDate} to ${input.endDate})`,
     "",

@@ -1,376 +1,645 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
+import dynamic from "next/dynamic";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { motion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowRight,
-  BookOpen,
-  Calendar,
-  HeartPulse,
+  ChevronDown,
+  Feather,
   Loader2,
+  Play,
+  RefreshCw,
   Sparkles,
 } from "lucide-react";
-import type { PatternReviewRecord } from "@/types/mirror";
-import { EASE_PEACE } from "@/lib/motion";
+import type {
+  CheckInRecord,
+  PatternReviewRecord,
+  SmallWinRecord,
+} from "@/types/mirror";
+import { EASE_PEACE, TRANSITION_PAGE } from "@/lib/motion";
 import { sfx } from "@/lib/sfx";
 import { showCalmToast } from "@/lib/toastStore";
 import { getOuraEnabled, subscribeOuraEnabled } from "@/lib/ouraPreference";
-import { isWebMode, webGenerateReview, webListReviews } from "@/lib/webStore";
+import {
+  isWebMode,
+  webGenerateReview,
+  webListCheckIns,
+  webListReviews,
+  webListWins,
+} from "@/lib/webStore";
+import {
+  buildStorySlides,
+  computeEmotionalSnapshot,
+  formatChapterDateRange,
+  softenClinicalText,
+  toneToVisualClass,
+  type FeelingTone,
+} from "@/lib/reviewStory";
+import { WinSticker } from "@/components/WinStickers";
 
-function formatEditorialDate(raw: string): string {
-  if (!raw) return "";
-  const iso = raw.length === 10 ? `${raw}T12:00:00` : raw;
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return raw;
-  return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
-}
+const ReviewStoryDeck = dynamic(
+  () => import("@/components/ReviewStoryDeck").then((m) => m.ReviewStoryDeck),
+  { ssr: false }
+);
 
-function formatChapterRange(start: string, end: string): string {
-  const s = formatEditorialDate(start);
-  const e = formatEditorialDate(end);
-  if (s && e && s !== e) return `${s} - ${e}`;
-  return e || s || "Recent chapter";
-}
-
-function formatPeriodLabel(periodType: PatternReviewRecord["periodType"]): string {
-  return periodType === "monthly" ? "30-day chapter" : "2-week chapter";
-}
+const MINI_WAVE_Y: Record<FeelingTone, number> = {
+  still: -10,
+  steady: -5,
+  stirred: 0,
+  heavy: 6,
+  flooded: 10,
+};
 
 export default function PatternReviewPage() {
   const router = useRouter();
+  const [period, setPeriod] = useState<"weekly" | "monthly">("weekly");
   const [reviews, setReviews] = useState<PatternReviewRecord[]>([]);
+  const [checkIns, setCheckIns] = useState<CheckInRecord[]>([]);
+  const [wins, setWins] = useState<SmallWinRecord[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
-  const [generating, setGenerating] = useState<"weekly" | "monthly" | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [generating, setGenerating] = useState(false);
+  const [storyOpen, setStoryOpen] = useState(false);
+  const [showWrittenNotes, setShowWrittenNotes] = useState(false);
   const [ouraEnabled, setOuraEnabled] = useState(false);
+  const [loading, setLoading] = useState(true);
 
-  const load = async () => {
-    if (isWebMode()) {
-      const list = webListReviews();
-      setReviews(list);
-      if (list.length > 0 && !activeId) setActiveId(list[0].id);
-      return;
-    }
-    const res = await fetch("/api/reviews");
-    if (res.ok) {
-      const data = await res.json();
-      const list = data.reviews || [];
-      setReviews(list);
-      if (list.length > 0 && !activeId) {
-        setActiveId(list[0].id);
+  useEffect(() => {
+    let cancelled = false;
+    setOuraEnabled(getOuraEnabled());
+    const unsub = subscribeOuraEnabled(setOuraEnabled);
+
+    const loadAll = async () => {
+      try {
+        if (isWebMode()) {
+          const revList = webListReviews();
+          const ciList = webListCheckIns(120);
+          const winList = webListWins();
+          if (cancelled) return;
+          setReviews(revList);
+          setCheckIns(ciList);
+          setWins(winList);
+          if (revList.length > 0) setActiveId(revList[0].id);
+          return;
+        }
+
+        const [revRes, ciRes, winRes] = await Promise.all([
+          fetch("/api/reviews", { cache: "no-store" }),
+          fetch("/api/check-ins?limit=120", { cache: "no-store" }),
+          fetch("/api/wins", { cache: "no-store" }),
+        ]);
+
+        const revData = revRes.ok ? await revRes.json() : { reviews: [] };
+        const ciData = ciRes.ok ? await ciRes.json() : { checkIns: [] };
+        const winData = winRes.ok ? await winRes.json() : { wins: [] };
+
+        if (cancelled) return;
+        const revList = revData.reviews || [];
+        setReviews(revList);
+        setCheckIns(ciData.checkIns || []);
+        setWins(winData.wins || []);
+        if (revList.length > 0) setActiveId(revList[0].id);
+      } finally {
+        if (!cancelled) setLoading(false);
       }
+    };
+
+    void loadAll();
+    return () => {
+      cancelled = true;
+      unsub();
+    };
+  }, []);
+
+  const windowDays = period === "monthly" ? 30 : 14;
+
+  // Match the selected period's newest review if available, or fall back to activeId / newest
+  const activeReview = useMemo(() => {
+    if (activeId) {
+      const match = reviews.find((r) => r.id === activeId);
+      if (match) return match;
+    }
+    const matchingPeriod = reviews.find((r) => r.periodType === period);
+    return matchingPeriod || reviews[0] || null;
+  }, [reviews, activeId, period]);
+
+  const snapshot = useMemo(
+    () => computeEmotionalSnapshot(checkIns, wins, windowDays),
+    [checkIns, wins, windowDays]
+  );
+
+  const storySlides = useMemo(
+    () => buildStorySlides(activeReview, snapshot, ouraEnabled),
+    [activeReview, snapshot, ouraEnabled]
+  );
+
+  const openTrends = () => {
+    sfx.tick(520);
+    if (
+      typeof window !== "undefined" &&
+      window.location.pathname.startsWith("/insights")
+    ) {
+      window.dispatchEvent(
+        new CustomEvent("lovemyself:journey-tab", { detail: { tab: "trends" } })
+      );
+    } else {
+      router.push("/insights?tab=trends");
     }
   };
 
-  useEffect(() => {
-    setOuraEnabled(getOuraEnabled());
-    const unsub = subscribeOuraEnabled(setOuraEnabled);
-    load();
-    return unsub;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const runReview = async (periodType: "weekly" | "monthly") => {
-    setGenerating(periodType);
-    setError(null);
+  const handleRefreshChapter = async (openAfter = false) => {
+    setGenerating(true);
     sfx.tick(580);
     try {
       if (isWebMode()) {
-        const data = webGenerateReview(periodType);
+        const data = webGenerateReview(period);
         sfx.chime();
         setReviews(data.reviews);
         setActiveId(data.review.id);
-        showCalmToast({
-          message:
-            periodType === "monthly"
-              ? "Your 30-day chapter is ready"
-              : "Your 2-week chapter is ready",
-          tone: "sage",
-          durationMs: 2600,
-        });
+        if (openAfter) {
+          setStoryOpen(true);
+        } else {
+          showCalmToast({
+            message:
+              period === "monthly"
+                ? "Refreshed your 30-day story"
+                : "Refreshed your 2-week story",
+            tone: "sage",
+            durationMs: 2600,
+          });
+        }
         return;
       }
+
       const res = await fetch("/api/reviews", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ periodType }),
+        body: JSON.stringify({ periodType: period }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Could not write chapter right now");
+      if (!res.ok) throw new Error(data.error || "Could not refresh story right now");
       sfx.chime();
       setReviews(data.reviews);
       setActiveId(data.review.id);
+      if (openAfter) {
+        setStoryOpen(true);
+      } else {
+        showCalmToast({
+          message:
+            period === "monthly"
+              ? "Refreshed your 30-day story"
+              : "Refreshed your 2-week story",
+          tone: "sage",
+          durationMs: 2600,
+        });
+      }
+    } catch (err) {
       showCalmToast({
         message:
-          periodType === "monthly"
-            ? "Your 30-day chapter is ready"
-            : "Your 2-week chapter is ready",
-        tone: "sage",
-        durationMs: 2600,
+          err instanceof Error ? err.message : "Could not refresh story right now",
+        tone: "amber",
+        durationMs: 3200,
       });
-    } catch (err) {
-      const msg =
-        err instanceof Error ? err.message : "Could not write chapter right now";
-      setError(msg);
-      showCalmToast({ message: msg, tone: "amber", durationMs: 3200 });
     } finally {
-      setGenerating(null);
+      setGenerating(false);
     }
   };
 
-  const active = useMemo(
-    () => reviews.find((r) => r.id === activeId) || reviews[0] || null,
-    [reviews, activeId]
+  const weatherVis = toneToVisualClass(snapshot.weather.tone);
+  const coverSlide = storySlides[0];
+  const heroHeadline =
+    coverSlide?.kind === "cover"
+      ? coverSlide.headline
+      : snapshot.weather.poeticLine;
+  const rangeLabel = formatChapterDateRange(
+    activeReview?.startDate || snapshot.startDate,
+    activeReview?.endDate || snapshot.endDate
   );
 
+  if (loading) {
+    return (
+      <div className="max-w-3xl mx-auto space-y-5">
+        <div className="h-52 rounded-3xl mirror-shimmer" />
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="h-44 rounded-3xl mirror-shimmer" />
+          <div className="h-44 rounded-3xl mirror-shimmer" />
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="max-w-2xl mx-auto space-y-7 sm:space-y-9 pb-10">
-      {/* Quiet Editorial Header & Chapter Trigger */}
-      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[var(--border-subtle)] pb-5 sm:pb-6">
-        <div className="space-y-1.5">
+    <motion.div
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={TRANSITION_PAGE}
+      className="max-w-3xl mx-auto space-y-6 sm:space-y-8 pb-8"
+    >
+      {/* Top Quiet Header + Period Switcher */}
+      <header className="flex items-end justify-between gap-3">
+        <div className="space-y-1">
           <div className="hidden sm:block text-[11px] uppercase tracking-[0.16em] text-zinc-500">
             Journey
           </div>
           <h1 className="font-serif-soft text-[1.7rem] sm:text-4xl text-zinc-50 leading-tight">
             Review
           </h1>
-          <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed max-w-md">
-            Your recent check-ins woven into a quiet chapter you can actually read.
-          </p>
         </div>
 
-        <div className="grid grid-cols-2 sm:flex items-center gap-2 shrink-0">
-          <button
-            type="button"
-            disabled={Boolean(generating)}
-            onClick={() => runReview("weekly")}
-            className="inline-flex items-center justify-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 px-3.5 sm:px-4 py-2 text-xs font-medium whitespace-nowrap hover:bg-white transition cursor-pointer disabled:opacity-60"
-          >
-            {generating === "weekly" ? (
-              <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
-            ) : (
-              <Sparkles className="h-3.5 w-3.5 shrink-0" />
-            )}
-            <span className="sm:hidden">2 weeks</span>
-            <span className="hidden sm:inline">2-week chapter</span>
-          </button>
-          <button
-            type="button"
-            disabled={Boolean(generating)}
-            onClick={() => runReview("monthly")}
-            className="inline-flex items-center justify-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-white/[0.03] px-3.5 sm:px-4 py-2 text-xs font-medium whitespace-nowrap text-zinc-200 hover:bg-white/[0.07] transition cursor-pointer disabled:opacity-60"
-          >
-            {generating === "monthly" ? (
-              <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
-            ) : (
-              <Calendar className="h-3.5 w-3.5 shrink-0" />
-            )}
-            <span>30 days</span>
-          </button>
-        </div>
-      </header>
-
-      {error && (
-        <div className="rounded-2xl border border-rose-500/25 bg-rose-500/[0.07] px-4 py-3 text-xs text-rose-200">
-          {error}
-        </div>
-      )}
-
-      {/* Past Chapters Strip (only shown when multiple chapters exist) */}
-      {reviews.length > 1 && (
-        <div className="flex flex-nowrap overflow-x-auto no-scrollbar -mx-1 px-1 sm:mx-0 sm:px-0 sm:flex-wrap gap-2">
-          {reviews.map((r) => {
-            const isSelected = active?.id === r.id;
+        {/* Compact 2-week / 30-day pill switcher */}
+        <div
+          role="tablist"
+          aria-label="Review timeframe"
+          className="inline-flex items-center gap-0.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.025] p-1 text-xs shrink-0"
+        >
+          {(
+            [
+              { id: "weekly", label: "2 weeks" },
+              { id: "monthly", label: "30 days" },
+            ] as const
+          ).map((item) => {
+            const selected = period === item.id;
             return (
               <button
-                key={r.id}
+                key={item.id}
                 type="button"
+                role="tab"
+                aria-selected={selected}
                 onClick={() => {
-                  setActiveId(r.id);
                   sfx.tick(500);
+                  setPeriod(item.id);
+                  const matching = reviews.find((r) => r.periodType === item.id);
+                  if (matching) setActiveId(matching.id);
                 }}
-                className={`shrink-0 rounded-full border px-3.5 py-1.5 text-xs transition cursor-pointer ${
-                  isSelected
-                    ? "border-[var(--border-strong)] bg-white/[0.09] text-zinc-100"
-                    : "border-[var(--border-subtle)] bg-white/[0.02] text-zinc-400 hover:text-zinc-200"
+                className={`rounded-full px-3 py-1 font-medium whitespace-nowrap transition cursor-pointer ${
+                  selected
+                    ? "bg-zinc-100 text-zinc-950"
+                    : "text-zinc-400 hover:text-zinc-100"
                 }`}
               >
-                {formatChapterRange(r.startDate, r.endDate)}
+                {item.label}
               </button>
             );
           })}
         </div>
-      )}
+      </header>
 
-      {/* Warm Empty State */}
-      {!active ? (
-        <div className="mirror-card rounded-3xl px-6 py-10 sm:px-8 sm:py-12 text-center space-y-4">
-          <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-white/[0.03] text-zinc-300">
-            <BookOpen className="h-5 w-5" />
-          </div>
-          <div className="space-y-2 max-w-sm mx-auto">
-            <h2 className="font-serif-soft text-2xl text-zinc-100 leading-snug">
-              Ready to read your recent chapter?
-            </h2>
-            <p className="text-sm text-zinc-400 leading-relaxed">
-              We&apos;ll gather your recent check-ins privately on this device and
-              reflect back what shifted, what felt tender, and one small thread to
-              carry forward.
-            </p>
-          </div>
-          <div className="pt-2">
-            <button
-              type="button"
-              disabled={Boolean(generating)}
-              onClick={() => runReview("weekly")}
-              className="inline-flex items-center gap-2 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-5 py-2.5 text-sm font-medium transition cursor-pointer disabled:opacity-60"
+      {/* 1. HERO STORY INVITATION CARD (Centerpiece -> Launches Spotify-Wrapped-style Deck) */}
+      <section className="relative overflow-hidden mirror-card rounded-3xl p-5 sm:p-8 space-y-5">
+        <div
+          aria-hidden
+          style={{
+            background: `radial-gradient(ellipse 65% 75% at 88% 12%, ${weatherVis.glow} 0%, transparent 72%)`,
+          }}
+          className="pointer-events-none absolute inset-0"
+        />
+
+        <div className="relative z-10 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs ${weatherVis.pill}`}
             >
-              {generating ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
+              <span className={`h-1.5 w-1.5 rounded-full ${weatherVis.dot}`} />
+              <span>{snapshot.weather.label}</span>
+            </span>
+            <span className="text-xs text-zinc-500">{rangeLabel}</span>
+          </div>
+
+          <h2 className="font-serif-soft text-[1.45rem] sm:text-[1.95rem] text-zinc-50 leading-[1.3] max-w-xl">
+            {heroHeadline}
+          </h2>
+
+          <div className="flex items-center gap-2.5 pt-1">
+            {snapshot.hasEntries || activeReview ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    sfx.chime();
+                    setStoryOpen(true);
+                  }}
+                  className="inline-flex items-center gap-2 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-4.5 sm:px-5 py-2.5 text-xs sm:text-sm font-medium whitespace-nowrap transition cursor-pointer"
+                >
+                  <Play className="h-3.5 w-3.5 shrink-0 fill-current" />
+                  <span>Open your story</span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={generating}
+                  onClick={() => void handleRefreshChapter(false)}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.03] hover:bg-white/[0.07] px-3.5 py-2.5 text-xs text-zinc-300 hover:text-zinc-100 whitespace-nowrap transition cursor-pointer disabled:opacity-50"
+                >
+                  {generating ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <RefreshCw className="h-3.5 w-3.5" />
+                  )}
+                  <span>{generating ? "Reflecting..." : "Refresh"}</span>
+                </button>
+              </>
+            ) : (
+              <Link
+                href="/check-in"
+                onClick={() => sfx.tick(560)}
+                className="inline-flex items-center gap-2 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-5 py-2.5 text-sm font-medium transition"
+              >
                 <Sparkles className="h-4 w-4" />
-              )}
-              Write my first chapter
-            </button>
+                <span>Log your first check-in</span>
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+            )}
           </div>
         </div>
-      ) : (
-        /* Editorial Story Chapter */
-        <motion.article
-          key={active.id}
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.34, ease: EASE_PEACE }}
-          className="space-y-9 sm:space-y-11"
-        >
-          {/* Chapter Opening */}
-          <section className="space-y-4">
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-zinc-500">
-              <span>{formatPeriodLabel(active.periodType)}</span>
-              <span aria-hidden>·</span>
-              <span>{formatChapterRange(active.startDate, active.endDate)}</span>
-              {active.checkInCount > 0 && (
-                <>
-                  <span aria-hidden>·</span>
-                  <span>
-                    {active.checkInCount}{" "}
-                    {active.checkInCount === 1 ? "check-in" : "check-ins"}
-                  </span>
-                </>
+      </section>
+
+      {/* 2. VISUAL-FORWARD FEELING QUICK CARDS (No tables, no grades, pure emotional texture) */}
+      <section className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        {/* Card A: Feelings Palette */}
+        <div className="mirror-card rounded-3xl p-5 flex flex-col justify-between gap-4">
+          <div className="space-y-3">
+            <div className="text-[11px] uppercase tracking-[0.14em] text-zinc-500">
+              What you felt most
+            </div>
+
+            {snapshot.topFeelings.length > 0 ? (
+              <div className="flex flex-wrap gap-2">
+                {snapshot.topFeelings.map((f, i) => {
+                  const vis = toneToVisualClass(f.tone);
+                  return (
+                    <span
+                      key={f.word}
+                      className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 transition ${vis.pill} ${
+                        i === 0 ? "text-sm font-medium" : "text-xs opacity-90"
+                      }`}
+                    >
+                      <span className={`h-1.5 w-1.5 rounded-full ${vis.dot}`} />
+                      {f.word}
+                    </span>
+                  );
+                })}
+              </div>
+            ) : (
+              <p className="font-serif-soft text-lg text-zinc-300 leading-snug">
+                Your feelings palette will bloom as you name how days feel.
+              </p>
+            )}
+          </div>
+
+          <p className="text-xs text-zinc-400 leading-relaxed">
+            {snapshot.topFeelings.length > 0
+              ? snapshot.weather.poeticLine
+              : "Tap a couple of feeling words during Quick Check-in."}
+          </p>
+        </div>
+
+        {/* Card B: Organic Mood Wave + Body Echo */}
+        <div className="mirror-card rounded-3xl p-5 flex flex-col justify-between gap-4">
+          <div className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] uppercase tracking-[0.14em] text-zinc-500">
+                How your days moved
+              </span>
+              {snapshot.moodWave.length > 1 && (
+                <span className="text-[11px] text-zinc-500">
+                  {snapshot.moodWave[0]?.shortDate} -{" "}
+                  {snapshot.moodWave[snapshot.moodWave.length - 1]?.shortDate}
+                </span>
               )}
             </div>
 
-            <h2 className="font-serif-soft text-[1.55rem] sm:text-[2rem] text-zinc-50 leading-[1.3] tracking-tight">
-              {active.headline}
-            </h2>
-
-            {ouraEnabled && active.biometricInsight && (
-              <p className="flex items-start gap-2.5 pt-1 text-sm text-zinc-400 italic leading-relaxed">
-                <HeartPulse className="h-4 w-4 text-zinc-500 shrink-0 mt-1" />
-                <span>{active.biometricInsight}</span>
-              </p>
-            )}
-          </section>
-
-          <div className="h-px w-12 bg-[var(--border-strong)]" aria-hidden />
-
-          {/* Part I: What's Been Steadying */}
-          {active.progressMarkers.length > 0 && (
-            <section className="space-y-5">
-              <div className="text-[11px] uppercase tracking-[0.16em] text-emerald-300/85">
-                I · What&apos;s been steadying
-              </div>
-              <div className="space-y-6">
-                {active.progressMarkers.map((p, i) => (
-                  <div key={i} className="space-y-1.5">
-                    <h3 className="font-serif-soft text-lg sm:text-[1.2rem] text-zinc-100 leading-snug">
-                      {p.title}
-                    </h3>
-                    <p className="text-[0.94rem] text-zinc-300/95 leading-[1.75]">
-                      {p.detail}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </section>
-          )}
-
-          {/* Part II: Where Things Felt Tender */}
-          {active.blindSpots.length > 0 && (
-            <section className="space-y-5 pt-2 border-t border-[var(--border-subtle)]/70">
-              <div className="pt-5 text-[11px] uppercase tracking-[0.16em] text-rose-200/80">
-                II · Where things felt tender
-              </div>
-              <div className="space-y-7">
-                {active.blindSpots.map((b, i) => (
-                  <div key={i} className="space-y-2.5">
-                    <h3 className="font-serif-soft text-lg sm:text-[1.2rem] text-zinc-100 leading-snug">
-                      {b.title}
-                    </h3>
-                    <p className="text-[0.94rem] text-zinc-300/95 leading-[1.75]">
-                      {b.detail}
-                    </p>
-                    {b.evidenceQuote && (
-                      <blockquote className="mt-2 border-l-2 border-[var(--border-strong)] pl-4 py-0.5 font-serif-soft italic text-[0.96rem] text-zinc-300/85 leading-relaxed">
-                        &ldquo;{b.evidenceQuote}&rdquo;
-                      </blockquote>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </section>
-          )}
-
-          {/* Part III: A Thread to Carry Forward */}
-          {active.skillReps.length > 0 && (
-            <section className="space-y-5 pt-2 border-t border-[var(--border-subtle)]/70">
-              <div className="pt-5 text-[11px] uppercase tracking-[0.16em] text-amber-200/80">
-                III · A thread to carry forward
-              </div>
-              <div className="space-y-6">
-                {active.skillReps.map((rep, i) => (
-                  <div key={i} className="space-y-1.5">
-                    <h3 className="font-serif-soft text-lg sm:text-[1.2rem] text-zinc-100 leading-snug">
-                      {rep.title}
-                    </h3>
-                    <p className="text-[0.94rem] text-zinc-300/95 leading-[1.75]">
-                      {rep.protocol}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </section>
-          )}
-
-          {/* Quiet Closing Footer Linking to Trends */}
-          <footer className="flex flex-wrap items-center justify-between gap-3 pt-6 border-t border-[var(--border-subtle)] text-xs text-zinc-500">
-            <span>Kept privately on your device</span>
-            <button
-              type="button"
-              onClick={() => {
-                sfx.tick(520);
-                if (
-                  typeof window !== "undefined" &&
-                  window.location.pathname.startsWith("/insights")
-                ) {
-                  window.dispatchEvent(
-                    new CustomEvent("lovemyself:journey-tab", {
-                      detail: { tab: "trends" },
-                    })
+            {snapshot.moodWave.length > 0 ? (
+              <div className="flex items-center justify-between gap-1.5 h-12 px-1">
+                {snapshot.moodWave.map((pt, idx) => {
+                  const vis = toneToVisualClass(pt.tone);
+                  return (
+                    <div
+                      key={`${pt.date}-${idx}`}
+                      title={
+                        pt.feeling
+                          ? `${pt.shortDate}: ${pt.feeling}`
+                          : pt.shortDate
+                      }
+                      style={{
+                        transform: `translateY(${MINI_WAVE_Y[pt.tone]}px)`,
+                        boxShadow: `0 0 10px ${vis.glow}`,
+                      }}
+                      className={`h-2.5 w-2.5 rounded-full shrink-0 ${vis.dot}`}
+                    />
                   );
-                } else {
-                  router.push("/insights?tab=trends");
-                }
-              }}
-              className="inline-flex items-center gap-1.5 text-zinc-300 hover:text-zinc-50 transition py-1 cursor-pointer"
+                })}
+              </div>
+            ) : (
+              <div className="flex items-center gap-2 h-12">
+                {[0, 1, 2, 3, 4, 5].map((n) => (
+                  <span
+                    key={n}
+                    className="h-2 w-2 rounded-full bg-white/[0.1]"
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="text-xs text-zinc-400 leading-relaxed">
+            {snapshot.bodyEcho ? (
+              <>
+                Body spoke most in{" "}
+                <span className="text-zinc-200">{snapshot.bodyEcho.label}</span>{" "}
+                ({snapshot.bodyEcho.cue.toLowerCase()}).
+              </>
+            ) : snapshot.hasEntries ? (
+              "Your body felt mostly at ease across these moments."
+            ) : (
+              "Each check-in adds a soft stone to your emotional wave."
+            )}
+          </div>
+        </div>
+
+        {/* Card C: A Moment Worth Keeping (Featured Small Win or Calm Pause) */}
+        {(snapshot.featuredWin || snapshot.calmMoment) && (
+          <div className="sm:col-span-2 mirror-card rounded-3xl p-5 flex items-center justify-between gap-4">
+            <div className="flex items-center gap-4 min-w-0">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-amber-400/10 border border-amber-300/15">
+                {snapshot.featuredWin ? (
+                  <WinSticker
+                    id={snapshot.featuredWin.sticker}
+                    className="h-8 w-8"
+                  />
+                ) : (
+                  <Feather className="h-5 w-5 text-amber-200" />
+                )}
+              </div>
+              <div className="min-w-0 space-y-1">
+                <div className="text-[11px] uppercase tracking-[0.14em] text-zinc-500">
+                  {snapshot.featuredWin
+                    ? "A moment worth keeping"
+                    : "A steady pause"}
+                </div>
+                <div className="font-serif-soft text-base sm:text-lg text-zinc-100 leading-snug line-clamp-2">
+                  {snapshot.featuredWin
+                    ? snapshot.featuredWin.title
+                    : snapshot.calmMoment}
+                </div>
+              </div>
+            </div>
+
+            <Link
+              href={snapshot.featuredWin ? "/wins" : "/check-in"}
+              onClick={() => sfx.tick(500)}
+              aria-label="View moments"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-white/[0.025] hover:bg-white/[0.08] text-zinc-400 hover:text-zinc-100 transition"
             >
-              <span>See your Trends</span>
-              <ArrowRight className="h-3.5 w-3.5" />
-            </button>
-          </footer>
-        </motion.article>
+              <ArrowRight className="h-4 w-4" />
+            </Link>
+          </div>
+        )}
+      </section>
+
+      {/* 3. QUIET EXPANDABLE WRITTEN NOTES (Optional reading view, tucked out of the way) */}
+      {activeReview && (
+        <section className="border-t border-[var(--border-subtle)] pt-4 space-y-4">
+          <button
+            type="button"
+            onClick={() => {
+              sfx.tick(500);
+              setShowWrittenNotes((v) => !v);
+            }}
+            className="flex w-full items-center justify-between py-2 text-left group cursor-pointer"
+          >
+            <span className="text-sm text-zinc-300 group-hover:text-zinc-50 transition">
+              Read written chapter notes
+            </span>
+            <span className="inline-flex items-center gap-1.5 text-xs text-zinc-400 group-hover:text-zinc-100 transition">
+              <span>{showWrittenNotes ? "Hide" : "Show"}</span>
+              <ChevronDown
+                className={`h-4 w-4 transition-transform duration-300 ${
+                  showWrittenNotes ? "rotate-180" : "rotate-0"
+                }`}
+              />
+            </span>
+          </button>
+
+          <AnimatePresence>
+            {showWrittenNotes && (
+              <motion.div
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: "auto" }}
+                exit={{ opacity: 0, height: 0 }}
+                transition={{ duration: 0.34, ease: EASE_PEACE }}
+                className="overflow-hidden"
+              >
+                <div className="space-y-6 pb-3 pt-1 max-w-2xl">
+                  {reviews.length > 1 && (
+                    <div className="flex flex-wrap gap-2">
+                      {reviews.slice(0, 6).map((r) => (
+                        <button
+                          key={r.id}
+                          type="button"
+                          onClick={() => {
+                            sfx.tick(500);
+                            setActiveId(r.id);
+                          }}
+                          className={`rounded-full border px-3 py-1 text-xs transition cursor-pointer ${
+                            activeReview.id === r.id
+                              ? "border-[var(--border-strong)] bg-white/[0.09] text-zinc-100"
+                              : "border-[var(--border-subtle)] bg-white/[0.02] text-zinc-400 hover:text-zinc-200"
+                          }`}
+                        >
+                          {formatChapterDateRange(r.startDate, r.endDate)}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {activeReview.progressMarkers.length > 0 && (
+                    <div className="space-y-3">
+                      <div className="text-[11px] uppercase tracking-[0.15em] text-emerald-300/80">
+                        What&apos;s been steadying
+                      </div>
+                      {activeReview.progressMarkers.map((p, i) => (
+                        <div key={i} className="space-y-1">
+                          <div className="font-serif-soft text-base text-zinc-100">
+                            {softenClinicalText(p.title)}
+                          </div>
+                          <p className="text-sm text-zinc-400 leading-relaxed">
+                            {softenClinicalText(p.detail)}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {activeReview.blindSpots.length > 0 && (
+                    <div className="space-y-3 pt-3 border-t border-[var(--border-subtle)]/70">
+                      <div className="text-[11px] uppercase tracking-[0.15em] text-rose-200/80">
+                        Where things felt tender
+                      </div>
+                      {activeReview.blindSpots.map((b, i) => (
+                        <div key={i} className="space-y-1.5">
+                          <div className="font-serif-soft text-base text-zinc-100">
+                            {softenClinicalText(b.title)}
+                          </div>
+                          <p className="text-sm text-zinc-400 leading-relaxed">
+                            {softenClinicalText(b.detail)}
+                          </p>
+                          {b.evidenceQuote && (
+                            <blockquote className="border-l-2 border-[var(--border-strong)] pl-3.5 font-serif-soft italic text-sm text-zinc-300/85">
+                              &ldquo;{b.evidenceQuote}&rdquo;
+                            </blockquote>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {activeReview.skillReps.length > 0 && (
+                    <div className="space-y-3 pt-3 border-t border-[var(--border-subtle)]/70">
+                      <div className="text-[11px] uppercase tracking-[0.15em] text-amber-200/80">
+                        A thread to carry forward
+                      </div>
+                      {activeReview.skillReps.map((rep, i) => (
+                        <div key={i} className="space-y-1">
+                          <div className="font-serif-soft text-base text-zinc-100">
+                            {softenClinicalText(rep.title)}
+                          </div>
+                          <p className="text-sm text-zinc-400 leading-relaxed">
+                            {softenClinicalText(rep.protocol)}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </section>
       )}
-    </div>
+
+      {/* Quiet Footer Link to Trends */}
+      <footer className="flex items-center justify-between gap-3 pt-2 border-t border-[var(--border-subtle)]/70 text-xs text-zinc-500">
+        <span>Private on this device</span>
+        <button
+          type="button"
+          onClick={openTrends}
+          className="inline-flex items-center gap-1.5 text-zinc-300 hover:text-zinc-50 transition py-1 cursor-pointer"
+        >
+          <span>See your Trends</span>
+          <ArrowRight className="h-3.5 w-3.5" />
+        </button>
+      </footer>
+
+      {/* Fullscreen Spotify-Wrapped-Esque Calm Story Review Deck */}
+      <ReviewStoryDeck
+        open={storyOpen}
+        slides={storySlides}
+        storyLabel={period === "monthly" ? "30-Day Story" : "2-Week Story"}
+        onClose={() => setStoryOpen(false)}
+        onOpenTrends={openTrends}
+      />
+    </motion.div>
   );
 }
