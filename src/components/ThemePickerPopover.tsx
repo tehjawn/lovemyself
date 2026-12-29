@@ -8,6 +8,7 @@ import { EASE_PEACE, TRANSITION_POPOVER } from "@/lib/motion";
 import { sfx } from "@/lib/sfx";
 import {
   THEME_GROUPS,
+  THEME_OPTIONS,
   getThemeMeta,
   type ThemeId,
   type ThemeMeta,
@@ -247,6 +248,47 @@ export function ThemePickerPopover({
                       </div>
                     </div>
                   ))}
+
+                  {/* WCAG AAA High Contrast Accessibility Theme */}
+                  {(() => {
+                    const hc = THEME_OPTIONS.find((t) => t.id === "high-contrast");
+                    if (!hc) return null;
+                    const active = hc.id === themeId;
+                    return (
+                      <div className="pt-1 border-t border-[var(--border-subtle)] space-y-1">
+                        <div className="px-1 text-[10px] uppercase tracking-[0.12em] text-zinc-500">
+                          Accessibility
+                        </div>
+                        <button
+                          type="button"
+                          role="menuitemradio"
+                          aria-checked={active}
+                          onClick={() => {
+                            onSelectTheme(hc.id);
+                            setOpen(false);
+                          }}
+                          className={`w-full flex items-center gap-2 rounded-xl border px-2.5 py-2 text-left transition-colors cursor-pointer ${
+                            active
+                              ? "border-[var(--border-strong)] bg-white/[0.09] text-zinc-50 font-medium"
+                              : "border-[var(--border-subtle)] bg-white/[0.02] text-zinc-300 hover:bg-white/[0.06] hover:text-zinc-100"
+                          }`}
+                        >
+                          <ThemeMiniSwatch meta={hc} size="sm" />
+                          <div className="min-w-0 flex-1">
+                            <div className="text-[11px] leading-tight">
+                              High Contrast (WCAG AAA)
+                            </div>
+                            <div className="text-[10px] text-zinc-500 leading-tight mt-0.5">
+                              Maximum readability &amp; focus rings
+                            </div>
+                          </div>
+                          {active && (
+                            <Check className="h-3 w-3 shrink-0 text-[var(--theme-accent)]" />
+                          )}
+                        </button>
+                      </div>
+                    );
+                  })()}
                 </div>
               </motion.div>
             )}
@@ -334,6 +376,51 @@ export function ThemeSettingsCard({
             </div>
           </div>
         ))}
+
+        {/* WCAG AAA High Contrast Accessibility Theme */}
+        {(() => {
+          const hc = THEME_OPTIONS.find((t) => t.id === "high-contrast");
+          if (!hc) return null;
+          const active = hc.id === themeId;
+          return (
+            <div className="space-y-2 pt-2 border-t border-[var(--border-subtle)]">
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="text-xs font-medium text-zinc-200">
+                  Accessibility
+                </span>
+                <span className="text-[11px] text-zinc-500">
+                  WCAG AAA text contrast &amp; bold focus indicators
+                </span>
+              </div>
+              <button
+                type="button"
+                aria-pressed={active}
+                onClick={() => onSelectTheme(hc.id)}
+                className={`w-full rounded-2xl border px-3.5 py-3 text-left transition cursor-pointer flex items-center gap-3 ${
+                  active
+                    ? "border-emerald-400/50 bg-emerald-500/10 text-zinc-50"
+                    : "border-[var(--border-subtle)] bg-white/[0.02] text-zinc-300 hover:bg-white/[0.05] hover:border-[var(--border-strong)]"
+                }`}
+              >
+                <ThemeMiniSwatch meta={hc} />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-medium text-zinc-100">
+                      High Contrast (WCAG AAA)
+                    </span>
+                    <span className="text-[10px] text-zinc-500">Dark</span>
+                  </div>
+                  <div className="text-[11px] text-zinc-400 mt-0.5">
+                    {hc.tagline}
+                  </div>
+                </div>
+                {active && (
+                  <Check className="h-4 w-4 shrink-0 text-[var(--theme-accent)]" />
+                )}
+              </button>
+            </div>
+          );
+        })()}
       </div>
     </section>
   );

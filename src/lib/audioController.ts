@@ -41,9 +41,9 @@ export interface AudioSanctuaryPrefs {
 const PREFS_KEY = "mirror_audio_sanctuary_v2";
 
 export const DEFAULT_AUDIO_PREFS: AudioSanctuaryPrefs = {
-  ambientOn: true,
+  ambientOn: false,
   ambientVolume: 0.24,
-  voiceGuideOn: !isWebMode(),
+  voiceGuideOn: false,
   voiceId: "af_nicole",
   voiceSpeed: DEFAULT_VOICE_SPEED,
   sfxOn: true,

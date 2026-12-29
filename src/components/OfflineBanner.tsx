@@ -240,11 +240,12 @@ export function OfflineBanner({
                   <div className="flex items-start justify-between gap-4">
                     <div className="space-y-1">
                       <h2 className="font-serif-soft text-xl text-zinc-50">
-                        Local Server &amp; Offline Mode
+                        Offline Mode &amp; Local Sync
                       </h2>
                       <p className="text-xs text-zinc-400 leading-relaxed">
-                        LoveMyself runs privately on your Mac. Even while the server is paused,
-                        your app stays usable and syncs automatically once it returns.
+                        Everything you write stays saved safely on this device. While the
+                        local companion service is paused, your app stays usable and syncs
+                        automatically once it returns.
                       </p>
                     </div>
                     <button
@@ -313,14 +314,14 @@ export function OfflineBanner({
                     <div className="flex items-start gap-2 text-zinc-400">
                       <CloudOff className="h-3.5 w-3.5 text-amber-300 shrink-0 mt-0.5" />
                       <span>
-                        <strong className="font-medium text-zinc-300">Needs local server:</strong>{" "}
-                        Talk (Ollama), Voice Guide (Kokoro), Voice-to-text (whisper.cpp) &amp;
+                        <strong className="font-medium text-zinc-300">Needs local desktop companion:</strong>{" "}
+                        Private on-device AI Talk, voice narration, voice transcription &amp;
                         video/audio saves.
                       </span>
                     </div>
                   </div>
 
-                  {/* Recovery Steps */}
+                  {/* Recovery Steps (plain button first; terminal commands tucked inside Advanced) */}
                   <div className="space-y-3">
                     {nativeBridge && (
                       <button
@@ -333,60 +334,66 @@ export function OfflineBanner({
                           className={`h-3.5 w-3.5 ${restartingNative ? "animate-spin" : ""}`}
                         />
                         {restartingNative
-                          ? "Restarting local server..."
-                          : "Restart Local Server"}
+                          ? "Restarting local service..."
+                          : "Restart Local Service"}
                       </button>
                     )}
 
-                    <div className="space-y-1.5">
-                      <div className="flex items-center gap-1.5 text-xs text-zinc-300">
+                    <details className="rounded-2xl border border-[var(--border-subtle)] bg-white/[0.02] p-3.5">
+                      <summary className="flex items-center gap-1.5 text-xs text-zinc-300 cursor-pointer select-none">
                         <Terminal className="h-3.5 w-3.5 text-emerald-400" />
-                        <span>Start the local server in Terminal:</span>
-                      </div>
-                      <div className="flex items-center justify-between gap-2 rounded-2xl border border-[var(--border-subtle)] bg-white/[0.02] px-3.5 py-2.5">
-                        <code className="text-xs text-emerald-300 truncate">{startCmd}</code>
-                        <button
-                          type="button"
-                          onClick={() => void copyCommand("start", startCmd)}
-                          className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] px-2.5 py-1 text-[11px] text-zinc-300 hover:text-zinc-100 hover:bg-white/[0.06] transition cursor-pointer shrink-0"
-                        >
-                          {copiedCmd === "start" ? (
-                            <>
-                              <Check className="h-3 w-3 text-emerald-400" /> Copied
-                            </>
-                          ) : (
-                            <>
-                              <Copy className="h-3 w-3" /> Copy
-                            </>
-                          )}
-                        </button>
-                      </div>
-                    </div>
+                        <span>Advanced: Desktop terminal commands</span>
+                      </summary>
+                      <div className="mt-3 space-y-3">
+                        <div className="space-y-1.5">
+                          <div className="text-[11px] text-zinc-400">
+                            Start the local companion service:
+                          </div>
+                          <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-white/[0.02] px-3 py-2">
+                            <code className="text-xs text-emerald-300 truncate">{startCmd}</code>
+                            <button
+                              type="button"
+                              onClick={() => void copyCommand("start", startCmd)}
+                              className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] px-2.5 py-1 text-[11px] text-zinc-300 hover:text-zinc-100 hover:bg-white/[0.06] transition cursor-pointer shrink-0"
+                            >
+                              {copiedCmd === "start" ? (
+                                <>
+                                  <Check className="h-3 w-3 text-emerald-400" /> Copied
+                                </>
+                              ) : (
+                                <>
+                                  <Copy className="h-3 w-3" /> Copy
+                                </>
+                              )}
+                            </button>
+                          </div>
+                        </div>
 
-                    <div className="space-y-1.5">
-                      <div className="text-xs text-zinc-400">
-                        Optional - keep it running automatically on Mac login (auto-restarts if
-                        stopped):
+                        <div className="space-y-1.5">
+                          <div className="text-[11px] text-zinc-400">
+                            Optional - keep it running automatically on desktop login:
+                          </div>
+                          <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-white/[0.02] px-3 py-2">
+                            <code className="text-xs text-zinc-300 truncate">{serviceCmd}</code>
+                            <button
+                              type="button"
+                              onClick={() => void copyCommand("service", serviceCmd)}
+                              className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] px-2.5 py-1 text-[11px] text-zinc-300 hover:text-zinc-100 hover:bg-white/[0.06] transition cursor-pointer shrink-0"
+                            >
+                              {copiedCmd === "service" ? (
+                                <>
+                                  <Check className="h-3 w-3 text-emerald-400" /> Copied
+                                </>
+                              ) : (
+                                <>
+                                  <Copy className="h-3 w-3" /> Copy
+                                </>
+                              )}
+                            </button>
+                          </div>
+                        </div>
                       </div>
-                      <div className="flex items-center justify-between gap-2 rounded-2xl border border-[var(--border-subtle)] bg-white/[0.02] px-3.5 py-2.5">
-                        <code className="text-xs text-zinc-300 truncate">{serviceCmd}</code>
-                        <button
-                          type="button"
-                          onClick={() => void copyCommand("service", serviceCmd)}
-                          className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] px-2.5 py-1 text-[11px] text-zinc-300 hover:text-zinc-100 hover:bg-white/[0.06] transition cursor-pointer shrink-0"
-                        >
-                          {copiedCmd === "service" ? (
-                            <>
-                              <Check className="h-3 w-3 text-emerald-400" /> Copied
-                            </>
-                          ) : (
-                            <>
-                              <Copy className="h-3 w-3" /> Copy
-                            </>
-                          )}
-                        </button>
-                      </div>
-                    </div>
+                    </details>
                   </div>
 
                   {/* Footer Actions */}

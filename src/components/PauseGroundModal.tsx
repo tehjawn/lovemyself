@@ -618,12 +618,12 @@ export function PauseGroundModal({
   names: PersonalNames;
 }) {
   const [stage, setStage] = useState<ModalStage>("invite");
-  // Calm defaults: Voice ON, Eyes-Closed dim room ON, Warm Drone ON, 1 minute, 4-4-6
+  // Silent-by-default calm breathing (safe in hospitals, trains, or shared rooms; 1 tap enables audio/voice)
   const [rhythmId, setRhythmId] = useState<RhythmId>("calm");
   const [durationSec, setDurationSec] = useState<DurationSec>(60);
-  const [soundBed, setSoundBed] = useState<MeditationBedId>("drone");
-  const [soundMuted, setSoundMuted] = useState(false);
-  const [voiceOn, setVoiceOn] = useState(true);
+  const [soundBed, setSoundBed] = useState<MeditationBedId>("quiet");
+  const [soundMuted, setSoundMuted] = useState(true);
+  const [voiceOn, setVoiceOn] = useState(false);
   const [dimRoom, setDimRoom] = useState(true);
   const [hideNumbers, setHideNumbers] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -646,8 +646,9 @@ export function PauseGroundModal({
   const secondsLeftRef = useRef(RHYTHMS[0].phases[0].seconds);
   const elapsedSecRef = useRef(0);
   const cyclesRef = useRef(0);
-  const voiceOnRef = useRef(true);
-  const soundMutedRef = useRef(false);
+  const voiceOnRef = useRef(false);
+  const soundMutedRef = useRef(true);
+  const dialogContainerRef = useRef<HTMLDivElement | null>(null);
   const prepareRunIdRef = useRef(0);
   const prepareTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const prepareVoiceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -732,12 +733,12 @@ export function PauseGroundModal({
       return;
     }
 
-    setStage("invite");
+    setStage("breathe");
     setRhythmId("calm");
     setDurationSec(60);
-    setSoundBed("drone");
-    setSoundMuted(false);
-    setVoiceOn(true);
+    setSoundBed("quiet");
+    setSoundMuted(true);
+    setVoiceOn(false);
     setDimRoom(true);
     setHideNumbers(false);
     setSettingsOpen(false);
@@ -754,9 +755,8 @@ export function PauseGroundModal({
     setSecondsLeft(RHYTHMS[0].phases[0].seconds);
     setElapsedSec(0);
     setCyclesDone(0);
-
-    // Quietly pre-warm meditation voice cues while user reads the invitation
-    prefetchVoiceCues();
+    setArcKey((k) => k + 1);
+    audioSanctuary.setAmbientSuspended(true);
 
     return () => {
       clearPrepareTimers();
@@ -779,10 +779,27 @@ export function PauseGroundModal({
     breathAudio.setBed(soundBed);
   }, [open, stage, soundBed]);
 
-  // Escape closes settings popover first, otherwise closes modal; Space pauses/resumes during breathing
+  // Escape closes settings popover first, otherwise closes modal; Tab stays trapped inside dialog; Space pauses/resumes
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Tab" && dialogContainerRef.current) {
+        const focusables = dialogContainerRef.current.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        );
+        if (focusables.length > 0) {
+          const first = focusables[0];
+          const last = focusables[focusables.length - 1];
+          if (e.shiftKey && document.activeElement === first) {
+            e.preventDefault();
+            last.focus();
+          } else if (!e.shiftKey && document.activeElement === last) {
+            e.preventDefault();
+            first.focus();
+          }
+        }
+        return;
+      }
       if (e.key === "Escape") {
         if (settingsOpen) {
           setSettingsOpen(false);
@@ -1058,6 +1075,7 @@ export function PauseGroundModal({
     <AnimatePresence>
       {open && (
         <div
+          ref={dialogContainerRef}
           className="fixed inset-0 z-[140] flex items-start justify-center p-3 sm:p-6 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] overflow-y-auto overscroll-contain"
           role="dialog"
           aria-modal="true"

@@ -45,6 +45,7 @@ import {
 import { DimensionIcon } from "@/components/SemanticIcons";
 import { TermTooltip } from "@/components/TermTooltip";
 import { ScenarioVignette } from "./ScenarioVignette";
+import { TextThreadsPlayer } from "./TextThreadsPlayer";
 import { DIMENSION_TOOLTIPS } from "@/modules/assessment/frameworks";
 import { loadAssessmentAttempts } from "@/modules/assessment/storage";
 import { evaluateAssessment } from "@/modules/assessment/scoring";
@@ -109,6 +110,7 @@ const POST_PRACTICE_FEELINGS: {
 
 export function PracticeStudio() {
   const submitShortcut = useSubmitShortcutLabel();
+  const [studioTab, setStudioTab] = useState<"threads" | "scenes">("threads");
   const [sessions, setSessions] = useState<PracticeSessionRecord[]>([]);
   const [recommendedDims, setRecommendedDims] = useState<DimensionId[]>([
     "non_reactive",
@@ -931,19 +933,7 @@ export function PracticeStudio() {
             Practice Deck
           </Link>
 
-          {isWebMode() ? (
-            <a
-              href="https://github.com/tehjawn/lovemyself#run-fully-offline-on-apple-silicon-mac-full-local-ai-stack"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] hover:bg-white/[0.05] px-4 py-2 text-xs text-zinc-400 hover:text-zinc-200 transition shrink-0"
-              title="Host locally on Mac with Ollama to generate unlimited custom scenarios"
-            >
-              <Sparkles className="h-3.5 w-3.5 text-emerald-400/80" />
-              Unlock AI Scenarios locally
-              <ArrowUpRight className="h-3.5 w-3.5" />
-            </a>
-          ) : (
+          {!isWebMode() && (
             <button
               type="button"
               onClick={() => {
@@ -961,6 +951,53 @@ export function PracticeStudio() {
           )}
         </div>
       </div>
+
+      {/* Primary Practice Mode Switcher: 18 Natural Text Threads vs. Branching Scenes */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div
+          role="tablist"
+          aria-label="Scenario format"
+          className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-white/[0.025] p-1 text-xs"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={studioTab === "threads"}
+            onClick={() => {
+              sfx.tick(520);
+              setStudioTab("threads");
+            }}
+            className={`rounded-full px-3.5 py-1.5 font-medium transition cursor-pointer ${
+              studioTab === "threads"
+                ? "bg-zinc-100 text-zinc-950"
+                : "text-zinc-400 hover:text-zinc-100"
+            }`}
+          >
+            Text Threads (18)
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={studioTab === "scenes"}
+            onClick={() => {
+              sfx.tick(560);
+              setStudioTab("scenes");
+            }}
+            className={`rounded-full px-3.5 py-1.5 font-medium transition cursor-pointer ${
+              studioTab === "scenes"
+                ? "bg-zinc-100 text-zinc-950"
+                : "text-zinc-400 hover:text-zinc-100"
+            }`}
+          >
+            Branching Scenes
+          </button>
+        </div>
+      </div>
+
+      {studioTab === "threads" ? (
+        <TextThreadsPlayer />
+      ) : (
+        <>
 
       {genError && (
         <div className="text-xs text-rose-300 border border-rose-500/20 bg-rose-500/10 rounded-xl px-4 py-2.5">
@@ -1121,15 +1158,13 @@ export function PracticeStudio() {
               return (
                 <div
                   key={scenario.id}
-                  onClick={() => startScenario(scenario)}
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") startScenario(scenario);
-                  }}
-                  className="group w-full px-4 py-3 sm:px-5 sm:py-4 text-left hover:bg-white/[0.03] transition flex items-center justify-between gap-3 sm:gap-4 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--focus-ring)]"
+                  className="group w-full px-4 py-3 sm:px-5 sm:py-4 hover:bg-white/[0.03] transition flex items-center justify-between gap-3 sm:gap-4"
                 >
-                  <div className="min-w-0 space-y-0.5 sm:space-y-1">
+                  <button
+                    type="button"
+                    onClick={() => startScenario(scenario)}
+                    className="min-w-0 flex-1 text-left space-y-0.5 sm:space-y-1 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] rounded-lg"
+                  >
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-serif-soft text-[15px] sm:text-base text-zinc-100 group-hover:text-zinc-50 transition">
                         {scenario.title}
@@ -1141,7 +1176,7 @@ export function PracticeStudio() {
                     <p className="text-xs text-zinc-400 leading-relaxed line-clamp-1 sm:line-clamp-none">
                       {scenario.hook}
                     </p>
-                  </div>
+                  </button>
 
                   <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
                     {bestScore !== undefined && (
@@ -1154,11 +1189,18 @@ export function PracticeStudio() {
                       onClick={(e) => deleteCustomScenario(scenario.id, e)}
                       className="rounded-lg p-1.5 text-zinc-500 hover:text-rose-300 hover:bg-rose-500/10 transition cursor-pointer"
                       title="Delete custom scenario"
-                      aria-label="Delete custom scenario"
+                      aria-label={`Delete ${scenario.title}`}
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
-                    <ArrowRight className="h-4 w-4 text-zinc-500 group-hover:text-zinc-200 group-hover:translate-x-0.5 transition" />
+                    <button
+                      type="button"
+                      onClick={() => startScenario(scenario)}
+                      aria-label={`Start ${scenario.title}`}
+                      className="rounded-lg p-1 text-zinc-500 hover:text-zinc-200 transition cursor-pointer"
+                    >
+                      <ArrowRight className="h-4 w-4 group-hover:translate-x-0.5 transition" />
+                    </button>
                   </div>
                 </div>
               );
@@ -1309,6 +1351,8 @@ export function PracticeStudio() {
           })}
         </div>
       </section>
+        </>
+      )}
 
       {/* Custom Scenario Setup Modal (Portaled to document.body) */}
       {mounted &&

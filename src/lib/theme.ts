@@ -10,7 +10,8 @@ export type ThemeId =
   | "break-of-dawn"
   | "living-dusk"
   | "minimal-light"
-  | "minimal-dark";
+  | "minimal-dark"
+  | "high-contrast";
 
 export interface ThemeMeta {
   id: ThemeId;
@@ -110,6 +111,19 @@ export const THEME_OPTIONS: ThemeMeta[] = [
     swatchSidebar: "#1a1a19",
     swatchAccent: "#d4d1ca",
     swatchInk: "#eceae5",
+  },
+  {
+    id: "high-contrast",
+    name: "High Contrast",
+    shortName: "High Contrast",
+    mood: "minimal",
+    moodLabel: "Accessibility",
+    polarity: "dark",
+    tagline: "WCAG AAA crisp contrast, solid borders, unmistakable focus rings.",
+    themeColor: "#000000",
+    swatchSidebar: "#0a0a0a",
+    swatchAccent: "#7ce8a6",
+    swatchInk: "#ffffff",
   },
 ];
 

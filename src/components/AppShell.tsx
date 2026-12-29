@@ -144,6 +144,13 @@ import {
   type OnboardingState,
 } from "@/lib/onboarding";
 import {
+  DEFAULT_WORKSPACE_PREFS,
+  getWorkspacePrefs,
+  subscribeWorkspacePrefs,
+  updateWorkspacePrefs,
+  type WorkspacePrefs,
+} from "@/lib/workspacePrefs";
+import {
   EASE_PEACE,
   SPRING_PILL,
   TRANSITION_BACKDROP,
@@ -215,29 +222,23 @@ const MYSELF_ROOMS: NavRoom[] = [
   {
     id: "practice",
     label: "Practice",
-    href: "/talk",
+    href: "/practice",
     icon: Sprout,
     items: [
-      { href: "/talk", label: "Talk", icon: MessageCircleHeart },
       { href: "/practice", label: "Scenarios", icon: Dumbbell },
       { href: "/flashcards", label: "Practice Deck", icon: Layers },
+      { href: "/talk", label: "Talk", icon: MessageCircleHeart },
     ],
   },
   {
     id: "keep",
-    label: "Remember",
-    href: "/patterns",
+    label: "Notes",
+    href: "/wins",
     icon: Bookmark,
     items: [
-      { href: "/patterns", label: "Patterns", icon: Feather },
       { href: "/wins", label: "Small Wins", icon: Flower2 },
+      { href: "/patterns", label: "Patterns", icon: Feather },
       { href: "/epiphanies", label: "Epiphanies", icon: BookOpen },
-      {
-        href: "/connections?tab=library",
-        label: "Library",
-        icon: Library,
-        connectionsTab: "library",
-      },
     ],
   },
   {
@@ -284,6 +285,12 @@ const MYSELF_ROOMS: NavRoom[] = [
         label: "Support Circle",
         icon: Users,
         connectionsTab: "circle",
+      },
+      {
+        href: "/connections?tab=library",
+        label: "Library",
+        icon: Library,
+        connectionsTab: "library",
       },
     ],
   },
@@ -528,6 +535,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     introSeen: true,
     sidebarCollapsed: false,
   });
+  const [workspacePrefs, setWorkspacePrefs] = useState<WorkspacePrefs>(
+    DEFAULT_WORKSPACE_PREFS
+  );
   const [expandedRoomId, setExpandedRoomId] = useState<RoomId | null>("home");
   const [journeyTab, setJourneyTab] = useState<JourneyTabId>("trends");
   const [connectionsTab, setConnectionsTab] = useState<ConnectionsTabId>("care");
@@ -636,6 +646,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     const unsubSpace = subscribeActiveSpace(setSpace);
     const unsubNames = subscribePersonalNames(setNames);
     const unsubOnboarding = subscribeOnboarding(setOnboarding);
+    setWorkspacePrefs(getWorkspacePrefs());
+    const unsubWorkspace = subscribeWorkspacePrefs(setWorkspacePrefs);
     const syncLock = () => {
       const cfg = getPrivacyLockConfig();
       setLockConfig(cfg);
@@ -744,6 +756,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         unsubSpace();
         unsubNames();
         unsubOnboarding();
+      unsubWorkspace();
         unsubLock();
         unsubStorageWarn();
         document.removeEventListener("visibilitychange", onVisChange);
@@ -870,6 +883,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       unsubTheme();
       unsubNames();
       unsubOnboarding();
+      unsubWorkspace();
       unsubLock();
       unsubStorageWarn();
       document.removeEventListener("visibilitychange", onVisChange);
@@ -1335,21 +1349,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     webMode || serverOffline || Boolean(health && !health.ollama.reachable);
   const rooms = useMemo(() => {
     if (space === "ourselves") return OURSELVES_ROOMS;
-    if (!talkAiUnavailable) return MYSELF_ROOMS;
-    return MYSELF_ROOMS.map((room) =>
-      room.id === "practice"
-        ? {
-            ...room,
-            href: "/practice",
-            items: [
-              { href: "/practice", label: "Scenarios", icon: Dumbbell },
-              { href: "/flashcards", label: "Practice Deck", icon: Layers },
-              { href: "/talk", label: "Talk", icon: MessageCircleHeart },
-            ],
-          }
-        : room
-    );
-  }, [space, talkAiUnavailable]);
+    // Progressive disclosure: Simple mode defaults to 3 calm rooms (Home, Practice, Notes)
+    if (workspacePrefs.depth === "simple") {
+      return MYSELF_ROOMS.filter(
+        (r) => r.id === "home" || r.id === "practice" || r.id === "keep"
+      );
+    }
+    return MYSELF_ROOMS;
+  }, [space, workspacePrefs.depth]);
   const activeRoomId = getActiveRoomId(pathname, space, connectionsTab);
   const activeRoom = rooms.find((r) => r.id === activeRoomId) || null;
   const navigateMobileRoomItem = (item: RoomPageItem, roomId: RoomId) => {
@@ -1391,19 +1398,36 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <div className="flex h-full w-full min-h-0 flex-col justify-between px-4 py-5">
         {/* Top Space Switcher + 4 Calm Accordion Rooms */}
         <div className="flex flex-1 min-h-0 flex-col gap-5 overflow-y-auto -mx-1 px-1">
-          {/* Header: Brand + Collapse / Pin / Close */}
+          {/* Header: Brand (opt-in Couples switcher so solo/post-breakup users stay calm) + Collapse / Pin / Close */}
           <div className="flex h-10 shrink-0 items-center justify-between gap-1.5">
             <div className="min-w-0 flex-1 overflow-hidden">
-              <BrandSpaceSwitcher
-                space={space}
-                names={names}
-                compact
-                onOpenChange={isPeek ? handlePeekSwitcherOpenChange : undefined}
-                onSelectComplete={() => {
-                  if (isMobile) setMobileDrawerOpen(false);
-                  else if (isPeek) closePeekImmediately();
-                }}
-              />
+              {space === "ourselves" || workspacePrefs.showCouplesSpace ? (
+                <BrandSpaceSwitcher
+                  space={space}
+                  names={names}
+                  compact
+                  onOpenChange={isPeek ? handlePeekSwitcherOpenChange : undefined}
+                  onSelectComplete={() => {
+                    if (isMobile) setMobileDrawerOpen(false);
+                    else if (isPeek) closePeekImmediately();
+                  }}
+                />
+              ) : (
+                <Link
+                  href="/"
+                  onClick={() => {
+                    sfx.tick(500);
+                    if (isMobile) setMobileDrawerOpen(false);
+                    else if (isPeek) closePeekImmediately();
+                  }}
+                  className="inline-flex items-center gap-2.5 px-1.5 py-1 rounded-xl hover:bg-white/[0.04] transition"
+                >
+                  <MyselfLogoMark compact />
+                  <span className="text-[15px] font-medium tracking-tight text-zinc-100 truncate">
+                    LoveMyself
+                  </span>
+                </Link>
+              )}
             </div>
 
             {mode === "desktop" && (
@@ -1571,6 +1595,31 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </div>
               );
             })}
+
+            {/* Progressive Disclosure Toggle (Simple 3-room default vs. Full 5-room toolkit) */}
+            {space === "myself" && (
+              <div className="pt-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const nextDepth =
+                      workspacePrefs.depth === "simple" ? "full" : "simple";
+                    sfx.tick(nextDepth === "full" ? 560 : 480);
+                    updateWorkspacePrefs({ depth: nextDepth });
+                  }}
+                  className="w-full flex items-center justify-between rounded-xl px-3 py-2 text-[11.5px] text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.04] transition cursor-pointer"
+                >
+                  <span>
+                    {workspacePrefs.depth === "simple"
+                      ? "Show full toolkit"
+                      : "Switch to Simple view"}
+                  </span>
+                  <span className="font-mono text-[10px] opacity-70">
+                    {workspacePrefs.depth === "simple" ? "+2 rooms" : "3 rooms"}
+                  </span>
+                </button>
+              </div>
+            )}
           </nav>
         </div>
 
@@ -1803,6 +1852,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <MotionConfig reducedMotion="user">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[200] focus:rounded-full focus:bg-zinc-100 focus:text-zinc-950 focus:px-4 focus:py-2 focus:text-xs focus:font-medium focus:shadow-lg"
+      >
+        Skip to main content
+      </a>
       <InitialLaunchSplash />
       <div
         className={`relative theme-shell-bg text-[var(--text-primary)] overflow-x-clip transition-colors duration-200 ${
@@ -2013,7 +2068,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             />
 
             <main
-              className={`relative z-10 flex-1 min-w-0 ${
+              id="main-content"
+              tabIndex={-1}
+              className={`relative z-10 flex-1 min-w-0 focus:outline-none ${
                 isFullHeightTalkShell
                   ? "min-h-0 flex flex-col overflow-hidden pb-[calc(4.25rem+env(safe-area-inset-bottom))] lg:pb-0"
                   : pathname.startsWith("/pair")

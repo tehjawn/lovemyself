@@ -8,13 +8,17 @@ import {
   ArrowLeft,
   ArrowRight,
   ClipboardCheck,
+  MessageCircle,
+  Moon,
   PlusCircle,
+  Sun,
   Wind,
 } from "lucide-react";
 import { PatternStatusGlyph } from "@/components/PatternStatusGlyph";
 import { getPersonalNames, type PersonalNames } from "@/lib/appSpace";
 import { syncPersonalNamesEverywhere } from "@/lib/couplesStore";
 import { updateOnboardingState } from "@/lib/onboarding";
+import { applyThemeId, readDomThemeId } from "@/lib/theme";
 import { sfx } from "@/lib/sfx";
 
 const EASE_CALM = [0.22, 1, 0.36, 1] as const;
@@ -32,9 +36,9 @@ function SpokenLine({
 }) {
   return (
     <motion.div
-      initial={{ opacity: 0, y: 10, filter: "blur(3px)" }}
-      animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-      transition={{ duration: 0.65, delay, ease: EASE_CALM }}
+      initial={{ opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.28, delay: Math.min(delay, 0.35), ease: EASE_CALM }}
       className={className}
     >
       {children}
@@ -53,6 +57,7 @@ export function WelcomeIntroModal({
   const [mounted, setMounted] = useState(false);
   const [step, setStep] = useState(0);
   const [draftName, setDraftName] = useState("");
+  const [lightTheme, setLightTheme] = useState(false);
   const [initialNames, setInitialNames] = useState<PersonalNames>({
     myName: "",
     partnerName: "",
@@ -61,6 +66,8 @@ export function WelcomeIntroModal({
 
   useEffect(() => {
     setMounted(true);
+    const id = readDomThemeId();
+    setLightTheme(id === "sunlit-linen" || id === "break-of-dawn" || id === "minimal-light");
   }, []);
 
   useEffect(() => {
@@ -74,11 +81,6 @@ export function WelcomeIntroModal({
     setInitialNames(existing);
     setDraftName(existing.myName);
 
-    // Gently focus the name input once it arrives on Step 0
-    const focusTimer = setTimeout(() => {
-      nameInputRef.current?.focus();
-    }, 1550);
-
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         finishIntro();
@@ -86,7 +88,6 @@ export function WelcomeIntroModal({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => {
-      clearTimeout(focusTimer);
       window.removeEventListener("keydown", onKeyDown);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -171,19 +172,15 @@ export function WelcomeIntroModal({
                 ))}
               </div>
 
-              {step > 0 && step < TOTAL_STEPS - 1 ? (
-                <motion.button
+              {step < TOTAL_STEPS - 1 ? (
+                <button
                   key="quiet-skip"
                   type="button"
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 0.65 }}
-                  whileHover={{ opacity: 1 }}
-                  transition={{ duration: 0.5, delay: 0.8 }}
                   onClick={() => finishIntro()}
-                  className="text-[11px] text-zinc-500 hover:text-zinc-200 transition cursor-pointer"
+                  className="text-xs text-zinc-400 hover:text-zinc-100 transition cursor-pointer"
                 >
                   Skip for now
-                </motion.button>
+                </button>
               ) : (
                 <span className="h-4" aria-hidden />
               )}
@@ -225,30 +222,21 @@ export function WelcomeIntroModal({
                       </div>
                     </motion.div>
 
-                    {/* Staggered Spoken Opening */}
-                    <div className="space-y-2.5 max-w-sm">
-                      <SpokenLine
-                        delay={0.45}
-                        className="text-sm text-zinc-400"
-                      >
-                        Hi there. Take a slow breath.
+                    {/* Snappy Spoken Opening (zero artificial wait) */}
+                    <div className="space-y-2 max-w-sm">
+                      <SpokenLine delay={0.05} className="text-sm text-zinc-400">
+                        Private on this device. Zero account needed.
                       </SpokenLine>
-                      <SpokenLine delay={1.05}>
+                      <SpokenLine delay={0.12}>
                         <h2 className="font-serif-soft text-3xl text-zinc-50 leading-snug">
                           What should I call you?
                         </h2>
                       </SpokenLine>
-                      <SpokenLine
-                        delay={1.55}
-                        className="text-xs text-zinc-500"
-                      >
-                        Everything here stays privately on your device.
-                      </SpokenLine>
                     </div>
 
-                    {/* Inviting Name Input + Primary Continue */}
+                    {/* Inviting Name Input + Primary Continue + Daylight/Dark Choice */}
                     <SpokenLine
-                      delay={1.85}
+                      delay={0.18}
                       className="w-full max-w-xs space-y-3 pt-1"
                     >
                       <input
@@ -263,7 +251,7 @@ export function WelcomeIntroModal({
                           }
                         }}
                         maxLength={32}
-                        placeholder="Your first name"
+                        placeholder="First name (optional)"
                         className="mirror-input w-full rounded-full px-5 py-3 text-center text-base text-zinc-100 placeholder:text-zinc-500 focus:outline-none"
                       />
 
@@ -279,27 +267,53 @@ export function WelcomeIntroModal({
                         {firstName ? `Continue as ${firstName}` : "Continue"}
                         <ArrowRight className="h-4 w-4" />
                       </button>
+
+                      {/* Light paper vs dark preference right on first visit */}
+                      <div className="flex items-center justify-center gap-1.5 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            sfx.tick(520);
+                            setLightTheme(false);
+                            applyThemeId("candlelight");
+                          }}
+                          className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] transition cursor-pointer ${
+                            !lightTheme
+                              ? "border-[var(--border-strong)] bg-white/[0.08] text-zinc-100"
+                              : "border-[var(--border-subtle)] text-zinc-400 hover:text-zinc-200"
+                          }`}
+                        >
+                          <Moon className="h-3 w-3" />
+                          Warm Dark
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            sfx.tick(560);
+                            setLightTheme(true);
+                            applyThemeId("sunlit-linen");
+                          }}
+                          className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] transition cursor-pointer ${
+                            lightTheme
+                              ? "border-[var(--border-strong)] bg-white/[0.08] text-zinc-100"
+                              : "border-[var(--border-subtle)] text-zinc-400 hover:text-zinc-200"
+                          }`}
+                        >
+                          <Sun className="h-3 w-3" />
+                          Paper Light
+                        </button>
+                      </div>
                     </SpokenLine>
 
-                    {/* Deferred, Subdued Skip Option */}
-                    <motion.div
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 0.7 }}
-                      whileHover={{ opacity: 1 }}
-                      transition={{ duration: 0.7, delay: 2.55, ease: EASE_CALM }}
-                      className="pt-0.5"
-                    >
+                    <div className="pt-0.5">
                       <button
                         type="button"
-                        onClick={() => {
-                          sfx.tick(460);
-                          setStep(1);
-                        }}
-                        className="text-[11px] text-zinc-500 hover:text-zinc-300 transition cursor-pointer"
+                        onClick={() => finishIntro("/practice")}
+                        className="text-xs text-zinc-400 hover:text-zinc-100 transition cursor-pointer"
                       >
-                        I&apos;d rather skip my name for now
+                        Jump straight into a 45s text scenario →
                       </button>
-                    </motion.div>
+                    </div>
                   </motion.div>
                 )}
 
@@ -451,16 +465,21 @@ export function WelcomeIntroModal({
                       </motion.span>
                     </div>
 
-                    <SpokenLine delay={2.3} className="flex flex-col items-center gap-2">
+                    <SpokenLine delay={0.22} className="flex flex-col items-center gap-2">
                       <div className="inline-flex items-center gap-3 rounded-2xl border border-emerald-400/25 bg-emerald-500/[0.09] px-5 py-3 text-sm font-medium text-emerald-200">
                         <Wind className="h-5 w-5 text-emerald-300" />
                         <span>Take a Breath · 60s</span>
-                        <span className="rounded-md bg-emerald-400/12 px-1.5 py-0.5 font-mono text-[10px] text-emerald-200/80">
+                        <span className="hidden sm:inline rounded-md bg-emerald-400/12 px-1.5 py-0.5 font-mono text-[10px] text-emerald-200/80">
                           Cmd+Shift+G
                         </span>
                       </div>
                       <span className="text-xs text-zinc-500">
-                        Tucked gently in the bottom-left corner whenever you need a reset.
+                        <span className="sm:hidden">
+                          Tap the Wind icon in the top bar anytime you need a quiet reset.
+                        </span>
+                        <span className="hidden sm:inline">
+                          Always one click away in the sidebar whenever you need a reset.
+                        </span>
                       </span>
                     </SpokenLine>
                   </motion.div>
@@ -511,14 +530,22 @@ export function WelcomeIntroModal({
                       </SpokenLine>
                     </div>
 
-                    <SpokenLine delay={1.55} className="w-full max-w-xs flex flex-col items-center gap-3 pt-1">
+                    <SpokenLine delay={0.2} className="w-full max-w-xs flex flex-col items-center gap-2.5 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => finishIntro("/practice")}
+                        className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-6 py-3 text-sm font-medium transition cursor-pointer"
+                      >
+                        <MessageCircle className="h-4 w-4" />
+                        Try a 45s Text Scenario
+                        <ArrowRight className="h-4 w-4" />
+                      </button>
                       <button
                         type="button"
                         onClick={() => finishIntro("/check-in")}
-                        className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-6 py-3 text-sm font-medium transition cursor-pointer"
+                        className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-[var(--border-strong)] bg-white/[0.04] hover:bg-white/[0.08] text-zinc-100 px-6 py-2.5 text-xs font-medium transition cursor-pointer"
                       >
-                        Start a 20s Pulse
-                        <ArrowRight className="h-4 w-4" />
+                        Start a Quick Check-in
                       </button>
                       <button
                         type="button"
@@ -534,13 +561,13 @@ export function WelcomeIntroModal({
               </div>
             </div>
 
-            {/* Bottom Back / Next controls on steps 1 & 2 (Step 0 has its own inviting Continue) */}
+            {/* Bottom Back / Next controls on steps 1 & 2 (available immediately, zero artificial wait) */}
             {step > 0 && step < TOTAL_STEPS - 1 && (
               <motion.div
                 key={`nav-footer-${step}`}
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
-                transition={{ duration: 0.55, delay: step === 1 ? 2.15 : 2.35, ease: EASE_CALM }}
+                transition={{ duration: 0.25, delay: 0.12, ease: EASE_CALM }}
                 className="shrink-0 flex items-center justify-between border-t border-[var(--border-subtle)] pt-4 mt-4 sm:pt-5 sm:mt-5"
               >
                 <button

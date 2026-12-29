@@ -395,6 +395,14 @@ export function PrivacyLockScreen({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [open, config, unlocking, quietKeysOpen, digits.length, pushDigit, popDigit]);
 
+  const isAppleDevice =
+    mounted &&
+    typeof navigator !== "undefined" &&
+    /Mac|iPhone|iPad|iPod/i.test(navigator.userAgent);
+  const biometricLabel = isAppleDevice
+    ? "Touch ID / Face ID"
+    : "Device Biometrics";
+
   const handleBiometricUnlock = async () => {
     if (biometricBusy || unlocking) return;
     setBiometricBusy(true);
@@ -407,7 +415,7 @@ export function PrivacyLockScreen({
         setError("Biometric check didn't finish - enter your code instead.");
       }
     } catch {
-      setError("Touch ID / Face ID was cancelled - enter your code instead.");
+      setError(`${biometricLabel} was cancelled - enter your code instead.`);
     } finally {
       setBiometricBusy(false);
     }
@@ -514,7 +522,7 @@ export function PrivacyLockScreen({
                       </h1>
                       <p className="text-xs text-zinc-400">
                         Enter your {codeLength}-digit privacy code
-                        {config.biometricEnabled ? " or use Touch ID / Face ID." : "."}
+                        {config.biometricEnabled ? ` or use ${biometricLabel}.` : "."}
                       </p>
                     </motion.div>
                   )}
@@ -596,8 +604,8 @@ export function PrivacyLockScreen({
                         type="button"
                         disabled={biometricBusy || unlocking}
                         onClick={() => void handleBiometricUnlock()}
-                        title="Unlock with Touch ID / Face ID"
-                        aria-label="Unlock with Touch ID or Face ID"
+                        title={`Unlock with ${biometricLabel}`}
+                        aria-label={`Unlock with ${biometricLabel}`}
                         className="flex h-14 w-full items-center justify-center rounded-2xl border border-emerald-400/25 bg-emerald-500/[0.08] text-emerald-200 hover:bg-emerald-500/[0.16] active:scale-95 transition cursor-pointer disabled:opacity-50"
                       >
                         <Fingerprint className="h-5 w-5" />
@@ -648,7 +656,7 @@ export function PrivacyLockScreen({
                   className="inline-flex items-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-500/[0.1] hover:bg-emerald-500/[0.18] px-4 py-2 text-xs font-medium text-emerald-200 transition cursor-pointer disabled:opacity-50"
                 >
                   <Fingerprint className="h-4 w-4" />
-                  {biometricBusy ? "Checking..." : "Unlock with Touch ID / Face ID"}
+                  {biometricBusy ? "Checking..." : `Unlock with ${biometricLabel}`}
                 </button>
               )}
 

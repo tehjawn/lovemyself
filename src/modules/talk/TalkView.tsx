@@ -59,6 +59,7 @@ import { sfx } from "@/lib/sfx";
 import { popDisplaySegments, popReadySentences } from "@/lib/textStream";
 import { showCalmToast } from "@/lib/toastStore";
 import { isWebMode } from "@/lib/webStore";
+import { WebMobileTalkStage } from "./WebMobileTalkStage";
 import type { SoftSpotRecord } from "@/types/mirror";
 
 type TalkMode = "reflect" | "roleplay";
@@ -792,95 +793,11 @@ export function TalkView() {
     }
   };
 
-  // ==================== HOSTED WEB MODE PREVIEW ====================
+  // ==================== HOSTED WEB / MOBILE PWA TALK (BUILT-IN OFFLINE + LAN OLLAMA + BYOK) ====================
   if (webMode) {
     return (
-      <div className="flex-1 min-h-0 overflow-y-auto -mx-3 px-4 sm:-mx-4 sm:px-6 py-3 sm:py-6">
-        <motion.div
-          initial={{ opacity: 0, y: 6 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="max-w-3xl mx-auto space-y-5 sm:space-y-8"
-        >
-          <div className="text-center space-y-3 sm:space-y-4">
-            <div className="mx-auto flex h-12 w-12 sm:h-14 sm:w-14 items-center justify-center rounded-full border border-emerald-400/30 bg-emerald-500/10 text-emerald-300">
-              <MessageCircleHeart className="h-5 w-5 sm:h-6 sm:w-6" />
-            </div>
-            <div className="space-y-1.5 sm:space-y-2">
-              <h1 className="hidden sm:block text-3xl text-zinc-50">Talk</h1>
-              <p className="text-sm text-zinc-400 max-w-lg mx-auto leading-relaxed">
-                A quiet, private conversation space powered 100% locally on your Mac via Ollama,
-                with offline voice input (whisper.cpp) and warm voice replies (Kokoro-82M).
-                Nothing you share ever leaves your device.
-              </p>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3 pt-1">
-              <Link
-                href="/practice"
-                onClick={() => sfx.tick(540)}
-                className="inline-flex items-center gap-2 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-4 sm:px-5 py-2.5 text-xs font-medium transition"
-              >
-                Practice Scenarios instead <ArrowUpRight className="h-3.5 w-3.5" />
-              </Link>
-              <a
-                href="https://github.com/tehjawn/lovemyself/releases/latest/download/LoveMyself-macOS.dmg"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 rounded-full border border-[var(--border-strong)] bg-white/[0.04] hover:bg-white/[0.09] px-4 sm:px-5 py-2.5 text-xs font-medium text-zinc-100 transition"
-              >
-                <Download className="h-3.5 w-3.5" /> Mac App (.dmg)
-              </a>
-              <a
-                href="https://github.com/tehjawn/lovemyself#run-fully-offline-on-apple-silicon-mac-full-local-ai-stack"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] px-4 py-2.5 text-xs text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04] transition"
-              >
-                GitHub <ArrowUpRight className="h-3.5 w-3.5" />
-              </a>
-            </div>
-          </div>
-
-          {/* Calm Preview Card */}
-          <div className="mirror-card rounded-3xl p-4 sm:p-6 space-y-4 sm:space-y-5 opacity-90">
-            <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-3 text-xs text-zinc-500">
-              <span className="inline-flex items-center gap-2 text-zinc-300 font-medium">
-                <Sparkles className="h-3.5 w-3.5 text-emerald-400" />
-                Private reflection &amp; rehearsal
-              </span>
-              <span>100% offline · Ollama · Voice</span>
-            </div>
-
-            <div className="space-y-4 text-sm">
-              <div className="flex justify-end">
-                <div className="max-w-md rounded-2xl rounded-br-sm bg-white/[0.07] px-4 py-3 text-zinc-100">
-                  My friend cancelled dinner last minute and I felt way more stung than I expected.
-                </div>
-              </div>
-              <div className="max-w-lg space-y-1 text-zinc-300 leading-relaxed font-serif-soft text-base">
-                <p>
-                  That sting makes total sense when you were looking forward to feeling close.
-                  Sometimes a last-minute change sets off an old pattern faster than logic can catch up.
-                </p>
-                <p className="text-zinc-200">
-                  What story went through your head in the first ten seconds after you saw their text?
-                </p>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap gap-2 border-t border-[var(--border-subtle)] pt-4 text-xs text-zinc-500">
-              <span className="rounded-full bg-white/[0.03] px-3 py-1">
-                Speak with local whisper.cpp
-              </span>
-              <span className="rounded-full bg-white/[0.03] px-3 py-1">
-                Optional warm voice replies
-              </span>
-              <span className="rounded-full bg-white/[0.03] px-3 py-1">
-                Remembers your saved patterns locally
-              </span>
-            </div>
-          </div>
-        </motion.div>
+      <div className="flex-1 min-h-0 overflow-y-auto -mx-3 px-4 sm:-mx-4 sm:px-6 py-3 sm:py-5">
+        <WebMobileTalkStage />
       </div>
     );
   }

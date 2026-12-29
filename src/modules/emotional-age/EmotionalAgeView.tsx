@@ -131,7 +131,7 @@ export function EmotionalAgeView() {
         <h1 className="font-serif-soft text-2xl sm:text-4xl text-zinc-50 leading-tight">
           How steadier emotional ages show up
         </h1>
-        <p className="hidden sm:block text-sm text-zinc-400 leading-relaxed">
+        <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed">
           Not a grade or fixed label - just a gentle visual guide to how{" "}
           <GlossaryTerm id="emotional_maturity">emotional maturity</GlossaryTerm> feels
           across everyday moments, dimensions, and psychological lenses.

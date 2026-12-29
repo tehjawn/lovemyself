@@ -29,6 +29,13 @@ import {
   X,
 } from "lucide-react";
 import type { BiometricRecord, LocalSettings } from "@/types/mirror";
+import {
+  DEFAULT_WORKSPACE_PREFS,
+  getWorkspacePrefs,
+  subscribeWorkspacePrefs,
+  updateWorkspacePrefs,
+  type WorkspacePrefs,
+} from "@/lib/workspacePrefs";
 
 const CloudSyncCard = dynamic(
   () => import("@/components/CloudSyncCard").then((m) => m.CloudSyncCard),
@@ -253,6 +260,14 @@ export default function VaultPage() {
   const [activeSection, setActiveSection] = useState<SettingsSectionId>("general");
   const [sectionDir, setSectionDir] = useState<1 | -1>(1);
   const [health, setHealth] = useState<HealthInfo | null>(null);
+  const [workspacePrefs, setWorkspacePrefs] = useState<WorkspacePrefs>(
+    DEFAULT_WORKSPACE_PREFS
+  );
+
+  useEffect(() => {
+    setWorkspacePrefs(getWorkspacePrefs());
+    return subscribeWorkspacePrefs(setWorkspacePrefs);
+  }, []);
   const [settings, setSettings] = useState<LocalSettings | null>(null);
   const [biometrics, setBiometrics] = useState<BiometricRecord[]>([]);
   const [sampleCsv, setSampleCsv] = useState("");
@@ -1001,7 +1016,123 @@ export default function VaultPage() {
                       <span className="text-xs text-zinc-400 block mb-0.5">
                         Live preview
                       </span>
-                      Take a quiet breath - notice how comfortable this feels on your eyes right now.
+                      Readable, calm text that scales cleanly across every screen.
+                    </div>
+                  </section>
+
+                  {/* Calm Workspace & Simplicity Preferences */}
+                  <section
+                    id="workspace-simplicity"
+                    className="mirror-card rounded-3xl p-6 space-y-4 scroll-mt-8"
+                  >
+                    <div>
+                      <h2 className="font-serif-soft text-lg text-zinc-100">
+                        Workspace &amp; Simplicity
+                      </h2>
+                      <p className="text-xs text-zinc-400 mt-0.5">
+                        Keep only what helps you right now - turn deeper tools on whenever you want them.
+                      </p>
+                    </div>
+
+                    <div className="divide-y divide-[var(--border-subtle)]">
+                      <div className="py-3 flex items-center justify-between gap-4">
+                        <div className="space-y-0.5">
+                          <div className="text-xs font-medium text-zinc-100">
+                            Navigation view
+                          </div>
+                          <div className="text-[11px] text-zinc-400">
+                            Simple keeps 3 calm tabs (Home, Practice, Notes). Full adds Journey &amp; Connections.
+                          </div>
+                        </div>
+                        <div className="inline-flex rounded-full border border-[var(--border-subtle)] bg-white/[0.02] p-0.5 text-xs shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              sfx.tick(500);
+                              updateWorkspacePrefs({ depth: "simple" });
+                            }}
+                            className={`rounded-full px-3 py-1 transition cursor-pointer ${
+                              workspacePrefs.depth === "simple"
+                                ? "bg-zinc-100 text-zinc-950 font-medium"
+                                : "text-zinc-400 hover:text-zinc-200"
+                            }`}
+                          >
+                            Simple
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              sfx.tick(540);
+                              updateWorkspacePrefs({ depth: "full" });
+                            }}
+                            className={`rounded-full px-3 py-1 transition cursor-pointer ${
+                              workspacePrefs.depth === "full"
+                                ? "bg-zinc-100 text-zinc-950 font-medium"
+                                : "text-zinc-400 hover:text-zinc-200"
+                            }`}
+                          >
+                            Full
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="py-3 flex items-center justify-between gap-4">
+                        <div className="space-y-0.5">
+                          <div className="text-xs font-medium text-zinc-100">
+                            Show numerical scores &amp; Emotional Age
+                          </div>
+                          <div className="text-[11px] text-zinc-400">
+                            Off by default so Home focuses on growth styles instead of grades.
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={workspacePrefs.showScores}
+                          onClick={() => {
+                            sfx.tick(540);
+                            updateWorkspacePrefs({
+                              showScores: !workspacePrefs.showScores,
+                            });
+                          }}
+                          className={`rounded-full border px-3.5 py-1 text-xs font-medium transition cursor-pointer shrink-0 ${
+                            workspacePrefs.showScores
+                              ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-200"
+                              : "border-[var(--border-subtle)] bg-white/[0.02] text-zinc-400 hover:text-zinc-200"
+                          }`}
+                        >
+                          {workspacePrefs.showScores ? "Shown" : "Hidden"}
+                        </button>
+                      </div>
+
+                      <div className="py-3 flex items-center justify-between gap-4">
+                        <div className="space-y-0.5">
+                          <div className="text-xs font-medium text-zinc-100">
+                            Show LoveOurselves couples switcher
+                          </div>
+                          <div className="text-[11px] text-zinc-400">
+                            Turn on when you want a shared couples space in the sidebar header.
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={workspacePrefs.showCouplesSpace}
+                          onClick={() => {
+                            sfx.tick(540);
+                            updateWorkspacePrefs({
+                              showCouplesSpace: !workspacePrefs.showCouplesSpace,
+                            });
+                          }}
+                          className={`rounded-full border px-3.5 py-1 text-xs font-medium transition cursor-pointer shrink-0 ${
+                            workspacePrefs.showCouplesSpace
+                              ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-200"
+                              : "border-[var(--border-subtle)] bg-white/[0.02] text-zinc-400 hover:text-zinc-200"
+                          }`}
+                        >
+                          {workspacePrefs.showCouplesSpace ? "Shown" : "Hidden"}
+                        </button>
+                      </div>
                     </div>
                   </section>
 
@@ -1524,94 +1655,88 @@ export default function VaultPage() {
                     )}
                   </section>
 
-                  {/* Local AI Engines (Mac) or Offline Mac App Unlock Guide (Web) */}
+                  {/* Local AI Engines (Mac) or Advanced Self-Hosted Guide (Web) */}
                   {webMode ? (
                     <section
                       id="engines"
-                      className="mirror-card rounded-3xl p-6 space-y-5 scroll-mt-8"
+                      className="mirror-card rounded-3xl p-6 space-y-4 scroll-mt-8"
                     >
                       <div className="flex flex-wrap items-start justify-between gap-4">
                         <div className="flex items-start gap-2.5">
                           <Cpu className="h-5 w-5 text-emerald-400 shrink-0 mt-0.5" />
                           <div className="space-y-1">
                             <h2 className="text-base font-semibold text-zinc-100">
-                              Unlock Full Offline AI on Your Own Machine
+                              Optional Desktop AI Companion
                             </h2>
-                            <p className="text-xs text-zinc-500 max-w-xl">
-                              This web version stores everything privately in your browser. Host
-                              the open-source project locally on an Apple Silicon Mac to unlock
-                              these offline-only features:
+                            <p className="text-xs text-zinc-400 max-w-xl leading-relaxed">
+                              Everything in this browser app works privately offline right now,
+                              including Built-in Talk, 18 Text Threads, Check-ins, and Practice Deck.
+                              You can also connect your own desktop AI or BYOK provider inside Talk.
                             </p>
                           </div>
                         </div>
-                        <div className="flex flex-wrap items-center gap-2 shrink-0">
-                          <a
-                            href="https://github.com/tehjawn/lovemyself/releases/latest/download/LoveMyself-macOS.dmg"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 px-4 py-2 text-xs font-medium hover:bg-white transition"
-                          >
-                            <Download className="h-3.5 w-3.5" /> Mac App (.dmg)
-                          </a>
-                          <a
-                            href="https://github.com/tehjawn/lovemyself"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] px-4 py-2 text-xs text-zinc-200 hover:bg-white/[0.06] transition"
-                          >
-                            GitHub <ArrowUpRight className="h-3.5 w-3.5" />
-                          </a>
-                        </div>
+                        <Link
+                          href="/talk"
+                          className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 px-4 py-2 text-xs font-medium hover:bg-white transition shrink-0"
+                        >
+                          Open Talk settings
+                        </Link>
                       </div>
 
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                        <div className="rounded-2xl border border-[var(--border-subtle)] bg-white/[0.02] p-3.5 space-y-1">
-                          <div className="font-medium text-zinc-200">
-                            Neural Voice Guide (Kokoro-82M)
+                      <details className="rounded-2xl border border-[var(--border-subtle)] bg-white/[0.02] p-4">
+                        <summary className="text-xs font-medium text-zinc-300 cursor-pointer select-none">
+                          Advanced · Self-hosted Apple Silicon desktop setup
+                        </summary>
+                        <div className="mt-4 space-y-4">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <a
+                              href="https://github.com/tehjawn/lovemyself/releases/latest/download/LoveMyself-macOS.dmg"
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 px-4 py-1.5 text-xs font-medium hover:bg-white transition"
+                            >
+                              <Download className="h-3.5 w-3.5" /> Mac App (.dmg)
+                            </a>
+                            <a
+                              href="https://github.com/tehjawn/lovemyself"
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] px-4 py-1.5 text-xs text-zinc-200 hover:bg-white/[0.06] transition"
+                            >
+                              GitHub <ArrowUpRight className="h-3.5 w-3.5" />
+                            </a>
                           </div>
-                          <div className="text-zinc-500">
-                            Natural soft feminine voices (Nicole, Bella, Sky, Emma) reading quiz
-                            questions and practice scenarios aloud.
-                          </div>
-                        </div>
-                        <div className="rounded-2xl border border-[var(--border-subtle)] bg-white/[0.02] p-3.5 space-y-1">
-                          <div className="font-medium text-zinc-200">
-                            Offline Transcription (whisper.cpp)
-                          </div>
-                          <div className="text-zinc-500">
-                            Fast Metal-accelerated local speech-to-text for audio &amp; video
-                            reflections.
-                          </div>
-                        </div>
-                        <div className="rounded-2xl border border-[var(--border-subtle)] bg-white/[0.02] p-3.5 space-y-1">
-                          <div className="font-medium text-zinc-200">
-                            Local AI Reflections (Ollama)
-                          </div>
-                          <div className="text-zinc-500">
-                            Deep private journaling insights and weekly pattern reviews powered by
-                            Qwen 2.5.
-                          </div>
-                        </div>
-                        <div className="rounded-2xl border border-[var(--border-subtle)] bg-white/[0.02] p-3.5 space-y-1">
-                          <div className="font-medium text-zinc-200">
-                            Custom AI Practice Scenarios
-                          </div>
-                          <div className="text-zinc-500">
-                            Generate unlimited 3-turn practice conversations tailored to your
-                            current focus area.
-                          </div>
-                        </div>
-                      </div>
 
-                      <div className="space-y-1.5">
-                        <div className="text-[11px] text-zinc-500">
-                          One-command Apple Silicon Mac setup:
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                            <div className="rounded-2xl border border-[var(--border-subtle)] bg-white/[0.02] p-3.5 space-y-1">
+                              <div className="font-medium text-zinc-200">
+                                Local AI Reflections
+                              </div>
+                              <div className="text-zinc-400">
+                                Runs private local models on your own desktop without cloud servers.
+                              </div>
+                            </div>
+                            <div className="rounded-2xl border border-[var(--border-subtle)] bg-white/[0.02] p-3.5 space-y-1">
+                              <div className="font-medium text-zinc-200">
+                                Local Voice &amp; Transcription
+                              </div>
+                              <div className="text-zinc-400">
+                                Optional offline speech-to-text and natural voice narration on Mac.
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="space-y-1.5">
+                            <div className="text-[11px] text-zinc-500">
+                              Developer terminal install:
+                            </div>
+                            <div className="rounded-2xl border border-white/[0.07] bg-black/35 p-3 font-mono text-xs text-emerald-300 overflow-x-auto">
+                              git clone https://github.com/tehjawn/lovemyself.git &amp;&amp; cd
+                              lovemyself &amp;&amp; ./setup-mac.sh
+                            </div>
+                          </div>
                         </div>
-                        <div className="rounded-2xl border border-white/[0.07] bg-black/35 p-3.5 font-mono text-xs text-emerald-300 overflow-x-auto">
-                          git clone https://github.com/tehjawn/lovemyself.git &amp;&amp; cd
-                          lovemyself &amp;&amp; ./setup-mac.sh
-                        </div>
-                      </div>
+                      </details>
                     </section>
                   ) : (
                     <section

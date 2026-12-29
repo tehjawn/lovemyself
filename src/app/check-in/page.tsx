@@ -205,7 +205,7 @@ function DailyContent() {
 
   // Mode A: Guided Step-by-Step 20s Daily Pulse state
   // 0 = calming arrival intro, 1 = feeling, 2..4 = 3 reflections, 5 = optional note & context
-  const [pulseStep, setPulseStep] = useState(0);
+  const [pulseStep, setPulseStep] = useState(1);
   const [steadinessOpen, setSteadinessOpen] = useState(false);
   const [stepDirection, setStepDirection] = useState(1);
   const [greeting, setGreeting] = useState("Take a quiet breath");
@@ -343,7 +343,7 @@ function DailyContent() {
 
   const clearCheckInDraft = () => {
     checkInDraft.clearNow();
-    setPulseStep(0);
+    setPulseStep(1);
     setFeelingWords([]);
     setQuickNote("");
     setContextTags([]);
@@ -821,7 +821,7 @@ function DailyContent() {
     setSavedAsWin(false);
     setShowLanguageNotes(false);
     setTranscriptionNote(null);
-    setPulseStep(0);
+    setPulseStep(1);
     setStepDirection(1);
     setFeelingId(null);
     setFeelingWords([]);
@@ -1407,11 +1407,17 @@ function DailyContent() {
                     className="space-y-5 sm:space-y-8 text-center py-2 sm:py-4"
                   >
                     <div className="space-y-1.5 sm:space-y-2">
-                      <div className="text-xs text-zinc-500">Step 1 of 5</div>
+                      <div className="text-xs text-zinc-500">Quick Pulse · 2 taps</div>
                       <h1 className="text-2xl sm:text-4xl text-zinc-50 leading-tight">
                         How do you feel right now?
                       </h1>
                     </div>
+
+                    {todayWave.length > 0 && (
+                      <div className="w-full max-w-md mx-auto rounded-2xl border border-[var(--border-subtle)] bg-white/[0.02] px-4 py-2.5">
+                        <TodayWaveTimeline entries={todayWave} showCount={false} compact />
+                      </div>
+                    )}
 
                     <div className="space-y-3 sm:space-y-4">
                       <div className="flex items-center justify-center gap-3 sm:gap-6">
@@ -1538,31 +1544,49 @@ function DailyContent() {
                       </AnimatePresence>
                     </div>
 
-                    <div className="flex items-center justify-between max-w-md mx-auto pt-4">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          sfx.tick(440);
-                          goToStep(0);
-                        }}
-                        className="inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-xs text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.05] transition cursor-pointer"
-                      >
-                        <ArrowLeft className="h-3.5 w-3.5" /> Back
-                      </button>
-
+                    <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5 max-w-md mx-auto pt-4">
                       {feelingId ? (
+                        <>
+                          <button
+                            type="button"
+                            disabled={saving}
+                            onClick={handleSavePulse}
+                            className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-7 py-2.5 text-sm font-medium transition cursor-pointer disabled:opacity-60"
+                          >
+                            {saving ? (
+                              <>
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" /> Saving...
+                              </>
+                            ) : (
+                              <>
+                                Save Pulse
+                                <Check className="h-4 w-4" />
+                              </>
+                            )}
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              sfx.tick(560);
+                              goToStep(2);
+                            }}
+                            className="inline-flex w-full sm:w-auto items-center justify-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.03] hover:bg-white/[0.08] px-4 py-2.5 text-xs text-zinc-300 hover:text-zinc-100 transition cursor-pointer"
+                          >
+                            Go deeper (3 questions) <ArrowRight className="h-3.5 w-3.5" />
+                          </button>
+                        </>
+                      ) : (
                         <button
                           type="button"
                           onClick={() => {
-                            sfx.tick(560);
-                            goToStep(2);
+                            setMode("biometric");
+                            sfx.tick(540);
                           }}
-                          className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-5 py-2 text-xs font-medium transition cursor-pointer"
+                          className="text-xs text-zinc-500 hover:text-zinc-200 transition cursor-pointer pt-1"
                         >
-                          Continue <ArrowRight className="h-3.5 w-3.5" />
+                          Or open Mirror (camera, voice, or writing) →
                         </button>
-                      ) : (
-                        <span />
                       )}
                     </div>
                   </motion.div>

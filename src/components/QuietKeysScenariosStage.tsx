@@ -1240,6 +1240,7 @@ export function QuietKeysScenariosStage({
             >
               <input
                 ref={mobileInputRef}
+                tabIndex={-1}
                 type="text"
                 inputMode="text"
                 enterKeyHint="send"

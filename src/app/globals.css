@@ -581,10 +581,10 @@ html[data-font-scale="xl"] {
   line-height: 1.45 !important;
 }
 
-/* Crisp mobile bottom-tab labels that never truncate "Remember" on 360-390px phones */
+/* Crisp mobile bottom-tab labels that respect user font-scale preferences */
 .mobile-nav-label {
-  font-size: 11px !important;
-  line-height: 1.2 !important;
+  font-size: 0.72rem;
+  line-height: 1.2;
 }
 
 /* Soft, accessible keyboard focus indicator across buttons & controls */
@@ -1253,5 +1253,66 @@ html[data-theme-fallback="true"] *::after {
   .launch-core-dot,
   .launch-halo {
     animation: none !important;
+  }
+}
+
+/* ==================== ACCESSIBILITY: WCAG AAA HIGH CONTRAST THEME & PREFERS-CONTRAST ==================== */
+html[data-theme-id="high-contrast"] {
+  --bg-obsidian: #000000;
+  --bg-sidebar: #090909;
+  --bg-surface: #0f0f0f;
+  --bg-card-solid: #111111;
+  --bg-elevated: #1a1a1a;
+  --surface-subtle: #141414;
+  --surface-hover: #222222;
+  --surface-input: #0a0a0a;
+  --border-subtle: #5c5c5c;
+  --border-strong: #a8a8a8;
+  --text-primary: #ffffff;
+  --text-secondary: #e8e8e8;
+  --text-muted: #d0d0d0;
+  --color-zinc-50: #ffffff;
+  --color-zinc-100: #f7f7f7;
+  --color-zinc-200: #ececec;
+  --color-zinc-300: #dcdcdc;
+  --color-zinc-400: #cccccc;
+  --color-zinc-500: #bdbdbd;
+  --color-zinc-600: #a6a6a6;
+  --theme-accent: #7ce8a6;
+  --theme-accent-soft: rgba(124, 232, 166, 0.28);
+  --theme-canvas-bg: #000000;
+  --focus-ring: #7ce8a6;
+  --focus-glow: rgba(124, 232, 166, 0.35);
+  --composer-focus-border: #7ce8a6;
+  color-scheme: dark;
+}
+
+html[data-theme-id="high-contrast"] .mirror-card,
+html[data-theme-id="high-contrast"] button,
+html[data-theme-id="high-contrast"] input {
+  border-width: 1.5px;
+}
+
+html[data-theme-id="high-contrast"] button:focus-visible,
+html[data-theme-id="high-contrast"] a:focus-visible,
+html[data-theme-id="high-contrast"] input:focus-visible,
+html[data-theme-id="high-contrast"] textarea:focus-visible {
+  outline: 3px solid #7ce8a6 !important;
+  outline-offset: 2px !important;
+}
+
+@media (prefers-contrast: more) {
+  :root,
+  html[data-theme="dark"] {
+    --border-subtle: rgba(255, 255, 255, 0.34);
+    --border-strong: rgba(255, 255, 255, 0.65);
+    --text-muted: #d6cfc5;
+    --focus-ring: #9ee8bc;
+  }
+  html[data-theme="light"] {
+    --border-subtle: rgba(0, 0, 0, 0.32);
+    --border-strong: rgba(0, 0, 0, 0.65);
+    --text-muted: #3d352d;
+    --focus-ring: #1d5c3a;
   }
 }

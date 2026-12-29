@@ -405,6 +405,7 @@ export function QuietKeysGame({
   const beatCountRef = useRef<number>(0);
   const wordStartAtRef = useRef<number>(0);
   const wordWindowMsRef = useRef<number>(6000);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
   const mobileInputRef = useRef<HTMLInputElement | null>(null);
   const particleRef = useRef<FireflyCanvasHandle | null>(null);
   const rippleIdRef = useRef(0);
@@ -864,11 +865,28 @@ export function QuietKeysGame({
     ]
   );
 
-  // Global desktop keyboard listener (keydown thock + keyup nylon top-out!)
+  // Global desktop keyboard listener (keydown thock + keyup nylon top-out + modal Tab focus trap!)
   useEffect(() => {
     if (!open || mode === "scenarios") return;
 
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Tab" && dialogRef.current) {
+        const focusables = dialogRef.current.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])'
+        );
+        if (focusables.length > 0) {
+          const first = focusables[0];
+          const last = focusables[focusables.length - 1];
+          if (e.shiftKey && document.activeElement === first) {
+            e.preventDefault();
+            last.focus();
+          } else if (!e.shiftKey && document.activeElement === last) {
+            e.preventDefault();
+            first.focus();
+          }
+        }
+        return;
+      }
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.key === "Escape") {
         e.preventDefault();
@@ -965,6 +983,7 @@ export function QuietKeysGame({
     <AnimatePresence>
       {open && (
         <motion.div
+          ref={dialogRef}
           key="quiet-keys-backdrop"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
@@ -992,6 +1011,7 @@ export function QuietKeysGame({
           {/* Hidden input for smooth mobile / touch keyboard support (kept inside visible bounds to prevent iOS jump-scroll) */}
           <input
             ref={mobileInputRef}
+            tabIndex={-1}
             type="text"
             inputMode="text"
             autoComplete="off"
@@ -1194,7 +1214,7 @@ export function QuietKeysGame({
           </header>
 
           {/* ==================== CENTER ATMOSPHERIC TYPING STAGE ==================== */}
-          <main
+          <div
             className={`relative z-10 flex-1 min-h-0 flex flex-col items-center ${
               mode === "scenarios"
                 ? "justify-center px-3 sm:px-6 overflow-hidden py-1 sm:py-2"
@@ -1839,7 +1859,7 @@ export function QuietKeysGame({
                 )}
               </div>
             )}
-          </main>
+          </div>
 
           {/* ==================== QUIET BOTTOM TELEMETRY BAR (hidden while mobile keyboard is up) ==================== */}
           {!viewportMetrics.keyboardOpen && (
