@@ -13,12 +13,10 @@ import {
   Feather,
   FileSearch,
   FileText,
-  Flower2,
   MessageCircle,
   Plus,
   PlusCircle,
   Sparkles,
-  Wind,
 } from "lucide-react";
 
 const CalmRadarChart = dynamic(
@@ -381,40 +379,24 @@ export function ScorecardView() {
               className="inline-flex items-center gap-2 rounded-full bg-zinc-100 text-zinc-950 px-5 py-2.5 text-sm font-medium hover:bg-white transition"
             >
               <MessageCircle className="h-4 w-4" />
-              Try a 45s Text Scenario <ArrowRight className="h-4 w-4" />
+              Try a 45s Scenario <ArrowRight className="h-4 w-4" />
+            </Link>
+            <Link
+              href="/talk?tab=draft"
+              onClick={() => sfx.tick(540)}
+              className="inline-flex items-center gap-2 rounded-full border border-[var(--border-strong)] px-4 py-2.5 text-sm text-zinc-300 hover:text-zinc-50 hover:bg-white/[0.04] transition"
+            >
+              <FileSearch className="h-4 w-4 text-emerald-300/85" />
+              Check a draft
             </Link>
             <button
               type="button"
               onClick={() => openWelcomeTour()}
-              className="inline-flex items-center gap-2 rounded-full border border-[var(--border-strong)] px-4 py-2.5 text-sm text-zinc-300 hover:text-zinc-50 hover:bg-white/[0.04] transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-2 py-1.5 text-xs text-zinc-500 hover:text-zinc-200 transition cursor-pointer"
             >
-              <Sparkles className="h-4 w-4 text-emerald-300/90" />
               30s tour
             </button>
           </div>
-        </section>
-
-        {/* Quiet 1-Tap Instant Support Strip */}
-        <section className="flex flex-wrap items-center gap-2.5">
-          <Link
-            href="/talk?tab=draft"
-            onClick={() => sfx.tick(540)}
-            className="inline-flex items-center gap-2 rounded-full border border-[var(--border-strong)] bg-white/[0.03] hover:bg-white/[0.07] px-4 py-2 text-xs font-medium text-zinc-200 transition"
-          >
-            <FileSearch className="h-3.5 w-3.5 text-emerald-300" />
-            Check a draft text
-          </Link>
-          <button
-            type="button"
-            onClick={() => {
-              sfx.tick(520);
-              window.dispatchEvent(new CustomEvent("lovemyself:open-pause"));
-            }}
-            className="inline-flex items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] hover:bg-white/[0.06] px-4 py-2 text-xs text-zinc-300 hover:text-zinc-100 transition cursor-pointer"
-          >
-            <Wind className="h-3.5 w-3.5 text-emerald-300/85" />
-            Take a Breath (60s)
-          </button>
         </section>
 
         {/* Warm 3-Step Starting Rhythm */}
@@ -666,15 +648,15 @@ export function ScorecardView() {
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={TRANSITION_PAGE}
-      className="max-w-5xl mx-auto space-y-5 sm:space-y-12"
+      className="max-w-5xl mx-auto space-y-7 sm:space-y-12"
     >
       {/* 1. WARM ARRIVAL + SERENE HERO */}
-      <div className="space-y-4 sm:space-y-6 sm:pb-9 sm:border-b sm:border-[var(--border-subtle)]">
+      <div className="space-y-5 sm:space-y-7 pb-6 sm:pb-9 border-b border-[var(--border-subtle)]">
         {(greeting || presence.totalDaysPresent > 0) && (
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
             <div className="space-y-1">
               {greeting && (
-                <p className="font-serif-soft text-[1.6rem] sm:text-[26px] text-zinc-100/95 tracking-tight leading-tight">
+                <p className="font-serif-soft text-[1.65rem] sm:text-[26px] text-zinc-100/95 tracking-tight leading-tight">
                   {myName ? `${greeting}, ${myName}.` : `${greeting}.`}
                 </p>
               )}
@@ -693,10 +675,10 @@ export function ScorecardView() {
           </div>
         )}
 
-        {/* MOBILE HERO (< sm): Calm Stage Card (Scores opt-in so users never feel graded) */}
-        <section className="sm:hidden space-y-3">
-          <div className="mirror-card rounded-3xl p-4 flex items-center gap-4">
-            {showScores ? (
+        {/* MOBILE HERO (< sm): Spacious, Uncluttered Sanctuary Card + 1 Clean Action Row */}
+        <section className="sm:hidden space-y-4">
+          <div className="mirror-card rounded-3xl px-5 py-4.5 flex items-center gap-4">
+            {showScores && (
               <button
                 type="button"
                 onClick={() => {
@@ -708,35 +690,23 @@ export function ScorecardView() {
               >
                 <MaturityRing score={evaluation.overallScore} compact />
               </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => {
-                  sfx.tick(540);
-                  setArchetypeModalOpen(true);
-                }}
-                aria-label="Explore growth styles"
-                className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-emerald-400/25 bg-emerald-500/10 text-emerald-300 cursor-pointer"
-              >
-                <Sparkles className="h-6 w-6" />
-              </button>
             )}
 
-            <div className="min-w-0 flex-1 space-y-1">
-              <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-zinc-400">
+            <div className="min-w-0 flex-1 space-y-1.5">
+              <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-zinc-500">
                 {showScores && (
                   <>
                     <Link
                       href="/emotional-age"
                       onClick={() => sfx.tick(540)}
-                      className="underline decoration-dotted underline-offset-[3px] decoration-zinc-500/70 hover:text-zinc-100 transition"
+                      className="text-zinc-400 underline decoration-dotted underline-offset-[3px] decoration-zinc-500/70 hover:text-zinc-100 transition"
                     >
                       Age {emotionalAge.display}
                     </Link>
                     <span aria-hidden className="text-zinc-600">·</span>
                   </>
                 )}
-                <span className="text-zinc-500">{updatedLabel}</span>
+                <span>{updatedLabel}</span>
                 <span aria-hidden className="text-zinc-600">·</span>
                 <button
                   type="button"
@@ -744,13 +714,13 @@ export function ScorecardView() {
                     sfx.tick(520);
                     updateWorkspacePrefs({ showScores: !showScores });
                   }}
-                  className="text-zinc-500 hover:text-zinc-200 underline decoration-dotted underline-offset-2 cursor-pointer"
+                  className="hover:text-zinc-200 underline decoration-dotted underline-offset-2 cursor-pointer"
                 >
                   {showScores ? "Hide numbers" : "Show numbers"}
                 </button>
               </div>
 
-              <h1 className="font-serif-soft text-[1.45rem] text-zinc-50 leading-tight">
+              <h1 className="font-serif-soft text-[1.6rem] text-zinc-50 leading-snug">
                 <button
                   type="button"
                   onClick={() => {
@@ -763,89 +733,65 @@ export function ScorecardView() {
                 </button>
               </h1>
 
-              <div className="text-xs text-zinc-400 truncate">
+              <div className="text-xs text-zinc-400">
                 Focus · <span className="text-zinc-200">{evaluation.focusHeadline}</span>
               </div>
             </div>
           </div>
 
+          {/* One calm primary row - no button wall */}
           <div className="grid grid-cols-2 gap-2.5">
             <Link
               href="/check-in"
               onClick={() => sfx.tick(560)}
               className="inline-flex items-center justify-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 active:scale-[0.99] px-4 py-2.5 text-sm font-medium transition"
             >
-              <Plus className="h-4 w-4" />
-              <span>Pulse</span>
+              {pulseLoggedToday ? (
+                <>
+                  <Check className="h-4 w-4" />
+                  <span>{todayPulses.length === 1 ? "1 Pulse today" : `${todayPulses.length} Pulses`}</span>
+                </>
+              ) : (
+                <>
+                  <Plus className="h-4 w-4" />
+                  <span>Check in</span>
+                </>
+              )}
             </Link>
             <Link
               href="/practice"
               onClick={() => sfx.tick(540)}
               className="inline-flex items-center justify-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-white/[0.025] text-zinc-200 active:scale-[0.99] px-4 py-2.5 text-sm font-medium transition"
             >
-              Text Scenarios
+              Scenarios
             </Link>
           </div>
 
-          <div className="grid grid-cols-2 gap-2.5">
+          {/* Whisper-quiet secondary text links (no extra bordered pills) */}
+          <div className="flex items-center justify-center gap-3 pt-0.5 text-xs text-zinc-400">
             <Link
               href="/talk?tab=draft"
               onClick={() => sfx.tick(540)}
-              className="inline-flex items-center justify-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] px-3.5 py-2 text-xs text-zinc-300 active:scale-[0.99] transition"
+              className="inline-flex items-center gap-1.5 hover:text-zinc-100 transition py-1"
             >
-              <FileSearch className="h-3.5 w-3.5 text-emerald-300/85" />
-              Check a Draft
+              <FileSearch className="h-3.5 w-3.5 text-emerald-300/80" />
+              <span>Check a draft</span>
             </Link>
-            <button
-              type="button"
-              onClick={() => {
-                sfx.tick(520);
-                window.dispatchEvent(new CustomEvent("lovemyself:open-pause"));
-              }}
-              className="inline-flex items-center justify-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] px-3.5 py-2 text-xs text-zinc-300 active:scale-[0.99] transition cursor-pointer"
+            <span aria-hidden className="text-zinc-600">·</span>
+            <Link
+              href="/assessment"
+              onClick={() => sfx.tick(520)}
+              className="hover:text-zinc-100 transition py-1"
             >
-              <Wind className="h-3.5 w-3.5 text-emerald-300/85" />
-              Take a Breath
-            </button>
+              Deep reflection
+            </Link>
           </div>
-
-          <button
-            type="button"
-            onClick={() => void handleCopyTherapySummary()}
-            className="w-full inline-flex items-center justify-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] px-4 py-2 text-xs text-zinc-300 active:scale-[0.99] transition cursor-pointer"
-          >
-            {therapyCopied ? (
-              <>
-                <Check className="h-3.5 w-3.5 text-emerald-300" />
-                Therapy Summary copied
-              </>
-            ) : (
-              <>
-                <FileText className="h-3.5 w-3.5 text-emerald-300/80" />
-                Copy Therapy Summary
-              </>
-            )}
-          </button>
         </section>
 
         {/* DESKTOP HERO (sm+) */}
         <section className="hidden sm:flex flex-row flex-wrap items-center justify-between gap-6">
           <div className="flex flex-row items-center gap-6 min-w-0">
-            {showScores ? (
-              <MaturityRing score={evaluation.overallScore} />
-            ) : (
-              <button
-                type="button"
-                onClick={() => {
-                  sfx.tick(540);
-                  setArchetypeModalOpen(true);
-                }}
-                aria-label="Explore growth styles"
-                className="flex h-20 w-20 shrink-0 items-center justify-center rounded-3xl border border-emerald-400/22 bg-emerald-500/[0.08] text-emerald-300 hover:bg-emerald-500/[0.14] transition cursor-pointer"
-              >
-                <Sparkles className="h-8 w-8" />
-              </button>
-            )}
+            {showScores && <MaturityRing score={evaluation.overallScore} />}
 
             <div className="space-y-2 min-w-0">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm text-zinc-500">
@@ -879,7 +825,7 @@ export function ScorecardView() {
                   }}
                   className="text-xs text-zinc-500 hover:text-zinc-200 underline decoration-dotted underline-offset-4 transition cursor-pointer"
                 >
-                  {showScores ? "Hide scores" : "Show scores"}
+                  {showScores ? "Hide numbers" : "Show numbers"}
                 </button>
               </div>
               <h1 className="text-[34px] text-zinc-50 leading-tight">
@@ -912,8 +858,8 @@ export function ScorecardView() {
             </div>
           </div>
 
-          {/* Uncluttered primary actions + 1-click Bring to Therapy Summary */}
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          {/* Uncluttered primary actions (max 2 pills + 1 subtle link) */}
+          <div className="flex flex-wrap items-center gap-3 shrink-0">
             <Link
               href="/check-in"
               onClick={() => sfx.tick(560)}
@@ -928,85 +874,59 @@ export function ScorecardView() {
                   : "inline-flex items-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 px-5 py-2.5 text-sm font-medium hover:bg-white transition"
               }
             >
-              <Plus className="h-4 w-4" /> Pulse
+              <Plus className="h-4 w-4" /> Check in
+            </Link>
+            <Link
+              href="/practice"
+              onClick={() => sfx.tick(540)}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] px-5 py-2.5 text-sm text-zinc-200 hover:text-zinc-50 hover:bg-white/[0.04] transition"
+            >
+              Scenarios
             </Link>
             <Link
               href="/talk?tab=draft"
               onClick={() => sfx.tick(540)}
-              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.025] hover:bg-white/[0.07] text-zinc-300 hover:text-zinc-100 px-3.5 py-2.5 text-xs font-medium transition"
+              className="inline-flex items-center gap-1.5 px-2 py-1.5 text-xs text-zinc-400 hover:text-zinc-100 transition"
             >
-              <FileSearch className="h-3.5 w-3.5 text-emerald-300/85" />
-              Check a Draft
-            </Link>
-            <button
-              type="button"
-              onClick={() => void handleCopyTherapySummary()}
-              title="Copy a private Markdown summary of recent pulses, patterns, and wins to bring to therapy"
-              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.025] hover:bg-white/[0.07] text-zinc-300 hover:text-zinc-100 px-3.5 py-2.5 text-xs font-medium transition cursor-pointer"
-            >
-              {therapyCopied ? (
-                <>
-                  <Check className="h-3.5 w-3.5 text-emerald-300" />
-                  Summary copied
-                </>
-              ) : (
-                <>
-                  <FileText className="h-3.5 w-3.5 text-emerald-300/80" />
-                  Therapy Summary
-                </>
-              )}
-            </button>
-            <Link
-              href="/assessment"
-              onClick={() => sfx.tick(540)}
-              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] px-5 py-2.5 text-sm text-zinc-300 hover:text-zinc-50 hover:bg-white/[0.04] transition"
-            >
-              Deep Reflection
+              <FileSearch className="h-3.5 w-3.5 text-emerald-300/80" />
+              Check a draft
             </Link>
           </div>
         </section>
       </div>
 
-      {/* 1.5 LIVING DAILY ANCHOR - Today's Pulse + Latest Small Win */}
-      <section className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-4 sm:-mt-4">
-        <Link
-          href="/check-in"
-          onClick={() => sfx.tick(520)}
-          className="group mirror-card rounded-2xl px-4 py-3.5 sm:px-5 sm:py-4 hover:border-[var(--border-strong)] transition flex items-center justify-between gap-3.5 sm:gap-4"
-        >
-          <div className="flex items-center gap-3.5 min-w-0">
-            <div
-              className={`flex h-10 w-10 items-center justify-center rounded-xl shrink-0 ${
-                pulseLoggedToday
-                  ? "bg-emerald-500/15 text-emerald-300"
-                  : "bg-amber-500/12 text-amber-200"
-              }`}
-            >
-              {pulseLoggedToday ? (
+      {/* 1.5 QUIET DAILY ANCHOR - Today's Wave (only if logged) + Latest Small Win (zero duplicate Pulse CTA) */}
+      <section
+        className={`grid grid-cols-1 ${
+          pulseLoggedToday ? "sm:grid-cols-2" : ""
+        } gap-3 sm:gap-4 sm:-mt-3`}
+      >
+        {pulseLoggedToday && (
+          <Link
+            href="/check-in"
+            onClick={() => sfx.tick(520)}
+            className="group mirror-card rounded-2xl px-4 py-3.5 sm:px-5 sm:py-4 hover:border-[var(--border-strong)] transition flex items-center justify-between gap-3.5 sm:gap-4"
+          >
+            <div className="flex items-center gap-3.5 min-w-0">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl shrink-0 bg-emerald-500/15 text-emerald-300">
                 <Check className="h-4.5 w-4.5" />
-              ) : (
-                <Sparkles className="h-4.5 w-4.5" />
-              )}
-            </div>
-            <div className="min-w-0 space-y-0.5">
-              <div className="text-sm font-medium text-zinc-100">
-                {todayPulses.length >= 2
-                  ? `${todayPulses.length} pulses today`
-                  : pulseLoggedToday
-                    ? "1 pulse today"
-                    : "Ready for a 20s pulse"}
               </div>
-              <div className="text-xs sm:text-sm text-zinc-400 truncate">
-                {todayPulses.length >= 2 && firstTodayPulse && latestTodayPulse
-                  ? `Steadiness ${firstTodayPulse.moodScore ?? "-"} → ${latestTodayPulse.moodScore ?? "-"}/10 · Today's wave`
-                  : pulseLoggedToday
-                    ? `Steadiness ${latestTodayPulse?.moodScore ?? "-"}/10 · Check in anytime`
-                    : "Check in as often as you need to notice how you feel"}
+              <div className="min-w-0 space-y-0.5">
+                <div className="text-sm font-medium text-zinc-100">
+                  {todayPulses.length >= 2
+                    ? `${todayPulses.length} pulses today`
+                    : "1 pulse today"}
+                </div>
+                <div className="text-xs sm:text-sm text-zinc-400 truncate">
+                  {todayPulses.length >= 2 && firstTodayPulse && latestTodayPulse
+                    ? `Steadiness ${firstTodayPulse.moodScore ?? "-"} → ${latestTodayPulse.moodScore ?? "-"}/10 · Today's wave`
+                    : `Steadiness ${latestTodayPulse?.moodScore ?? "-"}/10 · Check in anytime`}
+                </div>
               </div>
             </div>
-          </div>
-          <ArrowRight className="h-4 w-4 text-zinc-500 group-hover:text-zinc-200 group-hover:translate-x-0.5 transition shrink-0" />
-        </Link>
+            <ArrowRight className="h-4 w-4 text-zinc-500 group-hover:text-zinc-200 group-hover:translate-x-0.5 transition shrink-0" />
+          </Link>
+        )}
 
         <Link
           href="/wins"
@@ -1068,8 +988,8 @@ export function ScorecardView() {
           />
         </div>
 
-        {/* 6 Crisp Scannable Bars - Tap any bar to peek its 1-line cue */}
-        <div className="lg:col-span-7 space-y-5">
+        {/* 6 Crisp Scannable Bars - Respects "Show numbers" preference so default view stays gentle */}
+        <div className="lg:col-span-7 space-y-4">
           {evaluation.dimensions.map((dim, dimIdx) => {
             const band = getDimensionBand(dim.percent);
             const expanded = selectedDim === dim.dimension;
@@ -1082,12 +1002,12 @@ export function ScorecardView() {
                   setSelectedDim(expanded ? null : dim.dimension);
                   sfx.tick(520);
                 }}
-                className="w-full text-left group space-y-2.5 cursor-pointer"
+                className="w-full text-left group space-y-2 cursor-pointer"
               >
-                <div className="flex items-center justify-between text-[0.95rem]">
-                  <span className="flex items-center gap-3 text-zinc-200 group-hover:text-zinc-50 transition">
+                <div className="flex items-center justify-between text-[0.94rem]">
+                  <span className="flex items-center gap-2.5 text-zinc-200 group-hover:text-zinc-50 transition">
                     <span
-                      className={`inline-flex h-7 w-7 items-center justify-center rounded-full ${
+                      className={`inline-flex h-6.5 w-6.5 items-center justify-center rounded-full ${
                         dim.percent >= 75
                           ? "bg-emerald-500/12 text-emerald-400"
                           : dim.percent >= 60
@@ -1097,7 +1017,7 @@ export function ScorecardView() {
                               : "bg-cyan-500/12 text-cyan-300"
                       }`}
                     >
-                      <DimensionIcon dimension={dim.dimension} className="h-4 w-4" />
+                      <DimensionIcon dimension={dim.dimension} className="h-3.5 w-3.5" />
                     </span>
                     <TermTooltip
                       title={dim.label}
@@ -1106,9 +1026,11 @@ export function ScorecardView() {
                       <span>{dim.shortLabel}</span>
                     </TermTooltip>
                   </span>
-                  <span className="text-zinc-300 tabular-nums">{dim.percent}%</span>
+                  <span className="text-xs sm:text-sm text-zinc-400 tabular-nums">
+                    {showScores ? `${dim.percent}%` : band.label}
+                  </span>
                 </div>
-                <div className="h-[7px] w-full overflow-hidden rounded-full bg-white/[0.06]">
+                <div className="h-[5px] w-full overflow-hidden rounded-full bg-white/[0.06]">
                   <motion.div
                     initial={{ scaleX: 0 }}
                     animate={{ scaleX: Math.min(1, Math.max(0, dim.percent / 100)) }}
@@ -1243,15 +1165,15 @@ export function ScorecardView() {
         />
       )}
 
-      {/* 4. QUIET EXPANDABLE DRAWER: 14 Lenses + Scripts */}
-      <section className="border-t border-[var(--border-subtle)] pt-6">
+      {/* 4. QUIET EXPANDABLE DRAWER: 14 Lenses + Scripts + Quiet Session Utilities */}
+      <section className="border-t border-[var(--border-subtle)] pt-6 space-y-4">
         <button
           type="button"
           onClick={() => {
             setShowDeepLenses((v) => !v);
             sfx.tick(520);
           }}
-          className="flex w-full items-center justify-between py-2.5 text-left group cursor-pointer"
+          className="flex w-full items-center justify-between py-2 text-left group cursor-pointer"
         >
           <div className="flex flex-wrap items-center gap-3.5">
             <span className="text-base text-zinc-200 group-hover:text-zinc-50 transition">
@@ -1293,7 +1215,7 @@ export function ScorecardView() {
               transition={{ duration: 0.44, ease: EASE_PEACE }}
               className="overflow-hidden -mx-1.5 px-1.5 pb-1"
             >
-              <div className="pt-6 space-y-8">
+              <div className="pt-4 space-y-8">
                 {/* 14 Lenses - Visual-Forward Plain-English Cards linking to /lenses/[id] */}
                 <LensesGrid frameworks={evaluation.frameworks} />
 
@@ -1326,6 +1248,37 @@ export function ScorecardView() {
             </motion.div>
           )}
         </AnimatePresence>
+
+        {/* Quiet pre-session & reflection utility row (out of the daily hero's way) */}
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[var(--border-subtle)]/70 text-xs text-zinc-500">
+          <button
+            type="button"
+            onClick={() => void handleCopyTherapySummary()}
+            title="Copy a private Markdown summary of recent pulses, patterns, and wins to bring to therapy"
+            className="inline-flex items-center gap-1.5 hover:text-zinc-200 transition py-1 cursor-pointer"
+          >
+            {therapyCopied ? (
+              <>
+                <Check className="h-3.5 w-3.5 text-emerald-300" />
+                <span className="text-emerald-300">Therapy summary copied</span>
+              </>
+            ) : (
+              <>
+                <FileText className="h-3.5 w-3.5 text-zinc-400" />
+                <span>Copy therapy summary</span>
+              </>
+            )}
+          </button>
+
+          <Link
+            href="/assessment"
+            onClick={() => sfx.tick(520)}
+            className="inline-flex items-center gap-1 hover:text-zinc-200 transition py-1"
+          >
+            <span>Retake deep reflection</span>
+            <ArrowRight className="h-3 w-3" />
+          </Link>
+        </div>
       </section>
 
       <ArchetypeGuideModal
