@@ -211,7 +211,7 @@ export function RemindersControl({ align = "left" }: { align?: "left" | "right" 
                   transformOrigin:
                     pos.bottom !== undefined ? "bottom left" : "top right",
                 }}
-                className="z-[90] w-72 rounded-2xl border border-[var(--tooltip-border)] bg-[var(--tooltip-bg)] p-4 shadow-2xl space-y-4"
+                className="z-[130] w-72 rounded-2xl border border-[var(--tooltip-border)] bg-[var(--tooltip-bg)] p-4 shadow-2xl space-y-4"
               >
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-zinc-100">Gentle Reminders</span>

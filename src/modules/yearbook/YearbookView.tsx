@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   ArrowLeft,
   ArrowRight,
@@ -80,6 +80,25 @@ const ReviewStoryDeck = dynamic(
 );
 
 type YearbookViewMode = "overview" | "studio" | "compare";
+
+const EDGE_MOTES_CHAPTER = [
+  { left: "4%", top: "18%", dx: -6, dy: -16, delay: 0 },
+  { left: "96%", top: "24%", dx: 6, dy: -18, delay: 0.1 },
+  { left: "8%", top: "78%", dx: -8, dy: -14, delay: 0.18 },
+  { left: "93%", top: "72%", dx: 7, dy: -15, delay: 0.24 },
+  { left: "50%", top: "4%", dx: 2, dy: -12, delay: 0.14 },
+] as const;
+
+const EDGE_MOTES_COMPLETE = [
+  { left: "3%", top: "22%", dx: -8, dy: -22, delay: 0 },
+  { left: "97%", top: "18%", dx: 8, dy: -24, delay: 0.12 },
+  { left: "6%", top: "54%", dx: -7, dy: -20, delay: 0.24 },
+  { left: "94%", top: "58%", dx: 7, dy: -20, delay: 0.18 },
+  { left: "14%", top: "90%", dx: -6, dy: -18, delay: 0.3 },
+  { left: "86%", top: "88%", dx: 6, dy: -20, delay: 0.36 },
+  { left: "26%", top: "6%", dx: -4, dy: -16, delay: 0.08 },
+  { left: "74%", top: "6%", dx: 4, dy: -16, delay: 0.22 },
+] as const;
 
 const ORDERED_STEPS: YearbookStepId[] = [
   ...YEARBOOK_CHAPTERS.map((c) => c.id),
@@ -336,6 +355,7 @@ function YearbookProgressEmblem({
 }
 
 export function YearbookView() {
+  const prefersReducedMotion = useReducedMotion();
   const currentCalendarYear = useMemo(() => new Date().getFullYear(), []);
   const [store, setStore] = useState<YearbookStore>({ version: 1, entries: {} });
   const [activeYear, setActiveYear] = useState<number>(currentCalendarYear);
@@ -350,28 +370,74 @@ export function YearbookView() {
   const [storyOpen, setStoryOpen] = useState(false);
   const [notes, setNotes] = useState<YearNotesDataset>(EMPTY_NOTES);
   const [savedNotice, setSavedNotice] = useState(false);
+  const [promptBloomId, setPromptBloomId] = useState<string | null>(null);
+  const [chapterSettleNotice, setChapterSettleNotice] = useState<{
+    id: number;
+    stepId: YearbookStepId;
+    label: string;
+    completedSteps: number;
+    totalSteps: number;
+  } | null>(null);
+  const [yearCompleteBanner, setYearCompleteBanner] = useState(false);
   const [compareFilter, setCompareFilter] = useState<"answered" | "all">("answered");
   const [compareChapter, setCompareChapter] = useState<YearbookChapterId | "all">("all");
 
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const savedBadgeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const promptBloomTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const chapterNoticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingEntryRef = useRef<YearbookEntry | null>(null);
+  const baselineYearRef = useRef<number | null>(null);
+  const knownAnsweredRef = useRef<Set<string>>(new Set());
+  const knownCompletedStepsRef = useRef<Set<YearbookStepId>>(new Set());
+  const knownYearCompleteRef = useRef<boolean>(false);
+
+  const syncMilestoneBaseline = useCallback((entry: YearbookEntry) => {
+    baselineYearRef.current = entry.year;
+    const answered = new Set<string>();
+    for (const [k, v] of Object.entries(entry.answers)) {
+      if (v.text.trim().length > 0) answered.add(k);
+    }
+    knownAnsweredRef.current = answered;
+    const completedSteps = new Set<YearbookStepId>();
+    for (const ch of YEARBOOK_CHAPTERS) {
+      if (isChapterComplete(entry, ch.id)) completedSteps.add(ch.id);
+    }
+    const comp = getYearbookCompletion(entry);
+    if (comp.coverComplete) completedSteps.add("cover");
+    knownCompletedStepsRef.current = completedSteps;
+    knownYearCompleteRef.current = comp.isComplete;
+  }, []);
 
   // Hydrate yearbook from localStorage + local SQLite (when running locally) + cloud sync
   useEffect(() => {
-    setStore(loadYearbookStore());
+    const initial = loadYearbookStore();
+    setStore(initial);
+    syncMilestoneBaseline(
+      initial.entries[String(currentCalendarYear)] ??
+        createEmptyYearbookEntry(currentCalendarYear)
+    );
     void hydrateYearbookFromServer().then((merged) => {
       setStore(merged);
+      const yr = baselineYearRef.current ?? currentCalendarYear;
+      syncMilestoneBaseline(
+        merged.entries[String(yr)] ?? createEmptyYearbookEntry(yr)
+      );
     });
 
     const onCloudSynced = () => {
-      setStore(loadYearbookStore());
+      const nextStore = loadYearbookStore();
+      setStore(nextStore);
+      const yr = baselineYearRef.current ?? currentCalendarYear;
+      syncMilestoneBaseline(
+        nextStore.entries[String(yr)] ?? createEmptyYearbookEntry(yr)
+      );
     };
     window.addEventListener(CLOUD_SYNCED_EVENT, onCloudSynced);
     return () => {
       window.removeEventListener(CLOUD_SYNCED_EVENT, onCloudSynced);
     };
-  }, []);
+  }, [currentCalendarYear, syncMilestoneBaseline]);
 
   // Load Memory Whispers dataset lazily
   useEffect(() => {
@@ -418,6 +484,8 @@ export function YearbookView() {
     return () => {
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
       if (savedBadgeTimerRef.current) clearTimeout(savedBadgeTimerRef.current);
+      if (promptBloomTimerRef.current) clearTimeout(promptBloomTimerRef.current);
+      if (chapterNoticeTimerRef.current) clearTimeout(chapterNoticeTimerRef.current);
       if (pendingEntryRef.current) {
         void persistYearbookEntry(pendingEntryRef.current);
         pendingEntryRef.current = null;
@@ -449,6 +517,92 @@ export function YearbookView() {
     [activeEntry]
   );
 
+  const evaluateMilestones = useCallback((savedEntry: YearbookEntry) => {
+    if (baselineYearRef.current !== savedEntry.year) {
+      syncMilestoneBaseline(savedEntry);
+      return;
+    }
+
+    const comp = getYearbookCompletion(savedEntry);
+
+    // Collect newly answered prompts (at least 2 non-whitespace chars so accidental taps don't fire)
+    const newlyAnsweredPromptIds: string[] = [];
+    for (const [promptId, ans] of Object.entries(savedEntry.answers)) {
+      if (ans.text.trim().length >= 2 && !knownAnsweredRef.current.has(promptId)) {
+        newlyAnsweredPromptIds.push(promptId);
+      }
+    }
+
+    // Collect newly completed essential steps (chapters 1..10 or cover)
+    let newlyCompletedStep: { stepId: YearbookStepId; label: string } | null = null;
+    for (const ch of YEARBOOK_CHAPTERS) {
+      if (!knownCompletedStepsRef.current.has(ch.id) && isChapterComplete(savedEntry, ch.id)) {
+        const essentialPrompt = ch.prompts.find((p) => p.essential);
+        const textLen = essentialPrompt
+          ? (savedEntry.answers[essentialPrompt.id]?.text?.trim().length || 0)
+          : 0;
+        if (textLen >= 2) {
+          knownCompletedStepsRef.current.add(ch.id);
+          newlyCompletedStep = { stepId: ch.id, label: ch.title };
+        }
+      }
+    }
+    if (!knownCompletedStepsRef.current.has("cover") && comp.coverComplete) {
+      const coverLen =
+        Math.max(
+          savedEntry.cover.themeWord.trim().length,
+          savedEntry.cover.oneLineTitle.trim().length
+        );
+      if (coverLen >= 2) {
+        knownCompletedStepsRef.current.add("cover");
+        newlyCompletedStep = { stepId: "cover", label: `${savedEntry.year} Cover` };
+      }
+    }
+
+    for (const id of newlyAnsweredPromptIds) {
+      knownAnsweredRef.current.add(id);
+    }
+
+    // Tier 3: Whole Yearbook complete (11 / 11)
+    if (!knownYearCompleteRef.current && comp.isComplete) {
+      knownYearCompleteRef.current = true;
+      sfx.yearbookComplete();
+      setYearCompleteBanner(true);
+      setChapterSettleNotice(null);
+      return;
+    }
+
+    // Tier 2: Chapter (or Cover) newly finished
+    if (newlyCompletedStep) {
+      sfx.chapterSettle();
+      setChapterSettleNotice({
+        id: Date.now(),
+        stepId: newlyCompletedStep.stepId,
+        label: newlyCompletedStep.label,
+        completedSteps: comp.completedSteps,
+        totalSteps: comp.totalSteps,
+      });
+      if (chapterNoticeTimerRef.current) clearTimeout(chapterNoticeTimerRef.current);
+      chapterNoticeTimerRef.current = setTimeout(() => {
+        setChapterSettleNotice(null);
+      }, 2800);
+      if (newlyAnsweredPromptIds[0]) {
+        setPromptBloomId(newlyAnsweredPromptIds[0]);
+        if (promptBloomTimerRef.current) clearTimeout(promptBloomTimerRef.current);
+        promptBloomTimerRef.current = setTimeout(() => setPromptBloomId(null), 950);
+      }
+      return;
+    }
+
+    // Tier 1: Individual bonus question newly answered (very subtle whisper nod)
+    if (newlyAnsweredPromptIds.length > 0) {
+      sfx.tick(580);
+      setPromptBloomId(newlyAnsweredPromptIds[0]);
+      if (promptBloomTimerRef.current) clearTimeout(promptBloomTimerRef.current);
+      promptBloomTimerRef.current = setTimeout(() => setPromptBloomId(null), 950);
+    }
+  }, [syncMilestoneBaseline]);
+
   const flushPendingSave = useCallback(() => {
     if (saveTimerRef.current) {
       clearTimeout(saveTimerRef.current);
@@ -458,24 +612,29 @@ export function YearbookView() {
       const toSave = pendingEntryRef.current;
       pendingEntryRef.current = null;
       void persistYearbookEntry(toSave);
+      evaluateMilestones(toSave);
     }
-  }, []);
+  }, [evaluateMilestones]);
 
-  const schedulePersist = useCallback((nextEntry: YearbookEntry) => {
-    pendingEntryRef.current = nextEntry;
-    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
-    saveTimerRef.current = setTimeout(() => {
-      saveTimerRef.current = null;
-      if (pendingEntryRef.current) {
-        const toSave = pendingEntryRef.current;
-        pendingEntryRef.current = null;
-        void persistYearbookEntry(toSave);
-      }
-      setSavedNotice(true);
-      if (savedBadgeTimerRef.current) clearTimeout(savedBadgeTimerRef.current);
-      savedBadgeTimerRef.current = setTimeout(() => setSavedNotice(false), 1500);
-    }, 400);
-  }, []);
+  const schedulePersist = useCallback(
+    (nextEntry: YearbookEntry) => {
+      pendingEntryRef.current = nextEntry;
+      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = setTimeout(() => {
+        saveTimerRef.current = null;
+        if (pendingEntryRef.current) {
+          const toSave = pendingEntryRef.current;
+          pendingEntryRef.current = null;
+          void persistYearbookEntry(toSave);
+          evaluateMilestones(toSave);
+        }
+        setSavedNotice(true);
+        if (savedBadgeTimerRef.current) clearTimeout(savedBadgeTimerRef.current);
+        savedBadgeTimerRef.current = setTimeout(() => setSavedNotice(false), 1500);
+      }, 650);
+    },
+    [evaluateMilestones]
+  );
 
   const updateAnswer = useCallback(
     (promptId: string, text: string) => {
@@ -558,12 +717,17 @@ export function YearbookView() {
       flushPendingSave();
       sfx.tick(500);
       setActiveYear(year);
+      syncMilestoneBaseline(
+        store.entries[String(year)] ?? createEmptyYearbookEntry(year)
+      );
+      setChapterSettleNotice(null);
+      setYearCompleteBanner(false);
       setPeekOpen(false);
       setWhispersOpen(false);
       setAddYearOpen(false);
       setMobileRailOpen(false);
     },
-    [flushPendingSave]
+    [flushPendingSave, store.entries, syncMilestoneBaseline]
   );
 
   const handleExportMarkdown = useCallback(() => {
@@ -705,9 +869,11 @@ export function YearbookView() {
           >
             <span className="flex items-center gap-2.5 min-w-0">
               <span
-                className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border text-[10px] tabular-nums transition-colors ${
+                className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border text-[10px] tabular-nums transition-all duration-300 ${
                   done
-                    ? "border-emerald-400/50 bg-emerald-500/18 text-emerald-300"
+                    ? chapterSettleNotice?.stepId === chapter.id
+                      ? "border-emerald-300/80 bg-emerald-400/25 text-emerald-200 ring-4 ring-emerald-400/20"
+                      : "border-emerald-400/50 bg-emerald-500/18 text-emerald-300"
                     : isCurrent
                       ? "border-zinc-300/60 bg-white/[0.08] text-zinc-100"
                       : "border-[var(--border-strong)] text-zinc-500"
@@ -1328,7 +1494,120 @@ export function YearbookView() {
             </aside>
 
             {/* Right Focused Piecemeal Stage (ONE single prompt or Cover at a time) */}
-            <div className="min-w-0 max-w-2xl">
+            <div className="min-w-0 max-w-2xl space-y-3.5 relative">
+              {/* Tier 3: Calm Keepsake Ceremony Banner when all 11 essential steps complete */}
+              <AnimatePresence>
+                {yearCompleteBanner && completion.isComplete && (
+                  <motion.div
+                    initial={{ opacity: 0, y: -8, scale: 0.99 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: -6, scale: 0.99 }}
+                    transition={{ duration: 0.32, ease: EASE_PEACE }}
+                    className="relative overflow-hidden rounded-3xl border border-emerald-400/35 bg-gradient-to-br from-emerald-500/[0.11] via-[var(--bg-surface)] to-amber-400/[0.08] p-5 sm:p-6 shadow-[0_14px_40px_-16px_rgba(153,167,141,0.35)]"
+                  >
+                    {/* Edge-only soft drifting fireflies (never obstructing center text) */}
+                    {!prefersReducedMotion && (
+                      <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
+                        {EDGE_MOTES_COMPLETE.map((m, idx) => (
+                          <motion.span
+                            key={idx}
+                            style={{ left: m.left, top: m.top }}
+                            initial={{ opacity: 0, scale: 0.6, x: 0, y: 0 }}
+                            animate={{
+                              opacity: [0, 0.7, 0.35, 0],
+                              scale: [0.6, 1.15, 0.9, 0.6],
+                              x: [0, m.dx],
+                              y: [0, m.dy],
+                            }}
+                            transition={{
+                              duration: 3.4,
+                              delay: m.delay,
+                              repeat: Infinity,
+                              repeatDelay: 0.6,
+                              ease: "easeInOut",
+                            }}
+                            className={`absolute h-1.5 w-1.5 rounded-full ${
+                              idx % 2 === 0
+                                ? "bg-emerald-300/80 shadow-[0_0_10px_rgba(153,167,141,0.6)]"
+                                : "bg-amber-200/80 shadow-[0_0_10px_rgba(212,189,160,0.55)]"
+                            }`}
+                          />
+                        ))}
+                      </div>
+                    )}
+
+                    <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                      <div className="space-y-1">
+                        <div className="inline-flex items-center gap-1.5 text-[11px] uppercase tracking-[0.15em] text-emerald-300/90">
+                          <Sparkles className="h-3.5 w-3.5" />
+                          <span>{activeYear} Keepsake Complete</span>
+                        </div>
+                        <h3 className="font-serif-soft text-xl sm:text-2xl text-zinc-50 leading-snug">
+                          Your {activeYear} Yearbook is complete.
+                        </h3>
+                        <p className="text-xs sm:text-sm text-zinc-300 leading-relaxed">
+                          All 10 chapters and your cover are saved privately
+                          {completion.bonusAnsweredCount > 0
+                            ? `, plus ${completion.bonusAnsweredCount} deeper observation${
+                                completion.bonusAnsweredCount === 1 ? "" : "s"
+                              }.`
+                            : "."}
+                        </p>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            flushPendingSave();
+                            sfx.chime();
+                            setYearCompleteBanner(false);
+                            setStoryOpen(true);
+                          }}
+                          className="inline-flex items-center gap-2 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-4 py-2 text-xs sm:text-sm font-medium transition-colors cursor-pointer"
+                        >
+                          <Play className="h-3.5 w-3.5 fill-current" />
+                          <span>Read {activeYear} Story</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setYearCompleteBanner(false)}
+                          className="rounded-full border border-[var(--border-subtle)] bg-white/[0.03] hover:bg-white/[0.07] px-3 py-2 text-xs text-zinc-300 transition-colors cursor-pointer"
+                        >
+                          Keep writing
+                        </button>
+                      </div>
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+
+              {/* Tier 2: Quiet Non-Blocking Chapter Settled Ribbon */}
+              <AnimatePresence>
+                {chapterSettleNotice && !yearCompleteBanner && (
+                  <motion.div
+                    key={chapterSettleNotice.id}
+                    initial={{ opacity: 0, y: -6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -4 }}
+                    transition={{ duration: 0.24, ease: EASE_PEACE }}
+                    role="status"
+                    aria-live="polite"
+                    className="flex items-center justify-between gap-2 rounded-2xl border border-emerald-400/25 bg-emerald-500/[0.08] px-4 py-2.5 text-xs text-emerald-100"
+                  >
+                    <span className="inline-flex items-center gap-2 min-w-0">
+                      <Check className="h-3.5 w-3.5 text-emerald-300 shrink-0" />
+                      <span className="truncate">
+                        {chapterSettleNotice.label} settled
+                      </span>
+                    </span>
+                    <span className="text-[11px] text-emerald-200/80 tabular-nums shrink-0">
+                      {chapterSettleNotice.completedSteps} of {chapterSettleNotice.totalSteps}
+                    </span>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+
               {activeChapter && activePrompt ? (() => {
                 const Icon = CHAPTER_ICONS[activeChapter.id];
                 const tone = TONE_ACCENT[activeChapter.tone];
@@ -1364,7 +1643,45 @@ export function YearbookView() {
                     className="space-y-4"
                   >
                     {/* Focused Single-Prompt Card */}
-                    <section className="mirror-card rounded-3xl p-5 sm:p-7 space-y-5">
+                    <section
+                      className={`relative mirror-card rounded-3xl p-5 sm:p-7 space-y-5 transition-[border-color,box-shadow] duration-500 ${
+                        chapterSettleNotice?.stepId === activeChapter.id
+                          ? "border-emerald-400/35 shadow-[0_0_28px_-12px_rgba(153,167,141,0.35)]"
+                          : ""
+                      }`}
+                    >
+                      {/* Tier 2 subtle edge-only light motes on chapter settle */}
+                      {chapterSettleNotice?.stepId === activeChapter.id && !prefersReducedMotion && (
+                        <div
+                          key={`motes-${chapterSettleNotice.id}`}
+                          aria-hidden
+                          className="pointer-events-none absolute inset-0 overflow-hidden rounded-3xl"
+                        >
+                          {EDGE_MOTES_CHAPTER.map((m, idx) => (
+                            <motion.span
+                              key={idx}
+                              style={{ left: m.left, top: m.top }}
+                              initial={{ opacity: 0, scale: 0.6, x: 0, y: 0 }}
+                              animate={{
+                                opacity: [0, 0.75, 0],
+                                scale: [0.6, 1.1, 0.7],
+                                x: [0, m.dx],
+                                y: [0, m.dy],
+                              }}
+                              transition={{
+                                duration: 1.5,
+                                delay: m.delay,
+                                ease: "easeOut",
+                              }}
+                              className={`absolute h-1.5 w-1.5 rounded-full ${
+                                idx % 2 === 0
+                                  ? "bg-emerald-300/80"
+                                  : "bg-amber-200/75"
+                              }`}
+                            />
+                          ))}
+                        </div>
+                      )}
                       {/* Chapter Context + Essential/Bonus Pill + Saved Notice */}
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-2.5 min-w-0">
@@ -1402,6 +1719,7 @@ export function YearbookView() {
                           const answered =
                             (activeEntry.answers[p.id]?.text?.trim().length || 0) > 0;
                           const selected = idx === activePromptIndex;
+                          const blooming = promptBloomId === p.id;
                           return (
                             <button
                               key={p.id}
@@ -1412,10 +1730,12 @@ export function YearbookView() {
                                 setActivePromptIndex(idx);
                                 setPeekOpen(false);
                               }}
-                              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] whitespace-nowrap transition-colors shrink-0 cursor-pointer ${
-                                selected
-                                  ? "bg-white/[0.12] text-zinc-50 font-medium border border-[var(--border-strong)]"
-                                  : "border border-[var(--border-subtle)] bg-white/[0.015] text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.05]"
+                              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] whitespace-nowrap transition-all duration-300 shrink-0 cursor-pointer ${
+                                blooming
+                                  ? "bg-emerald-500/18 text-emerald-100 border border-emerald-400/50 ring-2 ring-emerald-400/25 font-medium"
+                                  : selected
+                                    ? "bg-white/[0.12] text-zinc-50 font-medium border border-[var(--border-strong)]"
+                                    : "border border-[var(--border-subtle)] bg-white/[0.015] text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.05]"
                               }`}
                             >
                               {answered ? (

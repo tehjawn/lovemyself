@@ -1026,6 +1026,58 @@ class MirrorSfxEngine {
     osc1.stop(now + 0.6);
     osc2.stop(now + 0.6);
   }
+
+  /** Warm, quiet 2-note felt settling fifth when finishing a Yearbook chapter */
+  chapterSettle() {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const notes = [
+      { freq: 293.66, delay: 0.0, dur: 0.48, vol: 0.022 }, // D4
+      { freq: 440.0, delay: 0.085, dur: 0.56, vol: 0.024 }, // A4
+    ];
+    notes.forEach(({ freq, delay, dur, vol }) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const t = now + delay;
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, t);
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.linearRampToValueAtTime(vol, t + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + dur + 0.04);
+    });
+  }
+
+  /** Lush, unhurried 4-note D-major-9 keepsake chord when completing a full Yearbook */
+  yearbookComplete() {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const notes = [
+      { freq: 293.66, delay: 0.0, dur: 0.95, vol: 0.024 }, // D4
+      { freq: 369.99, delay: 0.095, dur: 1.0, vol: 0.024 }, // F#4
+      { freq: 440.0, delay: 0.19, dur: 1.05, vol: 0.024 }, // A4
+      { freq: 659.25, delay: 0.3, dur: 1.25, vol: 0.02 }, // E5
+    ];
+    notes.forEach(({ freq, delay, dur, vol }) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const t = now + delay;
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, t);
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.linearRampToValueAtTime(vol, t + 0.018);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + dur + 0.06);
+    });
+  }
 }
 
 export const sfx = new MirrorSfxEngine();

@@ -3,13 +3,24 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowUpRight, Music2, Sparkles, Volume2, VolumeX, Waves } from "lucide-react";
-import { SpeakButton } from "@/components/SpeakButton";
-import { TRANSITION_POPOVER } from "@/lib/motion";
 import {
+  ArrowUpRight,
+  ChevronDown,
+  Headphones,
+  Music2,
+  Sparkles,
+  Volume2,
+  VolumeX,
+  Waves,
+} from "lucide-react";
+import { SpeakButton } from "@/components/SpeakButton";
+import { EASE_PEACE, TRANSITION_POPOVER } from "@/lib/motion";
+import {
+  AMBIENT_SOUNDSCAPES,
   audioSanctuary,
   DEFAULT_AUDIO_PREFS,
   formatVoiceSpeed,
+  getAmbientSoundscapeMeta,
   VOICE_SPEED_OPTIONS,
   type AudioSanctuaryPrefs,
   type VoiceId,
@@ -30,6 +41,7 @@ export function AudioSanctuaryControl({
   align?: "left" | "right";
 }) {
   const [open, setOpen] = useState(false);
+  const [soundPickerOpen, setSoundPickerOpen] = useState(false);
   const [prefs, setPrefs] = useState<AudioSanctuaryPrefs>(DEFAULT_AUDIO_PREFS);
   const [speaking, setSpeaking] = useState(false);
   const [pos, setPos] = useState<{ top?: number; bottom?: number; left: number } | null>(null);
@@ -47,7 +59,7 @@ export function AudioSanctuaryControl({
     const btn = buttonRef.current;
     if (!btn) return;
     const rect = btn.getBoundingClientRect();
-    const panelWidth = 256;
+    const panelWidth = 268;
     const margin = 12;
     const rawLeft = align === "right" ? rect.right - panelWidth : rect.left;
     const left = Math.max(margin, Math.min(window.innerWidth - panelWidth - margin, rawLeft));
@@ -141,27 +153,46 @@ export function AudioSanctuaryControl({
                   transformOrigin:
                     pos.bottom !== undefined ? "bottom left" : "top right",
                 }}
-                className="z-[90] w-64 rounded-2xl border border-[var(--tooltip-border)] bg-[var(--tooltip-bg)] p-4 shadow-2xl space-y-4"
+                className="z-[130] w-[268px] rounded-2xl border border-[var(--tooltip-border)] bg-[var(--tooltip-bg)] p-4 shadow-2xl space-y-4"
               >
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-zinc-100">Sound Sanctuary</span>
             <span className="text-[10px] text-zinc-500">100% offline</span>
           </div>
 
-          {/* 1. Meditative Sparse Ambient Soundscape */}
+          {/* 1. Meditative Offline Ambient Soundscapes */}
           <div className="space-y-2.5">
-            <div className="flex items-center justify-between">
-              <span className="inline-flex items-center gap-2 text-xs text-zinc-200">
-                <Music2 className="h-3.5 w-3.5 text-emerald-400" />
-                Ambient Notes
-              </span>
+            <div className="flex items-center justify-between gap-2">
               <button
                 type="button"
                 onClick={() => {
-                  audioSanctuary.updatePrefs({ ambientOn: !prefs.ambientOn });
-                  sfx.tick(prefs.ambientOn ? 420 : 600);
+                  sfx.tick(520);
+                  setSoundPickerOpen((v) => !v);
                 }}
-                className={`rounded-full px-2.5 py-0.5 text-[11px] transition cursor-pointer ${
+                aria-expanded={soundPickerOpen}
+                className="group inline-flex items-center gap-1.5 text-left text-xs text-zinc-200 hover:text-zinc-50 transition-colors cursor-pointer min-w-0"
+                title="Choose ambient soundscape"
+              >
+                <Music2 className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
+                <span className="truncate">
+                  {prefs.ambientOn
+                    ? getAmbientSoundscapeMeta(prefs.ambientSoundscape).label
+                    : "Ambient Notes"}
+                </span>
+                <ChevronDown
+                  className={`h-3 w-3 text-zinc-400 group-hover:text-zinc-200 shrink-0 transition-transform ${
+                    soundPickerOpen ? "rotate-180" : ""
+                  }`}
+                />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const nextOn = !prefs.ambientOn;
+                  audioSanctuary.updatePrefs({ ambientOn: nextOn });
+                  sfx.tick(nextOn ? 600 : 420);
+                }}
+                className={`rounded-full px-2.5 py-0.5 text-[11px] shrink-0 transition cursor-pointer ${
                   prefs.ambientOn
                     ? "bg-emerald-500/20 text-emerald-300 border border-emerald-400/35"
                     : "bg-white/[0.05] text-zinc-400 hover:text-zinc-200"
@@ -170,6 +201,60 @@ export function AudioSanctuaryControl({
                 {prefs.ambientOn ? "Playing" : "Off"}
               </button>
             </div>
+
+            <AnimatePresence initial={false}>
+              {soundPickerOpen && (
+                <motion.div
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: "auto" }}
+                  exit={{ opacity: 0, height: 0 }}
+                  transition={{ duration: 0.18, ease: EASE_PEACE }}
+                  className="overflow-hidden"
+                >
+                  <div className="grid grid-cols-2 gap-1.5 pt-0.5">
+                    {AMBIENT_SOUNDSCAPES.map((scape) => {
+                      const active =
+                        prefs.ambientOn && prefs.ambientSoundscape === scape.id;
+                      const selectedWhileOff =
+                        !prefs.ambientOn && prefs.ambientSoundscape === scape.id;
+                      return (
+                        <button
+                          key={scape.id}
+                          type="button"
+                          onClick={() => {
+                            audioSanctuary.updatePrefs({
+                              ambientSoundscape: scape.id,
+                              ambientOn: true,
+                            });
+                            sfx.tick(580);
+                          }}
+                          className={`rounded-xl border px-2.5 py-1.5 text-left transition cursor-pointer ${
+                            active
+                              ? "border-emerald-400/40 bg-emerald-500/12 text-emerald-100"
+                              : selectedWhileOff
+                                ? "border-[var(--border-strong)] bg-white/[0.05] text-zinc-200"
+                                : "border-[var(--border-subtle)] bg-white/[0.02] text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.05]"
+                          }`}
+                        >
+                          <div className="text-[11px] font-medium leading-tight">
+                            {scape.label}
+                          </div>
+                          <div className="text-[10px] opacity-65 mt-0.5 leading-none">
+                            {scape.note}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {prefs.ambientSoundscape === "bilateral_drift" && (
+                    <p className="mt-1.5 flex items-center gap-1.5 text-[10px] text-zinc-400">
+                      <Headphones className="h-3 w-3 text-emerald-300/80 shrink-0" />
+                      <span>Gentle left-to-right stereo glide (best with headphones)</span>
+                    </p>
+                  )}
+                </motion.div>
+              )}
+            </AnimatePresence>
 
             {prefs.ambientOn && (
               <div className="flex items-center gap-2.5 pl-5">

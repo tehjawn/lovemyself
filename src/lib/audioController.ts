@@ -5,6 +5,48 @@ import { isWebMode } from "@/lib/runtime";
 
 export type VoiceId = "af_bella" | "af_nicole" | "af_sky" | "bf_emma";
 
+export type AmbientSoundscapeId =
+  | "felt_piano"
+  | "soft_rain"
+  | "brown_noise"
+  | "bilateral_drift"
+  | "forest_breeze"
+  | "warm_hearth";
+
+export interface AmbientSoundscapeOption {
+  id: AmbientSoundscapeId;
+  label: string;
+  note: string;
+  headphonesHint?: boolean;
+}
+
+export const AMBIENT_SOUNDSCAPES: AmbientSoundscapeOption[] = [
+  { id: "felt_piano", label: "Felt Piano", note: "Sparse" },
+  { id: "soft_rain", label: "Soft Rain", note: "Cozy" },
+  { id: "brown_noise", label: "Brown Noise", note: "Velvet" },
+  { id: "bilateral_drift", label: "Bilateral", note: "L-R", headphonesHint: true },
+  { id: "forest_breeze", label: "Forest", note: "Airy" },
+  { id: "warm_hearth", label: "Hearth", note: "Embers" },
+];
+
+export function normalizeAmbientSoundscape(input?: unknown): AmbientSoundscapeId {
+  if (
+    input === "felt_piano" ||
+    input === "soft_rain" ||
+    input === "brown_noise" ||
+    input === "bilateral_drift" ||
+    input === "forest_breeze" ||
+    input === "warm_hearth"
+  ) {
+    return input;
+  }
+  return "felt_piano";
+}
+
+export function getAmbientSoundscapeMeta(id: AmbientSoundscapeId): AmbientSoundscapeOption {
+  return AMBIENT_SOUNDSCAPES.find((s) => s.id === id) ?? AMBIENT_SOUNDSCAPES[0];
+}
+
 export const VOICE_SPEED_OPTIONS = [0.5, 1.0, 1.25, 1.5, 2.0] as const;
 export type VoiceSpeedOption = (typeof VOICE_SPEED_OPTIONS)[number];
 export const DEFAULT_VOICE_SPEED = 1.25;
@@ -31,6 +73,7 @@ export function formatVoiceSpeed(speed: number): string {
 
 export interface AudioSanctuaryPrefs {
   ambientOn: boolean;
+  ambientSoundscape: AmbientSoundscapeId;
   ambientVolume: number; // 0.05 - 0.6
   voiceGuideOn: boolean;
   voiceId: VoiceId;
@@ -42,6 +85,7 @@ const PREFS_KEY = "mirror_audio_sanctuary_v2";
 
 export const DEFAULT_AUDIO_PREFS: AudioSanctuaryPrefs = {
   ambientOn: false,
+  ambientSoundscape: "felt_piano",
   ambientVolume: 0.24,
   voiceGuideOn: false,
   voiceId: "af_nicole",
@@ -97,7 +141,10 @@ class MirrorAudioController {
   private masterGain: GainNode | null = null;
   private duckGain: GainNode | null = null;
   private convolver: ConvolverNode | null = null;
-  private droneOscs: OscillatorNode[] = [];
+  private activeSessionGain: GainNode | null = null;
+  private activeSources: AudioScheduledSourceNode[] = [];
+  private ambientSessionId = 0;
+  private activeSoundscape: AmbientSoundscapeId | null = null;
   private noteTimer: ReturnType<typeof setTimeout> | null = null;
   private lastNoteIdx = 2;
   private ambientRunning = false;
@@ -128,6 +175,7 @@ class MirrorAudioController {
           this.prefs = {
             ...DEFAULT_AUDIO_PREFS,
             ...parsed,
+            ambientSoundscape: normalizeAmbientSoundscape(parsed?.ambientSoundscape),
             voiceSpeed: normalizeVoiceSpeed(parsed?.voiceSpeed),
           };
           sfx.enabled = this.prefs.sfxOn;
@@ -404,9 +452,13 @@ class MirrorAudioController {
   }
 
   updatePrefs(partial: Partial<AudioSanctuaryPrefs>) {
+    const prevSoundscape = this.prefs.ambientSoundscape;
     const nextPrefs: AudioSanctuaryPrefs = {
       ...this.prefs,
       ...partial,
+      ambientSoundscape: normalizeAmbientSoundscape(
+        partial.ambientSoundscape ?? this.prefs.ambientSoundscape
+      ),
       voiceSpeed: normalizeVoiceSpeed(partial.voiceSpeed ?? this.prefs.voiceSpeed),
     };
     this.prefs = nextPrefs;
@@ -418,11 +470,22 @@ class MirrorAudioController {
       this.currentAudio.playbackRate = Math.min(2.5, Math.max(0.4, ratio));
     }
 
+    const soundscapeChanged = nextPrefs.ambientSoundscape !== prevSoundscape;
     if (partial.ambientOn !== undefined) {
       if (partial.ambientOn) {
-        this.startAmbient();
+        if (this.ambientRunning && soundscapeChanged) {
+          this.switchAmbientSoundscape();
+        } else {
+          this.startAmbient();
+        }
       } else {
         this.stopAmbient();
+      }
+    } else if (soundscapeChanged && this.prefs.ambientOn) {
+      if (this.ambientRunning) {
+        this.switchAmbientSoundscape();
+      } else {
+        this.startAmbient();
       }
     }
 
@@ -486,9 +549,63 @@ class MirrorAudioController {
     return impulse;
   }
 
-  private startAmbient() {
-    if (typeof window === "undefined" || this.ambientRunning) return;
+  /** Seamless crossfaded noise buffer (pink or brown) with zero loop seam clicks */
+  private createSeamlessNoiseBuffer(
+    ctx: AudioContext,
+    kind: "pink" | "brown",
+    seconds = 8
+  ): AudioBuffer {
+    const rate = ctx.sampleRate;
+    const len = Math.floor(rate * seconds);
+    const fadeLen = Math.floor(rate * 0.6);
+    const buf = ctx.createBuffer(2, len, rate);
 
+    for (let ch = 0; ch < 2; ch++) {
+      const raw = new Float32Array(len + fadeLen);
+      if (kind === "brown") {
+        let last = 0;
+        for (let i = 0; i < raw.length; i++) {
+          const white = Math.random() * 2 - 1;
+          last = (last + 0.024 * white) / 1.024;
+          raw[i] = last * 3.2;
+        }
+      } else {
+        let b0 = 0;
+        let b1 = 0;
+        let b2 = 0;
+        let b3 = 0;
+        let b4 = 0;
+        let b5 = 0;
+        let b6 = 0;
+        for (let i = 0; i < raw.length; i++) {
+          const w = Math.random() * 2 - 1;
+          b0 = 0.99886 * b0 + w * 0.0555179;
+          b1 = 0.99332 * b1 + w * 0.0750759;
+          b2 = 0.96900 * b2 + w * 0.1538520;
+          b3 = 0.86650 * b3 + w * 0.3104856;
+          b4 = 0.55000 * b4 + w * 0.5329522;
+          b5 = -0.7616 * b5 - w * 0.0168980;
+          raw[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362) * 0.08;
+          b6 = w * 0.115926;
+        }
+      }
+
+      const data = buf.getChannelData(ch);
+      for (let i = 0; i < len; i++) {
+        if (i < fadeLen) {
+          const t = i / fadeLen;
+          data[i] = raw[i] * t + raw[len + i] * (1 - t);
+        } else {
+          data[i] = raw[i];
+        }
+      }
+    }
+
+    return buf;
+  }
+
+  private ensureAmbientBus(): AudioContext | null {
+    if (typeof window === "undefined") return null;
     const Ctor =
       window.AudioContext ||
       (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
@@ -498,41 +615,140 @@ class MirrorAudioController {
     if (this.ctx.state === "suspended") {
       this.ctx.resume().catch(() => {});
     }
-
     const ctx = this.ctx;
-    this.masterGain = ctx.createGain();
-    this.masterGain.gain.setValueAtTime(0.0001, ctx.currentTime);
-    this.masterGain.gain.linearRampToValueAtTime(
-      this.micMuted || this.ambientSuspended ? 0.0001 : this.prefs.ambientVolume,
-      ctx.currentTime + 1.8
-    );
+    if (!this.masterGain || !this.duckGain) {
+      this.masterGain = ctx.createGain();
+      this.masterGain.gain.setValueAtTime(
+        this.micMuted || this.ambientSuspended ? 0.0001 : this.prefs.ambientVolume,
+        ctx.currentTime
+      );
+      this.duckGain = ctx.createGain();
+      this.duckGain.gain.setValueAtTime(1.0, ctx.currentTime);
+      this.duckGain.connect(this.masterGain);
+      this.masterGain.connect(ctx.destination);
+    }
+    return ctx;
+  }
 
-    this.duckGain = ctx.createGain();
-    this.duckGain.gain.setValueAtTime(1.0, ctx.currentTime);
+  private fadeOutActiveSession(fadeSec = 0.45) {
+    if (this.noteTimer) {
+      clearTimeout(this.noteTimer);
+      this.noteTimer = null;
+    }
+    const prevGain = this.activeSessionGain;
+    const prevSources = this.activeSources;
+    this.activeSessionGain = null;
+    this.activeSources = [];
 
-    this.convolver = ctx.createConvolver();
-    this.convolver.buffer = this.createStereoReverbImpulse(ctx, 4.5);
+    if (prevGain && this.ctx) {
+      const now = this.ctx.currentTime;
+      try {
+        prevGain.gain.cancelScheduledValues(now);
+        prevGain.gain.setValueAtTime(Math.max(0.0001, prevGain.gain.value), now);
+        prevGain.gain.exponentialRampToValueAtTime(0.0001, now + fadeSec);
+      } catch {
+        // ignore
+      }
+    }
+
+    setTimeout(() => {
+      for (const node of prevSources) {
+        try {
+          node.stop();
+          node.disconnect();
+        } catch {
+          // ignore
+        }
+      }
+      if (prevGain) {
+        try {
+          prevGain.disconnect();
+        } catch {
+          // ignore
+        }
+      }
+    }, Math.ceil((fadeSec + 0.18) * 1000));
+  }
+
+  private switchAmbientSoundscape() {
+    if (!this.prefs.ambientOn) return;
+    this.fadeOutActiveSession(0.45);
+    this.ambientRunning = false;
+    this.startAmbient(0.75);
+  }
+
+  private startAmbient(fadeInSec = 1.4) {
+    if (typeof window === "undefined") return;
+    if (this.ambientRunning && this.activeSoundscape === this.prefs.ambientSoundscape) {
+      return;
+    }
+
+    const ctx = this.ensureAmbientBus();
+    if (!ctx || !this.duckGain || !this.masterGain) return;
+
+    this.fadeOutActiveSession(0.35);
+
+    const sessionId = ++this.ambientSessionId;
+    const mode = this.prefs.ambientSoundscape;
+    this.activeSoundscape = mode;
+    this.ambientRunning = true;
+
+    const now = ctx.currentTime;
+    const targetMaster =
+      this.micMuted || this.ambientSuspended ? 0.0001 : this.prefs.ambientVolume;
+    this.masterGain.gain.setTargetAtTime(targetMaster, now, 0.2);
+
+    const sessionGain = ctx.createGain();
+    sessionGain.gain.setValueAtTime(0.0001, now);
+    sessionGain.gain.linearRampToValueAtTime(1.0, now + fadeInSec);
+    sessionGain.connect(this.duckGain);
+    this.activeSessionGain = sessionGain;
+
+    const sources: AudioScheduledSourceNode[] = [];
+    this.activeSources = sources;
+
+    if (mode === "felt_piano") {
+      this.buildFeltPianoScene(ctx, sessionGain, sources, sessionId);
+    } else if (mode === "soft_rain") {
+      this.buildSoftRainScene(ctx, sessionGain, sources, sessionId);
+    } else if (mode === "brown_noise") {
+      this.buildBrownNoiseScene(ctx, sessionGain, sources);
+    } else if (mode === "bilateral_drift") {
+      this.buildBilateralDriftScene(ctx, sessionGain, sources);
+    } else if (mode === "forest_breeze") {
+      this.buildForestBreezeScene(ctx, sessionGain, sources);
+    } else if (mode === "warm_hearth") {
+      this.buildWarmHearthScene(ctx, sessionGain, sources, sessionId);
+    }
+  }
+
+  private buildFeltPianoScene(
+    ctx: AudioContext,
+    out: GainNode,
+    sources: AudioScheduledSourceNode[],
+    sessionId: number
+  ) {
+    if (!this.convolver) {
+      this.convolver = ctx.createConvolver();
+      this.convolver.buffer = this.createStereoReverbImpulse(ctx, 4.5);
+    }
 
     const wetGain = ctx.createGain();
     wetGain.gain.setValueAtTime(0.72, ctx.currentTime);
     const dryGain = ctx.createGain();
     dryGain.gain.setValueAtTime(0.32, ctx.currentTime);
 
-    // Master low-pass filter keeps the entire room warm & lully (never harsh)
     const warmthFilter = ctx.createBiquadFilter();
     warmthFilter.type = "lowpass";
     warmthFilter.frequency.setValueAtTime(1150, ctx.currentTime);
     warmthFilter.Q.setValueAtTime(0.4, ctx.currentTime);
 
-    this.convolver.connect(wetGain);
+    const sceneConvolver = ctx.createConvolver();
+    sceneConvolver.buffer = this.convolver.buffer;
+    sceneConvolver.connect(wetGain);
     wetGain.connect(warmthFilter);
     dryGain.connect(warmthFilter);
-    warmthFilter.connect(this.duckGain);
-    this.duckGain.connect(this.masterGain);
-    this.masterGain.connect(ctx.destination);
-
-    // Store dry destination on convolver wrapper via reference
-    this.ambientRunning = true;
+    warmthFilter.connect(out);
 
     // 1. Almost-imperceptible breathing warm pad (D2 + A2)
     const padGain = ctx.createGain();
@@ -541,27 +757,26 @@ class MirrorAudioController {
 
     const lfo = ctx.createOscillator();
     const lfoGain = ctx.createGain();
-    lfo.frequency.setValueAtTime(0.08, ctx.currentTime); // ~12.5s slow breath cycle
+    lfo.frequency.setValueAtTime(0.08, ctx.currentTime);
     lfoGain.gain.setValueAtTime(0.012, ctx.currentTime);
     lfo.connect(lfoGain);
     lfoGain.connect(padGain.gain);
     lfo.start();
+    sources.push(lfo);
 
-    this.droneOscs = [73.42, 110.0].map((freq) => {
+    for (const freq of [73.42, 110.0]) {
       const osc = ctx.createOscillator();
       osc.type = "sine";
       osc.frequency.setValueAtTime(freq, ctx.currentTime);
       osc.connect(padGain);
       osc.start();
-      return osc;
-    });
-    this.droneOscs.push(lfo);
+      sources.push(osc);
+    }
 
-    // 2. Sparse lingering felt-piano / celesta notes
+    // 2. Sparse lingering felt-piano notes
     const scheduleNextNote = () => {
-      if (!this.ambientRunning || !this.ctx || !this.convolver) return;
+      if (!this.ambientRunning || this.ambientSessionId !== sessionId || !this.ctx) return;
 
-      // Pick a consonant gentle step (avoiding abrupt jumps)
       const stepChoices = [-2, -1, 1, 2, 3];
       const delta = stepChoices[Math.floor(Math.random() * stepChoices.length)];
       this.lastNoteIdx = Math.max(
@@ -570,29 +785,325 @@ class MirrorAudioController {
       );
       const freq = LULLY_NOTES_HZ[this.lastNoteIdx];
 
-      this.playLingeringNote(freq, dryGain);
+      this.playLingeringNote(freq, dryGain, sceneConvolver, 1);
 
-      // Occasionally layer a soft harmonic fifth or octave 450ms later
       if (Math.random() < 0.28) {
         const companionIdx = Math.min(LULLY_NOTES_HZ.length - 1, this.lastNoteIdx + 2);
         setTimeout(() => {
-          if (this.ambientRunning) {
-            this.playLingeringNote(LULLY_NOTES_HZ[companionIdx], dryGain, 0.55);
+          if (this.ambientRunning && this.ambientSessionId === sessionId) {
+            this.playLingeringNote(LULLY_NOTES_HZ[companionIdx], dryGain, sceneConvolver, 0.55);
           }
         }, 480);
       }
 
-      // Sparse organic timing: 2.8s to 5.4s between notes
       const nextDelayMs = 2800 + Math.random() * 2600;
       this.noteTimer = setTimeout(scheduleNextNote, nextDelayMs);
     };
 
-    // First gentle welcoming note after 450ms
     this.noteTimer = setTimeout(scheduleNextNote, 450);
   }
 
-  private playLingeringNote(freq: number, dryGain: GainNode, velocityScale = 1) {
-    if (!this.ctx || !this.convolver) return;
+  private buildSoftRainScene(
+    ctx: AudioContext,
+    out: GainNode,
+    sources: AudioScheduledSourceNode[],
+    sessionId: number
+  ) {
+    const now = ctx.currentTime;
+    const rainSrc = ctx.createBufferSource();
+    rainSrc.buffer = this.createSeamlessNoiseBuffer(ctx, "pink", 8);
+    rainSrc.loop = true;
+
+    const hp = ctx.createBiquadFilter();
+    hp.type = "highpass";
+    hp.frequency.setValueAtTime(160, now);
+
+    const lp = ctx.createBiquadFilter();
+    lp.type = "lowpass";
+    lp.frequency.setValueAtTime(1250, now);
+    lp.Q.setValueAtTime(0.45, now);
+
+    // Slow organic rain shower breath
+    const swellLfo = ctx.createOscillator();
+    const swellDepth = ctx.createGain();
+    swellLfo.frequency.setValueAtTime(0.07, now);
+    swellDepth.gain.setValueAtTime(220, now);
+    swellLfo.connect(swellDepth);
+    swellDepth.connect(lp.frequency);
+    swellLfo.start();
+    sources.push(swellLfo);
+
+    const bedGain = ctx.createGain();
+    bedGain.gain.setValueAtTime(0.42, now);
+
+    rainSrc.connect(hp);
+    hp.connect(lp);
+    lp.connect(bedGain);
+    bedGain.connect(out);
+    rainSrc.start();
+    sources.push(rainSrc);
+
+    // Occasional distant window raindrop plinks
+    const scheduleDrop = () => {
+      if (!this.ambientRunning || this.ambientSessionId !== sessionId || !this.ctx) return;
+      const t = this.ctx.currentTime;
+      const dropOsc = this.ctx.createOscillator();
+      const dropGain = this.ctx.createGain();
+      const panner = this.ctx.createStereoPanner();
+      const baseHz = 720 + Math.random() * 520;
+      dropOsc.type = "sine";
+      dropOsc.frequency.setValueAtTime(baseHz, t);
+      dropOsc.frequency.exponentialRampToValueAtTime(baseHz * 1.24, t + 0.055);
+      dropGain.gain.setValueAtTime(0.0001, t);
+      dropGain.gain.linearRampToValueAtTime(0.018 + Math.random() * 0.014, t + 0.006);
+      dropGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
+      panner.pan.setValueAtTime((Math.random() * 2 - 1) * 0.65, t);
+
+      dropOsc.connect(dropGain);
+      dropGain.connect(panner);
+      panner.connect(out);
+      dropOsc.start(t);
+      dropOsc.stop(t + 0.16);
+
+      this.noteTimer = setTimeout(scheduleDrop, 900 + Math.random() * 2200);
+    };
+
+    this.noteTimer = setTimeout(scheduleDrop, 1100);
+  }
+
+  private buildBrownNoiseScene(
+    ctx: AudioContext,
+    out: GainNode,
+    sources: AudioScheduledSourceNode[]
+  ) {
+    const now = ctx.currentTime;
+    const src = ctx.createBufferSource();
+    src.buffer = this.createSeamlessNoiseBuffer(ctx, "brown", 8);
+    src.loop = true;
+
+    const hp = ctx.createBiquadFilter();
+    hp.type = "highpass";
+    hp.frequency.setValueAtTime(34, now);
+
+    const lp = ctx.createBiquadFilter();
+    lp.type = "lowpass";
+    lp.frequency.setValueAtTime(290, now);
+    lp.Q.setValueAtTime(0.5, now);
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.58, now);
+
+    src.connect(hp);
+    hp.connect(lp);
+    lp.connect(gain);
+    gain.connect(out);
+    src.start();
+    sources.push(src);
+  }
+
+  private buildBilateralDriftScene(
+    ctx: AudioContext,
+    out: GainNode,
+    sources: AudioScheduledSourceNode[]
+  ) {
+    const now = ctx.currentTime;
+
+    const panner = ctx.createStereoPanner();
+    panner.pan.setValueAtTime(0, now);
+
+    // Smooth ~3.1s left-to-right bilateral glide (0.16 Hz full cycle)
+    const panLfo = ctx.createOscillator();
+    const panDepth = ctx.createGain();
+    panLfo.type = "sine";
+    panLfo.frequency.setValueAtTime(0.16, now);
+    panDepth.gain.setValueAtTime(0.76, now);
+    panLfo.connect(panDepth);
+    panDepth.connect(panner.pan);
+    panLfo.start();
+    sources.push(panLfo);
+
+    const warmth = ctx.createBiquadFilter();
+    warmth.type = "lowpass";
+    warmth.frequency.setValueAtTime(720, now);
+
+    // Subtle amplitude pulse synced softly to bilateral rhythm
+    const toneGain = ctx.createGain();
+    toneGain.gain.setValueAtTime(0.11, now);
+    const ampLfo = ctx.createOscillator();
+    const ampDepth = ctx.createGain();
+    ampLfo.frequency.setValueAtTime(0.32, now);
+    ampDepth.gain.setValueAtTime(0.025, now);
+    ampLfo.connect(ampDepth);
+    ampDepth.connect(toneGain.gain);
+    ampLfo.start();
+    sources.push(ampLfo);
+
+    const partials: [number, number][] = [
+      [130.81, 0.34], // C3 warm sub bed
+      [261.63, 0.52], // C4 main calm fundamental
+      [392.0, 0.14], // G4 open fifth warmth
+    ];
+
+    for (const [freq, weight] of partials) {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, now);
+      g.gain.setValueAtTime(weight, now);
+      osc.connect(g);
+      g.connect(toneGain);
+      osc.start();
+      sources.push(osc);
+    }
+
+    toneGain.connect(warmth);
+    warmth.connect(panner);
+    panner.connect(out);
+  }
+
+  private buildForestBreezeScene(
+    ctx: AudioContext,
+    out: GainNode,
+    sources: AudioScheduledSourceNode[]
+  ) {
+    const now = ctx.currentTime;
+    const noiseBuf = this.createSeamlessNoiseBuffer(ctx, "pink", 8);
+
+    // Canopy swell layer
+    const windSrc = ctx.createBufferSource();
+    windSrc.buffer = noiseBuf;
+    windSrc.loop = true;
+
+    const canopyFilter = ctx.createBiquadFilter();
+    canopyFilter.type = "bandpass";
+    canopyFilter.frequency.setValueAtTime(460, now);
+    canopyFilter.Q.setValueAtTime(0.85, now);
+
+    const breezeLfo = ctx.createOscillator();
+    const breezeDepth = ctx.createGain();
+    breezeLfo.frequency.setValueAtTime(0.065, now);
+    breezeDepth.gain.setValueAtTime(210, now);
+    breezeLfo.connect(breezeDepth);
+    breezeDepth.connect(canopyFilter.frequency);
+    breezeLfo.start();
+    sources.push(breezeLfo);
+
+    const canopyGain = ctx.createGain();
+    canopyGain.gain.setValueAtTime(0.36, now);
+
+    const gainLfo = ctx.createOscillator();
+    const gainDepth = ctx.createGain();
+    gainLfo.frequency.setValueAtTime(0.055, now);
+    gainDepth.gain.setValueAtTime(0.11, now);
+    gainLfo.connect(gainDepth);
+    gainDepth.connect(canopyGain.gain);
+    gainLfo.start();
+    sources.push(gainLfo);
+
+    windSrc.connect(canopyFilter);
+    canopyFilter.connect(canopyGain);
+    canopyGain.connect(out);
+    windSrc.start();
+    sources.push(windSrc);
+
+    // Soft distant pine leaf rustle
+    const leafSrc = ctx.createBufferSource();
+    leafSrc.buffer = noiseBuf;
+    leafSrc.loop = true;
+    const leafFilter = ctx.createBiquadFilter();
+    leafFilter.type = "bandpass";
+    leafFilter.frequency.setValueAtTime(1450, now);
+    leafFilter.Q.setValueAtTime(1.4, now);
+    const leafGain = ctx.createGain();
+    leafGain.gain.setValueAtTime(0.09, now);
+
+    leafSrc.connect(leafFilter);
+    leafFilter.connect(leafGain);
+    leafGain.connect(out);
+    leafSrc.start();
+    sources.push(leafSrc);
+  }
+
+  private buildWarmHearthScene(
+    ctx: AudioContext,
+    out: GainNode,
+    sources: AudioScheduledSourceNode[],
+    sessionId: number
+  ) {
+    const now = ctx.currentTime;
+
+    // Warm low chimney rumble
+    const rumbleSrc = ctx.createBufferSource();
+    rumbleSrc.buffer = this.createSeamlessNoiseBuffer(ctx, "brown", 8);
+    rumbleSrc.loop = true;
+
+    const lp = ctx.createBiquadFilter();
+    lp.type = "lowpass";
+    lp.frequency.setValueAtTime(185, now);
+
+    const rumbleGain = ctx.createGain();
+    rumbleGain.gain.setValueAtTime(0.46, now);
+
+    const flickerLfo = ctx.createOscillator();
+    const flickerDepth = ctx.createGain();
+    flickerLfo.frequency.setValueAtTime(0.15, now);
+    flickerDepth.gain.setValueAtTime(0.09, now);
+    flickerLfo.connect(flickerDepth);
+    flickerDepth.connect(rumbleGain.gain);
+    flickerLfo.start();
+    sources.push(flickerLfo);
+
+    rumbleSrc.connect(lp);
+    lp.connect(rumbleGain);
+    rumbleGain.connect(out);
+    rumbleSrc.start();
+    sources.push(rumbleSrc);
+
+    // Pre-bake one tiny 14ms crisp ember crackle buffer reused across sparks
+    const crackleLen = Math.floor(ctx.sampleRate * 0.014);
+    const crackleBuf = ctx.createBuffer(1, crackleLen, ctx.sampleRate);
+    const cData = crackleBuf.getChannelData(0);
+    for (let i = 0; i < crackleLen; i++) {
+      const env = Math.exp((-i / crackleLen) * 5.2);
+      cData[i] = (Math.random() * 2 - 1) * env;
+    }
+
+    const scheduleCrackle = () => {
+      if (!this.ambientRunning || this.ambientSessionId !== sessionId || !this.ctx) return;
+      const t = this.ctx.currentTime;
+      const spark = this.ctx.createBufferSource();
+      spark.buffer = crackleBuf;
+
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = "bandpass";
+      bp.frequency.setValueAtTime(1150 + Math.random() * 1700, t);
+      bp.Q.setValueAtTime(1.8, t);
+
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.045 + Math.random() * 0.06, t);
+
+      const panner = this.ctx.createStereoPanner();
+      panner.pan.setValueAtTime((Math.random() * 2 - 1) * 0.45, t);
+
+      spark.connect(bp);
+      bp.connect(g);
+      g.connect(panner);
+      panner.connect(out);
+      spark.start(t);
+
+      this.noteTimer = setTimeout(scheduleCrackle, 320 + Math.random() * 1450);
+    };
+
+    this.noteTimer = setTimeout(scheduleCrackle, 500);
+  }
+
+  private playLingeringNote(
+    freq: number,
+    dryGain: GainNode,
+    convolver: ConvolverNode,
+    velocityScale = 1
+  ) {
+    if (!this.ctx) return;
     const ctx = this.ctx;
     const now = ctx.currentTime;
 
@@ -600,17 +1111,14 @@ class MirrorAudioController {
     const peak = 0.085 * velocityScale * (0.8 + Math.random() * 0.3);
     const tailSec = 6.5 + Math.random() * 2.8;
 
-    // Felt-piano envelope: soft cushioned attack (65ms), long meditative decay
     noteGain.gain.setValueAtTime(0.0001, now);
     noteGain.gain.linearRampToValueAtTime(peak, now + 0.065);
     noteGain.gain.exponentialRampToValueAtTime(peak * 0.35, now + 1.4);
     noteGain.gain.exponentialRampToValueAtTime(0.0001, now + tailSec);
 
-    // Subtle stereo panning so notes float gently across the room
     const panner = ctx.createStereoPanner();
     panner.pan.setValueAtTime((Math.random() * 2 - 1) * 0.42, now);
 
-    // Fundamental sine + whisper-quiet soft triangle overtone
     const osc1 = ctx.createOscillator();
     osc1.type = "sine";
     osc1.frequency.setValueAtTime(freq, now);
@@ -627,7 +1135,7 @@ class MirrorAudioController {
     overtoneGain.connect(noteGain);
 
     noteGain.connect(panner);
-    panner.connect(this.convolver);
+    panner.connect(convolver);
     panner.connect(dryGain);
 
     osc1.start(now);
@@ -638,25 +1146,9 @@ class MirrorAudioController {
 
   private stopAmbient() {
     this.ambientRunning = false;
-    if (this.noteTimer) {
-      clearTimeout(this.noteTimer);
-      this.noteTimer = null;
-    }
-    if (this.masterGain && this.ctx) {
-      const now = this.ctx.currentTime;
-      this.masterGain.gain.setTargetAtTime(0.0001, now, 0.25);
-    }
-    const oscsToStop = this.droneOscs;
-    this.droneOscs = [];
-    setTimeout(() => {
-      for (const osc of oscsToStop) {
-        try {
-          osc.stop();
-        } catch {
-          // ignore
-        }
-      }
-    }, 800);
+    this.activeSoundscape = null;
+    this.ambientSessionId++;
+    this.fadeOutActiveSession(0.45);
   }
 
   private setDuck(ducked: boolean) {

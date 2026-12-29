@@ -238,6 +238,26 @@ test("Yearbook: Journey navigation, encrypted sync, clean prompts, and zero em d
   assert.match(yearbookSrc, /completion\.isComplete/);
   assert.match(yearbookSrc, /Jump to any chapter/);
   assert.match(yearbookSrc, /Go deeper/);
+  assert.match(yearbookSrc, /sfx\.chapterSettle/);
+  assert.match(yearbookSrc, /sfx\.yearbookComplete/);
+
+  const audioSrc = read("src/lib/audioController.ts");
+  for (const id of [
+    "felt_piano",
+    "soft_rain",
+    "brown_noise",
+    "bilateral_drift",
+    "forest_breeze",
+    "warm_hearth",
+  ]) {
+    assert.ok(audioSrc.includes(id), `Missing ambient soundscape ${id}`);
+  }
+  const audioPopoverSrc = read("src/components/AudioSanctuaryPopover.tsx");
+  assert.match(audioPopoverSrc, /AMBIENT_SOUNDSCAPES/);
+  assert.match(audioPopoverSrc, /z-\[130\]/, "Sound Sanctuary popover must render above mobile drawer (z-95)");
+  assert.equal(audioPopoverSrc.includes("\u2014"), false, "No em dashes in AudioSanctuaryPopover.tsx");
+  const remindersPopoverSrc = read("src/components/RemindersPopover.tsx");
+  assert.match(remindersPopoverSrc, /z-\[130\]/, "Reminders popover must render above mobile drawer (z-95)");
 
   for (const file of [
     "src/modules/yearbook/prompts.ts",
