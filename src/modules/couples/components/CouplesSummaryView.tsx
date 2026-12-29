@@ -42,6 +42,11 @@ import {
   subscribePersonalNames,
   type PersonalNames,
 } from "@/lib/appSpace";
+import {
+  getWorkspacePrefs,
+  subscribeWorkspacePrefs,
+  updateWorkspacePrefs,
+} from "@/lib/workspacePrefs";
 import { SpeakButton } from "@/components/SpeakButton";
 import {
   createCouplesSpace,
@@ -50,6 +55,7 @@ import {
 } from "@/lib/couplesStore";
 import { isTodayEntry } from "@/lib/dateUtils";
 import { sfx } from "@/lib/sfx";
+import { getDimensionBand } from "@/modules/assessment/frameworks";
 import {
   COUPLES_PILLARS,
   evaluateCouplesCheckIn,
@@ -57,6 +63,36 @@ import {
   type CouplesPillarId,
 } from "@/modules/couples/pillars";
 import type { CouplesDataBundle } from "@/modules/couples/types";
+
+function formatWarmCouplesUpdated(iso?: string): string {
+  if (!iso) return "Updated recently";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "Updated recently";
+  const now = new Date();
+  const sameDay =
+    d.getFullYear() === now.getFullYear() &&
+    d.getMonth() === now.getMonth() &&
+    d.getDate() === now.getDate();
+  if (sameDay) return "Updated today";
+  const y = new Date(now);
+  y.setDate(now.getDate() - 1);
+  if (
+    d.getFullYear() === y.getFullYear() &&
+    d.getMonth() === y.getMonth() &&
+    d.getDate() === y.getDate()
+  ) {
+    return "Updated yesterday";
+  }
+  return `Updated ${d.toLocaleDateString(undefined, { month: "short", day: "numeric" })}`;
+}
+
+function connectionWordForScore(score: number): string {
+  if (score >= 5) return "Close";
+  if (score === 4) return "Warm";
+  if (score === 3) return "Steady";
+  if (score === 2) return "Tender";
+  return "Distant";
+}
 
 function HarmonyRing({ score, delta }: { score: number; delta: number | null }) {
   const size = 126;
@@ -115,6 +151,8 @@ export function CouplesSummaryView() {
   const [hidden, setHidden] = useState(false);
   const [newPartnerName, setNewPartnerName] = useState("");
   const [startingChapter, setStartingChapter] = useState(false);
+  const [showScores, setShowScores] = useState(false);
+  const [showMobileRadar, setShowMobileRadar] = useState(false);
 
   useEffect(() => {
     const initial = getPersonalNames();
@@ -122,12 +160,16 @@ export function CouplesSummaryView() {
     setDraftMe(initial.myName);
     setDraftPartner(initial.partnerName);
     setHidden(isOurselvesHidden());
+    setShowScores(getWorkspacePrefs().showScores);
     const unsubNames = subscribePersonalNames((n) => {
       setNames(n);
       setDraftMe(n.myName);
       setDraftPartner(n.partnerName);
     });
     const unsubHidden = subscribeOurselvesHidden(setHidden);
+    const unsubPrefs = subscribeWorkspacePrefs(() => {
+      setShowScores(getWorkspacePrefs().showScores);
+    });
     const refresh = () => {
       loadCouplesData()
         .then((data) => setBundle(data))
@@ -141,6 +183,7 @@ export function CouplesSummaryView() {
     return () => {
       unsubNames();
       unsubHidden();
+      unsubPrefs();
       unsubSpaceId();
     };
   }, []);
@@ -501,10 +544,12 @@ export function CouplesSummaryView() {
       {/* Hero */}
       <section className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-6 pb-8 border-b border-[var(--border-subtle)]">
         <div className="flex items-center gap-6 min-w-0">
-          <HarmonyRing score={evaluation.overallScore} delta={overallDelta} />
+          {showScores && (
+            <HarmonyRing score={evaluation.overallScore} delta={overallDelta} />
+          )}
           <div className="space-y-1.5 min-w-0">
             <div className="text-xs text-zinc-500">
-              {labels.pairTitle} · Updated {latestAssessment?.createdAt.slice(0, 10)}
+              {labels.pairTitle} · {formatWarmCouplesUpdated(latestAssessment?.createdAt)}
             </div>
             <h1 className="text-2xl sm:text-3xl text-zinc-50 leading-tight">
               {evaluation.archetype.name}
@@ -542,43 +587,39 @@ export function CouplesSummaryView() {
         </div>
       </section>
 
-      {/* Living Shared Strip */}
-      <section className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 -mt-3">
-        <Link
-          href="/us/today"
-          onClick={() => sfx.tick(520)}
-          className="group mirror-card rounded-2xl px-4 py-3.5 hover:border-[var(--border-strong)] transition flex items-center justify-between gap-3"
-        >
-          <div className="flex items-center gap-3 min-w-0">
-            <div
-              className={`flex h-9 w-9 items-center justify-center rounded-xl shrink-0 ${
-                pulseToday
-                  ? "bg-emerald-500/15 text-emerald-300"
-                  : "bg-amber-500/12 text-amber-200"
-              }`}
-            >
-              {pulseToday ? <Check className="h-4 w-4" /> : <Sparkles className="h-4 w-4" />}
-            </div>
-            <div className="min-w-0">
-              <div className="text-xs font-medium text-zinc-100">
-                {todayPulses.length >= 2
-                  ? `${todayPulses.length} shared pulses today`
-                  : pulseToday
-                    ? "1 shared pulse today"
-                    : "Ready for a Together Pulse"}
+      {/* Living Shared Strip (only show today's pulse card once logged today) */}
+      <section
+        className={`grid grid-cols-1 ${
+          pulseToday ? "sm:grid-cols-2" : ""
+        } gap-3.5 -mt-3`}
+      >
+        {pulseToday && latestPulse && (
+          <Link
+            href="/us/today"
+            onClick={() => sfx.tick(520)}
+            className="group mirror-card rounded-2xl px-4 py-3.5 hover:border-[var(--border-strong)] transition flex items-center justify-between gap-3"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl shrink-0 bg-emerald-500/15 text-emerald-300">
+                <Check className="h-4 w-4" />
               </div>
-              <div className="text-xs text-zinc-400 truncate">
-                {latestPulse
-                  ? `Connection ${latestPulse.connectionScore}/5 · ${speakerDisplayName(
-                      latestPulse.speaker,
-                      names
-                    )} · Check in anytime`
-                  : "20 seconds to check in on how you're feeling together"}
+              <div className="min-w-0">
+                <div className="text-xs font-medium text-zinc-100">
+                  {todayPulses.length >= 2
+                    ? `${todayPulses.length} shared pulses today`
+                    : "1 shared pulse today"}
+                </div>
+                <div className="text-xs text-zinc-400 truncate">
+                  {showScores
+                    ? `Connection ${latestPulse.connectionScore}/5`
+                    : `Feeling ${connectionWordForScore(latestPulse.connectionScore).toLowerCase()}`}{" "}
+                  · {speakerDisplayName(latestPulse.speaker, names)}
+                </div>
               </div>
             </div>
-          </div>
-          <ArrowRight className="h-4 w-4 text-zinc-500 group-hover:text-zinc-200 group-hover:translate-x-0.5 transition shrink-0" />
-        </Link>
+            <ArrowRight className="h-4 w-4 text-zinc-500 group-hover:text-zinc-200 group-hover:translate-x-0.5 transition shrink-0" />
+          </Link>
+        )}
 
         <Link
           href="/us/appreciations"
@@ -608,9 +649,29 @@ export function CouplesSummaryView() {
         </Link>
       </section>
 
-      {/* 6 Pillars Radar & Calm Bars */}
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-        <div className="lg:col-span-5 h-72 sm:h-80">
+      {/* 6 Pillars Radar & Calm Bars (mobile radar is opt-in) */}
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-center">
+        <div className="lg:hidden flex items-center justify-between">
+          <span className="text-xs uppercase tracking-[0.14em] text-zinc-500">
+            6 Shared Pillars
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              sfx.tick(500);
+              setShowMobileRadar((v) => !v);
+            }}
+            className="rounded-full border border-[var(--border-subtle)] px-3 py-1 text-xs text-zinc-400 hover:text-zinc-100 transition cursor-pointer"
+          >
+            {showMobileRadar ? "Hide radar" : "Show radar"}
+          </button>
+        </div>
+
+        <div
+          className={`${
+            showMobileRadar ? "block" : "hidden lg:block"
+          } lg:col-span-5 h-72 sm:h-80`}
+        >
           <CalmRadarChart
             data={radarData}
             angleKey="pillar"
@@ -642,10 +703,12 @@ export function CouplesSummaryView() {
                     </span>
                   </TermTooltip>
                   <div className="flex items-center gap-2">
-                    {delta !== null && delta > 0 && (
+                    {showScores && delta !== null && delta > 0 && (
                       <span className="text-xs text-emerald-400">+{delta}%</span>
                     )}
-                    <span className="text-zinc-400 tabular-nums">{p.percent}%</span>
+                    <span className="text-xs text-zinc-400 tabular-nums">
+                      {showScores ? `${p.percent}%` : getDimensionBand(p.percent).label}
+                    </span>
                   </div>
                 </div>
                 <div className="h-[6px] w-full overflow-hidden rounded-full bg-white/[0.06]">
@@ -731,7 +794,8 @@ export function CouplesSummaryView() {
               <CalmSparklineChart
                 data={timelineData}
                 gradientId="couplesTrendGrad"
-                seriesName="Harmony %"
+                seriesName={showScores ? "Harmony %" : "Harmony"}
+                hideNumericValues={!showScores}
               />
             ) : (
               <div className="flex h-full items-center justify-center text-xs text-zinc-500">
@@ -740,12 +804,34 @@ export function CouplesSummaryView() {
             )}
           </div>
 
-          <div className="flex items-center gap-4 text-[11px] text-zinc-500">
-            <span>{bundle?.pulses.length ?? 0} pulses</span>
-            <span>·</span>
-            <span>{bundle?.appreciations.length ?? 0} appreciations</span>
-            <span>·</span>
-            <span>{bundle?.practiceSessions.length ?? 0} practiced</span>
+          <div className="flex flex-wrap items-center justify-between gap-3 text-[11px] text-zinc-500">
+            <div className="flex flex-wrap items-center gap-3">
+              {(bundle?.pulses.length ?? 0) > 0 && (
+                <span>
+                  {bundle?.pulses.length}{" "}
+                  {bundle?.pulses.length === 1 ? "pulse" : "pulses"}
+                </span>
+              )}
+              {(bundle?.appreciations.length ?? 0) > 0 && (
+                <span>
+                  {bundle?.appreciations.length}{" "}
+                  {bundle?.appreciations.length === 1 ? "appreciation" : "appreciations"}
+                </span>
+              )}
+              {(bundle?.practiceSessions.length ?? 0) > 0 && (
+                <span>{bundle?.practiceSessions.length} practiced</span>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                sfx.tick(500);
+                updateWorkspacePrefs({ showScores: !showScores });
+              }}
+              className="hover:text-zinc-200 transition cursor-pointer"
+            >
+              {showScores ? "Hide numbers" : "Show numbers"}
+            </button>
           </div>
         </div>
       </section>

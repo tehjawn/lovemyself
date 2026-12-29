@@ -523,11 +523,31 @@ export function CouplesTodayView() {
                   <div className="flex flex-wrap items-center gap-2 text-zinc-300">
                     <span className="inline-flex items-center gap-1 text-emerald-300 font-medium">
                       <HeartHandshake className="h-3.5 w-3.5" />
-                      {p.connectionScore}/5
+                      {p.connectionScore >= 5
+                        ? "Close"
+                        : p.connectionScore === 4
+                          ? "Warm"
+                          : p.connectionScore === 3
+                            ? "Steady"
+                            : p.connectionScore === 2
+                              ? "Tender"
+                              : "Distant"}
                     </span>
                     <span className="text-zinc-500">·</span>
                     <span className="text-zinc-200">{speakerDisplayName(p.speaker, names)}</span>
-                    <span className="text-zinc-500">· {p.entryDate}</span>
+                    <span className="text-zinc-500">
+                      ·{" "}
+                      {(() => {
+                        const parts = p.entryDate.split("-").map(Number);
+                        if (parts.length === 3 && parts.every(Number.isFinite)) {
+                          return new Date(parts[0], parts[1] - 1, parts[2]).toLocaleDateString(
+                            undefined,
+                            { month: "short", day: "numeric" }
+                          );
+                        }
+                        return p.entryDate;
+                      })()}
+                    </span>
                   </div>
                   {(p.gratitudeNote || p.needNote) && (
                     <p className="text-zinc-400 leading-relaxed">

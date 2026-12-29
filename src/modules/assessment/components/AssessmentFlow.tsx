@@ -36,6 +36,11 @@ const CalmSparklineChart = dynamic(
   }
 );
 import { getPersonalNames, subscribePersonalNames } from "@/lib/appSpace";
+import {
+  getWorkspacePrefs,
+  subscribeWorkspacePrefs,
+  updateWorkspacePrefs,
+} from "@/lib/workspacePrefs";
 import { audioSanctuary } from "@/lib/audioController";
 import { readDraft, useAutoDraft } from "@/lib/draftStore";
 import { sfx } from "@/lib/sfx";
@@ -58,7 +63,7 @@ import {
   inferAttemptModeLabel,
   QUICK_ASSESSMENT_QUESTIONS,
 } from "../questions";
-import { DIMENSION_TOOLTIPS } from "../frameworks";
+import { DIMENSION_TOOLTIPS, getDimensionBand } from "../frameworks";
 import {
   computeEmotionalMaturityAge,
   evaluateAssessment,
@@ -176,6 +181,14 @@ export function AssessmentFlow() {
   const [markers, setMarkers] = useState<MaturityMarker[]>([]);
   const [syncingMarkerId, setSyncingMarkerId] = useState<number | null>(null);
   const [syncedMarkerIds, setSyncedMarkerIds] = useState<number[]>([]);
+  const [showScores, setShowScores] = useState(false);
+
+  useEffect(() => {
+    setShowScores(getWorkspacePrefs().showScores);
+    return subscribeWorkspacePrefs(() => {
+      setShowScores(getWorkspacePrefs().showScores);
+    });
+  }, []);
 
   const quizDraft = useAutoDraft(
     "self_check_quiz",
@@ -614,43 +627,45 @@ export function AssessmentFlow() {
             onClick={viewLastResults}
             className="group w-full rounded-3xl border border-[var(--border-subtle)] bg-white/[0.02] hover:bg-white/[0.038] hover:border-[var(--border-strong)] p-4 sm:p-7 text-left transition-colors duration-300 cursor-pointer space-y-4 sm:space-y-5"
           >
-            {/* Header Row: Clean Score Ring (zero +%) + Archetype + See reflection */}
+            {/* Header Row: Score Ring (only when Show Numbers is on) + Archetype + See reflection */}
             <div className="flex items-center justify-between gap-3 sm:gap-4">
               <div className="flex items-center gap-3.5 sm:gap-5 min-w-0 flex-1">
-                <div className="relative flex h-[66px] w-[66px] sm:h-[78px] sm:w-[78px] shrink-0 items-center justify-center">
-                  <svg
-                    viewBox={`0 0 ${ringSize} ${ringSize}`}
-                    className="h-full w-full -rotate-90"
-                    aria-hidden
-                  >
-                    <circle
-                      cx={ringSize / 2}
-                      cy={ringSize / 2}
-                      r={ringRadius}
-                      fill="none"
-                      stroke="var(--border-subtle)"
-                      strokeWidth={ringStroke}
-                    />
-                    <motion.circle
-                      cx={ringSize / 2}
-                      cy={ringSize / 2}
-                      r={ringRadius}
-                      fill="none"
-                      stroke="var(--theme-accent)"
-                      strokeWidth={ringStroke}
-                      strokeLinecap="round"
-                      strokeDasharray={ringCircumference}
-                      initial={{ strokeDashoffset: ringCircumference }}
-                      animate={{ strokeDashoffset: latestScoreOffset }}
-                      transition={{ duration: 0.9, ease: EASE_PEACE }}
-                    />
-                  </svg>
-                  <div className="absolute inset-0 flex items-center justify-center">
-                    <span className="font-serif-soft text-xl sm:text-2xl text-zinc-50 tabular-nums leading-none">
-                      {latestAttempt.overallScore}%
-                    </span>
+                {showScores && (
+                  <div className="relative flex h-[66px] w-[66px] sm:h-[78px] sm:w-[78px] shrink-0 items-center justify-center">
+                    <svg
+                      viewBox={`0 0 ${ringSize} ${ringSize}`}
+                      className="h-full w-full -rotate-90"
+                      aria-hidden
+                    >
+                      <circle
+                        cx={ringSize / 2}
+                        cy={ringSize / 2}
+                        r={ringRadius}
+                        fill="none"
+                        stroke="var(--border-subtle)"
+                        strokeWidth={ringStroke}
+                      />
+                      <motion.circle
+                        cx={ringSize / 2}
+                        cy={ringSize / 2}
+                        r={ringRadius}
+                        fill="none"
+                        stroke="var(--theme-accent)"
+                        strokeWidth={ringStroke}
+                        strokeLinecap="round"
+                        strokeDasharray={ringCircumference}
+                        initial={{ strokeDashoffset: ringCircumference }}
+                        animate={{ strokeDashoffset: latestScoreOffset }}
+                        transition={{ duration: 0.9, ease: EASE_PEACE }}
+                      />
+                    </svg>
+                    <div className="absolute inset-0 flex items-center justify-center">
+                      <span className="font-serif-soft text-xl sm:text-2xl text-zinc-50 tabular-nums leading-none">
+                        {latestAttempt.overallScore}%
+                      </span>
+                    </div>
                   </div>
-                </div>
+                )}
 
                 <div className="min-w-0 space-y-0.5 sm:space-y-1.5 flex-1">
                   <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] sm:text-xs text-zinc-500">
@@ -666,12 +681,16 @@ export function AssessmentFlow() {
                     {latestAttempt.archetypeName}
                   </div>
                   <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs sm:text-sm text-zinc-400">
-                    {latestAge && <span>Age {latestAge.display}</span>}
-                    {latestFocusDim && (
+                    {showScores && latestAge && (
                       <>
-                        <span aria-hidden className="text-zinc-600">·</span>
-                        <span className="truncate">Focus: {latestFocusDim.shortLabel}</span>
+                        <span>Age {latestAge.display}</span>
+                        {latestFocusDim && (
+                          <span aria-hidden className="text-zinc-600">·</span>
+                        )}
                       </>
+                    )}
+                    {latestFocusDim && (
+                      <span className="truncate">Focus: {latestFocusDim.shortLabel}</span>
                     )}
                   </div>
                 </div>
@@ -710,8 +729,8 @@ export function AssessmentFlow() {
                         />
                         <span className="truncate">{dim.shortLabel}</span>
                       </span>
-                      <span className="text-zinc-400 tabular-nums shrink-0 text-[11px] sm:text-sm">
-                        {score}%
+                      <span className="text-zinc-400 tabular-nums shrink-0 text-[11px] sm:text-xs">
+                        {showScores ? `${score}%` : getDimensionBand(score).label}
                       </span>
                     </div>
                     <div className="h-[3.5px] sm:h-[4px] w-full overflow-hidden rounded-full bg-white/[0.06]">
@@ -1282,9 +1301,11 @@ export function AssessmentFlow() {
                           {idx === 0 ? "Latest · " : ""}
                           {formatShortDate(a.createdAt)}
                         </span>
-                        <span className="ml-1.5 font-mono text-[10px] opacity-55">
-                          {a.overallScore}%
-                        </span>
+                        {showScores && (
+                          <span className="ml-1.5 font-mono text-[10px] opacity-55">
+                            {a.overallScore}%
+                          </span>
+                        )}
                       </button>
                     );
                   })}
@@ -1295,66 +1316,98 @@ export function AssessmentFlow() {
         </div>
       )}
 
-      {/* Overall Score & Archetype */}
+      {/* Overall Reflection & Archetype */}
       <section className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 sm:gap-6 border-b border-white/[0.06] pb-5 sm:pb-8">
         <div className="space-y-2.5 sm:space-y-3">
           {(() => {
             const age = computeEmotionalMaturityAge(activeEvaluation.overallScore);
             return (
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-mono text-zinc-500">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-zinc-500">
                 <span className="hidden sm:inline">
-                  DEEP REFLECTION · {inferAttemptModeLabel(Object.keys(activeAttempt.answers).length).toUpperCase()} · {formatShortDate(activeAttempt.createdAt).toUpperCase()}
+                  {inferAttemptModeLabel(Object.keys(activeAttempt.answers).length)} ·{" "}
+                  {formatShortDate(activeAttempt.createdAt)}
                 </span>
                 <span className="sm:hidden">
                   {formatShortDate(activeAttempt.createdAt)}
                 </span>
-                <span aria-hidden>·</span>
-                <TermTooltip
-                  title={`Emotional Maturity Age (${age.display})`}
-                  definition={`${age.tooltip} Tap to see how each emotional age shows up in everyday moments.`}
-                >
-                  <Link
-                    href="/emotional-age"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      sfx.tick(540);
-                    }}
-                    className="font-sans text-xs text-zinc-400 hover:text-zinc-100 transition"
-                  >
-                    Emotional age {age.display}
-                  </Link>
-                </TermTooltip>
+                {showScores && (
+                  <>
+                    <span aria-hidden>·</span>
+                    <TermTooltip
+                      title={`Emotional Maturity Age (${age.display})`}
+                      definition={`${age.tooltip} Tap to see how each emotional age shows up in everyday moments.`}
+                    >
+                      <Link
+                        href="/emotional-age"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          sfx.tick(540);
+                        }}
+                        className="text-xs text-zinc-400 hover:text-zinc-100 transition"
+                      >
+                        Emotional age {age.display}
+                      </Link>
+                    </TermTooltip>
+                  </>
+                )}
               </div>
             );
           })()}
           <div className="flex flex-wrap items-center sm:items-baseline gap-3 sm:gap-4">
-            <span className="font-serif-soft text-4xl sm:text-5xl font-medium tracking-tight text-zinc-50 tabular-nums">
-              {activeEvaluation.overallScore}%
-            </span>
-            {(() => {
-              const guide = getArchetypeGuide(activeEvaluation.archetype.name);
-              return (
-                <TermTooltip
-                  title={guide ? `${guide.name} (${guide.ageRange})` : activeEvaluation.archetype.name}
-                  definition={guide?.summary || activeEvaluation.archetype.tagline}
-                  cue="Click to see all 7 archetypes & example behaviors"
-                  className="no-underline"
-                >
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      sfx.tick(540);
-                      setArchetypeModalOpen(true);
-                    }}
-                    className={`inline-flex items-center gap-1.5 rounded-full border px-3 sm:px-3.5 py-1 text-xs sm:text-sm font-medium transition hover:brightness-115 cursor-pointer ${archetypeBadgeClass}`}
+            {showScores ? (
+              <>
+                <span className="font-serif-soft text-4xl sm:text-5xl font-medium tracking-tight text-zinc-50 tabular-nums">
+                  {activeEvaluation.overallScore}%
+                </span>
+                {(() => {
+                  const guide = getArchetypeGuide(activeEvaluation.archetype.name);
+                  return (
+                    <TermTooltip
+                      title={guide ? `${guide.name} (${guide.ageRange})` : activeEvaluation.archetype.name}
+                      definition={guide?.summary || activeEvaluation.archetype.tagline}
+                      cue="Click to see all 7 archetypes & example behaviors"
+                      className="no-underline"
+                    >
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          sfx.tick(540);
+                          setArchetypeModalOpen(true);
+                        }}
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-3 sm:px-3.5 py-1 text-xs sm:text-sm font-medium transition hover:brightness-115 cursor-pointer ${archetypeBadgeClass}`}
+                      >
+                        <Sparkles className="h-3.5 w-3.5" />
+                        <span>{activeEvaluation.archetype.name}</span>
+                      </button>
+                    </TermTooltip>
+                  );
+                })()}
+              </>
+            ) : (
+              (() => {
+                const guide = getArchetypeGuide(activeEvaluation.archetype.name);
+                return (
+                  <TermTooltip
+                    title={guide ? `${guide.name} (${guide.ageRange})` : activeEvaluation.archetype.name}
+                    definition={guide?.summary || activeEvaluation.archetype.tagline}
+                    cue="Click to see all 7 growth styles & example behaviors"
                   >
-                    <Sparkles className="h-3.5 w-3.5" />
-                    <span>{activeEvaluation.archetype.name}</span>
-                  </button>
-                </TermTooltip>
-              );
-            })()}
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        sfx.tick(540);
+                        setArchetypeModalOpen(true);
+                      }}
+                      className="font-serif-soft text-3xl sm:text-4xl text-left text-zinc-50 hover:text-white leading-tight transition cursor-pointer focus:outline-none"
+                    >
+                      {activeEvaluation.archetype.name}
+                    </button>
+                  </TermTooltip>
+                );
+              })()
+            )}
           </div>
           <p className="text-sm sm:text-base text-zinc-400 max-w-xl leading-relaxed">
             {activeEvaluation.archetype.tagline}
@@ -1446,8 +1499,8 @@ export function AssessmentFlow() {
                       <span>{dim.label}</span>
                     </TermTooltip>
                   </span>
-                  <span className="text-zinc-200 tabular-nums shrink-0">
-                    {dim.percent}%
+                  <span className="text-zinc-300 tabular-nums shrink-0 text-xs">
+                    {showScores ? `${dim.percent}%` : getDimensionBand(dim.percent).label}
                   </span>
                 </div>
                 <div className="h-[5px] w-full overflow-hidden rounded-full bg-white/[0.06]">
@@ -1507,9 +1560,11 @@ export function AssessmentFlow() {
               key={pattern.id}
               className="rounded-2xl border border-white/[0.07] bg-white/[0.02] p-4 sm:p-5 space-y-1.5 sm:space-y-2"
             >
-              <div className="flex items-center justify-between gap-2 text-[11px] font-mono text-zinc-500">
+              <div className="flex items-center justify-between gap-2 text-[11px] text-zinc-500">
                 <span>{pattern.dimensionLabel}</span>
-                <span className="text-amber-300">{pattern.score}%</span>
+                <span className="text-amber-300/90">
+                  {showScores ? `${pattern.score}%` : "Growing edge"}
+                </span>
               </div>
               <div className="text-sm font-medium text-zinc-100">{pattern.title}</div>
               <p className="text-xs leading-relaxed text-zinc-400">
@@ -1597,9 +1652,10 @@ export function AssessmentFlow() {
             <CalmSparklineChart
               data={trendData}
               gradientId="quizTrendGrad"
-              seriesName="Overall %"
-              showYAxis
+              seriesName={showScores ? "Overall %" : "Steadiness"}
+              showYAxis={showScores}
               showDots={false}
+              hideNumericValues={!showScores}
             />
           </div>
         </section>
@@ -1699,7 +1755,7 @@ export function AssessmentFlow() {
             }}
             className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-3.5 sm:px-4 py-2 text-xs text-zinc-200 hover:bg-white/[0.05] transition cursor-pointer"
           >
-            <RotateCcw className="h-3.5 w-3.5" /> Check in again
+            <RotateCcw className="h-3.5 w-3.5" /> Reflect again
           </button>
 
           <button
@@ -1716,6 +1772,17 @@ export function AssessmentFlow() {
                 <Copy className="h-3.5 w-3.5" /> Copy Summary
               </>
             )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              sfx.tick(500);
+              updateWorkspacePrefs({ showScores: !showScores });
+            }}
+            className="px-2.5 py-2 text-xs text-zinc-500 hover:text-zinc-200 transition cursor-pointer"
+          >
+            {showScores ? "Hide numbers" : "Show numbers"}
           </button>
         </div>
 

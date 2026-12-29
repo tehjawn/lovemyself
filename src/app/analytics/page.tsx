@@ -6,6 +6,7 @@ import Link from "next/link";
 import { motion } from "framer-motion";
 import { BODY_REGIONS } from "@/types/mirror";
 import { StatusPill } from "@/components/StatusPill";
+import { getWorkspacePrefs, subscribeWorkspacePrefs } from "@/lib/workspacePrefs";
 import { getOuraEnabled, subscribeOuraEnabled } from "@/lib/ouraPreference";
 import { isWebMode, webComputeAnalytics } from "@/lib/webStore";
 import type { MarkerStatus } from "@/types/mirror";
@@ -133,6 +134,14 @@ const REGION_LABEL_MAP = new Map<string, string>(
 
 export default function AnalyticsPage() {
   const [data, setData] = useState<AnalyticsData | null>(null);
+  const [showScores, setShowScores] = useState(false);
+
+  useEffect(() => {
+    setShowScores(getWorkspacePrefs().showScores);
+    return subscribeWorkspacePrefs(() => {
+      setShowScores(getWorkspacePrefs().showScores);
+    });
+  }, []);
   const [ouraEnabled, setOuraEnabled] = useState(false);
   const [mobileTab, setMobileTab] = useState<"trends" | "triggers" | "words">("trends");
 
@@ -281,7 +290,13 @@ export default function AnalyticsPage() {
             </p>
           </div>
           <div className="h-56 sm:h-72">
-            <CalmVsTensionChart data={data.timeline} />
+            {data.timeline.length >= 2 ? (
+              <CalmVsTensionChart data={data.timeline} />
+            ) : (
+              <div className="flex h-full items-center justify-center text-center text-xs text-zinc-500 px-6">
+                Your wave will appear here after a couple of check-ins.
+              </div>
+            )}
           </div>
         </div>
 
@@ -291,16 +306,22 @@ export default function AnalyticsPage() {
               Expression
             </h2>
             <p className="text-xs text-zinc-500 mt-0.5">
-              Defensiveness, hedging, over-explaining, blame-shifting vs. steadiness
+              How steadiness and protective habits move across your notes
             </p>
           </div>
           <div className="h-56 sm:h-72">
-            <ExpressionChart data={data.timeline} />
+            {data.timeline.length >= 2 ? (
+              <ExpressionChart data={data.timeline} />
+            ) : (
+              <div className="flex h-full items-center justify-center text-center text-xs text-zinc-500 px-6">
+                Your expression curve will appear after a couple of written or voice reflections.
+              </div>
+            )}
           </div>
         </div>
       </div>
 
-      {/* Row 2: Sleep & HRV vs Reactivity Correlation (only shown when Oura is enabled in Vault) */}
+      {/* Row 2: Sleep & Steadiness (only shown when Oura is enabled in Settings) */}
       {ouraEnabled && (
       <div
         className={`${
@@ -310,10 +331,10 @@ export default function AnalyticsPage() {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-base font-medium text-zinc-100">
-              Oura Sleep &amp; HRV vs. Reactivity Correlation
+              Sleep &amp; Steadiness
             </h2>
             <p className="text-xs text-zinc-500 mt-0.5">
-              Comparing nightly physiological recovery against next-day anxiety &amp; linguistic reactivity
+              How nightly rest moves alongside how steady the next day feels
             </p>
           </div>
           <span className="rounded-full border border-[var(--border-strong)] bg-white/[0.03] px-3.5 py-1 text-xs font-mono text-zinc-400">
@@ -326,16 +347,15 @@ export default function AnalyticsPage() {
             <OuraCorrelationChart data={data.sleepCorrelation} />
           ) : (
             <div className="flex h-full items-center justify-center text-xs text-zinc-500">
-              Import Oura Ring CSV/JSON data in Local Vault to see physiological correlations.
+              Import Oura Ring data in Settings to see how sleep and steadiness move together.
             </div>
           )}
         </div>
       </div>
       )}
 
-      {/* Row 3: Trigger/Context Heatmap + Somatic Tension Heatmap */}
+      {/* Row 3: Moments & Contexts + Where Tension Lands */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5">
-        {/* Context Tag Reactivity Heatmap */}
         <div
           className={`${
             mobileTab === "triggers" ? "block" : "hidden sm:block"
@@ -343,10 +363,10 @@ export default function AnalyticsPage() {
         >
           <div>
             <h2 className="text-sm font-semibold text-zinc-100">
-              Context &amp; Triggers
+              Moments &amp; Contexts
             </h2>
             <p className="text-xs text-zinc-500">
-              Average anxiety, defensiveness, and restraint by passive context tag
+              How different parts of your week tend to feel
             </p>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -354,41 +374,60 @@ export default function AnalyticsPage() {
               data.tagHeatmap.map((item) => {
                 const hot = item.avgAnxiety >= 6.5;
                 const warm = item.avgAnxiety >= 5 && item.avgAnxiety < 6.5;
+                const weatherLabel = hot
+                  ? "Tends to feel heavy"
+                  : warm
+                    ? "Often stirred"
+                    : "Mostly steady";
                 return (
                   <div
                     key={item.tag}
                     className={`rounded-xl border p-3.5 space-y-2 ${
                       hot
-                        ? "border-rose-500/30 bg-rose-500/[0.08]"
+                        ? "border-rose-500/25 bg-rose-500/[0.06]"
                         : warm
-                          ? "border-amber-500/25 bg-amber-500/[0.06]"
-                          : "border-emerald-500/20 bg-emerald-500/[0.05]"
+                          ? "border-amber-500/25 bg-amber-500/[0.05]"
+                          : "border-emerald-500/20 bg-emerald-500/[0.04]"
                     }`}
                   >
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-semibold capitalize text-zinc-100">
                         {item.label}
                       </span>
-                      <span className="font-mono text-[11px] text-zinc-400">
-                        {item.count}x
+                      <span className="text-[11px] text-zinc-400">
+                        {item.count} {item.count === 1 ? "moment" : "moments"}
                       </span>
                     </div>
-                    <div className="grid grid-cols-3 gap-2 text-[11px] font-mono">
-                      <div>
-                        <div className="text-[10px] text-zinc-500">Stress</div>
-                        <div className={hot ? "text-rose-300" : "text-zinc-200"}>
-                          {item.avgAnxiety}/10
+                    {showScores ? (
+                      <div className="grid grid-cols-3 gap-2 text-[11px] font-mono">
+                        <div>
+                          <div className="text-[10px] text-zinc-500">Stress</div>
+                          <div className={hot ? "text-rose-300" : "text-zinc-200"}>
+                            {item.avgAnxiety}/10
+                          </div>
+                        </div>
+                        <div>
+                          <div className="text-[10px] text-zinc-500">Defens.</div>
+                          <div className="text-zinc-200">{item.avgDefensiveness}</div>
+                        </div>
+                        <div>
+                          <div className="text-[10px] text-zinc-500">Restraint</div>
+                          <div className="text-emerald-300">{item.avgRestraint}</div>
                         </div>
                       </div>
-                      <div>
-                        <div className="text-[10px] text-zinc-500">Defens.</div>
-                        <div className="text-zinc-200">{item.avgDefensiveness}</div>
+                    ) : (
+                      <div
+                        className={`text-xs ${
+                          hot
+                            ? "text-rose-200/90"
+                            : warm
+                              ? "text-amber-200/90"
+                              : "text-emerald-200/90"
+                        }`}
+                      >
+                        {weatherLabel}
                       </div>
-                      <div>
-                        <div className="text-[10px] text-zinc-500">Restraint</div>
-                        <div className="text-emerald-300">{item.avgRestraint}</div>
-                      </div>
-                    </div>
+                    )}
                   </div>
                 );
               })
@@ -400,7 +439,7 @@ export default function AnalyticsPage() {
           </div>
         </div>
 
-        {/* Somatic Body Tension Frequency + Practiced Markers */}
+        {/* Where Tension Lands + Practiced Markers */}
         <div className="lg:col-span-5 space-y-4 sm:space-y-5">
           <div
             className={`${
@@ -409,10 +448,10 @@ export default function AnalyticsPage() {
           >
             <div>
               <h2 className="text-sm font-semibold text-zinc-100">
-                Somatic Tension Hotspots
+                Where tension lands
               </h2>
               <p className="text-xs text-zinc-500">
-                Where stress consistently lands in your body
+                Where stress tends to show up in your body
               </p>
             </div>
             <div className="h-44">

@@ -396,7 +396,18 @@ export function CouplesAppreciationsView() {
 
                   <div className="flex items-center justify-between text-[11px] text-zinc-500 pt-2 border-t border-[var(--border-subtle)]">
                     <span>From {speakerDisplayName(item.author, names)}</span>
-                    <span>{item.entryDate}</span>
+                    <span>
+                      {(() => {
+                        const parts = item.entryDate.split("-").map(Number);
+                        if (parts.length === 3 && parts.every(Number.isFinite)) {
+                          return new Date(parts[0], parts[1] - 1, parts[2]).toLocaleDateString(
+                            undefined,
+                            { month: "short", day: "numeric" }
+                          );
+                        }
+                        return item.entryDate;
+                      })()}
+                    </span>
                   </div>
                 </motion.article>
               );

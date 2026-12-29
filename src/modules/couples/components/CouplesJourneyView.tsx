@@ -75,42 +75,45 @@ export function CouplesJourneyView() {
     .slice(-14)
     .map((p) => ({
       label: p.entryDate.slice(5),
-      connection: p.connectionScore * 20,
+      connection: p.connectionScore,
     }));
 
   const totalRepaired = bundle.loops.reduce((s, l) => s + l.repairedCount, 0);
+  const journeyMilestones = [
+    bundle.assessments.length > 0
+      ? `${bundle.assessments.length} deep ${bundle.assessments.length === 1 ? "reflection" : "reflections"}`
+      : null,
+    bundle.pulses.length > 0
+      ? `${bundle.pulses.length} shared ${bundle.pulses.length === 1 ? "pulse" : "pulses"}`
+      : null,
+    bundle.appreciations.length > 0
+      ? `${bundle.appreciations.length} ${bundle.appreciations.length === 1 ? "appreciation" : "appreciations"}`
+      : null,
+    totalRepaired > 0
+      ? `${totalRepaired} ${totalRepaired === 1 ? "loop" : "loops"} repaired`
+      : null,
+  ].filter(Boolean) as string[];
 
   return (
     <div className="max-w-5xl mx-auto space-y-8">
-      <header className="space-y-1">
+      <header className="space-y-2">
         <h1 className="text-2xl sm:text-3xl text-zinc-50 leading-tight">
           Our Journey · {labels.pairTitle}
         </h1>
         <p className="text-sm text-zinc-400">
           How your shared connection, repair habits, and pillars grow over time.
         </p>
-      </header>
-
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div className="mirror-card rounded-2xl p-4 space-y-1">
-          <div className="text-xs text-zinc-400">Check-ins</div>
-          <div className="font-serif-soft text-2xl text-zinc-50">{bundle.assessments.length}</div>
-        </div>
-        <div className="mirror-card rounded-2xl p-4 space-y-1">
-          <div className="text-xs text-zinc-400">Shared Pulses</div>
-          <div className="font-serif-soft text-2xl text-zinc-50">{bundle.pulses.length}</div>
-        </div>
-        <div className="mirror-card rounded-2xl p-4 space-y-1">
-          <div className="text-xs text-zinc-400">Appreciations</div>
-          <div className="font-serif-soft text-2xl text-amber-200">
-            {bundle.appreciations.length}
+        {journeyMilestones.length > 0 && (
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 pt-1 text-xs text-zinc-400">
+            {journeyMilestones.map((item, idx) => (
+              <React.Fragment key={item}>
+                {idx > 0 && <span aria-hidden className="text-zinc-600">·</span>}
+                <span>{item}</span>
+              </React.Fragment>
+            ))}
           </div>
-        </div>
-        <div className="mirror-card rounded-2xl p-4 space-y-1">
-          <div className="text-xs text-zinc-400">Loops Repaired</div>
-          <div className="font-serif-soft text-2xl text-emerald-300">{totalRepaired}</div>
-        </div>
-      </div>
+        )}
+      </header>
 
       {/* Couples Self-Check Trajectory */}
       <div className="mirror-card rounded-3xl p-6 space-y-4">

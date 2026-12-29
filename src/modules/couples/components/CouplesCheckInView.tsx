@@ -16,6 +16,8 @@ import {
   type PartnerSpeaker,
   type PersonalNames,
 } from "@/lib/appSpace";
+import { getWorkspacePrefs, subscribeWorkspacePrefs } from "@/lib/workspacePrefs";
+import { getDimensionBand } from "@/modules/assessment/frameworks";
 import { audioSanctuary } from "@/lib/audioController";
 import { createCouplesAssessment, loadCouplesData } from "@/lib/couplesStore";
 import { readDraft, useAutoDraft } from "@/lib/draftStore";
@@ -71,6 +73,7 @@ export function CouplesCheckInView() {
   const [index, setIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<number, number>>({});
   const [advancing, setAdvancing] = useState(false);
+  const [showScores, setShowScores] = useState(false);
 
   const quizDraft = useAutoDraft(
     "couples_self_check_quiz",
@@ -105,13 +108,18 @@ export function CouplesCheckInView() {
 
   useEffect(() => {
     setNames(getPersonalNames());
+    setShowScores(getWorkspacePrefs().showScores);
     const unsub = subscribePersonalNames(setNames);
+    const unsubPrefs = subscribeWorkspacePrefs(() => {
+      setShowScores(getWorkspacePrefs().showScores);
+    });
     loadCouplesData().then((b) => setAttempts(b.assessments));
     const unsubSpace = subscribeActiveCouplesSpaceId(() => {
       loadCouplesData().then((b) => setAttempts(b.assessments));
     });
     return () => {
       unsub();
+      unsubPrefs();
       unsubSpace();
     };
   }, []);
@@ -230,7 +238,9 @@ export function CouplesCheckInView() {
               }}
               className="rounded-full border border-[var(--border-strong)] px-5 py-3 text-xs text-zinc-300 hover:text-zinc-50 hover:bg-white/[0.04] transition cursor-pointer"
             >
-              View latest ({latest.overallScore}% · {speakerDisplayName(latest.speaker, names)})
+              {showScores
+                ? `View latest (${latest.overallScore}% · ${speakerDisplayName(latest.speaker, names)})`
+                : `View latest reflection (${speakerDisplayName(latest.speaker, names)})`}
             </button>
           )}
         </div>
@@ -351,15 +361,21 @@ export function CouplesCheckInView() {
           <div className="text-xs text-zinc-500">
             Couples Deep Reflection · {labels.pairTitle}
           </div>
-          <div className="flex flex-wrap items-baseline gap-3">
-            <span className="font-serif-soft text-5xl text-zinc-50">
-              {evaluation.overallScore}%
-            </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/10 px-3 py-1 text-xs text-emerald-200">
-              <Sparkles className="h-3 w-3" />
+          {showScores ? (
+            <div className="flex flex-wrap items-baseline gap-3">
+              <span className="font-serif-soft text-5xl text-zinc-50">
+                {evaluation.overallScore}%
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/10 px-3 py-1 text-xs text-emerald-200">
+                <Sparkles className="h-3 w-3" />
+                {evaluation.archetype.name}
+              </span>
+            </div>
+          ) : (
+            <h1 className="font-serif-soft text-3xl sm:text-4xl text-zinc-50 leading-tight">
               {evaluation.archetype.name}
-            </span>
-          </div>
+            </h1>
+          )}
           <p className="text-sm text-zinc-400 max-w-xl">{evaluation.archetype.tagline}</p>
         </div>
 
@@ -390,7 +406,9 @@ export function CouplesCheckInView() {
           <div key={p.id} className="space-y-1.5">
             <div className="flex items-center justify-between text-sm">
               <span className="text-zinc-200">{p.label}</span>
-              <span className="text-zinc-400 tabular-nums">{p.percent}%</span>
+              <span className="text-xs text-zinc-400 tabular-nums">
+                {showScores ? `${p.percent}%` : getDimensionBand(p.percent).label}
+              </span>
             </div>
             <div className="h-[6px] w-full overflow-hidden rounded-full bg-white/[0.06]">
               <div

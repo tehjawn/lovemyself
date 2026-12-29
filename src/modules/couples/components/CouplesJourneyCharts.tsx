@@ -57,6 +57,14 @@ export const CouplesAssessmentChart = React.memo(function CouplesAssessmentChart
   );
 });
 
+const CONNECTION_TICK_LABELS: Record<number, string> = {
+  1: "Distant",
+  2: "Tender",
+  3: "Steady",
+  4: "Warm",
+  5: "Close",
+};
+
 export const CouplesPulseChart = React.memo(function CouplesPulseChart({
   data,
 }: {
@@ -73,12 +81,25 @@ export const CouplesPulseChart = React.memo(function CouplesPulseChart({
         </defs>
         <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" />
         <XAxis dataKey="label" stroke="var(--text-secondary)" fontSize={12} />
-        <YAxis domain={[0, 100]} stroke="var(--text-secondary)" fontSize={12} />
-        <Tooltip contentStyle={TOOLTIP_STYLE} />
+        <YAxis
+          domain={[1, 5]}
+          ticks={[1, 3, 5]}
+          tickFormatter={(v) => CONNECTION_TICK_LABELS[Number(v)] ?? ""}
+          stroke="var(--text-secondary)"
+          fontSize={11}
+          width={52}
+        />
+        <Tooltip
+          formatter={(value) => [
+            CONNECTION_TICK_LABELS[Math.round(Number(value))] ?? String(value),
+            "Connection",
+          ]}
+          contentStyle={TOOLTIP_STYLE}
+        />
         <Area
           type="monotone"
           dataKey="connection"
-          name="Connection %"
+          name="Connection"
           stroke="#99a78d"
           strokeWidth={2}
           fill="url(#usConnGrad)"

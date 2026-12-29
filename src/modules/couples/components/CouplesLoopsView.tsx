@@ -747,14 +747,14 @@ export function CouplesLoopsView() {
                         onClick={() => void handleAction(selectedLoop.id, "came_up")}
                         className="rounded-full border border-[var(--border-subtle)] bg-white/[0.03] hover:bg-white/[0.07] px-3.5 py-1.5 text-xs text-zinc-200 cursor-pointer"
                       >
-                        Came up ({selectedLoop.cameUpCount})
+                        Came up
                       </button>
                       <button
                         type="button"
                         onClick={() => void handleAction(selectedLoop.id, "repaired")}
                         className="rounded-full border border-emerald-400/35 bg-emerald-500/14 hover:bg-emerald-500/22 px-3.5 py-1.5 text-xs text-emerald-200 font-medium cursor-pointer"
                       >
-                        Repaired calmly ({selectedLoop.repairedCount})
+                        Repaired calmly
                       </button>
                     </div>
 

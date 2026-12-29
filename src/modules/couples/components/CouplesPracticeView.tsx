@@ -18,6 +18,7 @@ import {
   subscribePersonalNames,
   type PersonalNames,
 } from "@/lib/appSpace";
+import { getWorkspacePrefs, subscribeWorkspacePrefs } from "@/lib/workspacePrefs";
 import {
   loadCouplesData,
   recordCouplesPractice,
@@ -409,16 +410,22 @@ export function CouplesPracticeView() {
   const [done, setDone] = useState(false);
   const [lastId, setLastId] = useState<string | null>(null);
   const [feeling, setFeeling] = useState<string | null>(null);
+  const [showScores, setShowScores] = useState(false);
 
   useEffect(() => {
     setNames(getPersonalNames());
+    setShowScores(getWorkspacePrefs().showScores);
     const unsub = subscribePersonalNames(setNames);
+    const unsubPrefs = subscribeWorkspacePrefs(() => {
+      setShowScores(getWorkspacePrefs().showScores);
+    });
     loadCouplesData().then((b) => setSessions(b.practiceSessions));
     const unsubSpace = subscribeActiveCouplesSpaceId(() => {
       loadCouplesData().then((b) => setSessions(b.practiceSessions));
     });
     return () => {
       unsub();
+      unsubPrefs();
       unsubSpace();
     };
   }, []);
@@ -478,7 +485,15 @@ export function CouplesPracticeView() {
         </div>
         <div className="space-y-1.5">
           <div className="text-xs text-zinc-500">{active.title}</div>
-          <h1 className="text-3xl text-zinc-50">{avg}% calm connection</h1>
+          <h1 className="font-serif-soft text-3xl text-zinc-50">
+            {showScores
+              ? `${avg}% calm connection`
+              : avg >= 85
+                ? "Warm, steady repair"
+                : avg >= 50
+                  ? "A grounded rehearsal"
+                  : "A thoughtful reflection"}
+          </h1>
           <p className="text-sm text-zinc-400">
             Practiced for {labels.pairTitle} - saved quietly in your couples space.
           </p>
@@ -656,7 +671,19 @@ export function CouplesPracticeView() {
               </div>
 
               <div className="flex items-center justify-between pt-2 border-t border-[var(--border-subtle)] text-xs text-zinc-500">
-                <span>{best !== null ? `${best}% calm` : "2 turns · ~1 min"}</span>
+                <span>
+                  {best !== null ? (
+                    showScores ? (
+                      `${best}% calm`
+                    ) : (
+                      <span className="inline-flex items-center gap-1 text-emerald-300/90">
+                        <Check className="h-3 w-3" /> Practiced
+                      </span>
+                    )
+                  ) : (
+                    "2 turns · ~1 min"
+                  )}
+                </span>
                 <span className="inline-flex items-center gap-1 text-zinc-200 font-medium">
                   Start <ArrowRight className="h-3.5 w-3.5 group-hover:translate-x-0.5 transition-transform" />
                 </span>
