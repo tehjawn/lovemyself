@@ -1287,9 +1287,13 @@ html[data-theme-id="high-contrast"] {
   color-scheme: dark;
 }
 
+/* Only thicken borders on cards, inputs, and controls that intentionally carry borders (never draw boxes around borderless text links or dots) */
 html[data-theme-id="high-contrast"] .mirror-card,
-html[data-theme-id="high-contrast"] button,
-html[data-theme-id="high-contrast"] input {
+html[data-theme-id="high-contrast"] .mirror-input,
+html[data-theme-id="high-contrast"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+html[data-theme-id="high-contrast"] textarea,
+html[data-theme-id="high-contrast"] button[class*="border"]:not([class*="border-0"]):not([class*="border-transparent"]),
+html[data-theme-id="high-contrast"] a[class*="border"]:not([class*="border-0"]):not([class*="border-transparent"]) {
   border-width: 1.5px;
 }
 

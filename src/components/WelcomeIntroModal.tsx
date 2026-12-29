@@ -315,8 +315,8 @@ export function WelcomeIntroModal({
                         <ArrowRight className="h-4 w-4" />
                       </button>
 
-                      {/* Warm Dark / Paper Light / High Contrast on one clean balanced row */}
-                      <div className="flex flex-wrap items-center justify-center gap-1.5 pt-1 -mx-4">
+                      {/* Warm Dark / Paper Light quick choice right on Step 0 */}
+                      <div className="flex items-center justify-center gap-2 pt-1">
                         <button
                           type="button"
                           onClick={() => {
@@ -324,13 +324,13 @@ export function WelcomeIntroModal({
                             setSelectedTheme("candlelight");
                             applyThemeId("candlelight");
                           }}
-                          className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] whitespace-nowrap transition cursor-pointer ${
-                            selectedTheme === "candlelight"
+                          className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs whitespace-nowrap transition cursor-pointer ${
+                            selectedTheme !== "sunlit-linen"
                               ? "border-[var(--border-strong)] bg-white/[0.08] text-zinc-100 font-medium"
                               : "border-[var(--border-subtle)] text-zinc-400 hover:text-zinc-200"
                           }`}
                         >
-                          <Moon className="h-3 w-3" />
+                          <Moon className="h-3.5 w-3.5" />
                           Warm Dark
                         </button>
                         <button
@@ -340,29 +340,14 @@ export function WelcomeIntroModal({
                             setSelectedTheme("sunlit-linen");
                             applyThemeId("sunlit-linen");
                           }}
-                          className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] whitespace-nowrap transition cursor-pointer ${
+                          className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs whitespace-nowrap transition cursor-pointer ${
                             selectedTheme === "sunlit-linen"
                               ? "border-[var(--border-strong)] bg-white/[0.08] text-zinc-100 font-medium"
                               : "border-[var(--border-subtle)] text-zinc-400 hover:text-zinc-200"
                           }`}
                         >
-                          <Sun className="h-3 w-3" />
+                          <Sun className="h-3.5 w-3.5" />
                           Paper Light
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            sfx.tick(580);
-                            setSelectedTheme("high-contrast");
-                            applyThemeId("high-contrast");
-                          }}
-                          className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] whitespace-nowrap transition cursor-pointer ${
-                            selectedTheme === "high-contrast"
-                              ? "border-[var(--border-strong)] bg-white/[0.12] text-zinc-50 font-medium"
-                              : "border-[var(--border-subtle)] text-zinc-400 hover:text-zinc-200"
-                          }`}
-                        >
-                          High Contrast
                         </button>
                       </div>
                     </SpokenLine>
