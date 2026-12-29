@@ -13,6 +13,66 @@ import {
   type GentlePresenceSummary,
 } from "@/lib/gentlePresence";
 
+function SanctuaryCandleGlyph({ lit }: { lit: boolean }) {
+  return (
+    <span className="relative flex h-5 w-5 items-center justify-center shrink-0">
+      {lit && (
+        <span
+          aria-hidden
+          style={{
+            background:
+              "radial-gradient(circle, rgba(232,199,144,0.34) 0%, rgba(232,199,144,0.08) 55%, transparent 75%)",
+          }}
+          className="pointer-events-none absolute -inset-1 rounded-full"
+        />
+      )}
+      <svg
+        viewBox="0 0 20 20"
+        fill="none"
+        className="relative h-[17px] w-[17px]"
+        aria-hidden
+      >
+        {/* Warm flame (lit today) or quiet resting wick (waiting gently) */}
+        {lit ? (
+          <>
+            <path
+              d="M10 2.4C10 2.4 12.6 5.1 12.6 7.1C12.6 8.6 11.4 9.7 10 9.7C8.6 9.7 7.4 8.6 7.4 7.1C7.4 5.1 10 2.4 10 2.4Z"
+              fill="#e8c790"
+              fillOpacity="0.92"
+            />
+            <path
+              d="M10 4.9C10 4.9 11.2 6.3 11.2 7.3C11.2 8.05 10.65 8.6 10 8.6C9.35 8.6 8.8 8.05 8.8 7.3C8.8 6.3 10 4.9 10 4.9Z"
+              fill="#fbf3e4"
+              fillOpacity="0.95"
+            />
+          </>
+        ) : (
+          <path
+            d="M10 6.8V9.6"
+            stroke="currentColor"
+            strokeWidth="1.35"
+            strokeLinecap="round"
+            className="text-zinc-500"
+          />
+        )}
+        {/* Minimal tapered candle body */}
+        <rect
+          x="7.1"
+          y="10.2"
+          width="5.8"
+          height="7.4"
+          rx="1.6"
+          stroke="currentColor"
+          strokeWidth="1.3"
+          fill="currentColor"
+          fillOpacity={lit ? "0.14" : "0.06"}
+          className={lit ? "text-amber-200/85" : "text-zinc-500"}
+        />
+      </svg>
+    </span>
+  );
+}
+
 export function WeeklyRhythmStrip({
   presence,
 }: {
@@ -20,63 +80,36 @@ export function WeeklyRhythmStrip({
 }) {
   if (presence.totalDaysPresent === 0) return null;
 
-  const daysLabel =
+  const daysText =
     presence.totalDaysPresent === 1
       ? "1 day reflected"
       : `${presence.totalDaysPresent} days reflected`;
-
+  const tooltip = presence.presentToday
+    ? `${daysText} - candle lit today (never resets)`
+    : `${daysText} - check in to light today's candle (never resets)`;
   const href = presence.presentToday ? "/insights" : "/check-in";
 
   return (
     <Link
       href={href}
       onClick={() => sfx.tick(510)}
-      title="Every day you check in, reflect, or keep a small win counts - and never resets."
-      className="group inline-flex flex-wrap sm:flex-nowrap items-center gap-3 sm:gap-3.5 sm:rounded-full sm:border sm:border-[var(--border-subtle)] sm:bg-white/[0.018] sm:hover:bg-white/[0.04] sm:hover:border-[var(--border-strong)] py-0.5 sm:px-3.5 sm:py-2 transition-colors"
+      title={tooltip}
+      aria-label={tooltip}
+      className={`group inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 transition-colors shrink-0 ${
+        presence.presentToday
+          ? "border-amber-300/20 bg-amber-300/[0.06] hover:bg-amber-300/[0.11] hover:border-amber-300/35"
+          : "border-[var(--border-subtle)] bg-white/[0.02] hover:bg-white/[0.05] hover:border-[var(--border-strong)]"
+      }`}
     >
-      {/* 7 quiet organic day dots */}
-      <div
-        className="flex items-center gap-2"
-        aria-label={`${presence.daysThisWeek} of the last 7 days present`}
+      <SanctuaryCandleGlyph lit={presence.presentToday} />
+      <span
+        className={`text-xs font-medium tabular-nums leading-none ${
+          presence.presentToday
+            ? "text-amber-100/95"
+            : "text-zinc-400 group-hover:text-zinc-200"
+        }`}
       >
-        {presence.last7Days.map((day) => (
-          <div
-            key={day.dateKey}
-            title={`${day.weekdayFull} · ${
-              day.present
-                ? "Reflected & checked in"
-                : day.isToday
-                  ? "Here whenever you're ready"
-                  : "Resting day"
-            }`}
-            className="flex flex-col items-center gap-1"
-          >
-            <span
-              className={`block h-2 w-2 rounded-full transition-all duration-300 ${
-                day.present && day.isToday
-                  ? "bg-emerald-300 ring-2 ring-emerald-400/30"
-                  : day.present
-                    ? "bg-emerald-300/75"
-                    : day.isToday
-                      ? "border border-zinc-400/65 bg-transparent"
-                      : "bg-white/[0.11]"
-              }`}
-            />
-            <span
-              className={`text-[9px] leading-none tracking-wide ${
-                day.isToday ? "text-zinc-300 font-medium" : "text-zinc-600"
-              }`}
-            >
-              {day.weekdayShort}
-            </span>
-          </div>
-        ))}
-      </div>
-
-      <span aria-hidden className="h-3.5 w-px bg-[var(--border-subtle)] shrink-0" />
-
-      <span className="text-xs text-zinc-400 group-hover:text-zinc-200 transition-colors tabular-nums whitespace-nowrap">
-        {daysLabel}
+        {presence.totalDaysPresent}
       </span>
     </Link>
   );

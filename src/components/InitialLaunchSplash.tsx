@@ -7,18 +7,185 @@ const MIN_VISIBLE_MS = 560;
 const FADE_OUT_MS = 340;
 
 /**
+ * Zero-dependency inline fallback script that stays completely dormant on normal fast loads
+ * (< 3.5s) and gently reveals a calm mini Quiet Keys typing sanctuary + self-healing Reload
+ * control if hydration stalls (slow connection, waking local Mac server, or stale SW chunk).
+ */
+const SPLASH_FALLBACK_SCRIPT = `(function(){
+  if (typeof window === "undefined") return;
+  if (window.__lmSplashBooted) return;
+  window.__lmSplashBooted = true;
+  var WORDS = [
+    "grounded","soften","patience","stillness","repair","honesty",
+    "breath","steady","curious","kindness","presence","warmth",
+    "release","clarity","anchor","gentle","boundary","listening",
+    "balance","compassion","unhurried","courage","trust","calm"
+  ];
+  var timer = window.setTimeout(function(){
+    if (window.__lmHydrated) return;
+    var root = document.getElementById("lm-splash-fallback");
+    var wordEl = document.getElementById("lm-splash-word");
+    var countEl = document.getElementById("lm-splash-count");
+    var inputEl = document.getElementById("lm-splash-input");
+    var reloadBtn = document.getElementById("lm-splash-reload");
+    if (!root || !wordEl) return;
+
+    root.style.opacity = "1";
+    root.style.pointerEvents = "auto";
+    root.removeAttribute("aria-hidden");
+
+    var idx = Math.floor(Math.random() * WORDS.length);
+    var pos = 0;
+    var cleared = 0;
+    var actx = null;
+
+    function playTap(done) {
+      try {
+        var Ctor = window.AudioContext || window.webkitAudioContext;
+        if (!Ctor) return;
+        if (!actx) actx = new Ctor();
+        if (actx.state === "suspended") actx.resume().catch(function(){});
+        var now = actx.currentTime;
+        var osc = actx.createOscillator();
+        var gain = actx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(done ? 528 : 190 + (pos % 5) * 14, now);
+        osc.frequency.exponentialRampToValueAtTime(done ? 396 : 68, now + (done ? 0.24 : 0.045));
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(done ? 0.028 : 0.024, now + 0.003);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + (done ? 0.28 : 0.055));
+        osc.connect(gain);
+        gain.connect(actx.destination);
+        osc.start(now);
+        osc.stop(now + (done ? 0.3 : 0.06));
+      } catch (e) {}
+    }
+
+    function render() {
+      var w = WORDS[idx];
+      var typed = w.slice(0, pos);
+      var curr = w.charAt(pos);
+      var rest = w.slice(pos + 1);
+      wordEl.innerHTML =
+        '<span style="color:#f0eae0">' + typed + '</span>' +
+        (curr ? '<span style="color:#d4cabd;box-shadow:inset 0 -2px 0 rgba(153,167,141,0.7)">' + curr + '</span>' : '') +
+        '<span style="color:#6d655c">' + rest + '</span>';
+      if (countEl) {
+        countEl.textContent = cleared > 0 ? cleared + (cleared === 1 ? " word cleared" : " words cleared") : "Start typing to pass the moment";
+      }
+    }
+
+    function handleChar(ch) {
+      if (!ch || ch.length !== 1) return;
+      var lower = ch.toLowerCase();
+      if (!/^[a-z]$/.test(lower)) return;
+      window.__lmSplashTyping = true;
+      var w = WORDS[idx];
+      if (lower === w.charAt(pos)) {
+        pos += 1;
+        if (pos >= w.length) {
+          cleared += 1;
+          playTap(true);
+          idx = (idx + 1) % WORDS.length;
+          pos = 0;
+        } else {
+          playTap(false);
+        }
+        render();
+      }
+    }
+
+    render();
+
+    window.__lmSplashKeyHandler = function(e) {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key && e.key.length === 1 && /^[a-zA-Z]$/.test(e.key)) {
+        e.preventDefault();
+        handleChar(e.key);
+      }
+    };
+    window.addEventListener("keydown", window.__lmSplashKeyHandler, true);
+
+    if (inputEl) {
+      wordEl.addEventListener("click", function() {
+        try { inputEl.focus(); } catch (e) {}
+      });
+      inputEl.addEventListener("input", function(e) {
+        var val = (e.target && e.target.value) || "";
+        if (e.target) e.target.value = "";
+        for (var i = 0; i < val.length; i++) handleChar(val.charAt(i));
+      });
+    }
+
+    if (reloadBtn) {
+      reloadBtn.addEventListener("click", function() {
+        reloadBtn.textContent = "Refreshing...";
+        var done = function() { window.location.reload(); };
+        if ("caches" in window) {
+          caches.keys().then(function(keys) {
+            return Promise.all(keys.map(function(k) { return caches.delete(k); }));
+          }).finally(done);
+        } else {
+          done();
+        }
+      });
+    }
+  }, 3500);
+  window.__lmSplashTimer = timer;
+})();`;
+
+declare global {
+  interface Window {
+    __lmHydrated?: boolean;
+    __lmSplashTyping?: boolean;
+    __lmSplashTimer?: number;
+    __lmSplashKeyHandler?: (e: KeyboardEvent) => void;
+  }
+}
+
+/**
  * SSR-rendered initial loading curtain that prevents first-paint hydration flickers.
- * Renders immediately from frame 0 with pure CSS animations (calm breathing core +
- * subtly energetic counter-rotating orbital arcs), holds for >= 0.4s, then lifts away.
+ * Renders immediately from frame 0 with pure CSS animations, lifts away once hydrated,
+ * and reveals a calm zero-dependency mini Quiet Keys typing game + self-healing Reload
+ * button if loading stalls beyond 3.5 seconds.
  */
 export function InitialLaunchSplash() {
   const pathname = usePathname();
   const [phase, setPhase] = useState<"visible" | "exiting" | "done">("visible");
+  const [readyWhileTyping, setReadyWhileTyping] = useState(false);
 
-  useEffect(() => {
+  const dismissSplash = () => {
+    if (typeof window !== "undefined" && window.__lmSplashKeyHandler) {
+      window.removeEventListener("keydown", window.__lmSplashKeyHandler, true);
+      window.__lmSplashKeyHandler = undefined;
+    }
     const prefersReduced =
       typeof window !== "undefined" &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const exitMs = prefersReduced ? 180 : FADE_OUT_MS;
+    setPhase("exiting");
+    window.setTimeout(() => {
+      setPhase("done");
+    }, exitMs);
+  };
+
+  useEffect(() => {
+    window.__lmHydrated = true;
+    if (window.__lmSplashTimer) {
+      clearTimeout(window.__lmSplashTimer);
+      window.__lmSplashTimer = undefined;
+    }
+
+    // If the user already started typing on the fallback game while waiting,
+    // offer a polite "App is ready" pill instead of yanking them away mid-word.
+    if (window.__lmSplashTyping) {
+      setReadyWhileTyping(true);
+      return;
+    }
+
+    const prefersReduced = window.matchMedia(
+      "(prefers-reduced-motion: reduce)"
+    ).matches;
     const holdMs = prefersReduced ? 420 : MIN_VISIBLE_MS;
     const exitMs = prefersReduced ? 180 : FADE_OUT_MS;
 
@@ -33,6 +200,10 @@ export function InitialLaunchSplash() {
     return () => {
       clearTimeout(exitTimer);
       clearTimeout(doneTimer);
+      if (window.__lmSplashKeyHandler) {
+        window.removeEventListener("keydown", window.__lmSplashKeyHandler, true);
+        window.__lmSplashKeyHandler = undefined;
+      }
     };
   }, []);
 
@@ -69,7 +240,7 @@ export function InitialLaunchSplash() {
       </div>
 
       {/* Centered Emblem: calm core + energetic counter-rotating orbital arcs */}
-      <div className="relative z-10 flex flex-col items-center gap-4">
+      <div className="relative z-10 flex flex-col items-center gap-4 px-6 text-center">
         <div className="relative h-24 w-24 flex items-center justify-center">
           <svg
             viewBox="0 0 96 96"
@@ -149,7 +320,70 @@ export function InitialLaunchSplash() {
         <span className="font-serif-soft text-lg tracking-tight text-zinc-200/90">
           {isOurselves ? "LoveOurselves" : "LoveMyself"}
         </span>
+
+        {/* Dormant offline mini Quiet Keys fallback (only fades in if loading takes > 3.5s) */}
+        <div
+          id="lm-splash-fallback"
+          aria-hidden="true"
+          style={{ opacity: 0, pointerEvents: "none" }}
+          className="mt-4 flex flex-col items-center gap-3 transition-opacity duration-700"
+        >
+          <p className="text-xs text-zinc-500">
+            {readyWhileTyping
+              ? "Your space is ready whenever you finish."
+              : "Taking a quiet moment to wake up..."}
+          </p>
+
+          <div
+            id="lm-splash-word"
+            suppressHydrationWarning
+            className="font-serif-soft text-3xl sm:text-4xl tracking-[0.02em] py-1 cursor-text select-none"
+          />
+
+          <input
+            id="lm-splash-input"
+            type="text"
+            tabIndex={-1}
+            autoComplete="off"
+            autoCorrect="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            aria-label="Type the calming word while loading"
+            className="pointer-events-none absolute opacity-0 h-px w-px"
+          />
+
+          <div
+            id="lm-splash-count"
+            suppressHydrationWarning
+            className="text-[11px] font-mono text-zinc-500"
+          />
+
+          <div className="flex items-center gap-3 pt-1">
+            {readyWhileTyping ? (
+              <button
+                type="button"
+                onClick={dismissSplash}
+                className="rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-4 py-1.5 text-xs font-medium transition cursor-pointer"
+              >
+                Enter {isOurselves ? "LoveOurselves" : "LoveMyself"} &rarr;
+              </button>
+            ) : (
+              <button
+                id="lm-splash-reload"
+                type="button"
+                className="rounded-full border border-[var(--border-subtle)] bg-white/[0.03] hover:bg-white/[0.08] px-3.5 py-1.5 text-xs text-zinc-300 transition cursor-pointer"
+              >
+                Reload
+              </button>
+            )}
+          </div>
+        </div>
       </div>
+
+      <script
+        suppressHydrationWarning
+        dangerouslySetInnerHTML={{ __html: SPLASH_FALLBACK_SCRIPT }}
+      />
     </div>
   );
 }

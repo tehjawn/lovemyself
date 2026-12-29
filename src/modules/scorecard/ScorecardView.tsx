@@ -673,24 +673,24 @@ export function ScorecardView() {
       {/* 1. WARM ARRIVAL + SERENE HERO */}
       <div className="space-y-5 sm:space-y-7 pb-6 sm:pb-9 border-b border-[var(--border-subtle)]">
         {(greeting || presence.totalDaysPresent > 0) && (
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
-            <div className="space-y-1">
-              {greeting && (
-                <p className="font-serif-soft text-[1.65rem] sm:text-[26px] text-zinc-100/95 tracking-tight leading-tight">
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between gap-3">
+              {greeting ? (
+                <p className="font-serif-soft text-[1.6rem] sm:text-[26px] text-zinc-100/95 tracking-tight leading-tight min-w-0">
                   {myName ? `${greeting}, ${myName}.` : `${greeting}.`}
                 </p>
+              ) : (
+                <span />
               )}
-              {isWarmReturn && !presence.presentToday && (
-                <p className="text-xs sm:text-sm text-zinc-400">
-                  Good to see you again. No catching up needed - start right where today finds you.
-                </p>
+
+              {presence.totalDaysPresent > 0 && (
+                <WeeklyRhythmStrip presence={presence} />
               )}
             </div>
-
-            {presence.totalDaysPresent > 0 && (
-              <div className="self-start sm:self-auto shrink-0">
-                <WeeklyRhythmStrip presence={presence} />
-              </div>
+            {isWarmReturn && !presence.presentToday && (
+              <p className="text-xs sm:text-sm text-zinc-400">
+                Good to see you again. No catching up needed - start right where today finds you.
+              </p>
             )}
           </div>
         )}
