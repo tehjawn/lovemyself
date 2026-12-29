@@ -1,0 +1,6 @@
+mirror-data
+*.db
+*.db-wal
+*.db-shm
+.git
+.DS_Store

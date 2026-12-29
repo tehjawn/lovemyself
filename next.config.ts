@@ -50,6 +50,16 @@ const nextConfig: NextConfig = {
     optimizePackageImports: ["lucide-react", "recharts", "framer-motion"],
   },
   serverExternalPackages: ["better-sqlite3", "kokoro-js", "onnxruntime-node"],
+  outputFileTracingExcludes: {
+    "*": [
+      "./mirror-data/**",
+      "mirror-data/**",
+      "./.git/**",
+      "./.vercel/**",
+      "./node_modules/onnxruntime-node/**",
+      "./node_modules/kokoro-js/**",
+    ],
+  },
   images: {
     unoptimized: true,
   },
