@@ -178,20 +178,17 @@ const STEP_EASE = [0.16, 1, 0.3, 1] as const;
 const stepVariants = {
   enter: (direction: number) => ({
     opacity: 0,
-    y: direction >= 0 ? 14 : -12,
-    filter: "blur(4px)",
+    y: direction >= 0 ? 12 : -10,
   }),
   center: {
     opacity: 1,
     y: 0,
-    filter: "blur(0px)",
-    transition: { duration: 0.48, ease: STEP_EASE },
+    transition: { duration: 0.34, ease: STEP_EASE },
   },
   exit: (direction: number) => ({
     opacity: 0,
-    y: direction >= 0 ? -10 : 12,
-    filter: "blur(3px)",
-    transition: { duration: 0.3, ease: STEP_EASE },
+    y: direction >= 0 ? -8 : 10,
+    transition: { duration: 0.22, ease: STEP_EASE },
   }),
 };
 

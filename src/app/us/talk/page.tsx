@@ -1,5 +1,5 @@
-import { CouplesTalkView } from "@/modules/couples/components/CouplesTalkView";
+import { CouplesTalkRouteClient } from "@/modules/couples/components/CouplesTalkRouteClient";
 
 export default function CouplesTalkPage() {
-  return <CouplesTalkView />;
+  return <CouplesTalkRouteClient />;
 }

@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import {
@@ -52,7 +53,17 @@ import {
 import { DimensionIcon } from "@/components/SemanticIcons";
 import { TermTooltip } from "@/components/TermTooltip";
 import { ScenarioVignette } from "./ScenarioVignette";
-import { ScenarioTypingComposer } from "./ScenarioTypingComposer";
+
+const ScenarioTypingComposer = dynamic(
+  () =>
+    import("./ScenarioTypingComposer").then((m) => m.ScenarioTypingComposer),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="h-28 w-full rounded-2xl mirror-shimmer" />
+    ),
+  }
+);
 import { DIMENSION_TOOLTIPS } from "@/modules/assessment/frameworks";
 import { loadAssessmentAttempts } from "@/modules/assessment/storage";
 import { evaluateAssessment } from "@/modules/assessment/scoring";

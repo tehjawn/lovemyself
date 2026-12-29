@@ -10,7 +10,9 @@ const CONTENT_SECURITY_POLICY = [
   "img-src 'self' data: blob:",
   "font-src 'self' data:",
   "media-src 'self' blob:",
-  "connect-src 'self'",
+  isWebRuntime
+    ? "connect-src 'self' https: http://localhost:* http://127.0.0.1:*"
+    : "connect-src 'self' http://127.0.0.1:* http://localhost:*",
   "worker-src 'self' blob:",
   "object-src 'none'",
   "base-uri 'self'",

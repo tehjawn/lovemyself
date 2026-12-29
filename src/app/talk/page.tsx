@@ -1,5 +1,5 @@
-import { TalkView } from "@/modules/talk/TalkView";
+import { TalkRouteClient } from "@/modules/talk/TalkRouteClient";
 
 export default function TalkPage() {
-  return <TalkView />;
+  return <TalkRouteClient />;
 }

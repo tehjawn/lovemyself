@@ -754,9 +754,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         if (welcomeTimer) clearTimeout(welcomeTimer);
         unsubOffline();
         unsubSpace();
+        unsubTheme();
         unsubNames();
         unsubOnboarding();
-      unsubWorkspace();
+        unsubWorkspace();
         unsubLock();
         unsubStorageWarn();
         document.removeEventListener("visibilitychange", onVisChange);
@@ -1172,11 +1173,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const toggleSidebarCollapsed = () => {
     const next = !onboarding.sidebarCollapsed;
+    sfx.tick(next ? 440 : 560);
     clearPeekTimers();
     peekHoveredRef.current = false;
     setSidebarPeekOpen(false);
     updateOnboardingState({ sidebarCollapsed: next });
-    sfx.tick(next ? 440 : 560);
   };
 
   const selectTheme = (nextId: ThemeId) => {
@@ -1986,7 +1987,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             }`}
           >
             {/* Mobile & Narrow Window Minimal Header (< lg) */}
-            <header className="pwa-no-select flex lg:hidden sticky top-0 z-40 shrink-0 min-h-[3.5rem] pt-[env(safe-area-inset-top)] items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-obsidian)]/92 backdrop-blur-xl px-3">
+            <header className="pwa-no-select flex lg:hidden sticky top-0 z-40 shrink-0 min-h-[3.5rem] pt-[env(safe-area-inset-top)] items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-obsidian)]/95 backdrop-blur-md px-3">
               <div className="flex items-center gap-2 min-w-0 flex-1">
                 <button
                   type="button"
@@ -2096,7 +2097,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               return (
               <nav
                 aria-label="Mobile rooms"
-                className="pwa-no-select lg:hidden fixed inset-x-0 bottom-0 z-40 border-t border-[var(--border-subtle)] bg-[var(--bg-obsidian)]/94 backdrop-blur-2xl pb-[env(safe-area-inset-bottom)]"
+                className="pwa-no-select lg:hidden fixed inset-x-0 bottom-0 z-40 border-t border-[var(--border-subtle)] bg-[var(--bg-obsidian)]/96 backdrop-blur-md pb-[env(safe-area-inset-bottom)]"
               >
                 <div
                   style={{
