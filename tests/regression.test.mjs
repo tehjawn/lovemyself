@@ -210,6 +210,13 @@ test("Performance guardrails: zero-dependency SVG CalmCharts, lazy AppShell, thr
     fastPathIdx > 0 && ensureDirIdx > fastPathIdx,
     "getSqlite must fast-path an already open handle before calling ensureDataDirectories"
   );
+
+  // Ensure lazy AudioSanctuary still wakes saved ambient music on mobile & collapsed sidebar
+  assert.match(
+    shellSrc,
+    /mirror_audio_sanctuary_v2[\s\S]*?ensureAmbientRunning/,
+    "AppShell must wake saved Ambient Notes playback on first gesture even when sidebar is unmounted on mobile"
+  );
 });
 
 test("Yearbook: Journey navigation, encrypted sync, clean prompts, and zero em dashes", () => {

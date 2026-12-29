@@ -698,6 +698,54 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       // ignore
     }
 
+    // Honor saved Sound Sanctuary prefs immediately (even on mobile / collapsed sidebar)
+    // without eagerly bundling audioController into /layout when ambient music is off
+    let cleanupAmbientGesture: (() => void) | null = null;
+    try {
+      const audioRaw = window.localStorage.getItem("mirror_audio_sanctuary_v2");
+      if (audioRaw) {
+        const audioParsed = JSON.parse(audioRaw) as {
+          ambientOn?: boolean;
+          sfxOn?: boolean;
+        };
+        if (audioParsed?.sfxOn === false) {
+          sfx.enabled = false;
+        }
+        if (audioParsed?.ambientOn) {
+          let controllerPromise: Promise<typeof import("@/lib/audioController")> | null =
+            import("@/lib/audioController");
+          const wakeAmbient = () => {
+            if (!controllerPromise) {
+              controllerPromise = import("@/lib/audioController");
+            }
+            void controllerPromise.then((m) => m.audioSanctuary.ensureAmbientRunning());
+          };
+          window.addEventListener("pointerdown", wakeAmbient, {
+            passive: true,
+            capture: true,
+            once: true,
+          });
+          window.addEventListener("keydown", wakeAmbient, {
+            passive: true,
+            capture: true,
+            once: true,
+          });
+          window.addEventListener("touchstart", wakeAmbient, {
+            passive: true,
+            capture: true,
+            once: true,
+          });
+          cleanupAmbientGesture = () => {
+            window.removeEventListener("pointerdown", wakeAmbient, true);
+            window.removeEventListener("keydown", wakeAmbient, true);
+            window.removeEventListener("touchstart", wakeAmbient, true);
+          };
+        }
+      }
+    } catch {
+      // ignore
+    }
+
     const onVisChange = () => {
       document.documentElement.setAttribute(
         "data-tab-hidden",
@@ -799,6 +847,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           }
         }
         if (welcomeTimer) clearTimeout(welcomeTimer);
+        cleanupAmbientGesture?.();
         unsubOffline();
         unsubSpace();
         unsubTheme();
@@ -926,6 +975,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
     return () => {
       if (welcomeTimer) clearTimeout(welcomeTimer);
+      cleanupAmbientGesture?.();
       unsubOffline();
       unsubSpace();
       unsubTheme();

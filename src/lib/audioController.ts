@@ -308,16 +308,42 @@ class MirrorAudioController {
   private armAmbientAutoStart() {
     if (typeof window === "undefined") return;
     const unlock = () => {
-      window.removeEventListener("pointerdown", unlock);
-      window.removeEventListener("keydown", unlock);
-      if (this.prefs.ambientOn && !this.ambientRunning) {
+      if (!this.prefs.ambientOn) {
+        cleanup();
+        return;
+      }
+      if (!this.ambientRunning) {
         this.startAmbient();
-      } else if (this.prefs.ambientOn && this.ctx && this.ctx.state === "suspended") {
+      } else if (this.ctx && this.ctx.state === "suspended") {
         this.ctx.resume().catch(() => {});
       }
+      if (this.ctx && this.ctx.state === "running") {
+        cleanup();
+      }
     };
-    window.addEventListener("pointerdown", unlock, { passive: true });
-    window.addEventListener("keydown", unlock, { passive: true });
+    const cleanup = () => {
+      window.removeEventListener("pointerdown", unlock, true);
+      window.removeEventListener("keydown", unlock, true);
+      window.removeEventListener("touchstart", unlock, true);
+      window.removeEventListener("click", unlock, true);
+    };
+    window.addEventListener("pointerdown", unlock, { passive: true, capture: true });
+    window.addEventListener("keydown", unlock, { passive: true, capture: true });
+    window.addEventListener("touchstart", unlock, { passive: true, capture: true });
+    window.addEventListener("click", unlock, { passive: true, capture: true });
+  }
+
+  /** Ensures ambient soundscape starts or resumes if enabled in user prefs */
+  ensureAmbientRunning() {
+    if (!this.prefs.ambientOn) return;
+    if (!this.ambientRunning) {
+      this.startAmbient();
+    } else if (this.ctx && this.ctx.state === "suspended") {
+      this.ctx.resume().catch(() => {});
+    }
+    if (!this.ctx || this.ctx.state !== "running") {
+      this.armAmbientAutoStart();
+    }
   }
 
   getPrefs(): AudioSanctuaryPrefs {
