@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import dynamic from "next/dynamic";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   BookOpen,
@@ -10,6 +11,7 @@ import {
   Flame,
   Keyboard,
   MessageCircle,
+  PenTool,
   RotateCcw,
   Sparkles,
   Volume2,
@@ -35,7 +37,20 @@ import {
   type ScenarioTelemetry,
 } from "./QuietKeysScenariosStage";
 
+const QuietKeysTraceCanvas = dynamic(
+  () => import("./QuietKeysTraceCanvas").then((m) => m.QuietKeysTraceCanvas),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="h-[188px] sm:h-[228px] w-full max-w-3xl flex items-center justify-center text-xs text-zinc-500">
+        Preparing ink...
+      </div>
+    ),
+  }
+);
+
 export type QuietKeysMode = "calm" | "tempo" | "scenarios";
+type CalmInputMode = "type" | "trace";
 
 interface TypingPrompt {
   id: string;
@@ -348,6 +363,7 @@ export function QuietKeysGame({
   const [beatTickOn, setBeatTickOn] = useState(false);
 
   // Active typing state
+  const [calmInputMode, setCalmInputMode] = useState<CalmInputMode>("type");
   const [prompt, setPrompt] = useState<TypingPrompt>(() =>
     pickNextPrompt(0, "calm", [])
   );
@@ -534,6 +550,9 @@ export function QuietKeysGame({
       recentIdsRef.current = [first.id];
       setPrompt(first);
       setMode(nextMode);
+      if (nextMode !== "calm") {
+        setCalmInputMode("type");
+      }
       setWordsCleared(0);
       setSessionWpm(0);
       setStreak(0);
@@ -678,6 +697,138 @@ export function QuietKeysGame({
     return () => cancelAnimationFrame(rafId);
   }, [open, mode, runEnded, prompt.id, wordsCleared, typedCount, handleWordTimeout]);
 
+  // Shared word-completion flow for both typing and optional Calm handwriting Trace mode
+  const completeCurrentWord = useCallback(
+    (viaTrace = false) => {
+      const nextWords = wordsCleared + 1;
+      const nextStreak = streak + 1;
+      const elapsedMin = sessionStartRef.current
+        ? Math.max(0.08, (Date.now() - sessionStartRef.current) / 60000)
+        : 1;
+      const wpmNow =
+        !viaTrace && charsTypedRef.current >= 5
+          ? Math.round(charsTypedRef.current / 5 / elapsedMin)
+          : sessionWpm;
+      const prevFlow = computeResonanceTier(streak, sessionWpm);
+      const nextFlow = computeResonanceTier(nextStreak, wpmNow);
+
+      setWordsCleared(nextWords);
+      setStreak(nextStreak);
+      if (!viaTrace) {
+        setSessionWpm(wpmNow);
+      }
+      setBestSessionFlow((prev) => Math.max(prev, nextFlow));
+      setClearedPrompts((prev) => {
+        const withoutDup = prev.filter((item) => item.id !== prompt.id);
+        return [prompt, ...withoutDup];
+      });
+      setSelectedConceptId((curr) => curr ?? prompt.id);
+      setLastCompleted({
+        label: prompt.label,
+        cue: prompt.cue,
+        group: prompt.group,
+      });
+      setStageThud((n) => n + 1);
+
+      // Celebratory water-ripple + firefly & silk-wisp particle bloom (scales gracefully up to Tier 4 cap)
+      spawnCelebrationBurst(nextFlow, prompt.group);
+      particleRef.current?.burstWord(nextFlow);
+
+      if (soundOn) {
+        sfx.wordBloom(nextFlow);
+        if (nextFlow > prevFlow && nextFlow >= 2) {
+          sfx.tierLift(nextFlow as 2 | 3 | 4);
+          particleRef.current?.tierWave(nextFlow as 2 | 3 | 4);
+        } else if (nextFlow >= 4 && nextWords % 2 === 0) {
+          sfx.wispSpark();
+        }
+      }
+
+      if (!viaTrace) {
+        // Encouraging tier-up or WPM milestone whispers (calm, never manic)
+        const wpmMilestones: [number, string][] = [
+          [90, "effortless · 90 wpm"],
+          [75, "gliding · 75 wpm"],
+          [60, "smooth · 60 wpm"],
+          [45, "finding rhythm · 45 wpm"],
+        ];
+        const hitMilestone =
+          nextWords >= 2
+            ? wpmMilestones.find(
+                ([m]) => wpmNow >= m && !celebratedWpmRef.current.has(m)
+              )
+            : undefined;
+
+        if (nextFlow > prevFlow && FLOW_TIERS[nextFlow].whisper) {
+          showWhisper(FLOW_TIERS[nextFlow].whisper);
+        } else if (hitMilestone) {
+          celebratedWpmRef.current.add(hitMilestone[0]);
+          showWhisper(hitMilestone[1]);
+          if (soundOn) sfx.wispSpark();
+        } else if (nextStreak >= 12 && nextStreak % 5 === 0) {
+          showWhisper(`${nextStreak} in flow`);
+        }
+      } else if (nextFlow > prevFlow && FLOW_TIERS[nextFlow].whisper) {
+        showWhisper(FLOW_TIERS[nextFlow].whisper);
+      }
+
+      // Persist lifetime total & WPM quietly
+      const currentStats = loadStats();
+      const updated: QuietKeysStats = {
+        bestTempoWords:
+          mode === "tempo"
+            ? Math.max(currentStats.bestTempoWords, nextWords)
+            : currentStats.bestTempoWords,
+        bestWpm: Math.max(currentStats.bestWpm, wpmNow),
+        bestFlow: Math.max(currentStats.bestFlow, nextFlow),
+        totalWords: currentStats.totalWords + 1,
+      };
+      saveStats(updated);
+      setStats(updated);
+
+      // Pick next concept smoothly
+      const nextBpm =
+        mode === "tempo"
+          ? Math.min(TEMPO_MAX_BPM, Math.round(TEMPO_START_BPM + nextWords * 2.5))
+          : CALM_BPM;
+      const nextPrompt = pickNextPrompt(nextWords, mode, recentIdsRef.current);
+      recentIdsRef.current = [...recentIdsRef.current.slice(-10), nextPrompt.id];
+      setPrompt(nextPrompt);
+      setTypedCount(0);
+      setMistypedChar(null);
+      wordStartAtRef.current = performance.now();
+      wordWindowMsRef.current = computeTempoWindowMs(nextPrompt.text.length, nextBpm);
+      setTempoProgress(1);
+    },
+    [
+      mode,
+      prompt,
+      sessionWpm,
+      showWhisper,
+      soundOn,
+      spawnCelebrationBurst,
+      streak,
+      wordsCleared,
+    ]
+  );
+
+  const skipToNextPrompt = useCallback(() => {
+    const nextPrompt = pickNextPrompt(wordsCleared, mode, recentIdsRef.current);
+    recentIdsRef.current = [...recentIdsRef.current.slice(-10), nextPrompt.id];
+    setPrompt(nextPrompt);
+    setTypedCount(0);
+    setMistypedChar(null);
+    wordStartAtRef.current = performance.now();
+  }, [mode, wordsCleared]);
+
+  const handleTracePulse = useCallback(() => {
+    particleRef.current?.pulseKeystroke(flowLevel);
+  }, [flowLevel]);
+
+  const handleTraceComplete = useCallback(() => {
+    completeCurrentWord(true);
+  }, [completeCurrentWord]);
+
   // Core character input processor (shared by desktop keydown & mobile hidden input)
   const processChar = useCallback(
     (rawChar: string) => {
@@ -751,98 +902,7 @@ export function QuietKeysGame({
 
       // Completed entire word/concept!
       if (nextIndex >= prompt.text.length) {
-        const nextWords = wordsCleared + 1;
-        const nextStreak = streak + 1;
-        const elapsedMin = sessionStartRef.current
-          ? Math.max(0.08, (Date.now() - sessionStartRef.current) / 60000)
-          : 1;
-        const wpmNow =
-          charsTypedRef.current >= 5
-            ? Math.round(charsTypedRef.current / 5 / elapsedMin)
-            : 0;
-        const prevFlow = computeResonanceTier(streak, sessionWpm);
-        const nextFlow = computeResonanceTier(nextStreak, wpmNow);
-
-        setWordsCleared(nextWords);
-        setStreak(nextStreak);
-        setSessionWpm(wpmNow);
-        setBestSessionFlow((prev) => Math.max(prev, nextFlow));
-        setClearedPrompts((prev) => {
-          const withoutDup = prev.filter((item) => item.id !== prompt.id);
-          return [prompt, ...withoutDup];
-        });
-        setSelectedConceptId((curr) => curr ?? prompt.id);
-        setLastCompleted({
-          label: prompt.label,
-          cue: prompt.cue,
-          group: prompt.group,
-        });
-        setStageThud((n) => n + 1);
-
-        // Celebratory water-ripple + firefly & silk-wisp particle bloom (scales gracefully up to Tier 4 cap)
-        spawnCelebrationBurst(nextFlow, prompt.group);
-        particleRef.current?.burstWord(nextFlow);
-
-        if (soundOn) {
-          sfx.wordBloom(nextFlow);
-          if (nextFlow > prevFlow && nextFlow >= 2) {
-            sfx.tierLift(nextFlow as 2 | 3 | 4);
-            particleRef.current?.tierWave(nextFlow as 2 | 3 | 4);
-          } else if (nextFlow >= 4 && nextWords % 2 === 0) {
-            sfx.wispSpark();
-          }
-        }
-
-        // Encouraging tier-up or WPM milestone whispers (calm, never manic)
-        const wpmMilestones: [number, string][] = [
-          [90, "effortless · 90 wpm"],
-          [75, "gliding · 75 wpm"],
-          [60, "smooth · 60 wpm"],
-          [45, "finding rhythm · 45 wpm"],
-        ];
-        const hitMilestone =
-          nextWords >= 2
-            ? wpmMilestones.find(
-                ([m]) => wpmNow >= m && !celebratedWpmRef.current.has(m)
-              )
-            : undefined;
-
-        if (nextFlow > prevFlow && FLOW_TIERS[nextFlow].whisper) {
-          showWhisper(FLOW_TIERS[nextFlow].whisper);
-        } else if (hitMilestone) {
-          celebratedWpmRef.current.add(hitMilestone[0]);
-          showWhisper(hitMilestone[1]);
-          if (soundOn) sfx.wispSpark();
-        } else if (nextStreak >= 12 && nextStreak % 5 === 0) {
-          showWhisper(`${nextStreak} in flow`);
-        }
-
-        // Persist lifetime total & WPM quietly
-        const currentStats = loadStats();
-        const updated: QuietKeysStats = {
-          bestTempoWords:
-            mode === "tempo"
-              ? Math.max(currentStats.bestTempoWords, nextWords)
-              : currentStats.bestTempoWords,
-          bestWpm: Math.max(currentStats.bestWpm, wpmNow),
-          bestFlow: Math.max(currentStats.bestFlow, nextFlow),
-          totalWords: currentStats.totalWords + 1,
-        };
-        saveStats(updated);
-        setStats(updated);
-
-        // Pick next concept smoothly
-        const nextBpm =
-          mode === "tempo"
-            ? Math.min(TEMPO_MAX_BPM, Math.round(TEMPO_START_BPM + nextWords * 2.5))
-            : CALM_BPM;
-        const nextPrompt = pickNextPrompt(nextWords, mode, recentIdsRef.current);
-        recentIdsRef.current = [...recentIdsRef.current.slice(-10), nextPrompt.id];
-        setPrompt(nextPrompt);
-        setTypedCount(0);
-        wordStartAtRef.current = performance.now();
-        wordWindowMsRef.current = computeTempoWindowMs(nextPrompt.text.length, nextBpm);
-        setTempoProgress(1);
+        completeCurrentWord(false);
         return;
       }
 
@@ -850,20 +910,16 @@ export function QuietKeysGame({
     },
     [
       bpm,
+      completeCurrentWord,
       flowLevel,
       mistypedChar,
       mode,
       open,
       prompt,
       runEnded,
-      sessionWpm,
-      showWhisper,
       soundOn,
-      spawnCelebrationBurst,
-      streak,
       triggerMistakeShake,
       typedCount,
-      wordsCleared,
     ]
   );
 
@@ -946,6 +1002,9 @@ export function QuietKeysGame({
       if (e.key.length === 1 && /^[a-zA-Z -]$/.test(e.key)) {
         e.preventDefault();
         e.stopPropagation();
+        if (mode === "calm" && calmInputMode === "trace") {
+          setCalmInputMode("type");
+        }
         processChar(e.key);
       }
     };
@@ -964,6 +1023,7 @@ export function QuietKeysGame({
       window.removeEventListener("keyup", onKeyUp, true);
     };
   }, [
+    calmInputMode,
     clearedPrompts,
     mode,
     onClose,
@@ -976,6 +1036,8 @@ export function QuietKeysGame({
   ]);
 
   if (!mounted) return null;
+
+  const isTraceActive = mode === "calm" && calmInputMode === "trace" && !runEnded;
 
   const accent = GROUP_ACCENTS[prompt.group];
   const groupMeta = CONCEPT_GROUPS.find((g) => g.id === prompt.group);
@@ -1008,6 +1070,7 @@ export function QuietKeysGame({
             if (soundOn) sfx.warmUp();
             if (
               mode !== "scenarios" &&
+              !isTraceActive &&
               window.matchMedia?.("(pointer: coarse)").matches
             ) {
               mobileInputRef.current?.focus({ preventScroll: true });
@@ -1156,6 +1219,7 @@ export function QuietKeysGame({
                   if (mode !== "scenarios") {
                     sfx.tick(540);
                     setMode("scenarios");
+                    setCalmInputMode("type");
                     setRunEnded(false);
                   }
                 }}
@@ -1503,8 +1567,14 @@ export function QuietKeysGame({
                             }}
                             className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-5 py-2 text-xs font-medium transition cursor-pointer"
                           >
-                            <Wind className="h-3.5 w-3.5" />
-                            Continue typing
+                            {calmInputMode === "trace" ? (
+                              <PenTool className="h-3.5 w-3.5" />
+                            ) : (
+                              <Wind className="h-3.5 w-3.5" />
+                            )}
+                            {calmInputMode === "trace"
+                              ? "Continue tracing"
+                              : "Continue typing"}
                           </button>
                         )}
                       </div>
@@ -1677,90 +1747,103 @@ export function QuietKeysGame({
                       )}
                     </div>
 
-                    {/* Active Word: Continuous Inline Typography, Fixed Stage Height & Zero Kerning/Space Reflow */}
-                    {(() => {
-                      const typedPrefix = prompt.text.slice(0, typedCount);
-                      const currentChar = prompt.text[typedCount] ?? "";
-                      const remainingSuffix =
-                        typedCount < prompt.text.length
-                          ? prompt.text.slice(typedCount + 1)
-                          : "";
-                      const isCurrentSpace = currentChar === " ";
-                      const isCurrentMistyped =
-                        currentChar.length > 0 &&
-                        mistypedChar?.index === typedCount;
+                    {/* Active Word: Continuous Inline Typography (default) OR Optional Calm Handwriting Trace Pad */}
+                    {isTraceActive ? (
+                      <QuietKeysTraceCanvas
+                        word={prompt.text}
+                        promptId={prompt.id}
+                        flowLevel={flowLevel}
+                        soundOn={soundOn}
+                        reducedMotion={!!prefersReducedMotion}
+                        onComplete={handleTraceComplete}
+                        onSkip={skipToNextPrompt}
+                        onStrokePulse={handleTracePulse}
+                      />
+                    ) : (
+                      (() => {
+                        const typedPrefix = prompt.text.slice(0, typedCount);
+                        const currentChar = prompt.text[typedCount] ?? "";
+                        const remainingSuffix =
+                          typedCount < prompt.text.length
+                            ? prompt.text.slice(typedCount + 1)
+                            : "";
+                        const isCurrentSpace = currentChar === " ";
+                        const isCurrentMistyped =
+                          currentChar.length > 0 &&
+                          mistypedChar?.index === typedCount;
 
-                      const typedGlowClass =
-                        flowLevel >= 4
-                          ? "text-zinc-50 [text-shadow:0_0_16px_rgba(224,208,180,0.32)]"
-                          : flowLevel === 3
-                            ? "text-zinc-50 [text-shadow:0_0_14px_rgba(210,196,172,0.24)]"
-                            : "text-zinc-50 [text-shadow:0_0_12px_rgba(196,208,192,0.18)]";
+                        const typedGlowClass =
+                          flowLevel >= 4
+                            ? "text-zinc-50 [text-shadow:0_0_16px_rgba(224,208,180,0.32)]"
+                            : flowLevel === 3
+                              ? "text-zinc-50 [text-shadow:0_0_14px_rgba(210,196,172,0.24)]"
+                              : "text-zinc-50 [text-shadow:0_0_12px_rgba(196,208,192,0.18)]";
 
-                      // Scale smoothly by character count so concepts stay single-line without vertical jumps
-                      const promptSizeClass =
-                        prompt.text.length > 22
-                          ? "text-[1.4rem] sm:text-[2.25rem]"
-                          : prompt.text.length > 15
-                            ? "text-[1.7rem] sm:text-[2.7rem]"
-                            : "text-[2rem] sm:text-5xl";
+                        // Scale smoothly by character count so concepts stay single-line without vertical jumps
+                        const promptSizeClass =
+                          prompt.text.length > 22
+                            ? "text-[1.4rem] sm:text-[2.25rem]"
+                            : prompt.text.length > 15
+                              ? "text-[1.7rem] sm:text-[2.7rem]"
+                              : "text-[2rem] sm:text-5xl";
 
-                      return (
-                        <div className="w-full max-w-3xl min-h-[84px] sm:min-h-[108px] flex items-center justify-center">
-                          <motion.div
-                            key={prompt.id}
-                            initial={{ opacity: 0, y: 8 }}
-                            animate={{
-                              opacity: 1,
-                              y: 0,
-                              x:
-                                mistakeShake && !prefersReducedMotion
-                                  ? [-3.5, 3.5, -2, 0]
-                                  : 0,
-                            }}
-                            transition={
-                              mistakeShake
-                                ? { duration: 0.19, ease: "easeOut" }
-                                : { duration: 0.24, ease: EASE_PEACE }
-                            }
-                            className={`w-full text-center px-6 py-2 font-serif-soft ${promptSizeClass} tracking-[0.02em] leading-[1.32] whitespace-pre-wrap [font-kerning:none] [font-variant-ligatures:none]`}
-                          >
-                            {typedPrefix && (
-                              <span
-                                className={`transition-colors duration-150 ${typedGlowClass}`}
-                              >
-                                {typedPrefix}
-                              </span>
-                            )}
-                            {currentChar && (
-                              <span
-                                aria-label={isCurrentSpace ? "space" : undefined}
-                                className={`relative transition-colors duration-150 ${
-                                  isCurrentMistyped
-                                    ? "rounded-md bg-rose-400/18 text-rose-200 [text-shadow:0_0_14px_rgba(218,148,140,0.38)] shadow-[inset_0_-2px_0_rgba(207,163,151,0.85)]"
-                                    : "text-zinc-200 shadow-[inset_0_-2px_0_color-mix(in_srgb,var(--theme-accent)_60%,transparent)]"
-                                }`}
-                              >
-                                {isCurrentSpace ? " " : currentChar}
-                                {isCurrentSpace && isCurrentMistyped && (
-                                  <span
-                                    aria-hidden
-                                    className="pointer-events-none absolute left-1/2 -translate-x-1/2 bottom-1 font-mono text-[0.42em] leading-none text-rose-200/90"
-                                  >
-                                    ␣
-                                  </span>
-                                )}
-                              </span>
-                            )}
-                            {remainingSuffix && (
-                              <span className="text-zinc-600">
-                                {remainingSuffix}
-                              </span>
-                            )}
-                          </motion.div>
-                        </div>
-                      );
-                    })()}
+                        return (
+                          <div className="w-full max-w-3xl min-h-[84px] sm:min-h-[108px] flex items-center justify-center">
+                            <motion.div
+                              key={prompt.id}
+                              initial={{ opacity: 0, y: 8 }}
+                              animate={{
+                                opacity: 1,
+                                y: 0,
+                                x:
+                                  mistakeShake && !prefersReducedMotion
+                                    ? [-3.5, 3.5, -2, 0]
+                                    : 0,
+                              }}
+                              transition={
+                                mistakeShake
+                                  ? { duration: 0.19, ease: "easeOut" }
+                                  : { duration: 0.24, ease: EASE_PEACE }
+                              }
+                              className={`w-full text-center px-6 py-2 font-serif-soft ${promptSizeClass} tracking-[0.02em] leading-[1.32] whitespace-pre-wrap [font-kerning:none] [font-variant-ligatures:none]`}
+                            >
+                              {typedPrefix && (
+                                <span
+                                  className={`transition-colors duration-150 ${typedGlowClass}`}
+                                >
+                                  {typedPrefix}
+                                </span>
+                              )}
+                              {currentChar && (
+                                <span
+                                  aria-label={isCurrentSpace ? "space" : undefined}
+                                  className={`relative transition-colors duration-150 ${
+                                    isCurrentMistyped
+                                      ? "rounded-md bg-rose-400/18 text-rose-200 [text-shadow:0_0_14px_rgba(218,148,140,0.38)] shadow-[inset_0_-2px_0_rgba(207,163,151,0.85)]"
+                                      : "text-zinc-200 shadow-[inset_0_-2px_0_color-mix(in_srgb,var(--theme-accent)_60%,transparent)]"
+                                  }`}
+                                >
+                                  {isCurrentSpace ? " " : currentChar}
+                                  {isCurrentSpace && isCurrentMistyped && (
+                                    <span
+                                      aria-hidden
+                                      className="pointer-events-none absolute left-1/2 -translate-x-1/2 bottom-1 font-mono text-[0.42em] leading-none text-rose-200/90"
+                                    >
+                                      ␣
+                                    </span>
+                                  )}
+                                </span>
+                              )}
+                              {remainingSuffix && (
+                                <span className="text-zinc-600">
+                                  {remainingSuffix}
+                                </span>
+                              )}
+                            </motion.div>
+                          </div>
+                        );
+                      })()
+                    )}
 
                     {/* Subdued Tempo Horizon Bar (sits cleanly beneath the word, never clashes with text) */}
                     {mode === "tempo" && (
@@ -1785,61 +1868,63 @@ export function QuietKeysGame({
                       </div>
                     )}
 
-                    {/* Subtle Floating Cadence / Flow / Calm Key-Hint Whisper */}
-                    <div className="h-6 flex items-center justify-center">
-                      <AnimatePresence mode="wait">
-                        {mistypedChar ? (
-                          <motion.span
-                            key={`hint-${mistypedChar.index}-${mistypedChar.wrongKey}`}
-                            initial={{ opacity: 0, y: 4 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            exit={{ opacity: 0, y: -4 }}
-                            transition={{ duration: 0.18, ease: EASE_PEACE }}
-                            className="inline-flex items-center gap-1.5 text-[11px] font-mono text-rose-200/80"
-                          >
-                            {prompt.text[mistypedChar.index] === " " ? (
-                              <>
-                                <span>next</span>
-                                <kbd className="rounded-md border border-rose-300/35 bg-rose-400/12 px-1.5 py-0.5 text-[10.5px] text-rose-100">
-                                  space
-                                </kbd>
-                              </>
-                            ) : prompt.text[mistypedChar.index] === "-" ? (
-                              <>
-                                <span>next</span>
-                                <kbd className="rounded-md border border-rose-300/35 bg-rose-400/12 px-1.5 py-0.5 text-[10.5px] text-rose-100">
-                                  - or space
-                                </kbd>
-                              </>
-                            ) : (
-                              <>
-                                <span>next</span>
-                                <kbd className="rounded-md border border-rose-300/35 bg-rose-400/12 px-1.5 py-0.5 text-[10.5px] text-rose-100">
-                                  {prompt.text[mistypedChar.index]}
-                                </kbd>
-                              </>
-                            )}
-                          </motion.span>
-                        ) : cadenceWhisper ? (
-                          <motion.span
-                            key={cadenceWhisper.id}
-                            initial={{ opacity: 0, y: 6 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            exit={{ opacity: 0, y: -6 }}
-                            transition={{ duration: 0.22, ease: EASE_PEACE }}
-                            className="text-[11px] font-mono tracking-wider text-emerald-300/90"
-                          >
-                            {cadenceWhisper.text}
-                          </motion.span>
-                        ) : wordsCleared === 0 && typedCount === 0 ? (
-                          <span className="text-xs text-zinc-500">
-                            {mobileFocused
-                              ? "Type softly at your own pace"
-                              : "Start typing - or tap anywhere on mobile"}
-                          </span>
-                        ) : null}
-                      </AnimatePresence>
-                    </div>
+                    {/* Subtle Floating Cadence / Flow / Calm Key-Hint Whisper (Trace mode has its own quiet inline row) */}
+                    {!isTraceActive && (
+                      <div className="h-6 flex items-center justify-center">
+                        <AnimatePresence mode="wait">
+                          {mistypedChar ? (
+                            <motion.span
+                              key={`hint-${mistypedChar.index}-${mistypedChar.wrongKey}`}
+                              initial={{ opacity: 0, y: 4 }}
+                              animate={{ opacity: 1, y: 0 }}
+                              exit={{ opacity: 0, y: -4 }}
+                              transition={{ duration: 0.18, ease: EASE_PEACE }}
+                              className="inline-flex items-center gap-1.5 text-[11px] font-mono text-rose-200/80"
+                            >
+                              {prompt.text[mistypedChar.index] === " " ? (
+                                <>
+                                  <span>next</span>
+                                  <kbd className="rounded-md border border-rose-300/35 bg-rose-400/12 px-1.5 py-0.5 text-[10.5px] text-rose-100">
+                                    space
+                                  </kbd>
+                                </>
+                              ) : prompt.text[mistypedChar.index] === "-" ? (
+                                <>
+                                  <span>next</span>
+                                  <kbd className="rounded-md border border-rose-300/35 bg-rose-400/12 px-1.5 py-0.5 text-[10.5px] text-rose-100">
+                                    - or space
+                                  </kbd>
+                                </>
+                              ) : (
+                                <>
+                                  <span>next</span>
+                                  <kbd className="rounded-md border border-rose-300/35 bg-rose-400/12 px-1.5 py-0.5 text-[10.5px] text-rose-100">
+                                    {prompt.text[mistypedChar.index]}
+                                  </kbd>
+                                </>
+                              )}
+                            </motion.span>
+                          ) : cadenceWhisper ? (
+                            <motion.span
+                              key={cadenceWhisper.id}
+                              initial={{ opacity: 0, y: 6 }}
+                              animate={{ opacity: 1, y: 0 }}
+                              exit={{ opacity: 0, y: -6 }}
+                              transition={{ duration: 0.22, ease: EASE_PEACE }}
+                              className="text-[11px] font-mono tracking-wider text-emerald-300/90"
+                            >
+                              {cadenceWhisper.text}
+                            </motion.span>
+                          ) : wordsCleared === 0 && typedCount === 0 ? (
+                            <span className="text-xs text-zinc-500">
+                              {mobileFocused
+                                ? "Type softly at your own pace"
+                                : "Start typing - or tap anywhere on mobile"}
+                            </span>
+                          ) : null}
+                        </AnimatePresence>
+                      </div>
+                    )}
                   </motion.div>
                 </div>
 
@@ -1935,7 +2020,45 @@ export function QuietKeysGame({
                   )}
                 </div>
 
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-2.5 sm:gap-3">
+                  {!runEnded && mode === "calm" && (
+                    <button
+                      type="button"
+                      aria-pressed={calmInputMode === "trace"}
+                      onClick={() => {
+                        if (soundOn) sfx.tick(calmInputMode === "trace" ? 480 : 540);
+                        setCalmInputMode((prev) => {
+                          const next = prev === "trace" ? "type" : "trace";
+                          if (next === "trace") {
+                            mobileInputRef.current?.blur();
+                          }
+                          return next;
+                        });
+                      }}
+                      title={
+                        calmInputMode === "trace"
+                          ? "Switch back to typing"
+                          : "Trace letters by hand"
+                      }
+                      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-sans text-[11px] transition cursor-pointer ${
+                        calmInputMode === "trace"
+                          ? "border-[var(--border-strong)] bg-white/[0.08] text-zinc-100"
+                          : "border-[var(--border-subtle)] bg-white/[0.025] hover:bg-white/[0.07] text-zinc-400 hover:text-zinc-100"
+                      }`}
+                    >
+                      {calmInputMode === "trace" ? (
+                        <>
+                          <Keyboard className="h-3 w-3" />
+                          <span>Type</span>
+                        </>
+                      ) : (
+                        <>
+                          <PenTool className="h-3 w-3" />
+                          <span>Trace</span>
+                        </>
+                      )}
+                    </button>
+                  )}
                   {!runEnded && clearedPrompts.length > 0 && (
                     <button
                       type="button"

@@ -27,6 +27,8 @@ class MirrorSfxEngine {
   private spaceDownBuffers: AudioBuffer[] = [];
   private keyUpBuffer: AudioBuffer | null = null;
   private keyMissBuffer: AudioBuffer | null = null;
+  private traceGrainBuf: AudioBuffer | null = null;
+  private lastTraceAt = 0;
   private keyVariantCursor = 0;
 
   public enabled = true;
@@ -311,6 +313,27 @@ class MirrorSfxEngine {
         missCh[i] = Math.sin(missPhase) * Math.exp(-t * 38) * attack;
       }
       this.keyMissBuffer = missBuf;
+    }
+
+    // 7. Whisper-soft linen paper & graphite glide grain for handwriting Trace mode
+    {
+      const grainLen = Math.floor(sr * 0.048);
+      const grainBuf = ctx.createBuffer(1, grainLen, sr);
+      const grainCh = grainBuf.getChannelData(0);
+      let lp1 = 0;
+      let lp2 = 0;
+      let hpPrev = 0;
+      for (let i = 0; i < grainLen; i++) {
+        const w = Math.random() * 2 - 1;
+        // Softly band-shaped pink/linen paper brush texture (~600-2200Hz warmth)
+        lp1 = lp1 * 0.78 + w * 0.22;
+        lp2 = lp2 * 0.62 + lp1 * 0.38;
+        const hp = lp2 - hpPrev * 0.82;
+        hpPrev = lp2;
+        const env = Math.sin((i / grainLen) * Math.PI);
+        grainCh[i] = hp * env * env * 1.45;
+      }
+      this.traceGrainBuf = grainBuf;
     }
   }
 
@@ -909,6 +932,33 @@ class MirrorSfxEngine {
       osc.start(t);
       osc.stop(t + 0.38);
     });
+  }
+
+  /** Whisper-soft graphite-on-cotton-paper glide for Calm Trace handwriting mode */
+  traceStroke(velocity = 0.5) {
+    const nowMs =
+      typeof performance !== "undefined" ? performance.now() : Date.now();
+    if (nowMs - this.lastTraceAt < 72) return;
+    this.lastTraceAt = nowMs;
+
+    const ctx = this.ensureContext();
+    if (!ctx || !this.traceGrainBuf) return;
+    const now = ctx.currentTime;
+    const v = Math.max(0.1, Math.min(1, velocity));
+
+    const src = ctx.createBufferSource();
+    src.buffer = this.traceGrainBuf;
+    src.playbackRate.setValueAtTime(
+      0.86 + v * 0.32 + (Math.random() - 0.5) * 0.06,
+      now
+    );
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.01 + v * 0.014, now);
+
+    src.connect(gain);
+    gain.connect(ctx.destination);
+    src.start(now);
   }
 }
 
