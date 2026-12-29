@@ -238,7 +238,7 @@ export function BrandSpaceSwitcher({
             className={`h-3.5 w-3.5 shrink-0 text-zinc-500 transition-all duration-200 ${
               open
                 ? "rotate-180 opacity-100 text-zinc-200"
-                : "opacity-0 group-hover:opacity-75"
+                : "opacity-55 group-hover:opacity-90"
             }`}
           />
         </div>

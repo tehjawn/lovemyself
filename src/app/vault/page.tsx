@@ -1094,35 +1094,6 @@ export default function VaultPage() {
                           {workspacePrefs.showScores ? "Shown" : "Hidden"}
                         </button>
                       </div>
-
-                      <div className="py-3 flex items-center justify-between gap-4">
-                        <div className="space-y-0.5">
-                          <div className="text-xs font-medium text-zinc-100">
-                            Show LoveOurselves couples switcher
-                          </div>
-                          <div className="text-[11px] text-zinc-400">
-                            Turn on when you want a shared couples space in the sidebar header.
-                          </div>
-                        </div>
-                        <button
-                          type="button"
-                          role="switch"
-                          aria-checked={workspacePrefs.showCouplesSpace}
-                          onClick={() => {
-                            sfx.tick(540);
-                            updateWorkspacePrefs({
-                              showCouplesSpace: !workspacePrefs.showCouplesSpace,
-                            });
-                          }}
-                          className={`rounded-full border px-3.5 py-1 text-xs font-medium transition cursor-pointer shrink-0 ${
-                            workspacePrefs.showCouplesSpace
-                              ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-200"
-                              : "border-[var(--border-subtle)] bg-white/[0.02] text-zinc-400 hover:text-zinc-200"
-                          }`}
-                        >
-                          {workspacePrefs.showCouplesSpace ? "Shown" : "Hidden"}
-                        </button>
-                      </div>
                     </div>
                   </section>
 

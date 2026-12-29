@@ -167,6 +167,7 @@ export function PracticeStudio() {
   const [interactionMode, setInteractionMode] = useState<InteractionMode>("tap");
   const [formatFilter, setFormatFilter] = useState<FormatFilter>("all");
   const [dimensionFilter, setDimensionFilter] = useState<DimensionId | "all">("all");
+  const [expandedMobileGroups, setExpandedMobileGroups] = useState<Record<string, boolean>>({});
   const [showScores, setShowScores] = useState(false);
 
   const [sessions, setSessions] = useState<PracticeSessionRecord[]>([]);
@@ -1285,56 +1286,7 @@ export function PracticeStudio() {
     visibleDimensionGroups.reduce((sum, g) => sum + g.scenarios.length, 0);
 
   return (
-    <div className="space-y-5 sm:space-y-8">
-      {/* Mobile Compact Utility Row */}
-      <div className="flex sm:hidden items-center justify-between gap-2">
-        <div className="min-w-0 text-xs text-zinc-400 truncate">
-          {sessions.length > 0 ? (
-            <>
-              <span className="font-mono text-zinc-100">{sessions.length}</span>{" "}
-              <span>rehearsed</span>
-              {showScores && (
-                <>
-                  <span className="mx-1.5 text-zinc-600">·</span>
-                  <span className="font-mono text-emerald-300">
-                    {avgPracticeScore}%
-                  </span>{" "}
-                  <span>calm</span>
-                </>
-              )}
-            </>
-          ) : (
-            <span>1-min everyday rehearsals</span>
-          )}
-        </div>
-
-        <div className="flex items-center gap-1.5 shrink-0">
-          <button
-            type="button"
-            onClick={() => void startRandomScenario()}
-            className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-3 py-1.5 text-xs font-medium transition cursor-pointer shrink-0"
-          >
-            <Shuffle className="h-3.5 w-3.5" />
-            Random
-          </button>
-          {!isWebMode() && (
-            <button
-              type="button"
-              onClick={() => {
-                setGenError(null);
-                setCustomModalOpen(true);
-                sfx.tick(560);
-              }}
-              aria-label="Build a Custom Scenario"
-              title="Custom Scenario"
-              className="inline-flex items-center justify-center rounded-full border border-white/12 bg-white/[0.04] hover:bg-white/[0.08] h-8 w-8 text-zinc-200 transition cursor-pointer shrink-0"
-            >
-              <Sparkles className="h-3.5 w-3.5 text-emerald-400" />
-            </button>
-          )}
-        </div>
-      </div>
-
+    <div className="space-y-4 sm:space-y-8">
       {/* Desktop Header */}
       <div className="hidden sm:flex items-end justify-between gap-4">
         <div className="space-y-1 min-w-0">
@@ -1383,20 +1335,20 @@ export function PracticeStudio() {
         </div>
       </div>
 
-      {/* Unified Calm Control Bar: Format + Tap/Type + Skill Filters */}
+      {/* Unified Calm Control Bar (2 clean rows on mobile: Format+Random, then Skills) */}
       <div className="space-y-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          {/* Format Filter: All · Texts · In-Person */}
+        <div className="flex items-center justify-between gap-2">
+          {/* Format Filter: All · Texts · In-person */}
           <div
             role="group"
             aria-label="Filter by scenario format"
-            className="inline-flex items-center rounded-full border border-[var(--border-subtle)] bg-white/[0.025] p-0.5 text-xs"
+            className="inline-flex items-center rounded-full border border-[var(--border-subtle)] bg-white/[0.025] p-0.5 text-xs shrink-0"
           >
             {(
               [
-                { id: "all", label: `All (${unifiedCatalog.length})` },
-                { id: "text", label: "Texts" },
-                { id: "scene", label: "In-person" },
+                { id: "all", mobileLabel: "All", desktopLabel: `All (${unifiedCatalog.length})` },
+                { id: "text", mobileLabel: "Texts", desktopLabel: "Texts" },
+                { id: "scene", mobileLabel: "In-person", desktopLabel: "In-person" },
               ] as const
             ).map((opt) => (
               <button
@@ -1406,22 +1358,50 @@ export function PracticeStudio() {
                   sfx.tick(520);
                   setFormatFilter(opt.id);
                 }}
-                className={`rounded-full px-3 py-1 transition cursor-pointer ${
+                className={`rounded-full px-2.5 sm:px-3 py-1 transition cursor-pointer whitespace-nowrap ${
                   formatFilter === opt.id
                     ? "bg-white/[0.12] text-zinc-100 font-medium"
                     : "text-zinc-400 hover:text-zinc-200"
                 }`}
               >
-                {opt.label}
+                <span className="sm:hidden">{opt.mobileLabel}</span>
+                <span className="hidden sm:inline">{opt.desktopLabel}</span>
               </button>
             ))}
           </div>
 
-          {/* Persistent Tap | Type Toggle (applies to every scenario) */}
+          {/* Mobile Random CTA (sole bright primary action on Row 1) */}
+          <div className="flex sm:hidden items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => void startRandomScenario()}
+              className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-3 py-1.5 text-xs font-medium transition cursor-pointer shrink-0"
+            >
+              <Shuffle className="h-3.5 w-3.5" />
+              <span>Random</span>
+            </button>
+            {!isWebMode() && (
+              <button
+                type="button"
+                onClick={() => {
+                  setGenError(null);
+                  setCustomModalOpen(true);
+                  sfx.tick(560);
+                }}
+                aria-label="Build a Custom Scenario"
+                title="Custom Scenario"
+                className="inline-flex items-center justify-center rounded-full border border-white/12 bg-white/[0.04] hover:bg-white/[0.08] h-8 w-8 text-zinc-200 transition cursor-pointer shrink-0"
+              >
+                <Sparkles className="h-3.5 w-3.5 text-emerald-400" />
+              </button>
+            )}
+          </div>
+
+          {/* Desktop Tap | Type Toggle (on mobile, lives cleanly inside each active scenario) */}
           <div
             role="group"
             aria-label="Practice interaction mode"
-            className="inline-flex items-center rounded-full border border-[var(--border-subtle)] bg-white/[0.025] p-0.5 text-xs shrink-0"
+            className="hidden sm:inline-flex items-center rounded-full border border-[var(--border-subtle)] bg-white/[0.025] p-0.5 text-xs shrink-0"
           >
             <button
               type="button"
@@ -1520,20 +1500,17 @@ export function PracticeStudio() {
 
       {/* 6 Featured Cards (only when showing All Skills) */}
       {dimensionFilter === "all" && featuredEntries.length > 0 && (
-        <section className="space-y-3 sm:space-y-4">
+        <section className="space-y-2.5 sm:space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="text-[11px] sm:text-xs uppercase tracking-[0.14em] text-zinc-500 font-medium">
               Featured
             </h2>
-            <span className="md:hidden text-[11px] text-zinc-500">
-              Swipe for more
-            </span>
             <span className="hidden md:inline text-xs text-zinc-500">
               1 per skill · {interactionMode === "type" ? "Typing mode" : "Tap mode"}
             </span>
           </div>
 
-          <div className="flex md:grid md:grid-cols-2 gap-3 md:gap-4 overflow-x-auto md:overflow-visible snap-x snap-mandatory no-scrollbar pb-1 md:pb-0">
+          <div className="flex md:grid md:grid-cols-2 gap-3 md:gap-4 overflow-x-auto md:overflow-visible snap-x snap-mandatory no-scrollbar -mx-4 px-4 pb-1 md:mx-0 md:px-0 md:pb-0">
             {featuredEntries.map((scenario, idx) => {
               const isRecommended = recommendedDims.includes(scenario.dimension);
               const isTopPick = idx === 0 && isRecommended;
@@ -1544,13 +1521,13 @@ export function PracticeStudio() {
                   key={scenario.id}
                   type="button"
                   onClick={() => void startCatalogEntry(scenario)}
-                  className="group mirror-card rounded-2xl hover:border-[var(--border-strong)] md:hover:-translate-y-0.5 p-4 md:p-5 text-left transition duration-200 space-y-2.5 md:space-y-3 cursor-pointer flex flex-col justify-between w-[82vw] max-w-[296px] md:w-auto md:max-w-none shrink-0 snap-start"
+                  className="group mirror-card rounded-2xl hover:border-[var(--border-strong)] md:hover:-translate-y-0.5 p-4 md:p-5 text-left transition duration-200 space-y-3 cursor-pointer flex flex-col justify-between w-[80vw] max-w-[286px] md:w-auto md:max-w-none shrink-0 snap-start"
                 >
-                  <div className="space-y-2">
+                  <div className="space-y-2.5">
                     <div className="flex items-center justify-between gap-2 text-[11px]">
-                      <span className="inline-flex items-center gap-1.5 sm:gap-2 text-zinc-400">
+                      <span className="inline-flex items-center gap-1.5 sm:gap-2 text-zinc-400 min-w-0">
                         <span
-                          className={`inline-flex h-5 w-5 items-center justify-center rounded-full ${
+                          className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${
                             isRecommended
                               ? "bg-amber-500/15 text-amber-300"
                               : "bg-emerald-500/12 text-emerald-400"
@@ -1561,14 +1538,17 @@ export function PracticeStudio() {
                             className="h-3 w-3"
                           />
                         </span>
-                        <TermTooltip
-                          title={scenario.dimensionLabel}
-                          definition={DIMENSION_TOOLTIPS[scenario.dimension]}
-                        >
-                          <span>{scenario.dimensionLabel}</span>
-                        </TermTooltip>
+                        <span className="sm:hidden truncate">{scenario.dimensionLabel}</span>
+                        <span className="hidden sm:inline">
+                          <TermTooltip
+                            title={scenario.dimensionLabel}
+                            definition={DIMENSION_TOOLTIPS[scenario.dimension]}
+                          >
+                            <span>{scenario.dimensionLabel}</span>
+                          </TermTooltip>
+                        </span>
                         {formatFilter === "all" && (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-white/[0.04] px-2 py-0.5 text-[10px] text-zinc-400">
+                          <span className="hidden sm:inline-flex items-center gap-1 rounded-full bg-white/[0.04] px-2 py-0.5 text-[10px] text-zinc-400">
                             {scenario.format === "text" ? (
                               <>
                                 <MessageCircle className="h-2.5 w-2.5" />
@@ -1584,7 +1564,7 @@ export function PracticeStudio() {
                         )}
                       </span>
 
-                      <span className="md:hidden">
+                      <span className="md:hidden shrink-0">
                         {isTopPick ? (
                           <span className="text-amber-300 font-medium">
                             Top pick
@@ -1599,9 +1579,7 @@ export function PracticeStudio() {
                               <Check className="h-3 w-3" />
                             </span>
                           )
-                        ) : (
-                          <span className="font-mono text-zinc-500">~1 min</span>
-                        )}
+                        ) : null}
                       </span>
 
                       {isRecommended && (
@@ -1646,6 +1624,26 @@ export function PracticeStudio() {
                         className="shrink-0 opacity-85 group-hover:opacity-100 transition-opacity"
                       />
                     </div>
+                  </div>
+
+                  {/* Mobile quiet footer (balances card height cleanly, zero hollow void) */}
+                  <div className="flex md:hidden items-center justify-between pt-2 text-[11px] text-zinc-500 border-t border-[var(--border-subtle)]">
+                    <span className="inline-flex items-center gap-1.5">
+                      {scenario.format === "text" ? (
+                        <>
+                          <MessageCircle className="h-3 w-3 opacity-75" />
+                          <span>Text</span>
+                        </>
+                      ) : (
+                        <>
+                          <Users className="h-3 w-3 opacity-75" />
+                          <span>In-person</span>
+                        </>
+                      )}
+                      <span aria-hidden>·</span>
+                      <span>~1 min</span>
+                    </span>
+                    <ArrowRight className="h-3.5 w-3.5 text-zinc-400" />
                   </div>
 
                   <div className="hidden md:flex items-center justify-between pt-2 text-xs text-zinc-500 border-t border-[var(--border-subtle)]">
@@ -1757,17 +1755,21 @@ export function PracticeStudio() {
           <h2 className="text-[11px] sm:text-lg uppercase sm:normal-case tracking-[0.14em] sm:tracking-normal font-medium sm:font-serif-soft text-zinc-500 sm:text-zinc-100">
             {dimensionFilter === "all" ? "More Scenarios" : "Scenarios"}
           </h2>
-          <p className="text-[11px] sm:text-xs text-zinc-500">
+          <p className="hidden sm:block text-xs text-zinc-500">
             {totalVisibleCount} total
           </p>
         </div>
 
-        <div className="space-y-4 sm:space-y-6">
+        <div className="space-y-5 sm:space-y-6">
           {visibleDimensionGroups.map(({ dim, scenarios }) => {
             const isRecommended = recommendedDims.includes(dim.id);
             const completedCount = scenarios.filter(
               (s) => bestScoreByScenario.get(s.id) !== undefined
             ).length;
+            const mobilePreviewLimit = 3;
+            const isGroupExpanded =
+              dimensionFilter !== "all" || Boolean(expandedMobileGroups[dim.id]);
+            const hiddenMobileCount = Math.max(0, scenarios.length - mobilePreviewLimit);
 
             return (
               <div key={dim.id} className="space-y-2 sm:space-y-2.5">
@@ -1785,21 +1787,30 @@ export function PracticeStudio() {
                         className="h-3 w-3 sm:h-3.5 sm:w-3.5"
                       />
                     </span>
-                    <TermTooltip
-                      title={dim.label}
-                      definition={DIMENSION_TOOLTIPS[dim.id]}
-                    >
-                      <span className="font-medium text-zinc-200">
-                        {dim.shortLabel}
-                      </span>
-                    </TermTooltip>
+                    <span className="sm:hidden font-medium text-zinc-200">
+                      {dim.shortLabel}
+                    </span>
+                    <span className="hidden sm:inline">
+                      <TermTooltip
+                        title={dim.label}
+                        definition={DIMENSION_TOOLTIPS[dim.id]}
+                      >
+                        <span className="font-medium text-zinc-200">
+                          {dim.shortLabel}
+                        </span>
+                      </TermTooltip>
+                    </span>
                     {isRecommended && (
                       <span className="hidden sm:inline text-[11px] text-amber-300 font-medium">
                         · Suggested
                       </span>
                     )}
                   </div>
-                  <span className="font-mono text-[11px] text-zinc-500">
+                  <span
+                    className={`font-mono text-[11px] text-zinc-500 ${
+                      showScores ? "" : "hidden sm:inline"
+                    }`}
+                  >
                     {completedCount > 0
                       ? `${completedCount}/${scenarios.length}`
                       : `${scenarios.length}`}
@@ -1807,8 +1818,10 @@ export function PracticeStudio() {
                 </div>
 
                 <div className="mirror-card cv-auto rounded-2xl divide-y divide-[var(--border-subtle)] overflow-hidden">
-                  {scenarios.map((scenario) => {
+                  {scenarios.map((scenario, scIdx) => {
                     const bestScore = bestScoreByScenario.get(scenario.id);
+                    const hideOnMobilePreview =
+                      !isGroupExpanded && scIdx >= mobilePreviewLimit;
                     return (
                       <button
                         key={scenario.id}
@@ -1828,34 +1841,50 @@ export function PracticeStudio() {
                           }
                         }}
                         onClick={() => void startCatalogEntry(scenario)}
-                        className="group w-full px-4 py-3 sm:px-5 sm:py-4 text-left hover:bg-white/[0.03] transition flex items-center justify-between gap-3 sm:gap-4 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--focus-ring)]"
+                        className={`${
+                          hideOnMobilePreview ? "hidden sm:flex" : "flex"
+                        } group w-full px-4 py-3.5 sm:px-5 sm:py-4 text-left hover:bg-white/[0.03] transition items-center justify-between gap-3 sm:gap-4 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--focus-ring)]`}
                       >
                         <div className="flex items-center gap-3.5 min-w-0">
-                          <ScenarioVignette
-                            scenarioId={scenario.id}
-                            dimension={scenario.dimension}
-                            size="sm"
-                            className="hidden sm:inline-flex shrink-0 opacity-80 group-hover:opacity-100 transition-opacity"
-                          />
+                          <div className="hidden sm:block shrink-0">
+                            <ScenarioVignette
+                              scenarioId={scenario.id}
+                              dimension={scenario.dimension}
+                              size="sm"
+                              className="opacity-80 group-hover:opacity-100 transition-opacity"
+                            />
+                          </div>
                           <div className="min-w-0 space-y-1">
-                            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
-                              <span className="font-serif-soft text-[15px] sm:text-base leading-snug text-zinc-100 group-hover:text-zinc-50 transition">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span className="font-serif-soft text-[15px] sm:text-base leading-snug text-zinc-100 group-hover:text-zinc-50 transition truncate">
                                 {scenario.title}
                               </span>
                               {formatFilter === "all" && (
-                                <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-white/[0.04] px-2 py-0.5 text-[10px] text-zinc-400">
-                                  {scenario.format === "text" ? (
-                                    <>
-                                      <MessageCircle className="h-2.5 w-2.5" />
-                                      Text
-                                    </>
-                                  ) : (
-                                    <>
-                                      <Users className="h-2.5 w-2.5" />
-                                      In-person
-                                    </>
-                                  )}
-                                </span>
+                                <>
+                                  <span
+                                    aria-label={scenario.format === "text" ? "Text" : "In-person"}
+                                    className="sm:hidden shrink-0 inline-flex items-center text-zinc-500"
+                                  >
+                                    {scenario.format === "text" ? (
+                                      <MessageCircle className="h-3 w-3" />
+                                    ) : (
+                                      <Users className="h-3 w-3" />
+                                    )}
+                                  </span>
+                                  <span className="hidden sm:inline-flex shrink-0 items-center gap-1 rounded-full bg-white/[0.04] px-2 py-0.5 text-[10px] text-zinc-400">
+                                    {scenario.format === "text" ? (
+                                      <>
+                                        <MessageCircle className="h-2.5 w-2.5" />
+                                        Text
+                                      </>
+                                    ) : (
+                                      <>
+                                        <Users className="h-2.5 w-2.5" />
+                                        In-person
+                                      </>
+                                    )}
+                                  </span>
+                                </>
                               )}
                             </div>
                             <p className="text-xs text-zinc-400 leading-relaxed line-clamp-2 sm:line-clamp-none">
@@ -1888,6 +1917,21 @@ export function PracticeStudio() {
                       </button>
                     );
                   })}
+                  {hiddenMobileCount > 0 && !isGroupExpanded && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        sfx.tick(500);
+                        setExpandedMobileGroups((prev) => ({
+                          ...prev,
+                          [dim.id]: true,
+                        }));
+                      }}
+                      className="sm:hidden w-full px-4 py-2.5 text-center text-xs text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.03] transition cursor-pointer"
+                    >
+                      Show {hiddenMobileCount} more
+                    </button>
+                  )}
                 </div>
               </div>
             );

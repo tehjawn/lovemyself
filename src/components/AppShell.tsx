@@ -1389,36 +1389,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <div className="flex h-full w-full min-h-0 flex-col justify-between px-4 py-5">
         {/* Top Space Switcher + 4 Calm Accordion Rooms */}
         <div className="flex flex-1 min-h-0 flex-col gap-5 overflow-y-auto -mx-1 px-1">
-          {/* Header: Brand (opt-in Couples switcher so solo/post-breakup users stay calm) + Collapse / Pin / Close */}
+          {/* Header: Brand Space Switcher (always accessible in both LoveMyself and LoveOurselves) + Collapse / Pin / Close */}
           <div className="flex h-10 shrink-0 items-center justify-between gap-1.5">
             <div className="min-w-0 flex-1 overflow-hidden">
-              {space === "ourselves" || workspacePrefs.showCouplesSpace ? (
-                <BrandSpaceSwitcher
-                  space={space}
-                  names={names}
-                  compact
-                  onOpenChange={isPeek ? handlePeekSwitcherOpenChange : undefined}
-                  onSelectComplete={() => {
-                    if (isMobile) setMobileDrawerOpen(false);
-                    else if (isPeek) closePeekImmediately();
-                  }}
-                />
-              ) : (
-                <Link
-                  href="/"
-                  onClick={() => {
-                    sfx.tick(500);
-                    if (isMobile) setMobileDrawerOpen(false);
-                    else if (isPeek) closePeekImmediately();
-                  }}
-                  className="inline-flex items-center gap-2.5 px-1.5 py-1 rounded-xl hover:bg-white/[0.04] transition"
-                >
-                  <MyselfLogoMark compact />
-                  <span className="text-[15px] font-medium tracking-tight text-zinc-100 truncate">
-                    LoveMyself
-                  </span>
-                </Link>
-              )}
+              <BrandSpaceSwitcher
+                space={space}
+                names={names}
+                compact
+                onOpenChange={isPeek ? handlePeekSwitcherOpenChange : undefined}
+                onSelectComplete={() => {
+                  if (isMobile) setMobileDrawerOpen(false);
+                  else if (isPeek) closePeekImmediately();
+                }}
+              />
             </div>
 
             {mode === "desktop" && (
