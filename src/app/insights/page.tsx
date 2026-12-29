@@ -52,20 +52,20 @@ function prefetchTabChunk(id: JourneyTab) {
 }
 
 export default function InsightsPage() {
-  const [tab, setTab] = useState<JourneyTab>("trends");
+  const [tab, setTab] = useState<JourneyTab>("reviews");
   // Lazy-mount each tab on first visit, then keep it warm so switching is 0ms instant
   const [visited, setVisited] = useState<Record<JourneyTab, boolean>>({
-    trends: true,
+    reviews: true,
+    trends: false,
     canvas: false,
     markers: false,
-    reviews: false,
   });
 
   const selectTab = useCallback((next: JourneyTab, syncUrl = true) => {
     setTab(next);
     setVisited((prev) => (prev[next] ? prev : { ...prev, [next]: true }));
     if (syncUrl && typeof window !== "undefined") {
-      const nextUrl = next === "trends" ? "/insights" : `/insights?tab=${next}`;
+      const nextUrl = next === "reviews" ? "/insights" : `/insights?tab=${next}`;
       window.history.replaceState(null, "", nextUrl);
       window.dispatchEvent(
         new CustomEvent("lovemyself:journey-tab-changed", { detail: { tab: next } })
@@ -86,7 +86,7 @@ export default function InsightsPage() {
       ) {
         selectTab(initial, false);
       } else {
-        selectTab("trends", false);
+        selectTab("reviews", false);
       }
     };
     syncFromUrl();

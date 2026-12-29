@@ -1,34 +1,49 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import {
-  AlertTriangle,
-  ArrowUpRight,
+  ArrowRight,
+  BookOpen,
   Calendar,
-  Cpu,
-  Dumbbell,
   HeartPulse,
   Loader2,
-  Quote,
   Sparkles,
-  Terminal,
-  TrendingUp,
 } from "lucide-react";
 import type { PatternReviewRecord } from "@/types/mirror";
+import { EASE_PEACE } from "@/lib/motion";
 import { sfx } from "@/lib/sfx";
+import { showCalmToast } from "@/lib/toastStore";
 import { getOuraEnabled, subscribeOuraEnabled } from "@/lib/ouraPreference";
 import { isWebMode, webGenerateReview, webListReviews } from "@/lib/webStore";
 
+function formatEditorialDate(raw: string): string {
+  if (!raw) return "";
+  const iso = raw.length === 10 ? `${raw}T12:00:00` : raw;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return raw;
+  return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
+function formatChapterRange(start: string, end: string): string {
+  const s = formatEditorialDate(start);
+  const e = formatEditorialDate(end);
+  if (s && e && s !== e) return `${s} - ${e}`;
+  return e || s || "Recent chapter";
+}
+
+function formatPeriodLabel(periodType: PatternReviewRecord["periodType"]): string {
+  return periodType === "monthly" ? "30-day chapter" : "2-week chapter";
+}
+
 export default function PatternReviewPage() {
+  const router = useRouter();
   const [reviews, setReviews] = useState<PatternReviewRecord[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [generating, setGenerating] = useState<"weekly" | "monthly" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [ouraEnabled, setOuraEnabled] = useState(false);
-  const [mobileSection, setMobileSection] = useState<
-    "blindSpots" | "growth" | "practices"
-  >("blindSpots");
 
   const load = async () => {
     if (isWebMode()) {
@@ -66,6 +81,14 @@ export default function PatternReviewPage() {
         sfx.chime();
         setReviews(data.reviews);
         setActiveId(data.review.id);
+        showCalmToast({
+          message:
+            periodType === "monthly"
+              ? "Your 30-day chapter is ready"
+              : "Your 2-week chapter is ready",
+          tone: "sage",
+          durationMs: 2600,
+        });
         return;
       }
       const res = await fetch("/api/reviews", {
@@ -74,12 +97,23 @@ export default function PatternReviewPage() {
         body: JSON.stringify({ periodType }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Synthesis failed");
+      if (!res.ok) throw new Error(data.error || "Could not write chapter right now");
       sfx.chime();
       setReviews(data.reviews);
       setActiveId(data.review.id);
+      showCalmToast({
+        message:
+          periodType === "monthly"
+            ? "Your 30-day chapter is ready"
+            : "Your 2-week chapter is ready",
+        tone: "sage",
+        durationMs: 2600,
+      });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not generate review");
+      const msg =
+        err instanceof Error ? err.message : "Could not write chapter right now";
+      setError(msg);
+      showCalmToast({ message: msg, tone: "amber", durationMs: 3200 });
     } finally {
       setGenerating(null);
     }
@@ -91,292 +125,251 @@ export default function PatternReviewPage() {
   );
 
   return (
-    <div className="space-y-4 sm:space-y-7">
-      {/* Header & Trigger Buttons */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-3 sm:gap-4">
-        <div className="hidden sm:block">
-          <h1 className="font-sans text-2xl font-semibold tracking-tight text-zinc-50">
-            Pattern Review
+    <div className="max-w-2xl mx-auto space-y-7 sm:space-y-9 pb-10">
+      {/* Quiet Editorial Header & Chapter Trigger */}
+      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[var(--border-subtle)] pb-5 sm:pb-6">
+        <div className="space-y-1.5">
+          <div className="hidden sm:block text-[11px] uppercase tracking-[0.16em] text-zinc-500">
+            Journey
+          </div>
+          <h1 className="font-serif-soft text-[1.7rem] sm:text-4xl text-zinc-50 leading-tight">
+            Review
           </h1>
-          <p className="text-xs text-zinc-400 mt-1">
-            A gentle local summary of your recent patterns, signs of growth, and small practices to
-            try next.
+          <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed max-w-md">
+            Your recent check-ins woven into a quiet chapter you can actually read.
           </p>
         </div>
 
-        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 sm:gap-2.5">
+        <div className="grid grid-cols-2 sm:flex items-center gap-2 shrink-0">
           <button
             type="button"
             disabled={Boolean(generating)}
             onClick={() => runReview("weekly")}
-            className="inline-flex items-center justify-center gap-1.5 sm:gap-2 rounded-full bg-zinc-100 text-zinc-950 px-3.5 sm:px-5 py-2.5 text-xs font-medium hover:bg-white transition cursor-pointer disabled:opacity-60"
+            className="inline-flex items-center justify-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 px-3.5 sm:px-4 py-2 text-xs font-medium whitespace-nowrap hover:bg-white transition cursor-pointer disabled:opacity-60"
           >
             {generating === "weekly" ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
             ) : (
-              <Sparkles className="h-3.5 w-3.5" />
+              <Sparkles className="h-3.5 w-3.5 shrink-0" />
             )}
-            <span className="sm:hidden">Last 2 Weeks</span>
-            <span className="hidden sm:inline">Reflect on Last 2 Weeks</span>
+            <span className="sm:hidden">2 weeks</span>
+            <span className="hidden sm:inline">2-week chapter</span>
           </button>
           <button
             type="button"
             disabled={Boolean(generating)}
             onClick={() => runReview("monthly")}
-            className="inline-flex items-center justify-center gap-1.5 sm:gap-2 rounded-full border border-[var(--border-strong)] bg-white/[0.04] px-3.5 sm:px-5 py-2.5 text-xs font-medium text-zinc-200 hover:bg-white/[0.08] transition cursor-pointer disabled:opacity-60"
+            className="inline-flex items-center justify-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-white/[0.03] px-3.5 sm:px-4 py-2 text-xs font-medium whitespace-nowrap text-zinc-200 hover:bg-white/[0.07] transition cursor-pointer disabled:opacity-60"
           >
             {generating === "monthly" ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
             ) : (
-              <Calendar className="h-3.5 w-3.5" />
+              <Calendar className="h-3.5 w-3.5 shrink-0" />
             )}
-            <span className="sm:hidden">Last 30 Days</span>
-            <span className="hidden sm:inline">Reflect on Last 30 Days</span>
+            <span>30 days</span>
           </button>
         </div>
-      </div>
+      </header>
 
       {error && (
-        <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-200">
+        <div className="rounded-2xl border border-rose-500/25 bg-rose-500/[0.07] px-4 py-3 text-xs text-rose-200">
           {error}
         </div>
       )}
 
-      {/* Review Selector Strip (single horizontal scrollable row on mobile) */}
-      {reviews.length > 0 && (
-        <div className="flex flex-nowrap overflow-x-auto no-scrollbar -mx-1 px-1 sm:mx-0 sm:px-0 sm:flex-wrap gap-2 py-1">
-          {reviews.map((r) => (
-            <button
-              key={r.id}
-              type="button"
-              onClick={() => {
-                setActiveId(r.id);
-                sfx.tick(500);
-              }}
-              className={`shrink-0 rounded-xl border px-3.5 py-2 text-left transition cursor-pointer ${
-                active?.id === r.id
-                  ? "border-emerald-400/40 bg-emerald-500/10 text-zinc-100"
-                  : "border-white/[0.07] bg-white/[0.02] text-zinc-400 hover:border-white/15"
-              }`}
-            >
-              <div className="text-[11px] font-semibold uppercase tracking-wider">
-                {r.periodType} · {r.checkInCount} logs
-              </div>
-              <div className="font-mono text-[10px] text-zinc-500 mt-0.5">
-                {r.startDate} → {r.endDate}
-              </div>
-            </button>
-          ))}
+      {/* Past Chapters Strip (only shown when multiple chapters exist) */}
+      {reviews.length > 1 && (
+        <div className="flex flex-nowrap overflow-x-auto no-scrollbar -mx-1 px-1 sm:mx-0 sm:px-0 sm:flex-wrap gap-2">
+          {reviews.map((r) => {
+            const isSelected = active?.id === r.id;
+            return (
+              <button
+                key={r.id}
+                type="button"
+                onClick={() => {
+                  setActiveId(r.id);
+                  sfx.tick(500);
+                }}
+                className={`shrink-0 rounded-full border px-3.5 py-1.5 text-xs transition cursor-pointer ${
+                  isSelected
+                    ? "border-[var(--border-strong)] bg-white/[0.09] text-zinc-100"
+                    : "border-[var(--border-subtle)] bg-white/[0.02] text-zinc-400 hover:text-zinc-200"
+                }`}
+              >
+                {formatChapterRange(r.startDate, r.endDate)}
+              </button>
+            );
+          })}
         </div>
       )}
 
-      {active && (
-        <motion.div
+      {/* Warm Empty State */}
+      {!active ? (
+        <div className="mirror-card rounded-3xl px-6 py-10 sm:px-8 sm:py-12 text-center space-y-4">
+          <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-white/[0.03] text-zinc-300">
+            <BookOpen className="h-5 w-5" />
+          </div>
+          <div className="space-y-2 max-w-sm mx-auto">
+            <h2 className="font-serif-soft text-2xl text-zinc-100 leading-snug">
+              Ready to read your recent chapter?
+            </h2>
+            <p className="text-sm text-zinc-400 leading-relaxed">
+              We&apos;ll gather your recent check-ins privately on this device and
+              reflect back what shifted, what felt tender, and one small thread to
+              carry forward.
+            </p>
+          </div>
+          <div className="pt-2">
+            <button
+              type="button"
+              disabled={Boolean(generating)}
+              onClick={() => runReview("weekly")}
+              className="inline-flex items-center gap-2 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-5 py-2.5 text-sm font-medium transition cursor-pointer disabled:opacity-60"
+            >
+              {generating ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Sparkles className="h-4 w-4" />
+              )}
+              Write my first chapter
+            </button>
+          </div>
+        </div>
+      ) : (
+        /* Editorial Story Chapter */
+        <motion.article
           key={active.id}
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
-          className="space-y-5"
+          transition={{ duration: 0.34, ease: EASE_PEACE }}
+          className="space-y-9 sm:space-y-11"
         >
-          {/* Headline Card */}
-          <div className="mirror-card rounded-3xl p-4 sm:p-6 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-violet-500/15 border border-violet-400/25 px-3 py-0.5 text-[11px] font-medium text-violet-200 uppercase">
-                {active.periodType} Synthesis · {active.startDate} to {active.endDate}
-              </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.05] px-2.5 py-0.5 text-[11px] font-mono text-zinc-400">
-                <Cpu className="h-3 w-3" /> {active.engine}
-              </span>
+          {/* Chapter Opening */}
+          <section className="space-y-4">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-zinc-500">
+              <span>{formatPeriodLabel(active.periodType)}</span>
+              <span aria-hidden>·</span>
+              <span>{formatChapterRange(active.startDate, active.endDate)}</span>
+              {active.checkInCount > 0 && (
+                <>
+                  <span aria-hidden>·</span>
+                  <span>
+                    {active.checkInCount}{" "}
+                    {active.checkInCount === 1 ? "check-in" : "check-ins"}
+                  </span>
+                </>
+              )}
             </div>
-            <h2 className="text-lg md:text-xl font-semibold text-zinc-50 leading-snug">
+
+            <h2 className="font-serif-soft text-[1.55rem] sm:text-[2rem] text-zinc-50 leading-[1.3] tracking-tight">
               {active.headline}
             </h2>
+
             {ouraEnabled && active.biometricInsight && (
-              <div className="flex items-start gap-2.5 rounded-2xl bg-indigo-500/[0.08] border border-indigo-400/20 p-3.5 text-xs text-indigo-100">
-                <HeartPulse className="h-4 w-4 text-indigo-300 shrink-0 mt-0.5" />
-                <div>
-                  <span className="font-semibold text-indigo-200">Sleep &amp; Rest: </span>
-                  {active.biometricInsight}
-                </div>
-              </div>
+              <p className="flex items-start gap-2.5 pt-1 text-sm text-zinc-400 italic leading-relaxed">
+                <HeartPulse className="h-4 w-4 text-zinc-500 shrink-0 mt-1" />
+                <span>{active.biometricInsight}</span>
+              </p>
             )}
-          </div>
+          </section>
 
-          {/* Mobile 3-Tab Switcher for Synthesis Pillars (keeps phones uncluttered; desktop stays 3-col) */}
-          <div
-            role="tablist"
-            aria-label="Review pillars"
-            className="lg:hidden grid grid-cols-3 gap-1 rounded-full border border-[var(--border-subtle)] bg-white/[0.025] p-1"
-          >
-            {(
-              [
-                { id: "blindSpots", label: `Blind Spots (${active.blindSpots.length})` },
-                { id: "growth", label: `Growth (${active.progressMarkers.length})` },
-                { id: "practices", label: `Practices (${active.skillReps.length})` },
-              ] as const
-            ).map((tab) => {
-              const isSelected = mobileSection === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={isSelected}
-                  onClick={() => {
-                    setMobileSection(tab.id);
-                    sfx.tick(500);
-                  }}
-                  className={`rounded-full py-1.5 px-2 text-[11px] font-medium transition cursor-pointer truncate ${
-                    isSelected
-                      ? "bg-zinc-100 text-zinc-950"
-                      : "text-zinc-400 hover:text-zinc-200"
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              );
-            })}
-          </div>
+          <div className="h-px w-12 bg-[var(--border-strong)]" aria-hidden />
 
-          {/* 3-Column Structured Synthesis */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-5 cv-auto">
-            {/* Blind Spots */}
-            <div
-              className={`${
-                mobileSection === "blindSpots" ? "block" : "hidden lg:block"
-              } mirror-card rounded-2xl p-4 sm:p-5 space-y-3 sm:space-y-3.5`}
-            >
-              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-rose-300">
-                <AlertTriangle className="h-4 w-4" />
-                Blind Spots
+          {/* Part I: What's Been Steadying */}
+          {active.progressMarkers.length > 0 && (
+            <section className="space-y-5">
+              <div className="text-[11px] uppercase tracking-[0.16em] text-emerald-300/85">
+                I · What&apos;s been steadying
               </div>
-              <div className="space-y-3">
+              <div className="space-y-6">
+                {active.progressMarkers.map((p, i) => (
+                  <div key={i} className="space-y-1.5">
+                    <h3 className="font-serif-soft text-lg sm:text-[1.2rem] text-zinc-100 leading-snug">
+                      {p.title}
+                    </h3>
+                    <p className="text-[0.94rem] text-zinc-300/95 leading-[1.75]">
+                      {p.detail}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {/* Part II: Where Things Felt Tender */}
+          {active.blindSpots.length > 0 && (
+            <section className="space-y-5 pt-2 border-t border-[var(--border-subtle)]/70">
+              <div className="pt-5 text-[11px] uppercase tracking-[0.16em] text-rose-200/80">
+                II · Where things felt tender
+              </div>
+              <div className="space-y-7">
                 {active.blindSpots.map((b, i) => (
-                  <div
-                    key={i}
-                    className="rounded-xl border border-rose-500/15 bg-rose-500/[0.04] p-3.5 space-y-2"
-                  >
-                    <div className="text-xs font-semibold text-zinc-100">{b.title}</div>
-                    <p className="text-xs leading-relaxed text-zinc-300">{b.detail}</p>
+                  <div key={i} className="space-y-2.5">
+                    <h3 className="font-serif-soft text-lg sm:text-[1.2rem] text-zinc-100 leading-snug">
+                      {b.title}
+                    </h3>
+                    <p className="text-[0.94rem] text-zinc-300/95 leading-[1.75]">
+                      {b.detail}
+                    </p>
                     {b.evidenceQuote && (
-                      <div className="flex items-start gap-1.5 text-[11px] text-rose-200/80 italic pt-1 border-t border-white/[0.05]">
-                        <Quote className="h-3 w-3 shrink-0 mt-0.5" />
-                        <span>&ldquo;{b.evidenceQuote}&rdquo;</span>
-                      </div>
+                      <blockquote className="mt-2 border-l-2 border-[var(--border-strong)] pl-4 py-0.5 font-serif-soft italic text-[0.96rem] text-zinc-300/85 leading-relaxed">
+                        &ldquo;{b.evidenceQuote}&rdquo;
+                      </blockquote>
                     )}
                   </div>
                 ))}
               </div>
-            </div>
+            </section>
+          )}
 
-            {/* Progress Markers */}
-            <div
-              className={`${
-                mobileSection === "growth" ? "block" : "hidden lg:block"
-              } mirror-card rounded-2xl p-4 sm:p-5 space-y-3 sm:space-y-3.5`}
-            >
-              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-emerald-300">
-                <TrendingUp className="h-4 w-4" />
-                Signs of Growth
+          {/* Part III: A Thread to Carry Forward */}
+          {active.skillReps.length > 0 && (
+            <section className="space-y-5 pt-2 border-t border-[var(--border-subtle)]/70">
+              <div className="pt-5 text-[11px] uppercase tracking-[0.16em] text-amber-200/80">
+                III · A thread to carry forward
               </div>
-              <div className="space-y-3">
-                {active.progressMarkers.map((p, i) => (
-                  <div
-                    key={i}
-                    className="rounded-xl border border-emerald-500/15 bg-emerald-500/[0.04] p-3.5 space-y-1.5"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-semibold text-zinc-100">
-                        {p.title}
-                      </span>
-                      {p.markerId && (
-                        <span className="font-mono text-[10px] rounded bg-emerald-500/15 px-1.5 py-0.5 text-emerald-300">
-                          #{p.markerId}
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-xs leading-relaxed text-zinc-300">{p.detail}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Concrete Skill-Building Reps */}
-            <div
-              className={`${
-                mobileSection === "practices" ? "block" : "hidden lg:block"
-              } mirror-card rounded-2xl p-4 sm:p-5 space-y-3 sm:space-y-3.5`}
-            >
-              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-amber-300">
-                <Dumbbell className="h-4 w-4" />
-                Small Practices to Try
-              </div>
-              <div className="space-y-3">
+              <div className="space-y-6">
                 {active.skillReps.map((rep, i) => (
-                  <div
-                    key={i}
-                    className="rounded-xl border border-amber-500/15 bg-amber-500/[0.04] p-3.5 space-y-1.5"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-semibold text-zinc-100">
-                        {rep.title}
-                      </span>
-                      {rep.targetMarkerId && (
-                        <span className="font-mono text-[10px] rounded bg-amber-500/15 px-1.5 py-0.5 text-amber-300">
-                          #{rep.targetMarkerId}
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-xs leading-relaxed text-zinc-300">{rep.protocol}</p>
+                  <div key={i} className="space-y-1.5">
+                    <h3 className="font-serif-soft text-lg sm:text-[1.2rem] text-zinc-100 leading-snug">
+                      {rep.title}
+                    </h3>
+                    <p className="text-[0.94rem] text-zinc-300/95 leading-[1.75]">
+                      {rep.protocol}
+                    </p>
                   </div>
                 ))}
               </div>
-            </div>
-          </div>
-        </motion.div>
-      )}
+            </section>
+          )}
 
-      {/* Local Cron Automation Hint (Mac) or Open-Source Local AI Invite (Web) */}
-      {isWebMode() ? (
-        <div className="mirror-card rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-start gap-3">
-            <Cpu className="h-4 w-4 text-emerald-400 shrink-0 mt-0.5" />
-            <div className="text-xs space-y-0.5">
-              <div className="font-medium text-zinc-200">
-                Want deeper private AI pattern reviews?
-              </div>
-              <div className="text-zinc-500">
-                Host LoveMyself locally on your Mac to unlock offline Ollama synthesis, neural Voice
-                Guide, and whisper.cpp transcription.
-              </div>
-            </div>
-          </div>
-          <a
-            href="https://github.com/tehjawn/lovemyself#run-fully-offline-on-apple-silicon-mac-full-local-ai-stack"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] px-3.5 py-1.5 text-xs text-zinc-200 hover:bg-white/[0.06] transition shrink-0"
-          >
-            Open on GitHub <ArrowUpRight className="h-3.5 w-3.5" />
-          </a>
-        </div>
-      ) : (
-        <div className="hidden lg:flex mirror-card rounded-2xl p-4 items-center justify-between gap-3">
-          <div className="flex items-start gap-3">
-            <Terminal className="h-4 w-4 text-zinc-400 shrink-0 mt-0.5" />
-            <div className="text-xs space-y-1">
-              <div className="font-medium text-zinc-200">
-                Schedule Automatic Local Weekly Reviews (macOS cron / launchd)
-              </div>
-              <div className="text-zinc-500">
-                Add this line to <code className="text-zinc-300">crontab -e</code> to trigger
-                Sunday 8:00 PM offline synthesis automatically:
-              </div>
-            </div>
-          </div>
-          <code className="rounded-xl bg-black/50 border border-white/[0.08] px-3 py-2 text-[11px] font-mono text-emerald-300 overflow-x-auto">
-            0 20 * * 0 cd ~/lovemyself &amp;&amp; pnpm review:weekly
-          </code>
-        </div>
+          {/* Quiet Closing Footer Linking to Trends */}
+          <footer className="flex flex-wrap items-center justify-between gap-3 pt-6 border-t border-[var(--border-subtle)] text-xs text-zinc-500">
+            <span>Kept privately on your device</span>
+            <button
+              type="button"
+              onClick={() => {
+                sfx.tick(520);
+                if (
+                  typeof window !== "undefined" &&
+                  window.location.pathname.startsWith("/insights")
+                ) {
+                  window.dispatchEvent(
+                    new CustomEvent("lovemyself:journey-tab", {
+                      detail: { tab: "trends" },
+                    })
+                  );
+                } else {
+                  router.push("/insights?tab=trends");
+                }
+              }}
+              className="inline-flex items-center gap-1.5 text-zinc-300 hover:text-zinc-50 transition py-1 cursor-pointer"
+            >
+              <span>See your Trends</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </button>
+          </footer>
+        </motion.article>
       )}
     </div>
   );

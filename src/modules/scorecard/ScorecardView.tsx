@@ -1148,10 +1148,10 @@ export function ScorecardView() {
           <div className="flex items-center justify-between text-sm">
             <span className="text-zinc-500">Over Time</span>
             <Link
-              href="/insights"
+              href="/insights?tab=trends"
               className="text-zinc-400 hover:text-zinc-100 inline-flex items-center gap-1 transition"
             >
-              Journey <ArrowRight className="h-3.5 w-3.5" />
+              Trends <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </div>
 

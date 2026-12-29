@@ -13,7 +13,6 @@ import {
   BookOpen,
   ChevronDown,
   ClipboardCheck,
-  Compass,
   Dumbbell,
   Feather,
   Flower2,
@@ -23,7 +22,6 @@ import {
   Layers,
   LayoutGrid,
   Library,
-  ListChecks,
   Lock,
   MessageCircleHeart,
   PanelLeft,
@@ -248,24 +246,17 @@ const MYSELF_ROOMS: NavRoom[] = [
     href: "/insights",
     icon: Footprints,
     items: [
-      { href: "/insights", label: "Charts", icon: BarChart3, journeyTab: "trends" },
       {
-        href: "/insights?tab=canvas",
-        label: "Mind Canvas",
-        icon: Compass,
-        journeyTab: "canvas",
-      },
-      {
-        href: "/insights?tab=markers",
-        label: "20 Markers",
-        icon: ListChecks,
-        journeyTab: "markers",
-      },
-      {
-        href: "/insights?tab=reviews",
+        href: "/insights",
         label: "Review",
         icon: ScanSearch,
         journeyTab: "reviews",
+      },
+      {
+        href: "/insights?tab=trends",
+        label: "Trends",
+        icon: BarChart3,
+        journeyTab: "trends",
       },
     ],
   },
@@ -435,6 +426,9 @@ function getMobilePageLabel(
   if (pathname.startsWith("/appendix")) return "Appendix";
   if (pathname.startsWith("/emotional-age")) return "Emotional Age";
   if (pathname.startsWith("/lenses")) return "14 Lenses";
+  if (pathname.startsWith("/markers")) return "20 Markers";
+  if (pathname.startsWith("/insights") && journeyTab === "canvas") return "Mind Canvas";
+  if (pathname.startsWith("/insights") && journeyTab === "markers") return "20 Markers";
   if (pathname.startsWith("/check-in") || pathname.startsWith("/live")) return "Check-in";
   for (const room of rooms) {
     for (const item of room.items) {
@@ -535,7 +529,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     DEFAULT_WORKSPACE_PREFS
   );
   const [expandedRoomId, setExpandedRoomId] = useState<RoomId | null>("home");
-  const [journeyTab, setJourneyTab] = useState<JourneyTabId>("trends");
+  const [journeyTab, setJourneyTab] = useState<JourneyTabId>("reviews");
   const [connectionsTab, setConnectionsTab] = useState<ConnectionsTabId>("care");
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [mobileRoomSheetId, setMobileRoomSheetId] = useState<RoomId | null>(null);
@@ -931,7 +925,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       if (t === "canvas" || t === "markers" || t === "reviews" || t === "trends") {
         setJourneyTab(t);
       } else {
-        setJourneyTab("trends");
+        setJourneyTab("reviews");
       }
     }
 
