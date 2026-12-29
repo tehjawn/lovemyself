@@ -27,6 +27,25 @@ import type { DistillApplySelection } from "@/components/DistillModal";
 import { describeTending, TendingDots } from "@/components/TendingDots";
 import { UndoToast } from "@/components/UndoToast";
 import { getLocalDateKey } from "@/lib/dateUtils";
+
+function formatWarmEntryDate(dateKey: string): string {
+  if (!dateKey) return "";
+  const today = getLocalDateKey();
+  if (dateKey === today) return "Today";
+  const parts = dateKey.split("-").map(Number);
+  if (parts.length !== 3 || parts.some((n) => !Number.isFinite(n))) return dateKey;
+  const d = new Date(parts[0], parts[1] - 1, parts[2]);
+  const yesterday = new Date();
+  yesterday.setDate(yesterday.getDate() - 1);
+  if (
+    d.getFullYear() === yesterday.getFullYear() &&
+    d.getMonth() === yesterday.getMonth() &&
+    d.getDate() === yesterday.getDate()
+  ) {
+    return "Yesterday";
+  }
+  return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
 import { readDraft, useAutoDraft } from "@/lib/draftStore";
 import {
   handleActionModEnter,
@@ -953,7 +972,9 @@ export function EpiphaniesView() {
                 <div className="space-y-1 min-w-0">
                   <div className="flex items-center gap-2 text-[11px] text-emerald-300 font-medium">
                     <Sparkles className="h-3.5 w-3.5" />
-                    <span>A reminder from your past self · {resurfacedItem.entryDate}</span>
+                    <span>
+                      A reminder from your past self · {formatWarmEntryDate(resurfacedItem.entryDate)}
+                    </span>
                   </div>
                   <p className="font-serif-soft text-base text-zinc-100 leading-snug">
                     &ldquo;{resurfacedItem.insight}&rdquo;
@@ -1078,7 +1099,7 @@ export function EpiphaniesView() {
                     return (
                       <article
                         key={item.id}
-                        className="mirror-card rounded-3xl p-5 space-y-3"
+                        className="group mirror-card rounded-3xl p-5 space-y-3"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex flex-wrap items-center gap-2">
@@ -1087,11 +1108,6 @@ export function EpiphaniesView() {
                             >
                               {meta.shortLabel}
                             </span>
-                            {item.pinned && (
-                              <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/12 px-2 py-0.5 text-[11px] text-amber-200">
-                                <Pin className="h-3 w-3" /> Anchor
-                              </span>
-                            )}
                             {item.sourceAuthor && (
                               <span className="inline-flex items-center gap-1 text-[11px] text-zinc-400">
                                 <BookOpen className="h-3 w-3 text-zinc-500" />
@@ -1099,7 +1115,7 @@ export function EpiphaniesView() {
                               </span>
                             )}
                             <span className="text-[11px] text-zinc-500">
-                              {item.entryDate}
+                              {formatWarmEntryDate(item.entryDate)}
                             </span>
                           </div>
 
@@ -1107,11 +1123,11 @@ export function EpiphaniesView() {
                             <button
                               type="button"
                               onClick={() => void handleTogglePin(item)}
-                              title={item.pinned ? "Unpin" : "Pin as anchor"}
+                              title={item.pinned ? "Unpin anchor" : "Pin as anchor"}
                               className={`rounded-lg p-1.5 transition cursor-pointer ${
                                 item.pinned
                                   ? "text-amber-300 hover:bg-white/[0.06]"
-                                  : "text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.05]"
+                                  : "text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.05] sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
                               }`}
                             >
                               <Pin className="h-3.5 w-3.5" />
@@ -1120,7 +1136,7 @@ export function EpiphaniesView() {
                               type="button"
                               onClick={() => void handleCopy(item.id, item.insight)}
                               title="Copy epiphany"
-                              className="rounded-lg p-1.5 text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.05] transition cursor-pointer"
+                              className="rounded-lg p-1.5 text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.05] sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 transition cursor-pointer"
                             >
                               {copiedId === item.id ? (
                                 <Check className="h-3.5 w-3.5 text-emerald-300" />
@@ -1132,7 +1148,7 @@ export function EpiphaniesView() {
                               type="button"
                               onClick={() => startEdit(item)}
                               title="Edit"
-                              className="rounded-lg p-1.5 text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.05] transition cursor-pointer"
+                              className="rounded-lg p-1.5 text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.05] sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 transition cursor-pointer"
                             >
                               <Edit3 className="h-3.5 w-3.5" />
                             </button>
@@ -1140,7 +1156,7 @@ export function EpiphaniesView() {
                               type="button"
                               onClick={() => handleDelete(item)}
                               title="Remove"
-                              className="rounded-lg p-1.5 text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.05] transition cursor-pointer"
+                              className="rounded-lg p-1.5 text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.05] sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 transition cursor-pointer"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
@@ -1227,7 +1243,7 @@ export function EpiphaniesView() {
                                 lastTendedAt={item.lastTendedAt}
                                 createdAt={item.createdAt}
                                 onTend={() => void handleTend(item)}
-                                tendLabel="Lived this"
+                                compact
                               />
                               {quietEpiphanyIds.has(item.id) && (item.tendedCount ?? 0) > 0 && (
                                 <span className="text-[11px] text-amber-200/70">

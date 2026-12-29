@@ -278,52 +278,23 @@ function describeConnectionFreshness(iso: string | null | undefined): Connection
   };
 }
 
-function ConnectionFreshnessDots({ iso }: { iso: string | null | undefined }) {
+function ConnectionRecencyLabel({ iso }: { iso: string | null | undefined }) {
   const info = describeConnectionFreshness(iso);
-  const dotClass =
-    info.tone === "fresh"
-      ? info.filledDots === 5
-        ? "bg-emerald-300"
-        : "bg-emerald-300/80"
-      : info.tone === "warm"
-        ? "bg-emerald-300/55"
-        : "bg-amber-300/70";
-
   return (
-    <div
-      className="inline-flex items-center gap-2"
+    <span
       title={info.tooltip}
-      aria-label={info.tooltip}
+      className={`text-xs ${
+        info.tone === "stale"
+          ? "text-amber-200/85"
+          : info.tone === "unset"
+            ? "text-zinc-500"
+            : "text-zinc-300"
+      }`}
     >
-      <span
-        className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 ${
-          info.filledDots === 5 ? "bg-emerald-500/[0.08]" : ""
-        }`}
-      >
-        {[0, 1, 2, 3, 4].map((idx) => {
-          const filled = idx < info.filledDots;
-          return (
-            <span
-              key={idx}
-              className={`h-[6.5px] w-[6.5px] rounded-full transition-colors duration-300 ${
-                filled ? dotClass : "bg-[var(--border-strong)] opacity-45"
-              }`}
-            />
-          );
-        })}
-      </span>
-      <span
-        className={`text-xs ${
-          info.tone === "stale"
-            ? "text-amber-200/85"
-            : info.tone === "unset"
-              ? "text-zinc-500"
-              : "text-zinc-400"
-        }`}
-      >
-        {info.shortLabel}
-      </span>
-    </div>
+      {info.tone === "stale"
+        ? `Been a while · ${info.shortLabel}`
+        : info.shortLabel}
+    </span>
   );
 }
 
@@ -1208,19 +1179,16 @@ export function ConnectionsView({
           >
             {/* My Care Team Header */}
             <header className="flex items-center sm:items-end justify-between gap-3 sm:gap-4 sm:border-b sm:border-[var(--border-subtle)] sm:pb-6">
-              <div className="space-y-1.5 min-w-0">
-                <div className="hidden sm:block text-[11px] uppercase tracking-[0.15em] text-zinc-500">
-                  Connections
-                </div>
+              <div className="space-y-1 min-w-0">
                 <span className="sm:hidden text-xs text-zinc-400">
                   {careTeam.length > 0
                     ? `${careTeam.length} in your care team`
                     : "Therapists & coaches"}
                 </span>
-                <h1 className="hidden sm:block font-serif-soft text-4xl text-zinc-50 leading-tight">
+                <h1 className="hidden sm:block font-serif-soft text-3xl text-zinc-50 leading-tight">
                   Care &amp; Therapy
                 </h1>
-                <p className="hidden sm:block text-sm sm:text-base text-zinc-400 leading-relaxed max-w-xl">
+                <p className="hidden sm:block text-sm text-zinc-400 leading-relaxed max-w-xl">
                   Keep session times, portal links, and notes for your{" "}
                   <GlossaryTerm id="therapy_vs_coaching">therapist or coach</GlossaryTerm>.
                 </p>
@@ -1637,19 +1605,16 @@ export function ConnectionsView({
             className="space-y-5 sm:space-y-7"
           >
             <header className="flex items-center sm:items-end justify-between gap-3 sm:gap-4 sm:border-b sm:border-[var(--border-subtle)] sm:pb-6">
-              <div className="space-y-1.5 min-w-0">
-                <div className="hidden sm:block text-[11px] uppercase tracking-[0.15em] text-zinc-500">
-                  Connections
-                </div>
+              <div className="space-y-1 min-w-0">
                 <span className="sm:hidden text-xs text-zinc-400">
                   {supportCircle.length > 0
                     ? `${supportCircle.length} ${supportCircle.length === 1 ? "person" : "people"} in your circle`
                     : "Friends, family & mentors"}
                 </span>
-                <h1 className="hidden sm:block font-serif-soft text-4xl text-zinc-50 leading-tight">
+                <h1 className="hidden sm:block font-serif-soft text-3xl text-zinc-50 leading-tight">
                   Support Circle
                 </h1>
-                <p className="hidden sm:block text-sm sm:text-base text-zinc-400 leading-relaxed max-w-xl">
+                <p className="hidden sm:block text-sm text-zinc-400 leading-relaxed max-w-xl">
                   Friends, family, mentors, or{" "}
                   <GlossaryTerm id="support_group">support groups</GlossaryTerm> you feel
                   safe leaning on - practicing quiet{" "}
@@ -1951,10 +1916,12 @@ export function ConnectionsView({
                     const hasLongNotes =
                       conn.notes.length > 105 || conn.notes.includes("\n");
 
+                    const freshness = describeConnectionFreshness(conn.lastReachedOutAt);
+
                     return (
                       <div
                         key={conn.id}
-                        className="mirror-card rounded-3xl p-6 flex flex-col justify-between gap-5 hover:border-[var(--border-strong)] transition-colors"
+                        className="group mirror-card rounded-3xl p-6 flex flex-col justify-between gap-5 hover:border-[var(--border-strong)] transition-colors"
                       >
                         <div className="space-y-3">
                           <div className="flex items-start justify-between gap-3">
@@ -1964,22 +1931,19 @@ export function ConnectionsView({
                                 sfx.tick(520);
                                 setDetailConnId(conn.id);
                               }}
-                              className="space-y-1.5 min-w-0 text-left group flex-1 cursor-pointer focus:outline-none"
+                              className="space-y-1 min-w-0 text-left flex-1 cursor-pointer focus:outline-none"
                             >
                               <h3 className="font-serif-soft text-2xl text-zinc-50 group-hover:text-white truncate transition-colors">
                                 {conn.name}
                               </h3>
-                              <div className="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400">
-                                {conn.role && (
-                                  <span className="rounded-full border border-amber-400/25 bg-amber-500/10 px-2.5 py-0.5 text-amber-200">
-                                    {conn.role}
-                                  </span>
-                                )}
-                                {conn.cadence && <span>{conn.cadence}</span>}
-                              </div>
+                              {(conn.role || conn.cadence) && (
+                                <div className="text-xs text-zinc-400 truncate">
+                                  {[conn.role, conn.cadence].filter(Boolean).join(" · ")}
+                                </div>
+                              )}
                             </button>
 
-                            <div className="flex items-center gap-1 shrink-0">
+                            <div className="flex items-center gap-1 shrink-0 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100 transition-opacity">
                               <button
                                 type="button"
                                 onClick={() => openEditConnection(conn)}
@@ -2047,38 +2011,44 @@ export function ConnectionsView({
 
                         <div className="space-y-3 pt-3 border-t border-[var(--border-subtle)] text-xs">
                           <div className="flex flex-wrap items-center justify-between gap-2">
-                            <ConnectionFreshnessDots iso={conn.lastReachedOutAt} />
+                            <button
+                              type="button"
+                              onClick={() => {
+                                sfx.tick(500);
+                                setDatePickerConnId((curr) =>
+                                  curr === conn.id ? null : conn.id
+                                );
+                              }}
+                              aria-expanded={isPickerOpen}
+                              title={freshness.tooltip}
+                              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 transition cursor-pointer ${
+                                isPickerOpen
+                                  ? "border-emerald-400/40 bg-emerald-500/16 text-emerald-100"
+                                  : freshness.tone === "stale"
+                                    ? "border-amber-400/25 bg-amber-500/[0.06] text-amber-200/90 hover:bg-amber-500/12"
+                                    : "border-[var(--border-subtle)] bg-white/[0.025] hover:border-[var(--border-strong)] text-zinc-300 hover:text-zinc-100"
+                              }`}
+                            >
+                              <Calendar className="h-3 w-3 opacity-80" />
+                              <span>
+                                {freshness.tone === "unset"
+                                  ? "Log catch-up"
+                                  : freshness.tone === "stale"
+                                    ? `Been a while · ${freshness.shortLabel}`
+                                    : freshness.shortLabel}
+                              </span>
+                            </button>
 
-                            <div className="flex items-center gap-2">
-                              {conn.url && (
-                                <a
-                                  href={conn.url}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] px-3 py-1 text-zinc-300 hover:text-zinc-50 hover:bg-white/[0.05] transition"
-                                >
-                                  Open <ArrowUpRight className="h-3 w-3" />
-                                </a>
-                              )}
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  sfx.tick(500);
-                                  setDatePickerConnId((curr) =>
-                                    curr === conn.id ? null : conn.id
-                                  );
-                                }}
-                                aria-expanded={isPickerOpen}
-                                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 transition cursor-pointer ${
-                                  isPickerOpen
-                                    ? "border-emerald-400/40 bg-emerald-500/16 text-emerald-100"
-                                    : "border-[var(--border-subtle)] bg-white/[0.03] hover:border-emerald-400/30 hover:bg-emerald-500/10 text-zinc-300 hover:text-emerald-200"
-                                }`}
+                            {conn.url && (
+                              <a
+                                href={conn.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] px-3 py-1 text-zinc-300 hover:text-zinc-50 hover:bg-white/[0.05] transition"
                               >
-                                <Calendar className="h-3 w-3" />
-                                <span>Last connected</span>
-                              </button>
-                            </div>
+                                Open <ArrowUpRight className="h-3 w-3" />
+                              </a>
+                            )}
                           </div>
 
                           <AnimatePresence initial={false}>
@@ -2179,19 +2149,16 @@ export function ConnectionsView({
             className="space-y-5 sm:space-y-7"
           >
             <header className="flex items-center sm:items-end justify-between gap-3 sm:gap-4 sm:border-b sm:border-[var(--border-subtle)] sm:pb-6">
-              <div className="space-y-1.5 min-w-0">
-                <div className="hidden sm:block text-[11px] uppercase tracking-[0.15em] text-zinc-500">
-                  Notes
-                </div>
+              <div className="space-y-1 min-w-0">
                 <span className="sm:hidden text-xs text-zinc-400">
                   {bookmarks.length > 0
                     ? `${bookmarks.length} saved ${bookmarks.length === 1 ? "resource" : "resources"}`
                     : "Books, videos & articles"}
                 </span>
-                <h1 className="hidden sm:block font-serif-soft text-4xl text-zinc-50 leading-tight">
+                <h1 className="hidden sm:block font-serif-soft text-3xl text-zinc-50 leading-tight">
                   Library
                 </h1>
-                <p className="hidden sm:block text-sm sm:text-base text-zinc-400 leading-relaxed max-w-xl">
+                <p className="hidden sm:block text-sm text-zinc-400 leading-relaxed max-w-xl">
                   Bookmark books, articles, videos, and podcasts that help you stay grounded.
                 </p>
               </div>
@@ -2338,45 +2305,54 @@ export function ConnectionsView({
               )}
             </AnimatePresence>
 
-            {/* Filter Pills + Search */}
-            {bookmarks.length > 0 && (
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
-                <div className="flex flex-nowrap overflow-x-auto no-scrollbar -mx-1 px-1 pb-0.5 sm:mx-0 sm:px-0 sm:pb-0 sm:flex-wrap items-center gap-1.5">
-                  {(["all", "book", "article", "video", "podcast"] as const).map((k) => {
-                    const active = bmFilter === k;
-                    const label = k === "all" ? `All (${bookmarks.length})` : BOOKMARK_KIND_META[k].plural;
-                    return (
-                      <button
-                        key={k}
-                        type="button"
-                        onClick={() => {
-                          setBmFilter(k);
-                          sfx.tick(500);
-                        }}
-                        className={`shrink-0 whitespace-nowrap rounded-full border px-3.5 py-1.5 text-xs transition cursor-pointer ${
-                          active
-                            ? "border-zinc-100 bg-zinc-100 text-zinc-950 font-medium"
-                            : "border-[var(--border-subtle)] bg-white/[0.02] text-zinc-400 hover:text-zinc-100"
-                        }`}
-                      >
-                        {label}
-                      </button>
-                    );
-                  })}
-                </div>
+            {/* Filter Pills + Search (only show used media types once 2+ bookmarks exist) */}
+            {bookmarks.length >= 2 && (() => {
+              const presentKinds = (["book", "article", "video", "podcast"] as const).filter(
+                (k) => bookmarks.some((b) => b.kind === k)
+              );
+              return (
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
+                  {presentKinds.length >= 2 ? (
+                    <div className="flex flex-nowrap overflow-x-auto no-scrollbar -mx-1 px-1 pb-0.5 sm:mx-0 sm:px-0 sm:pb-0 sm:flex-wrap items-center gap-1.5">
+                      {(["all", ...presentKinds] as const).map((k) => {
+                        const active = bmFilter === k;
+                        const label = k === "all" ? `All (${bookmarks.length})` : BOOKMARK_KIND_META[k].plural;
+                        return (
+                          <button
+                            key={k}
+                            type="button"
+                            onClick={() => {
+                              setBmFilter(k);
+                              sfx.tick(500);
+                            }}
+                            className={`shrink-0 whitespace-nowrap rounded-full border px-3.5 py-1.5 text-xs transition cursor-pointer ${
+                              active
+                                ? "border-zinc-100 bg-zinc-100 text-zinc-950 font-medium"
+                                : "border-[var(--border-subtle)] bg-white/[0.02] text-zinc-400 hover:text-zinc-100"
+                            }`}
+                          >
+                            {label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div />
+                  )}
 
-                <div className="relative w-full sm:w-56">
-                  <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-zinc-500" />
-                  <input
-                    type="text"
-                    value={bmQuery}
-                    onChange={(e) => setBmQuery(e.target.value)}
-                    placeholder="Filter library..."
-                    className="w-full rounded-full border border-[var(--border-subtle)] bg-white/[0.025] pl-9 pr-4 py-1.5 text-xs text-zinc-200 placeholder:text-zinc-500 focus:border-[var(--border-strong)] focus:outline-none"
-                  />
+                  <div className="relative w-full sm:w-56">
+                    <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-zinc-500" />
+                    <input
+                      type="text"
+                      value={bmQuery}
+                      onChange={(e) => setBmQuery(e.target.value)}
+                      placeholder="Filter library..."
+                      className="w-full rounded-full border border-[var(--border-subtle)] bg-white/[0.025] pl-9 pr-4 py-1.5 text-xs text-zinc-200 placeholder:text-zinc-500 focus:border-[var(--border-strong)] focus:outline-none"
+                    />
+                  </div>
                 </div>
-              </div>
-            )}
+              );
+            })()}
 
             {/* Bookmark Cards */}
             {filteredBookmarks.length === 0 ? (
@@ -2401,7 +2377,7 @@ export function ConnectionsView({
                   return (
                     <div
                       key={b.id}
-                      className="mirror-card rounded-3xl p-6 flex flex-col justify-between gap-4"
+                      className="group mirror-card rounded-3xl p-6 flex flex-col justify-between gap-4"
                     >
                       <div className="space-y-3">
                         <div className="flex items-center justify-between gap-2">
@@ -2420,7 +2396,7 @@ export function ConnectionsView({
                               className={`flex h-7 w-7 items-center justify-center rounded-full transition cursor-pointer ${
                                 b.pinned
                                   ? "text-amber-300 bg-amber-500/12"
-                                  : "text-zinc-500 hover:text-zinc-100 hover:bg-white/[0.06]"
+                                  : "text-zinc-500 hover:text-zinc-100 hover:bg-white/[0.06] sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
                               }`}
                             >
                               <Pin className="h-3.5 w-3.5" />
@@ -2429,7 +2405,7 @@ export function ConnectionsView({
                               type="button"
                               onClick={() => openEditBookmark(b)}
                               aria-label={`Edit ${b.title}`}
-                              className="flex h-7 w-7 items-center justify-center rounded-full text-zinc-500 hover:text-zinc-100 hover:bg-white/[0.06] transition cursor-pointer"
+                              className="flex h-7 w-7 items-center justify-center rounded-full text-zinc-500 hover:text-zinc-100 hover:bg-white/[0.06] sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 transition cursor-pointer"
                             >
                               <Pencil className="h-3.5 w-3.5" />
                             </button>
@@ -2437,7 +2413,7 @@ export function ConnectionsView({
                               type="button"
                               onClick={() => void handleDeleteBookmark(b)}
                               aria-label={`Remove ${b.title}`}
-                              className="flex h-7 w-7 items-center justify-center rounded-full text-zinc-500 hover:text-rose-300 hover:bg-rose-500/10 transition cursor-pointer"
+                              className="flex h-7 w-7 items-center justify-center rounded-full text-zinc-500 hover:text-rose-300 hover:bg-rose-500/10 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 transition cursor-pointer"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
@@ -2705,7 +2681,7 @@ export function ConnectionsView({
                   <span className="text-[11px] uppercase tracking-[0.12em] text-zinc-500">
                     Last connected
                   </span>
-                  <ConnectionFreshnessDots iso={detailConn.lastReachedOutAt} />
+                  <ConnectionRecencyLabel iso={detailConn.lastReachedOutAt} />
                 </div>
 
                 <div className="flex flex-wrap items-center gap-1.5">

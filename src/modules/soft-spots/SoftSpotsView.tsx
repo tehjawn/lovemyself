@@ -1029,16 +1029,6 @@ export function SoftSpotsView() {
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          <Link
-            href="/flashcards"
-            onClick={() => sfx.tick(520)}
-            className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] px-3.5 py-2 text-xs text-zinc-300 hover:text-zinc-100 hover:border-[var(--border-strong)] transition"
-            title="Practice Deck: Emotional Maturity"
-          >
-            <Layers className="h-3.5 w-3.5 text-emerald-300/85" />
-            Practice Deck
-          </Link>
-
           <button
             type="button"
             onClick={toggleVeil}
@@ -1452,13 +1442,6 @@ export function SoftSpotsView() {
                 </button>
               )}
 
-              {totalHandled > 0 && (
-                <div className="hidden md:inline-flex items-center gap-1.5 text-xs text-emerald-300/85">
-                  <Feather className="h-3.5 w-3.5" />
-                  Tended in practice
-                </div>
-              )}
-
               {/* List / Grid View Toggle (desktop only - mobile stays in clean list flow) */}
               <div className="hidden sm:inline-flex items-center rounded-full border border-[var(--border-subtle)] bg-white/[0.02] p-0.5">
                 <button
@@ -1490,13 +1473,6 @@ export function SoftSpotsView() {
               </div>
             </div>
           </div>
-
-          {visibleSpots.length >= 2 && (
-            <div className="hidden sm:flex items-center justify-between px-1 text-[11px] text-zinc-500">
-              <span>Drag to order by what feels most present to focus on</span>
-              <span>Top = most present</span>
-            </div>
-          )}
 
           {/* Master Grid OR Master List with Smooth Drag-and-Drop & Animated Status Glyphs */}
           {viewMode === "grid" ? (
@@ -1922,11 +1898,6 @@ export function SoftSpotsView() {
                         className="rounded-full border border-[var(--border-subtle)] bg-white/[0.025] hover:bg-white/[0.06] px-4 py-2 text-xs text-zinc-300 hover:text-zinc-100 transition cursor-pointer"
                       >
                         Came up today
-                        {spot.visitedCount > 0 && (
-                          <span className="ml-1.5 font-mono text-zinc-400">
-                            ({spot.visitedCount})
-                          </span>
-                        )}
                       </button>
                       <button
                         type="button"
@@ -1934,11 +1905,6 @@ export function SoftSpotsView() {
                         className="rounded-full border border-emerald-400/35 bg-emerald-500/12 hover:bg-emerald-500/20 px-4 py-2 text-xs text-emerald-200 font-medium transition cursor-pointer"
                       >
                         Handled calmly
-                        {spot.handledCount > 0 && (
-                          <span className="ml-1.5 font-mono text-emerald-300">
-                            ({spot.handledCount})
-                          </span>
-                        )}
                       </button>
                     </div>
 

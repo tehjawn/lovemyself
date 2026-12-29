@@ -343,15 +343,6 @@ export function SmallWinsView() {
               <span>{mobileComposerOpen ? "Close" : "Keep win"}</span>
             </button>
           )}
-
-          {wins.length > 0 && (
-            <div className="hidden sm:inline-flex items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] px-3.5 py-1.5 text-xs text-zinc-400">
-              <WinSticker id="smiley" className="h-4 w-4" />
-              <span>
-                {wins.length} {wins.length === 1 ? "win" : "wins"} kept
-              </span>
-            </div>
-          )}
         </div>
       </header>
 
@@ -447,10 +438,6 @@ export function SmallWinsView() {
               </>
             )}
           </button>
-
-          <span className="text-[11px] text-zinc-600">
-            {WIN_STICKERS.find((s) => s.id === sticker)?.label} sticker
-          </span>
         </div>
 
         <AnimatePresence>

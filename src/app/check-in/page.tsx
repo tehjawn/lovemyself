@@ -10,6 +10,7 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUpRight,
+  Calendar,
   Camera,
   Check,
   ChevronDown,
@@ -53,6 +54,7 @@ const SteadinessCheckModal = dynamic(
   { ssr: false }
 );
 import { getPersonalNames, subscribePersonalNames } from "@/lib/appSpace";
+import { getWorkspacePrefs, subscribeWorkspacePrefs } from "@/lib/workspacePrefs";
 import { audioSanctuary } from "@/lib/audioController";
 import { formatLocalTime, getLocalDateKey, isTodayEntry } from "@/lib/dateUtils";
 import { checkWarmReturnState } from "@/lib/gentlePresence";
@@ -251,6 +253,16 @@ function DailyContent() {
   const [error, setError] = useState<string | null>(null);
   const [recentLogs, setRecentLogs] = useState<CheckInRecord[]>([]);
   const [showRecent, setShowRecent] = useState(false);
+  const [showDatePicker, setShowDatePicker] = useState(false);
+  const [showScores, setShowScores] = useState(false);
+  const [expandedAnalysisIds, setExpandedAnalysisIds] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    setShowScores(getWorkspacePrefs().showScores);
+    return subscribeWorkspacePrefs(() => {
+      setShowScores(getWorkspacePrefs().showScores);
+    });
+  }, []);
 
   const checkInDraft = useAutoDraft(
     "today_checkin_draft",
@@ -1189,12 +1201,45 @@ function DailyContent() {
           </button>
         </div>
 
-        <input
-          type="date"
-          value={entryDate}
-          onChange={(e) => setEntryDate(e.target.value)}
-          className="rounded-full border border-white/[0.07] bg-transparent px-2.5 sm:px-3 py-1 text-[11px] font-mono text-zinc-400 focus:outline-none focus:border-white/20 shrink-0"
-        />
+        {showDatePicker ? (
+          <input
+            type="date"
+            value={entryDate}
+            onChange={(e) => {
+              setEntryDate(e.target.value);
+              setShowDatePicker(false);
+            }}
+            onBlur={() => setShowDatePicker(false)}
+            autoFocus
+            className="rounded-full border border-white/[0.12] bg-white/[0.03] px-2.5 sm:px-3 py-1 text-[11px] font-mono text-zinc-200 focus:outline-none focus:border-white/25 shrink-0"
+          />
+        ) : (
+          <button
+            type="button"
+            onClick={() => {
+              sfx.tick(500);
+              setShowDatePicker(true);
+            }}
+            title="Change entry date"
+            className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.07] bg-transparent hover:border-white/15 hover:text-zinc-200 px-3 py-1 text-xs text-zinc-400 transition cursor-pointer shrink-0"
+          >
+            <Calendar className="h-3 w-3 opacity-75" />
+            <span>
+              {entryDate === getLocalDateKey()
+                ? "Today"
+                : (() => {
+                    const p = entryDate.split("-").map(Number);
+                    if (p.length === 3 && p.every(Number.isFinite)) {
+                      return new Date(p[0], p[1] - 1, p[2]).toLocaleDateString(undefined, {
+                        month: "short",
+                        day: "numeric",
+                      });
+                    }
+                    return entryDate;
+                  })()}
+            </span>
+          </button>
+        )}
       </div>
 
       {checkInDraft.restoredAt && (
@@ -1320,7 +1365,10 @@ function DailyContent() {
                           {todayPulses.length === 1
                             ? "1 check-in today"
                             : `${todayPulses.length} check-ins today`}{" "}
-                          · Steadiness {latestTodayPulse.moodScore ?? "-"}/10
+                          ·{" "}
+                          {showScores
+                            ? `Steadiness ${latestTodayPulse.moodScore ?? "-"}/10`
+                            : getPulseWaveMeta(latestTodayPulse.anxietyScore).label}
                         </div>
                       ) : (
                         <div className="text-xs uppercase tracking-[0.16em] text-zinc-500">
@@ -1409,12 +1457,6 @@ function DailyContent() {
                         How do you feel right now?
                       </h1>
                     </div>
-
-                    {todayWave.length > 0 && (
-                      <div className="w-full max-w-md mx-auto rounded-2xl border border-[var(--border-subtle)] bg-white/[0.02] px-4 py-2.5">
-                        <TodayWaveTimeline entries={todayWave} showCount={false} compact />
-                      </div>
-                    )}
 
                     <div className="space-y-3 sm:space-y-4">
                       <div className="flex items-center justify-center gap-3 sm:gap-6">
@@ -1573,18 +1615,7 @@ function DailyContent() {
                             Go deeper (3 questions) <ArrowRight className="h-3.5 w-3.5" />
                           </button>
                         </>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setMode("biometric");
-                            sfx.tick(540);
-                          }}
-                          className="text-xs text-zinc-500 hover:text-zinc-200 transition cursor-pointer pt-1"
-                        >
-                          Or open Mirror (camera, voice, or writing) →
-                        </button>
-                      )}
+                      ) : null}
                     </div>
                   </motion.div>
                 )}
@@ -1684,7 +1715,7 @@ function DailyContent() {
                     className="space-y-5 sm:space-y-7 max-w-xl mx-auto w-full py-1 sm:py-2"
                   >
                     <div className="text-center space-y-1.5 sm:space-y-2">
-                      <div className="text-xs text-zinc-500">Step 5 of 5 · Optional</div>
+                      <div className="text-xs text-zinc-500">Optional note</div>
                       <h1 className="text-xl sm:text-3xl text-zinc-50 leading-tight">
                         Anything you&apos;d like to leave here?
                       </h1>
@@ -1991,10 +2022,12 @@ function DailyContent() {
                   <div className="flex items-center justify-between text-xs">
                     <span className="text-zinc-300">How heavy does today feel?</span>
                     <span className="text-zinc-200">
-                      {getHeavinessLabel(anxietyScore)}{" "}
-                      <span className="font-mono text-zinc-500 ml-1">
-                        ({anxietyScore}/10)
-                      </span>
+                      {getHeavinessLabel(anxietyScore)}
+                      {showScores && (
+                        <span className="font-mono text-zinc-500 ml-1.5">
+                          ({anxietyScore}/10)
+                        </span>
+                      )}
                     </span>
                   </div>
                   <input
@@ -2085,18 +2118,36 @@ function DailyContent() {
 
           {showRecent && (
             <div className="divide-y divide-white/[0.06]">
-              {recentLogs.map((c) => (
-                <div key={c.id} className="py-4 space-y-3">
-                  <div className="flex items-center justify-between text-xs">
-                    <div className="flex items-center gap-3 font-mono text-zinc-400">
-                      <span>
-                        {c.entryDate}
+              {recentLogs.map((c) => {
+                const waveMeta = getPulseWaveMeta(c.anxietyScore);
+                const warmDate = (() => {
+                  if (c.entryDate === getLocalDateKey()) return "Today";
+                  const p = c.entryDate.split("-").map(Number);
+                  if (p.length === 3 && p.every(Number.isFinite)) {
+                    return new Date(p[0], p[1] - 1, p[2]).toLocaleDateString(undefined, {
+                      month: "short",
+                      day: "numeric",
+                    });
+                  }
+                  return c.entryDate;
+                })();
+                const isAnalysisOpen = Boolean(expandedAnalysisIds[c.id]);
+                return (
+                <div key={c.id} className="py-4 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <div className="flex flex-wrap items-center gap-2.5 text-zinc-400">
+                      <span className="inline-flex items-center gap-1.5 text-zinc-200">
+                        <PatternStatusGlyph stage={waveMeta.stage} className="h-3.5 w-3.5" showTooltip={false} />
+                        <span>{waveMeta.label}</span>
+                      </span>
+                      <span className="text-zinc-500">
+                        {warmDate}
                         {formatLocalTime(c.createdAt) ? ` · ${formatLocalTime(c.createdAt)}` : ""}
                       </span>
-                      <span>Heaviness {c.anxietyScore}/10</span>
-                      {c.analysis && (
-                        <span className="text-emerald-400">
-                          Steadiness {c.analysis.restraint}
+                      {showScores && (
+                        <span className="font-mono text-[11px] text-zinc-500">
+                          {c.anxietyScore}/10
+                          {c.analysis ? ` · Steadiness ${c.analysis.restraint}` : ""}
                         </span>
                       )}
                     </div>
@@ -2144,9 +2195,32 @@ function DailyContent() {
                     ) : (
                       <audio src={`/api/media/${c.mediaPath}`} controls className="w-full h-9" />
                     ))}
-                  {c.analysis && <LinguisticScoreCard analysis={c.analysis} compact />}
+                  {c.analysis && (
+                    <div className="space-y-2 pt-0.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          sfx.tick(490);
+                          setExpandedAnalysisIds((prev) => ({
+                            ...prev,
+                            [c.id]: !prev[c.id],
+                          }));
+                        }}
+                        className="inline-flex items-center gap-1 text-[11px] text-zinc-500 hover:text-zinc-200 transition cursor-pointer"
+                      >
+                        <span>{isAnalysisOpen ? "Hide language notes" : "Language notes"}</span>
+                        {isAnalysisOpen ? (
+                          <ChevronUp className="h-3 w-3" />
+                        ) : (
+                          <ChevronDown className="h-3 w-3" />
+                        )}
+                      </button>
+                      {isAnalysisOpen && <LinguisticScoreCard analysis={c.analysis} compact />}
+                    </div>
+                  )}
                 </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>

@@ -9,7 +9,6 @@ import {
   Check,
   Search,
   Sparkles,
-  Unlock,
   X,
 } from "lucide-react";
 import { getLocalDateKey } from "@/lib/dateUtils";
@@ -41,9 +40,7 @@ export function TimelessLibraryPanel({
   onToggleBrowseAll: (browseAll: boolean) => Promise<void>;
   onSaveToMine: (item: LibraryEpiphany, personalNote: string) => Promise<void>;
 }) {
-  const [themeFilter, setThemeFilter] = useState<
-    "all" | "open" | "unturned" | EpiphanyThemeId
-  >("all");
+  const [themeFilter, setThemeFilter] = useState<"all" | EpiphanyThemeId>("all");
   const [search, setSearch] = useState("");
   const [justTurnedId, setJustTurnedId] = useState<string | null>(null);
   const [savingNoteForId, setSavingNoteForId] = useState<string | null>(null);
@@ -65,36 +62,34 @@ export function TimelessLibraryPanel({
 
   const deferredSearch = useDeferredValue(search);
 
-  const filteredItems = useMemo(() => {
+  const { openItems, nextUnturnedItem, unturnedCount } = useMemo(() => {
     const q = deferredSearch.trim().toLowerCase();
-    return TIMELESS_EPIPHANIES.filter((item) => {
+    const openList: LibraryEpiphany[] = [];
+    const unturnedList: LibraryEpiphany[] = [];
+
+    for (const item of TIMELESS_EPIPHANIES) {
+      if (themeFilter !== "all" && item.theme !== themeFilter) continue;
       const open = libraryState.browseAll || unlockedSet.has(item.id);
-      if (themeFilter === "open" && !open) return false;
-      if (themeFilter === "unturned" && open) return false;
-      if (
-        themeFilter !== "all" &&
-        themeFilter !== "open" &&
-        themeFilter !== "unturned" &&
-        item.theme !== themeFilter
-      ) {
-        return false;
-      }
-      if (!q) return true;
-      if (!open) {
-        // Don't spoil unturned insights in search, only match theme/era
-        const meta = getThemeMeta(item.theme);
-        return (
-          meta.label.toLowerCase().includes(q) ||
+      if (open) {
+        if (
+          !q ||
+          item.insight.toLowerCase().includes(q) ||
+          item.author.toLowerCase().includes(q) ||
+          item.whyItLands.toLowerCase().includes(q) ||
           item.era.toLowerCase().includes(q)
-        );
+        ) {
+          openList.push(item);
+        }
+      } else {
+        unturnedList.push(item);
       }
-      return (
-        item.insight.toLowerCase().includes(q) ||
-        item.author.toLowerCase().includes(q) ||
-        item.whyItLands.toLowerCase().includes(q) ||
-        item.era.toLowerCase().includes(q)
-      );
-    });
+    }
+
+    return {
+      openItems: openList,
+      nextUnturnedItem: unturnedList[0] ?? null,
+      unturnedCount: unturnedList.length,
+    };
   }, [themeFilter, deferredSearch, libraryState.browseAll, unlockedSet]);
 
   const handleTurnSpecific = async (item: LibraryEpiphany) => {
@@ -113,11 +108,7 @@ export function TimelessLibraryPanel({
     if (turnInfo.availableTurns <= 0 || busyId) return;
     const pool = TIMELESS_EPIPHANIES.filter((item) => {
       if (unlockedSet.has(item.id)) return false;
-      if (
-        themeFilter !== "all" &&
-        themeFilter !== "open" &&
-        themeFilter !== "unturned"
-      ) {
+      if (themeFilter !== "all") {
         return item.theme === themeFilter;
       }
       return true;
@@ -144,67 +135,46 @@ export function TimelessLibraryPanel({
     }
   };
 
-  const progressPct = Math.round((turnInfo.openCount / turnInfo.totalCount) * 100);
-
   return (
     <div className="space-y-6">
-      {/* Calm Discovery & Unlock Progress Bar */}
-      <section className="mirror-card rounded-3xl p-5 sm:p-6 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-300">
-                <BookOpen className="h-3.5 w-3.5" />
-                Timeless Library
-              </span>
-              <span className="text-xs text-zinc-500">·</span>
-              <span className="text-xs text-zinc-300 tabular-nums">
-                {turnInfo.openCount} of {turnInfo.totalCount} open
-              </span>
-            </div>
-            <p className="text-xs text-zinc-400 leading-relaxed">
-              {turnInfo.nextTurnHint}
-            </p>
+      {/* Quiet Library Strip (no progress bar or unlock meter) */}
+      <section className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-3xl border border-[var(--border-subtle)] bg-white/[0.02] px-5 py-4">
+        <div className="space-y-0.5">
+          <div className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-300">
+            <BookOpen className="h-3.5 w-3.5" />
+            Timeless Library
           </div>
-
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-            {!libraryState.browseAll && turnInfo.availableTurns > 0 && (
-              <button
-                type="button"
-                onClick={handleTurnNextAvailable}
-                disabled={Boolean(busyId)}
-                className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-4 py-2 text-xs font-medium transition cursor-pointer disabled:opacity-50"
-              >
-                <Sparkles className="h-3.5 w-3.5" />
-                Turn a page ({turnInfo.availableTurns} ready)
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={() => {
-                sfx.tick(libraryState.browseAll ? 460 : 580);
-                void onToggleBrowseAll(!libraryState.browseAll);
-              }}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs transition cursor-pointer ${
-                libraryState.browseAll
-                  ? "border-emerald-400/30 bg-emerald-500/12 text-emerald-200"
-                  : "border-[var(--border-subtle)] bg-white/[0.02] text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.05]"
-              }`}
-              title="Open every unturned page freely whenever you want to browse"
-            >
-              <Unlock className="h-3.5 w-3.5" />
-              {libraryState.browseAll ? "All 96 open" : "Browse all freely"}
-            </button>
-          </div>
+          <p className="text-xs text-zinc-400 leading-relaxed">
+            {libraryState.browseAll
+              ? "Browsing the full shelf at your own pace."
+              : "A quiet shelf of reflections that opens one page at a time."}
+          </p>
         </div>
 
-        {/* Hairline calm progress indicator */}
-        <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/[0.06]">
-          <div
-            style={{ width: `${progressPct}%` }}
-            className="h-full rounded-full bg-emerald-400/75 transition-[width] duration-500 ease-out"
-          />
+        <div className="flex flex-wrap items-center gap-3 shrink-0">
+          {!libraryState.browseAll && turnInfo.availableTurns > 0 && (
+            <button
+              type="button"
+              onClick={handleTurnNextAvailable}
+              disabled={Boolean(busyId)}
+              className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-4 py-1.5 text-xs font-medium transition cursor-pointer disabled:opacity-50"
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              Turn today&apos;s page
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => {
+              sfx.tick(libraryState.browseAll ? 460 : 580);
+              void onToggleBrowseAll(!libraryState.browseAll);
+            }}
+            className="text-xs text-zinc-400 hover:text-zinc-100 underline decoration-dotted underline-offset-4 transition cursor-pointer py-1"
+            title="Switch between one page at a time and browsing all reflections freely"
+          >
+            {libraryState.browseAll ? "One page at a time" : "Show all"}
+          </button>
         </div>
       </section>
 
@@ -264,34 +234,20 @@ export function TimelessLibraryPanel({
 
       {/* Filter Pills + Quiet Search */}
       <div className="space-y-3">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="relative flex-1 max-w-sm">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-zinc-500" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search insights, authors, or eras..."
-              className="mirror-input w-full rounded-full pl-9 pr-4 py-2 text-xs text-zinc-100 placeholder:text-zinc-500"
-            />
-          </div>
-          <div className="text-xs text-zinc-500 tabular-nums">
-            Showing {filteredItems.length} of {TIMELESS_EPIPHANIES.length}
-          </div>
+        <div className="relative max-w-sm">
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-zinc-500" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search insights, authors, or eras..."
+            className="mirror-input w-full rounded-full pl-9 pr-4 py-2 text-xs text-zinc-100 placeholder:text-zinc-500"
+          />
         </div>
 
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-nowrap overflow-x-auto no-scrollbar sm:flex-wrap gap-1.5 pb-0.5 sm:pb-0">
           {[
             { id: "all" as const, label: "All" },
-            { id: "open" as const, label: `Open (${turnInfo.openCount})` },
-            ...(turnInfo.remainingLockedCount > 0 && !libraryState.browseAll
-              ? [
-                  {
-                    id: "unturned" as const,
-                    label: `Unturned (${turnInfo.remainingLockedCount})`,
-                  },
-                ]
-              : []),
             ...EPIPHANY_THEMES.map((t) => ({ id: t.id, label: t.shortLabel })),
           ].map((pill) => {
             const active = themeFilter === pill.id;
@@ -303,7 +259,7 @@ export function TimelessLibraryPanel({
                   sfx.tick(520);
                   setThemeFilter(pill.id);
                 }}
-                className={`rounded-full px-3 py-1.5 text-xs border transition cursor-pointer ${
+                className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-xs border transition cursor-pointer ${
                   active
                     ? "border-zinc-200/40 bg-zinc-100 text-zinc-950 font-medium"
                     : "border-[var(--border-subtle)] bg-white/[0.02] text-zinc-400 hover:text-zinc-100 hover:border-[var(--border-strong)]"
@@ -318,53 +274,53 @@ export function TimelessLibraryPanel({
 
       {/* Literary Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {filteredItems.map((item) => {
-          const open = isCardOpen(item.id);
+        {!libraryState.browseAll && !deferredSearch.trim() && nextUnturnedItem && (
+          <div className="rounded-3xl border border-dashed border-[var(--border-strong)]/70 bg-white/[0.015] p-5 flex flex-col justify-between gap-4 min-h-[176px]">
+            <div className="space-y-1.5">
+              <div className="flex items-center gap-2 text-sm text-zinc-200 font-serif-soft">
+                <BookOpen className="h-4 w-4 text-emerald-300/80" />
+                <span>Next unturned page</span>
+              </div>
+              <p className="text-xs text-zinc-400 leading-relaxed">
+                {turnInfo.availableTurns > 0
+                  ? `${unturnedCount} quiet ${unturnedCount === 1 ? "page waits" : "pages wait"} ahead. Turn one whenever you'd like.`
+                  : "Another page opens tomorrow - or tap Show all above anytime to browse freely."}
+              </p>
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              {turnInfo.availableTurns > 0 ? (
+                <button
+                  type="button"
+                  disabled={Boolean(busyId)}
+                  onClick={() => void handleTurnSpecific(nextUnturnedItem)}
+                  className="inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-3.5 py-1.5 text-xs font-medium transition cursor-pointer disabled:opacity-50"
+                >
+                  <Sparkles className="h-3.5 w-3.5" />
+                  Turn page
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    sfx.tick(520);
+                    void onToggleBrowseAll(true);
+                  }}
+                  className="shrink-0 whitespace-nowrap text-xs text-zinc-400 hover:text-zinc-100 transition cursor-pointer"
+                >
+                  Browse all freely →
+                </button>
+              )}
+              <span className="text-[11px] text-zinc-500 truncate min-w-0">
+                {nextUnturnedItem.era}
+              </span>
+            </div>
+          </div>
+        )}
+
+        {openItems.map((item) => {
           const themeMeta = getThemeMeta(item.theme);
           const saved = savedLibraryIds.has(item.id);
           const addingNote = savingNoteForId === item.id;
-
-          if (!open) {
-            const canTurn = turnInfo.availableTurns > 0;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                disabled={!canTurn || busyId === item.id}
-                onClick={() => void handleTurnSpecific(item)}
-                className={`cv-auto group rounded-3xl border border-dashed p-5 text-left transition flex flex-col justify-between gap-5 min-h-[188px] ${
-                  canTurn
-                    ? "border-emerald-400/30 bg-emerald-500/[0.03] hover:bg-emerald-500/[0.08] hover:border-emerald-400/50 cursor-pointer"
-                    : "border-[var(--border-subtle)] bg-white/[0.015] opacity-75 cursor-default"
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span
-                    className={`inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${themeMeta.toneClass}`}
-                  >
-                    {themeMeta.shortLabel}
-                  </span>
-                  <span className="text-[11px] text-zinc-500">{item.era}</span>
-                </div>
-
-                <div className="space-y-1.5 py-1">
-                  <div className="flex items-center gap-2 text-sm text-zinc-300 font-serif-soft">
-                    <BookOpen className="h-4 w-4 text-zinc-500 group-hover:text-emerald-300 transition" />
-                    <span>Unturned page</span>
-                  </div>
-                  <p className="text-xs text-zinc-500 leading-relaxed">
-                    {canTurn
-                      ? "Tap to turn this page and discover an epiphany from this era."
-                      : "Opens tomorrow or whenever you log a pulse, small win, or epiphany."}
-                  </p>
-                </div>
-
-                <div className="text-xs font-medium text-emerald-300/90">
-                  {canTurn ? "Turn page →" : "Waiting quietly"}
-                </div>
-              </button>
-            );
-          }
 
           return (
             <div
@@ -456,7 +412,7 @@ export function TimelessLibraryPanel({
         })}
       </div>
 
-      {filteredItems.length === 0 && (
+      {openItems.length === 0 && !nextUnturnedItem && (
         <div className="mirror-card rounded-3xl p-8 text-center text-xs text-zinc-500">
           No matching epiphanies in this filter. Try clearing your search or switching themes.
         </div>

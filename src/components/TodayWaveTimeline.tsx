@@ -293,11 +293,6 @@ export function TodayWaveTimeline({
           <span className={selectedStop.style.textClass}>
             {selectedStop.style.label}
           </span>
-          {selectedStop.entry.moodScore != null && (
-            <span className="text-zinc-500">
-              · Steadiness {selectedStop.entry.moodScore}/10
-            </span>
-          )}
           {selectedStop.entry.feelingWords &&
             selectedStop.entry.feelingWords.length > 0 && (
               <span className="text-zinc-400">
