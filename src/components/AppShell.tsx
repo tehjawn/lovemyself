@@ -1668,24 +1668,25 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </Link>
           )}
 
-          {/* Primary Calm Anchor: Take a Breath */}
-          <button
-            type="button"
-            onClick={() => {
-              sfx.tick(480);
-              if (isMobile) setMobileDrawerOpen(false);
-              else closePeekImmediately();
-              setPauseOpen(true);
-            }}
-            title="60-second breathing reset & calm scripts (Cmd+Shift+G)"
-            className="w-full flex items-center justify-between gap-2 rounded-2xl border border-emerald-400/20 bg-emerald-500/[0.08] hover:bg-emerald-500/[0.14] px-3.5 py-2.5 text-[0.9rem] text-emerald-200 transition cursor-pointer"
-          >
-            <span className="flex items-center gap-2.5 font-medium whitespace-nowrap">
-              <Wind className="h-[17px] w-[17px] shrink-0 text-emerald-300" />
-              Take a Breath
-            </span>
-            <span className="text-[0.78rem] text-emerald-300/75 shrink-0">60s</span>
-          </button>
+          {/* Primary Calm Anchor: Take a Breath (desktop sidebar only; mobile top bar always has it) */}
+          {!isMobile && (
+            <button
+              type="button"
+              onClick={() => {
+                sfx.tick(480);
+                closePeekImmediately();
+                setPauseOpen(true);
+              }}
+              title="60-second breathing reset & calm scripts (Cmd+Shift+G)"
+              className="w-full flex items-center justify-between gap-2 rounded-2xl border border-emerald-400/20 bg-emerald-500/[0.08] hover:bg-emerald-500/[0.14] px-3.5 py-2.5 text-[0.9rem] text-emerald-200 transition cursor-pointer"
+            >
+              <span className="flex items-center gap-2.5 font-medium whitespace-nowrap">
+                <Wind className="h-[17px] w-[17px] shrink-0 text-emerald-300" />
+                Take a Breath
+              </span>
+              <span className="text-[0.78rem] text-emerald-300/75 shrink-0">60s</span>
+            </button>
+          )}
 
           {isMobile && (
             <PwaDrawerBanner onDone={() => setMobileDrawerOpen(false)} />
@@ -1693,26 +1694,25 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
           {/* Subdued Bottom Utility Links */}
           <div className="space-y-0.5 pt-0.5">
-            <button
-              type="button"
-              onClick={() => {
-                sfx.tick(520);
-                if (isMobile) setMobileDrawerOpen(false);
-                else closePeekImmediately();
-                setTimeout(() => setPaletteOpen(true), isMobile ? 80 : 0);
-              }}
-              className="w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-[0.86rem] text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04] transition cursor-pointer"
-            >
-              <span className="flex items-center gap-2.5">
-                <Search className="h-4 w-4 text-zinc-500" />
-                Search
-              </span>
-              {!isMobile && (
+            {!isMobile && (
+              <button
+                type="button"
+                onClick={() => {
+                  sfx.tick(520);
+                  closePeekImmediately();
+                  setPaletteOpen(true);
+                }}
+                className="w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-[0.86rem] text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04] transition cursor-pointer"
+              >
+                <span className="flex items-center gap-2.5">
+                  <Search className="h-4 w-4 text-zinc-500" />
+                  Search
+                </span>
                 <kbd className="font-mono text-[0.72rem] text-zinc-500">
                   {isMac ? "⌘K" : "Ctrl+K"}
                 </kbd>
-              )}
-            </button>
+              </button>
+            )}
 
             <Link
               href="/appendix"
