@@ -404,4 +404,10 @@ test("Visual hygiene: zero unguarded radial-gradient or blur-2xl glow clipping a
     /aria-label="Loops layout"/,
     "LoveOurselves Loops should expose unified Cards | List toggle"
   );
+
+  const rotatingSrc = read("src/components/RotatingCalmText.tsx");
+  assert.match(rotatingSrc, /useReducedMotion/, "RotatingCalmText must respect reduced motion");
+  assert.match(practiceSrc, /RotatingCalmText/, "Custom Scenario loader should use RotatingCalmText");
+  const liveSrc = read("src/app/live/page.tsx");
+  assert.doesNotMatch(liveSrc, /qwen2\.5:14b/, "Live voice loader should use calm human copy instead of raw model names");
 });

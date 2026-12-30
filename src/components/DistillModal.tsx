@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
+import { RotatingCalmText } from "@/components/RotatingCalmText";
 import {
   Archive,
   Check,
@@ -291,8 +292,15 @@ export function DistillModal({
                     ))}
                   </div>
                   <div className="space-y-1">
-                    <div className="font-serif-soft text-lg text-zinc-100">
-                      Reading your {scopedItems.length} {nounPlural} gently...
+                    <div className="font-serif-soft text-lg text-zinc-100 min-h-[1.75rem]">
+                      <RotatingCalmText
+                        phrases={[
+                          `Reading your ${scopedItems.length} ${nounPlural} gently...`,
+                          "Noticing overlapping threads...",
+                          "Keeping your voice intact...",
+                          "Weaving a quieter list...",
+                        ]}
+                      />
                     </div>
                     <p className="text-xs text-zinc-500">
                       Looking for natural threads that belong together.

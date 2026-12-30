@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
+import { RotatingCalmText } from "@/components/RotatingCalmText";
 import { radialGlow } from "@/lib/glow";
 import {
   ArrowDown,
@@ -788,7 +789,14 @@ export function CouplesTalkView() {
                     />
                     <span className="relative h-2.5 w-2.5 rounded-full bg-emerald-300/90" />
                   </span>
-                  <span>Listening to both sides...</span>
+                  <RotatingCalmText
+                    phrases={[
+                      "Listening to both sides...",
+                      "Holding room for each perspective...",
+                      "Tracing the loop gently...",
+                      "Finding words that soften the edge...",
+                    ]}
+                  />
                 </div>
               )}
             </div>

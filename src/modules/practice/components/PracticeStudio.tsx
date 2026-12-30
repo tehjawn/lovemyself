@@ -35,6 +35,7 @@ import {
   X,
 } from "lucide-react";
 import { SpeakButton } from "@/components/SpeakButton";
+import { RotatingCalmText } from "@/components/RotatingCalmText";
 import { audioSanctuary } from "@/lib/audioController";
 import {
   handleActionModEnter,
@@ -167,6 +168,14 @@ const MIXED_FEATURED_TEXT_DIMS = new Set<DimensionId>([
   "ownership",
   "repair",
 ]);
+
+const CUSTOM_SCENARIO_LOADING_PHRASES = [
+  "Setting the scene...",
+  "Shaping your 3-turn conversation...",
+  "Finding grounded words...",
+  "Balancing each turn...",
+  "Almost ready to rehearse...",
+] as const;
 
 export function PracticeStudio() {
   const submitShortcut = useSubmitShortcutLabel();
@@ -2041,8 +2050,8 @@ export function PracticeStudio() {
                         ))}
                       </div>
                       <div className="space-y-1">
-                        <div className="font-serif-soft text-lg text-zinc-100">
-                          Crafting your 3-turn conversation...
+                        <div className="font-serif-soft text-lg text-zinc-100 min-h-[1.75rem]">
+                          <RotatingCalmText phrases={CUSTOM_SCENARIO_LOADING_PHRASES} />
                         </div>
                         <p className="text-xs text-zinc-500">
                           Running privately on your Mac via Ollama.

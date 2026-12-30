@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { Check, Loader2, Shield, Sparkles } from "lucide-react";
 import { LinguisticScoreCard } from "@/components/LinguisticScoreCard";
+import { RotatingCalmText } from "@/components/RotatingCalmText";
 import type { CheckInRecord, ProsodyMetrics } from "@/types/mirror";
 import { sfx } from "@/lib/sfx";
 
@@ -83,9 +84,8 @@ export default function LiveMirrorStudioPage() {
           </h1>
           <p className="text-xs text-zinc-400 mt-1 max-w-2xl">
             Rehearse a difficult boundary, speak through a trigger, or simply watch your nervous
-            system settle in real time. Record to run offline{" "}
-            <code className="text-zinc-300">whisper.cpp</code> transcription +{" "}
-            <code className="text-zinc-300">qwen2.5:14b</code> linguistic analysis.
+            system settle in real time. Record to run private, offline transcription and reflection
+            on your Mac.
           </p>
         </div>
       </div>
@@ -106,8 +106,8 @@ export default function LiveMirrorStudioPage() {
             <div className="text-sm font-semibold text-zinc-100">
               Analyze & Save This Video Reflection
             </div>
-            <span className="text-[11px] font-mono text-zinc-400">
-              Runs whisper.cpp (Metal) → Ollama qwen2.5:14b
+            <span className="text-[11px] text-zinc-400">
+              Runs privately on your Mac
             </span>
           </div>
 
@@ -158,8 +158,14 @@ export default function LiveMirrorStudioPage() {
           >
             {saving ? (
               <>
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                Transcribing (whisper.cpp) & Analyzing (qwen2.5:14b)...
+                <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
+                <RotatingCalmText
+                  phrases={[
+                    "Listening back to your voice...",
+                    "Putting words to the moment...",
+                    "Noticing tone and pace...",
+                  ]}
+                />
               </>
             ) : (
               <>

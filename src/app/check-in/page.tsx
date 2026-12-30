@@ -3,6 +3,7 @@
 import React, { Suspense, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import { RotatingCalmText } from "@/components/RotatingCalmText";
 import { radialGlow } from "@/lib/glow";
 import { useSearchParams } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
@@ -1123,10 +1124,22 @@ function DailyContent() {
         {!isWebMode() && isReflectingThis && (
           <div className="flex justify-center">
             <div className="inline-flex items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-white/[0.03] px-3.5 py-1.5 text-xs text-zinc-400">
-              <Loader2 className="h-3.5 w-3.5 animate-spin text-emerald-400" />
-              {savedRecord.mediaPath && !savedRecord.transcript
-                ? "Transcribing & reflecting quietly in the background - feel free to leave anytime"
-                : "Deepening reflection quietly on your Mac - feel free to leave anytime"}
+              <Loader2 className="h-3.5 w-3.5 animate-spin text-emerald-400 shrink-0" />
+              <RotatingCalmText
+                phrases={
+                  savedRecord.mediaPath && !savedRecord.transcript
+                    ? [
+                        "Listening back quietly in the background...",
+                        "Noticing the feeling beneath what you shared...",
+                        "Finding a steady reflection - feel free to leave anytime",
+                      ]
+                    : [
+                        "Sitting with what you shared...",
+                        "Noticing the feeling beneath it...",
+                        "Finding a steady reflection - feel free to leave anytime",
+                      ]
+                }
+              />
             </div>
           </div>
         )}

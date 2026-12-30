@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
+import { RotatingCalmText } from "@/components/RotatingCalmText";
 import {
   ArrowRight,
   ChevronDown,
@@ -569,7 +570,17 @@ export default function PatternReviewPage() {
               ) : (
                 <RefreshCw className="h-3.5 w-3.5" />
               )}
-              <span>{generating ? "Updating..." : "Update notes"}</span>
+              {generating ? (
+                <RotatingCalmText
+                  phrases={[
+                    "Looking back over your entries...",
+                    "Tracing the emotional weather...",
+                    "Gathering the quiet shifts...",
+                  ]}
+                />
+              ) : (
+                <span>Update notes</span>
+              )}
             </button>
           </div>
 
