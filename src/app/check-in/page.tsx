@@ -1178,7 +1178,7 @@ function DailyContent() {
   }
 
   return (
-    <div className="max-w-3xl mx-auto space-y-5 sm:space-y-9">
+    <div className="max-w-5xl mx-auto space-y-5 sm:space-y-9">
       {/* Header + Clean 2-Mode Switcher */}
       <div className="flex items-center justify-between gap-2 sm:gap-4">
         <div className="inline-flex items-center gap-1 rounded-full border border-white/[0.07] bg-white/[0.02] p-1 text-xs">

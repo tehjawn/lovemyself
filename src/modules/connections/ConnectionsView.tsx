@@ -1367,7 +1367,7 @@ export function ConnectionsView({
 
   if (loading) {
     return (
-      <div className="max-w-4xl mx-auto space-y-6">
+      <div className="max-w-5xl mx-auto space-y-6">
         <div className="h-12 w-64 rounded-2xl mirror-shimmer" />
         <div className="h-40 rounded-3xl mirror-shimmer" />
         <div className="h-48 rounded-3xl mirror-shimmer" />
@@ -1380,7 +1380,7 @@ export function ConnectionsView({
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={TRANSITION_PAGE}
-      className="max-w-4xl mx-auto space-y-6 sm:space-y-9"
+      className="max-w-5xl mx-auto space-y-6 sm:space-y-9"
     >
       {/* ==================== ACTIVE SUB-SECTION (switched via sidebar / mobile sheet) ==================== */}
       <AnimatePresence mode="wait">

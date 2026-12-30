@@ -1190,7 +1190,7 @@ export function FlashcardsView() {
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={TRANSITION_PAGE}
-      className="max-w-2xl mx-auto space-y-4 sm:space-y-8"
+      className="max-w-5xl mx-auto space-y-4 sm:space-y-8"
     >
       {/* ==================== SERENE HEADER (Desktop) & INLINE UTILITY BAR (Mobile) ==================== */}
       <header className="flex items-center sm:items-end justify-between gap-2 sm:gap-4 sm:border-b sm:border-[var(--border-subtle)] pb-1 sm:pb-6">
@@ -1290,6 +1290,7 @@ export function FlashcardsView() {
       </header>
 
       {/* ==================== PHYSICAL CYCLING CARD STACK ==================== */}
+      <div className="max-w-2xl mx-auto space-y-4 sm:space-y-8">
       <div ref={deckStageRef} className="overflow-visible px-2 -mx-2 pt-2 -mt-2">
         {!activeCard ? (
           <div className="mirror-card rounded-3xl p-8 sm:p-10 text-center space-y-4">
@@ -1977,6 +1978,7 @@ export function FlashcardsView() {
           onRestoreBuiltinCard={handleRestoreBuiltinCard}
         />
       )}
+      </div>
 
       {/* ==================== QUIET DELIBERATE PRACTICE LINKS (Desktop) ==================== */}
       <footer className="hidden sm:flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)] pt-5 text-xs text-zinc-500">

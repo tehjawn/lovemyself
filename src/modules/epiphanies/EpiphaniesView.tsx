@@ -777,7 +777,7 @@ export function EpiphaniesView() {
 
   if (loading) {
     return (
-      <div className="max-w-4xl mx-auto space-y-6">
+      <div className="max-w-5xl mx-auto space-y-6">
         <div className="h-12 w-72 rounded-2xl mirror-shimmer" />
         <div className="h-36 rounded-3xl mirror-shimmer" />
         <div className="h-28 rounded-3xl mirror-shimmer" />
@@ -786,7 +786,7 @@ export function EpiphaniesView() {
   }
 
   return (
-    <div className="max-w-4xl mx-auto space-y-5 sm:space-y-8">
+    <div className="max-w-5xl mx-auto space-y-5 sm:space-y-8">
       {/* Header + Tucked-Away Library Switcher (clean segmented pill on mobile; editorial header on sm+) */}
       <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:border-b sm:border-[var(--border-subtle)] sm:pb-6">
         <div className="hidden sm:block space-y-1.5 min-w-0">

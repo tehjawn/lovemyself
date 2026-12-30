@@ -221,7 +221,7 @@ export default function PatternReviewPage() {
 
   if (loading) {
     return (
-      <div className="max-w-3xl mx-auto space-y-5">
+      <div className="max-w-5xl mx-auto space-y-5">
         <div className="h-52 rounded-3xl mirror-shimmer" />
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="h-44 rounded-3xl mirror-shimmer" />
@@ -236,7 +236,7 @@ export default function PatternReviewPage() {
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={TRANSITION_PAGE}
-      className="max-w-3xl mx-auto space-y-6 sm:space-y-8 pb-8"
+      className="max-w-5xl mx-auto space-y-6 sm:space-y-8 pb-8"
     >
       {/* Top Quiet Header + Period Switcher */}
       <header className="flex items-end justify-between gap-3">

@@ -354,7 +354,7 @@ export function CouplesCheckInView() {
     <motion.div
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
-      className="max-w-4xl mx-auto space-y-9"
+      className="max-w-5xl mx-auto space-y-9"
     >
       <section className="flex flex-col sm:flex-row sm:items-end justify-between gap-5 border-b border-[var(--border-subtle)] pb-7">
         <div className="space-y-2">

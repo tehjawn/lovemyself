@@ -502,4 +502,20 @@ test("Visual hygiene: zero unguarded radial-gradient or blur-2xl glow clipping a
     /handleDelete\(item\)[\s\S]{0,600}?handleTogglePin\(item\)/,
     "Epiphany card Pin button must render rightmost after hover-hidden Edit/Delete"
   );
+
+  // Unified page width contract: AppShell + all standard rooms align to max-w-5xl
+  assert.match(appShellSrc, /mx-auto w-full max-w-5xl px-4/, "AppShell standard canvas must use max-w-5xl");
+  for (const rel of [
+    "src/modules/connections/ConnectionsView.tsx",
+    "src/modules/epiphanies/EpiphaniesView.tsx",
+    "src/app/reviews/page.tsx",
+    "src/modules/flashcards/FlashcardsView.tsx",
+    "src/app/check-in/page.tsx",
+    "src/modules/couples/components/CouplesCheckInView.tsx",
+    "src/modules/couples/components/CouplesTodayView.tsx",
+    "src/modules/lenses/LensDetailView.tsx",
+  ]) {
+    const src = read(rel);
+    assert.match(src, /max-w-5xl mx-auto/, `${rel} must align to the unified max-w-5xl room width`);
+  }
 });

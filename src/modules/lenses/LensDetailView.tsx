@@ -150,7 +150,7 @@ export function LensDetailView({ lensId }: { lensId: FrameworkIconKey }) {
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={TRANSITION_PAGE}
-      className="max-w-3xl mx-auto space-y-8 pb-8"
+      className="max-w-5xl mx-auto space-y-8 pb-8"
     >
       {/* Top quiet breadcrumb */}
       <div className="flex items-center justify-between gap-4 text-xs">

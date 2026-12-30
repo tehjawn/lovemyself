@@ -243,7 +243,7 @@ export function CouplesTodayView() {
   const todaySharedWave = [...todaySharedPulses].reverse();
 
   return (
-    <div className="max-w-3xl mx-auto space-y-8">
+    <div className="max-w-5xl mx-auto space-y-8">
       {/* Calm Mode Switcher: Together Pulse vs Pass & Reveal */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] p-1 text-xs">
