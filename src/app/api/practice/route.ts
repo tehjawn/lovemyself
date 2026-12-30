@@ -10,6 +10,12 @@ import type {
   ScenarioChain,
   ScenarioNode,
 } from "@/modules/practice/types";
+import {
+  cleanScenarioText,
+  extractValidGeneratedTurns,
+  formatTurnCountLabel,
+  normalizeGeneratedTurnsToNodes,
+} from "@/modules/practice/scenarioUtils";
 
 export const dynamic = "force-dynamic";
 
@@ -95,7 +101,7 @@ function listCustomScenarios(): ScenarioChain[] {
         title: String(r.title),
         dimension: String(r.dimension) as DimensionId,
         dimensionLabel: String(r.dimension_label),
-        durationLabel: `${nodes.length} turns · Custom`,
+        durationLabel: formatTurnCountLabel(nodes, "Custom"),
         hook: String(r.hook),
         isCustom: true,
         promptContext: String(r.prompt_context || ""),
@@ -155,104 +161,140 @@ export async function POST(request: Request) {
       const prompt = `Create ONE realistic, natural, warm 3-turn interactive conversation scenario targeting the skill "${dimensionLabel}".
 ${focusContext || "Make it a relatable everyday interpersonal moment."}
 
-Writing guidelines:
+Strict requirements:
+- You MUST return EXACTLY 3 sequential turns inside "turns" (Turn 1: the opening moment, Turn 2: their follow-up or hesitation as the conversation continues, Turn 3: the turning point toward clarity, repair, or a steady close).
 - Use natural, everyday human speech (never corporate jargon, never stiff therapy-speak, never em dashes - use regular hyphens or commas instead).
-- Each turn flows logically from the previous turn so the 3 turns feel like one continuous conversation.
-- Vary the order of the 3 choices on each turn so the grounded choice is not always in the same slot.
-- Each turn has:
-  - context: 1 short sentence setting the moment
-  - speakerLine: 1 realistic sentence from the other person (in quotes)
-  - choices: exactly 3 options (one "grounded" worth 100 points, one "mixed" worth 50 points, one "reactive" worth 0 points), each with a 1-sentence partnerReaction and a concise 1-sentence insight.
+- For EVERY turn:
+  - "context": 1 short scene-setting sentence describing what just happened.
+  - "speakerLine": 1 realistic sentence spoken OUT LOUD by the OTHER person, wrapped in double quotes (never narrate what "You" do in speakerLine).
+  - "choices": EXACTLY 3 spoken first-person replies YOU could say back, wrapped in double quotes (never third-person instructions like "Ask them..." or "Let the quiet sit."). Include one "grounded" (100), one "mixed" (50), and one "reactive" (0), varying their slot order across the 3 turns.
+  - Each choice includes a 1-sentence "partnerReaction" and a concise 1-sentence "insight".
 
-Return ONLY valid JSON:
+Return ONLY valid JSON matching this exact 3-turn structure:
 {
   "title": "3-5 word title",
-  "hook": "1 short sentence",
+  "hook": "1 short sentence describing the moment",
   "turns": [
     {
-      "context": "string",
-      "speakerLine": "string",
+      "context": "Turn 1 scene-setting sentence.",
+      "speakerLine": "\\"What the other person says first.\\"",
       "choices": [
-        { "label": "string", "quality": "grounded|mixed|reactive", "points": 100|50|0, "partnerReaction": "string", "insight": "string" }
+        { "label": "\\"First spoken reply.\\"", "quality": "reactive", "points": 0, "partnerReaction": "string", "insight": "string" },
+        { "label": "\\"Second spoken reply.\\"", "quality": "grounded", "points": 100, "partnerReaction": "string", "insight": "string" },
+        { "label": "\\"Third spoken reply.\\"", "quality": "mixed", "points": 50, "partnerReaction": "string", "insight": "string" }
+      ]
+    },
+    {
+      "context": "Turn 2 continuation as the conversation deepens.",
+      "speakerLine": "\\"What the other person says next.\\"",
+      "choices": [
+        { "label": "\\"First spoken reply.\\"", "quality": "mixed", "points": 50, "partnerReaction": "string", "insight": "string" },
+        { "label": "\\"Second spoken reply.\\"", "quality": "reactive", "points": 0, "partnerReaction": "string", "insight": "string" },
+        { "label": "\\"Third spoken reply.\\"", "quality": "grounded", "points": 100, "partnerReaction": "string", "insight": "string" }
+      ]
+    },
+    {
+      "context": "Turn 3 closing beat toward repair or steady clarity.",
+      "speakerLine": "\\"What the other person says near the end.\\"",
+      "choices": [
+        { "label": "\\"First spoken reply.\\"", "quality": "grounded", "points": 100, "partnerReaction": "string", "insight": "string" },
+        { "label": "\\"Second spoken reply.\\"", "quality": "mixed", "points": 50, "partnerReaction": "string", "insight": "string" },
+        { "label": "\\"Third spoken reply.\\"", "quality": "reactive", "points": 0, "partnerReaction": "string", "insight": "string" }
       ]
     }
   ]
 }`;
 
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 75000);
-      const res = await fetch(`${settings.ollamaBaseUrl}/api/generate`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        signal: controller.signal,
-        body: JSON.stringify({
-          model: settings.ollamaModel,
-          prompt,
-          format: "json",
-          stream: false,
-          keep_alive: "15m",
-          options: { temperature: 0.65 },
-        }),
-      });
-      clearTimeout(timer);
+      const callOllamaJson = async (userPrompt: string, timeoutMs = 75000) => {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), timeoutMs);
+        try {
+          const res = await fetch(`${settings.ollamaBaseUrl}/api/generate`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            signal: controller.signal,
+            body: JSON.stringify({
+              model: settings.ollamaModel,
+              prompt: userPrompt,
+              format: "json",
+              stream: false,
+              keep_alive: "15m",
+              options: { temperature: 0.65, num_ctx: 4096 },
+            }),
+          });
+          if (!res.ok) return null;
+          const payload = (await res.json()) as { response?: string };
+          return JSON.parse(payload.response || "{}");
+        } catch {
+          return null;
+        } finally {
+          clearTimeout(timer);
+        }
+      };
 
-      if (!res.ok) {
+      const parsed = await callOllamaJson(prompt, 75000);
+      if (!parsed) {
         return NextResponse.json({ error: "Ollama generation failed" }, { status: 502 });
       }
 
-      const data = (await res.json()) as { response?: string };
-      const parsed = JSON.parse(data.response || "{}");
-      const turns = Array.isArray(parsed.turns) ? parsed.turns.slice(0, 3) : [];
-      if (turns.length === 0) {
+      let validTurns = extractValidGeneratedTurns(parsed.turns, 3);
+      if (validTurns.length === 0) {
         return NextResponse.json({ error: "Model returned an empty scenario" }, { status: 502 });
       }
 
-      const cleanText = (v: unknown) =>
-        String(v || "")
-          .replace(/—/g, " - ")
-          .trim();
+      // Guarantee a real multi-step (3-turn) rehearsal if the local model stopped early at 1 or 2 turns
+      if (validTurns.length < 3) {
+        const missingCount = 3 - validTurns.length;
+        const priorSummary = validTurns
+          .map(
+            (t, idx) =>
+              `Turn ${idx + 1}: Context: ${cleanScenarioText(t.context)} | Other person said: ${cleanScenarioText(t.speakerLine)}`
+          )
+          .join("\n");
 
-      const nodes: ScenarioNode[] = turns.map(
-        (
-          t: {
-            context?: string;
-            speakerLine?: string;
-            choices?: {
-              label?: string;
-              quality?: "grounded" | "mixed" | "reactive";
-              points?: 0 | 50 | 100;
-              partnerReaction?: string;
-              insight?: string;
-            }[];
-          },
-          idx: number
-        ) => {
-          const nextId = idx + 1 < turns.length ? `n${idx + 2}` : null;
-          return {
-            id: `n${idx + 1}`,
-            stepNumber: idx + 1,
-            context: cleanText(t.context),
-            speakerLine: cleanText(t.speakerLine),
-            choices: (t.choices || []).slice(0, 3).map((c, ci) => ({
-              id: `c${ci}`,
-              label: cleanText(c.label),
-              quality:
-                c.quality === "grounded" || c.quality === "mixed"
-                  ? c.quality
-                  : "reactive",
-              points: c.points === 100 ? 100 : c.points === 50 ? 50 : 0,
-              partnerReaction: cleanText(c.partnerReaction),
-              insight: cleanText(c.insight),
-              nextNodeId: nextId,
-            })),
-          };
+        const continuationPrompt = `Continue this realistic conversation targeting the skill "${dimensionLabel}" with EXACTLY ${missingCount} more sequential ${missingCount === 1 ? "turn" : "turns"} so the full scenario reaches 3 turns total.
+${focusContext || ""}
+
+Conversation so far:
+${priorSummary}
+
+Rules:
+- Each turn's "speakerLine" MUST be spoken out loud by the OTHER person in double quotes.
+- Each turn's "choices" MUST have EXACTLY 3 spoken first-person replies in double quotes: one "grounded" (100), one "mixed" (50), one "reactive" (0), in varied order.
+- Never use em dashes (use hyphens or commas instead).
+
+Return ONLY valid JSON:
+{
+  "turns": [
+    ${Array.from({ length: missingCount })
+      .map(
+        (_, i) => `{
+      "context": "Turn ${validTurns.length + i + 1} continuation context.",
+      "speakerLine": "\\"What the other person says next.\\"",
+      "choices": [
+        { "label": "\\"Spoken reply 1.\\"", "quality": "grounded", "points": 100, "partnerReaction": "string", "insight": "string" },
+        { "label": "\\"Spoken reply 2.\\"", "quality": "mixed", "points": 50, "partnerReaction": "string", "insight": "string" },
+        { "label": "\\"Spoken reply 3.\\"", "quality": "reactive", "points": 0, "partnerReaction": "string", "insight": "string" }
+      ]
+    }`
+      )
+      .join(",\n    ")}
+  ]
+}`;
+
+        const extraParsed = await callOllamaJson(continuationPrompt, 45000);
+        if (extraParsed) {
+          const extraTurns = extractValidGeneratedTurns(extraParsed.turns, missingCount);
+          validTurns = [...validTurns, ...extraTurns].slice(0, 3);
         }
-      );
+      }
+
+      const nodes = normalizeGeneratedTurnsToNodes(validTurns);
 
       const id = `custom-${crypto.randomUUID().slice(0, 8)}`;
       const createdAt = new Date().toISOString();
-      const title = cleanText(parsed.title || `${dimensionLabel} Moment`);
-      const hook = cleanText(parsed.hook || situation || "Custom offline practice.");
+      const title = cleanScenarioText(parsed.title || `${dimensionLabel} Moment`);
+      const hook = cleanScenarioText(parsed.hook || situation || "Custom offline practice.");
       const promptContext = situation || softSpotTitle;
 
       const sqlite = ensureTables();
@@ -280,7 +322,7 @@ Return ONLY valid JSON:
         title,
         dimension,
         dimensionLabel,
-        durationLabel: `${nodes.length} turns · Custom`,
+        durationLabel: formatTurnCountLabel(nodes, "Custom"),
         hook,
         isCustom: true,
         promptContext,

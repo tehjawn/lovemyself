@@ -410,4 +410,32 @@ test("Visual hygiene: zero unguarded radial-gradient or blur-2xl glow clipping a
   assert.match(practiceSrc, /RotatingCalmText/, "Custom Scenario loader should use RotatingCalmText");
   const liveSrc = read("src/app/live/page.tsx");
   assert.doesNotMatch(liveSrc, /qwen2\.5:14b/, "Live voice loader should use calm human copy instead of raw model names");
+
+  // Scenarios: dynamic segmented progress bar, clean header skill placement, multi-turn custom generator
+  assert.match(
+    practiceSrc,
+    /getScenarioStepCount\(activeScenario\.nodes\)/,
+    "Active scenario progress bar must compute actual playable step count instead of hard-coding 3"
+  );
+  assert.doesNotMatch(
+    practiceSrc,
+    /Math\.max\(3,\s*activeScenario\.nodes\.length/,
+    "PracticeStudio must not clamp totalTurns to a minimum of 3"
+  );
+  assert.doesNotMatch(
+    practiceSrc,
+    /aria-label="Interaction mode"[\s\S]{0,1200}?activeScenario\.dimensionLabel/,
+    "Scenario skill label must sit under the left title, not beside the Tap | Type toggle"
+  );
+  const practiceApiSrc = read("src/app/api/practice/route.ts");
+  assert.match(
+    practiceApiSrc,
+    /if \(validTurns\.length < 3\)/,
+    "Custom scenario API must continue generation when local Ollama stops short of 3 turns"
+  );
+  assert.match(
+    practiceApiSrc,
+    /normalizeGeneratedTurnsToNodes/,
+    "Custom scenario API must normalize generated turns and nextNodeId links"
+  );
 });

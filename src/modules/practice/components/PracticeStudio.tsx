@@ -86,6 +86,7 @@ import {
   type ExtraScenarioMeta,
 } from "../scenarioCatalog";
 import { TEXT_THREAD_SCENARIOS } from "../threadAdapter";
+import { getScenarioStepCount } from "../scenarioUtils";
 import type {
   PracticeFeeling,
   PracticeSessionRecord,
@@ -514,7 +515,12 @@ export function PracticeStudio() {
     pendingTypedStatsRef.current = undefined;
     setStepHistory(nextHistory);
 
-    if (pickedChoice.nextNodeId) {
+    const nextNodeExists = Boolean(
+      pickedChoice.nextNodeId &&
+        activeScenario.nodes.some((n) => n.id === pickedChoice.nextNodeId)
+    );
+
+    if (nextNodeExists && pickedChoice.nextNodeId) {
       setCurrentNodeId(pickedChoice.nextNodeId);
       setPickedChoice(null);
       if (activeScenario.format === "text") {
@@ -713,7 +719,15 @@ export function PracticeStudio() {
       activeScenario.nodes.find((n) => n.id === currentNodeId) ??
       activeScenario.nodes[0];
     const isTextFormat = activeScenario.format === "text";
-    const totalTurns = Math.max(3, activeScenario.nodes.length > 3 ? 3 : activeScenario.nodes.length);
+    const totalTurns = getScenarioStepCount(activeScenario.nodes);
+    const currentStep = Math.min(
+      totalTurns,
+      Math.max(1, stepHistory.length + 1)
+    );
+    const hasNextTurn = Boolean(
+      pickedChoice?.nextNodeId &&
+        activeScenario.nodes.some((n) => n.id === pickedChoice.nextNodeId)
+    );
 
     return (
       <motion.div
@@ -735,12 +749,17 @@ export function PracticeStudio() {
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
               </button>
-              <span className="truncate text-zinc-200 font-sans text-xs sm:text-[13px] font-medium">
-                {activeScenario.title}
-              </span>
+              <div className="min-w-0">
+                <div className="truncate text-zinc-200 font-sans text-xs sm:text-[13px] font-medium leading-tight">
+                  {activeScenario.title}
+                </div>
+                <div className="truncate font-sans text-[11px] text-zinc-500 leading-tight mt-0.5">
+                  {activeScenario.dimensionLabel}
+                </div>
+              </div>
             </div>
 
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center shrink-0">
               <div
                 role="group"
                 aria-label="Interaction mode"
@@ -771,25 +790,22 @@ export function PracticeStudio() {
                   Type
                 </button>
               </div>
-              <span className="hidden sm:inline shrink-0">
-                {activeScenario.dimensionLabel}
-              </span>
             </div>
           </div>
 
           {/* Segmented turn progress bar */}
           <div
             role="progressbar"
-            aria-label={`Turn ${node.stepNumber} of ${totalTurns}`}
+            aria-label={`Turn ${currentStep} of ${totalTurns}`}
             aria-valuemin={1}
             aria-valuemax={totalTurns}
-            aria-valuenow={node.stepNumber}
+            aria-valuenow={currentStep}
             className="flex items-center gap-1.5"
           >
             {Array.from({ length: totalTurns }).map((_, idx) => {
               const turnNum = idx + 1;
-              const isPast = turnNum < node.stepNumber;
-              const isCurrent = turnNum === node.stepNumber;
+              const isPast = turnNum < currentStep;
+              const isCurrent = turnNum === currentStep;
               return (
                 <div
                   key={turnNum}
@@ -984,7 +1000,7 @@ export function PracticeStudio() {
                       onClick={() => void handleAdvance()}
                       className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 px-5 py-2.5 sm:py-2 text-xs font-medium hover:bg-white transition cursor-pointer"
                     >
-                      {pickedChoice.nextNodeId ? "Next turn" : "Finish"}
+                      {hasNextTurn ? "Next turn" : "Finish"}
                       <ArrowRight className="h-3.5 w-3.5" />
                     </button>
                   </div>
