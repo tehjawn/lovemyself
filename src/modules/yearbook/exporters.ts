@@ -130,25 +130,35 @@ function escapePdfLiteral(str: string): string {
   return out;
 }
 
-/** Approximate average character width factor for Times / Helvetica in points */
-function estimateTextWidth(text: string, fontSize: number, bold = false): number {
+/** AFM-informed character width estimator for PDF Type1 Times / Helvetica in points */
+function estimateTextWidth(
+  text: string,
+  fontSize: number,
+  font: "F1" | "F2" | "F3" | "F4" | "F5" = "F1"
+): number {
+  const isSans = font === "F4" || font === "F5";
+  const isBold = font === "F2" || font === "F5";
+  const isItalic = font === "F3";
   let units = 0;
   for (let i = 0; i < text.length; i++) {
     const c = text[i];
-    if ("ilI.,;:'!| ".includes(c)) units += 0.28;
-    else if ("fjt()[]{}".includes(c)) units += 0.34;
-    else if ("mwMW@#%&".includes(c)) units += 0.78;
-    else if (c >= "A" && c <= "Z") units += 0.64;
-    else units += 0.49;
+    if ("ilI.,;:'!| ".includes(c)) units += isSans ? 0.27 : 0.26;
+    else if ("fjt()[]{}".includes(c)) units += isSans ? 0.32 : 0.31;
+    else if ("r-".includes(c)) units += isSans ? 0.34 : 0.33;
+    else if ("mwMW@#%&".includes(c)) units += isSans ? 0.84 : 0.76;
+    else if (c >= "0" && c <= "9") units += isSans ? 0.56 : 0.50;
+    else if (c >= "A" && c <= "Z") units += isSans ? 0.68 : 0.63;
+    else units += isSans ? 0.52 : 0.45;
   }
-  return units * fontSize * (bold ? 1.05 : 1.0);
+  const styleFactor = isBold ? 1.05 : isItalic ? 0.96 : 1.0;
+  return units * fontSize * styleFactor;
 }
 
 function wrapPdfParagraphs(
   text: string,
   maxWidthPt: number,
   fontSize: number,
-  bold = false
+  font: "F1" | "F2" | "F3" | "F4" | "F5" = "F1"
 ): string[] {
   const clean = toPdfSafeText(text).trim();
   if (!clean) return [];
@@ -167,15 +177,15 @@ function wrapPdfParagraphs(
     let current = "";
     for (const word of words) {
       const candidate = current ? `${current} ${word}` : word;
-      if (estimateTextWidth(candidate, fontSize, bold) <= maxWidthPt) {
+      if (estimateTextWidth(candidate, fontSize, font) <= maxWidthPt) {
         current = candidate;
       } else {
         if (current) lines.push(current);
         // Handle extremely long unbroken tokens cleanly
-        if (estimateTextWidth(word, fontSize, bold) > maxWidthPt) {
+        if (estimateTextWidth(word, fontSize, font) > maxWidthPt) {
           let chunk = "";
           for (const ch of word) {
-            if (estimateTextWidth(chunk + ch, fontSize, bold) > maxWidthPt && chunk) {
+            if (estimateTextWidth(chunk + ch, fontSize, font) > maxWidthPt && chunk) {
               lines.push(chunk);
               chunk = ch;
             } else {
@@ -212,6 +222,7 @@ export function buildYearbookPdfBlob(entry: YearbookEntry): Blob {
   const INK_BODY = "0.247 0.216 0.188"; // #3F3730
   const INK_MUTED = "0.478 0.439 0.396"; // #7A7065
   const ACCENT_SAGE = "0.424 0.502 0.392"; // #6C8064
+  const BORDER_SAGE = "0.745 0.796 0.725"; // #BECBB9
   const ACCENT_OAT = "0.620 0.514 0.392"; // #9E8364
   const RULE_LINE = "0.867 0.831 0.784"; // #DDD4C8
 
@@ -237,10 +248,9 @@ export function buildYearbookPdfBlob(entry: YearbookEntry): Blob {
     size: number,
     y: number,
     rgb: string,
-    text: string,
-    bold = false
+    text: string
   ) => {
-    const w = estimateTextWidth(toPdfSafeText(text), size, bold);
+    const w = estimateTextWidth(toPdfSafeText(text), size, font);
     const x = Math.max(MARGIN_X, (PAGE_W - w) / 2);
     drawText(cmds, font, size, x, y, rgb, text);
   };
@@ -297,16 +307,16 @@ export function buildYearbookPdfBlob(entry: YearbookEntry): Blob {
   let coverY = PAGE_H - 266;
   if (entry.cover.themeWord.trim()) {
     const wordText = entry.cover.themeWord.trim().toUpperCase();
-    const pillW = Math.min(CONTENT_W - 40, Math.max(110, estimateTextWidth(wordText, 10, true) + 34));
+    const pillW = Math.min(CONTENT_W - 40, Math.max(110, estimateTextWidth(wordText, 10, "F5") + 38));
     const pillX = (PAGE_W - pillW) / 2;
-    drawRect(coverCmds, pillX, coverY - 7, pillW, 24, CARD_SAGE, ACCENT_SAGE);
-    drawCenteredText(coverCmds, "F5", 10, coverY + 1, ACCENT_SAGE, wordText, true);
+    drawRect(coverCmds, pillX, coverY - 7, pillW, 24, CARD_SAGE, BORDER_SAGE);
+    drawCenteredText(coverCmds, "F5", 10, coverY + 1, ACCENT_SAGE, wordText);
     coverY -= 44;
   }
 
   const subtitle =
     entry.cover.oneLineTitle.trim() || `A quiet reflection on ${entry.year}`;
-  const titleLines = wrapPdfParagraphs(subtitle, CONTENT_W - 60, 20, false);
+  const titleLines = wrapPdfParagraphs(subtitle, CONTENT_W - 60, 20, "F3");
   for (const line of titleLines) {
     drawCenteredText(coverCmds, "F3", 20, coverY, INK_PRIMARY, line);
     coverY -= 27;
@@ -320,7 +330,7 @@ export function buildYearbookPdfBlob(entry: YearbookEntry): Blob {
   if (entry.cover.favoriteMemory.trim()) {
     drawCenteredText(coverCmds, "F4", 8.5, coverY, INK_MUTED, "FAVORITE MEMORY");
     coverY -= 18;
-    const memLines = wrapPdfParagraphs(entry.cover.favoriteMemory.trim(), CONTENT_W - 70, 12.5, false);
+    const memLines = wrapPdfParagraphs(entry.cover.favoriteMemory.trim(), CONTENT_W - 70, 12.5, "F1");
     for (const line of memLines.slice(0, 4)) {
       drawCenteredText(coverCmds, "F1", 12.5, coverY, INK_BODY, line);
       coverY -= 18;
@@ -335,10 +345,10 @@ export function buildYearbookPdfBlob(entry: YearbookEntry): Blob {
     const colGap = 16;
     const colW = (CONTENT_W - colGap) / 2;
     const leaveLines = hasLeave
-      ? wrapPdfParagraphs(entry.cover.leavingBehind.trim(), colW - 28, 10.5)
+      ? wrapPdfParagraphs(entry.cover.leavingBehind.trim(), colW - 28, 10.5, "F1")
       : [];
     const carryLines = hasCarry
-      ? wrapPdfParagraphs(entry.cover.carryingForward.trim(), colW - 28, 10.5)
+      ? wrapPdfParagraphs(entry.cover.carryingForward.trim(), colW - 28, 10.5, "F1")
       : [];
     const maxLines = Math.max(leaveLines.length, carryLines.length, 1);
     const boxH = Math.max(66, 36 + maxLines * 15);
@@ -356,7 +366,7 @@ export function buildYearbookPdfBlob(entry: YearbookEntry): Blob {
     if (hasCarry) {
       const cx = hasLeave ? MARGIN_X + colW + colGap : MARGIN_X;
       const cw = hasLeave ? colW : CONTENT_W;
-      drawRect(coverCmds, cx, boxBottom, cw, boxH, CARD_SAGE, ACCENT_SAGE);
+      drawRect(coverCmds, cx, boxBottom, cw, boxH, CARD_SAGE, BORDER_SAGE);
       drawText(coverCmds, "F5", 8, cx + 14, boxBottom + boxH - 18, ACCENT_SAGE, "CARRYING FORWARD");
       let cy = boxBottom + boxH - 35;
       for (const line of carryLines.slice(0, 5)) {
@@ -416,8 +426,13 @@ export function buildYearbookPdfBlob(entry: YearbookEntry): Blob {
   };
 
   for (const block of blocks) {
-    // Keep chapter header + first question together
-    ensureSpace(112);
+    // Keep chapter header together with its first question and at least 2 answer lines (zero orphan headers)
+    const firstItem = block.items[0];
+    const firstQLines = firstItem
+      ? wrapPdfParagraphs(firstItem.question, CONTENT_W, 11.5, "F2").length
+      : 1;
+    const firstBonusSpace = firstItem && !firstItem.essential ? 12 : 0;
+    ensureSpace(67 + firstBonusSpace + firstQLines * 15.5 + 52);
 
     const numLabel = `CHAPTER ${String(block.index).padStart(2, "0")}`;
     drawText(cmds, "F5", 8.5, MARGIN_X, cursorY, ACCENT_SAGE, numLabel);
@@ -432,13 +447,13 @@ export function buildYearbookPdfBlob(entry: YearbookEntry): Blob {
     cursorY -= 22;
 
     for (const item of block.items) {
-      const qLines = wrapPdfParagraphs(item.question, CONTENT_W, 11.5, true);
+      const qLines = wrapPdfParagraphs(item.question, CONTENT_W, 11.5, "F2");
       const aLines = item.answer
-        ? wrapPdfParagraphs(item.answer, CONTENT_W - 12, 11, false)
+        ? wrapPdfParagraphs(item.answer, CONTENT_W - 14, 11, "F1")
         : [];
 
       // Keep question header with at least 2 answer lines
-      ensureSpace(qLines.length * 15.5 + 48);
+      ensureSpace((item.essential ? 0 : 12) + qLines.length * 15.5 + 48);
 
       if (!item.essential) {
         drawText(cmds, "F4", 8, MARGIN_X, cursorY, ACCENT_OAT, "BONUS OBSERVATION");
@@ -457,9 +472,9 @@ export function buildYearbookPdfBlob(entry: YearbookEntry): Blob {
           if (aLine === "") {
             cursorY -= 8;
           } else {
-            // Subtle left sage accent margin rule next to reflection lines
-            drawRule(cmds, MARGIN_X + 2, MARGIN_X + 2, cursorY + 9, RULE_LINE, 1.4);
-            drawText(cmds, "F1", 11, MARGIN_X + 12, cursorY, INK_BODY, aLine);
+            // Seamless vertical sage-tinted accent rail beside each reflection paragraph
+            drawRect(cmds, MARGIN_X + 1.5, cursorY - 4, 1.6, 16.2, BORDER_SAGE);
+            drawText(cmds, "F1", 11, MARGIN_X + 13, cursorY, INK_BODY, aLine);
             cursorY -= 16;
           }
         }
@@ -476,6 +491,21 @@ export function buildYearbookPdfBlob(entry: YearbookEntry): Blob {
     }
 
     cursorY -= 14;
+  }
+
+  // Quiet editorial colophon at the end of the final chapter
+  if (cursorY - 56 > BOTTOM_Y) {
+    cursorY -= 12;
+    drawRule(cmds, PAGE_W / 2 - 28, PAGE_W / 2 + 28, cursorY, BORDER_SAGE, 0.9);
+    cursorY -= 18;
+    drawCenteredText(
+      cmds,
+      "F3",
+      10,
+      cursorY,
+      INK_MUTED,
+      `End of ${entry.year} Yearbook  -  LoveMyself`
+    );
   }
 
   // Stamp calm page numbers onto chapter pages (skip cover page 1)
