@@ -550,11 +550,38 @@ export function CouplesPracticeView() {
     const turn = active.turns[turnIdx];
     return (
       <div className="max-w-2xl mx-auto py-4 space-y-7">
-        <div className="flex items-center justify-between text-xs text-zinc-500">
-          <span>
-            {active.title} · Turn {turnIdx + 1} / {active.turns.length}
-          </span>
-          <span>{active.pillarLabel}</span>
+        <div className="space-y-2.5">
+          <div className="flex items-center justify-between text-xs text-zinc-400">
+            <span className="font-medium text-zinc-200 truncate">
+              {active.title}
+            </span>
+            <span className="text-zinc-500 shrink-0">{active.pillarLabel}</span>
+          </div>
+          <div
+            role="progressbar"
+            aria-label={`Turn ${turnIdx + 1} of ${active.turns.length}`}
+            aria-valuemin={1}
+            aria-valuemax={active.turns.length}
+            aria-valuenow={turnIdx + 1}
+            className="flex items-center gap-1.5"
+          >
+            {active.turns.map((_, idx) => (
+              <div
+                key={idx}
+                className="h-[2.5px] flex-1 overflow-hidden rounded-full bg-zinc-500/25"
+              >
+                <div
+                  className={`h-full rounded-full transition-all duration-500 ${
+                    idx < turnIdx
+                      ? "w-full bg-zinc-200/75"
+                      : idx === turnIdx
+                        ? "w-full bg-zinc-100"
+                        : "w-0 bg-transparent"
+                  }`}
+                />
+              </div>
+            ))}
+          </div>
         </div>
 
         <div className="space-y-4">

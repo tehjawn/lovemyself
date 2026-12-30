@@ -691,7 +691,6 @@ export function PracticeStudio() {
       activeScenario.nodes[0];
     const isTextFormat = activeScenario.format === "text";
     const totalTurns = Math.max(3, activeScenario.nodes.length > 3 ? 3 : activeScenario.nodes.length);
-    const progressPct = Math.min(100, (node.stepNumber / totalTurns) * 100);
 
     return (
       <motion.div
@@ -701,7 +700,7 @@ export function PracticeStudio() {
         transition={TRANSITION_PAGE}
         className="max-w-3xl mx-auto space-y-4 sm:space-y-6 py-0.5 sm:py-2"
       >
-        {/* Top Bar with live Tap / Type switcher */}
+        {/* Top Bar with live Tap / Type switcher + segmented turn progress */}
         <div className="space-y-2.5">
           <div className="flex items-center justify-between gap-2 text-[11px] font-mono text-zinc-500">
             <div className="flex items-center gap-2 min-w-0">
@@ -713,12 +712,8 @@ export function PracticeStudio() {
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
               </button>
-              <span className="truncate text-zinc-300 font-sans text-xs sm:text-[13px] font-medium">
+              <span className="truncate text-zinc-200 font-sans text-xs sm:text-[13px] font-medium">
                 {activeScenario.title}
-              </span>
-              <span className="text-zinc-600 shrink-0">·</span>
-              <span className="shrink-0">
-                Turn {node.stepNumber} / {totalTurns}
               </span>
             </div>
 
@@ -759,28 +754,47 @@ export function PracticeStudio() {
             </div>
           </div>
 
-          <div className="h-[2px] w-full overflow-hidden rounded-full bg-white/[0.08]">
-            <div
-              style={{ width: `${progressPct}%` }}
-              className="h-full bg-zinc-100 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
-            />
+          {/* Segmented turn progress bar */}
+          <div
+            role="progressbar"
+            aria-label={`Turn ${node.stepNumber} of ${totalTurns}`}
+            aria-valuemin={1}
+            aria-valuemax={totalTurns}
+            aria-valuenow={node.stepNumber}
+            className="flex items-center gap-1.5"
+          >
+            {Array.from({ length: totalTurns }).map((_, idx) => {
+              const turnNum = idx + 1;
+              const isPast = turnNum < node.stepNumber;
+              const isCurrent = turnNum === node.stepNumber;
+              return (
+                <div
+                  key={turnNum}
+                  className="h-[2.5px] flex-1 overflow-hidden rounded-full bg-zinc-500/25"
+                >
+                  <div
+                    className={`h-full rounded-full transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                      isPast
+                        ? "w-full bg-zinc-200/75"
+                        : isCurrent
+                          ? "w-full bg-zinc-100"
+                          : "w-0 bg-transparent"
+                    }`}
+                  />
+                </div>
+              );
+            })}
           </div>
         </div>
 
-        {/* Visual Cue: Hand-drawn editorial vignette for in-person scenes; clean context strip for text threads */}
+        {/* Visual Cue: Single responsive editorial vignette for in-person scenes; clean context strip for text threads */}
         {!isTextFormat ? (
           <div className="flex justify-center pt-0 sm:pt-1">
             <ScenarioVignette
               scenarioId={activeScenario.id}
               dimension={activeScenario.dimension}
-              size="sm"
-              className="sm:hidden"
-            />
-            <ScenarioVignette
-              scenarioId={activeScenario.id}
-              dimension={activeScenario.dimension}
               size="md"
-              className="hidden sm:inline-flex"
+              className="!h-[68px] !w-[114px] sm:!h-[104px] sm:!w-[172px]"
             />
           </div>
         ) : (
