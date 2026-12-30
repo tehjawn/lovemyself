@@ -1519,7 +1519,7 @@ export function PracticeStudio() {
             </span>
           </div>
 
-          <div className="flex md:grid md:grid-cols-2 gap-3 md:gap-4 overflow-x-auto md:overflow-visible snap-x snap-mandatory no-scrollbar -mx-4 px-4 pb-1 md:mx-0 md:px-0 md:pb-0">
+          <div className="flex md:grid md:grid-cols-2 gap-3 md:gap-4 overflow-x-auto md:overflow-visible snap-x snap-mandatory scroll-px-4 no-scrollbar -mx-4 px-4 pb-1 md:mx-0 md:px-0 md:scroll-px-0 md:pb-0">
             {featuredEntries.map((scenario, idx) => {
               const isRecommended = recommendedDims.includes(scenario.dimension);
               const isTopPick = idx === 0 && isRecommended;

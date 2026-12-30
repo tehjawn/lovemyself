@@ -349,4 +349,11 @@ test("Visual hygiene: zero unguarded radial-gradient or blur-2xl glow clipping a
   const appShellSrc = read("src/components/AppShell.tsx");
   assert.match(appShellSrc, /atmosphericWash\(/, "AppShell must use full-bleed atmosphericWash instead of bounded ovals");
   assert.doesNotMatch(appShellSrc, /w-\[960px\]/, "AppShell must not place bounded 960px oval divs that clip mid-viewport on mobile");
+
+  const practiceSrc = read("src/modules/practice/components/PracticeStudio.tsx");
+  assert.match(
+    practiceSrc,
+    /snap-x snap-mandatory scroll-px-4/,
+    "Horizontal snap-x carousels with -mx-4 px-4 must set scroll-px-4 so snap-start cards align with page padding"
+  );
 });
