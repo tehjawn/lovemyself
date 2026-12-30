@@ -438,4 +438,14 @@ test("Visual hygiene: zero unguarded radial-gradient or blur-2xl glow clipping a
     /normalizeGeneratedTurnsToNodes/,
     "Custom scenario API must normalize generated turns and nextNodeId links"
   );
+  assert.match(
+    practiceSrc,
+    /How do you respond\?/,
+    "Scenarios must clearly distinguish speaker line from tappable reply choices"
+  );
+  assert.match(
+    practiceSrc,
+    /isTextFormat \? "They text" : "They say"/,
+    "Scenarios must label the incoming/spoken prompt clearly"
+  );
 });

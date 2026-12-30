@@ -17,6 +17,7 @@ import {
   ArrowRight,
   Check,
   ChevronDown,
+  ChevronRight,
   Feather,
   Heart,
   Keyboard,
@@ -870,36 +871,35 @@ export function PracticeStudio() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}
             transition={TRANSITION_CARD}
-            className="space-y-4 sm:space-y-5"
+            className="space-y-5 sm:space-y-6"
           >
             {/* Scene Context + Active Incoming/Spoken Line */}
-            <div className="space-y-2">
+            <div className="space-y-2.5">
               {!isTextFormat && node.context && (
                 <p className="text-xs text-zinc-500 leading-relaxed">
                   {node.context}
                 </p>
               )}
-              <div
-                className={
-                  isTextFormat
-                    ? "flex justify-start"
-                    : "block"
-                }
-              >
-                <div
-                  className={`rounded-2xl border border-[var(--border-strong)] bg-white/[0.04] px-4 py-3 sm:px-5 sm:py-4 flex items-start justify-between gap-2.5 sm:gap-3 ${
-                    isTextFormat ? "rounded-bl-sm max-w-[92%]" : "w-full"
-                  }`}
-                >
-                  <span className="font-serif-soft text-[17px] sm:text-xl text-zinc-50 leading-snug">
-                    {node.speakerLine}
-                  </span>
-                  <SpeakButton
-                    text={node.speakerLine.replace(/^["(]|[")]$/g, "")}
-                    variant="subtle"
-                    className="shrink-0"
-                    title="Listen"
-                  />
+              <div className="space-y-1.5">
+                <div className="text-[10px] uppercase tracking-[0.14em] text-zinc-500 font-medium pl-0.5">
+                  {isTextFormat ? "They text" : "They say"}
+                </div>
+                <div className="flex justify-start">
+                  <div
+                    className={`rounded-2xl rounded-bl-sm border border-white/[0.06] border-l-2 border-l-[var(--text-muted)] bg-white/[0.04] px-4 py-3.5 sm:px-5 sm:py-4 flex items-start justify-between gap-2.5 sm:gap-3 ${
+                      isTextFormat ? "max-w-[92%]" : "w-full"
+                    }`}
+                  >
+                    <span className="font-serif-soft text-[17px] sm:text-xl text-zinc-50 leading-snug">
+                      {node.speakerLine}
+                    </span>
+                    <SpeakButton
+                      text={node.speakerLine.replace(/^["(]|[")]$/g, "")}
+                      variant="subtle"
+                      className="shrink-0"
+                      title="Listen"
+                    />
+                  </div>
                 </div>
               </div>
             </div>
@@ -917,18 +917,25 @@ export function PracticeStudio() {
                 />
               ) : (
                 <div className="space-y-2 sm:space-y-2.5">
+                  <div className="flex items-center justify-between px-0.5 text-[11px] text-zinc-400">
+                    <span>How do you respond?</span>
+                    <span className="sm:hidden text-[10px] text-zinc-500">
+                      Tap a reply
+                    </span>
+                  </div>
                   {node.choices.map((choice, idx) => (
                     <button
                       key={choice.id}
                       type="button"
                       onClick={() => handleChoose(choice)}
-                      className="w-full rounded-2xl border border-[var(--border-subtle)] bg-white/[0.02] hover:border-[var(--border-strong)] hover:bg-white/[0.05] px-3.5 py-2.5 sm:px-4 sm:py-3.5 text-left text-zinc-100 transition cursor-pointer"
+                      className="group w-full rounded-2xl border border-[var(--border-subtle)] bg-white/[0.02] hover:border-[var(--border-strong)] hover:bg-white/[0.05] active:scale-[0.99] px-3.5 py-2.5 sm:px-4 sm:py-3.5 text-left text-zinc-100 transition cursor-pointer"
                     >
-                      <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-center justify-between gap-3">
                         <span className="text-[13px] sm:text-sm leading-snug sm:leading-relaxed">
                           {choice.label}
                         </span>
-                        <span className="hidden sm:inline font-mono text-[11px] text-zinc-600 shrink-0 mt-0.5">
+                        <ChevronRight className="sm:hidden h-3.5 w-3.5 text-zinc-500 group-hover:text-zinc-200 transition shrink-0" />
+                        <span className="hidden sm:inline font-mono text-[11px] text-zinc-600 group-hover:text-zinc-300 transition shrink-0">
                           {idx + 1}
                         </span>
                       </div>

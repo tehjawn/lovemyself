@@ -6,6 +6,7 @@ import {
   ArrowLeft,
   ArrowRight,
   Check,
+  ChevronRight,
   HeartHandshake,
   RotateCcw,
   Shuffle,
@@ -584,14 +585,27 @@ export function CouplesPracticeView() {
           </div>
         </div>
 
-        <div className="space-y-4">
+        <div className="space-y-3">
           <p className="text-xs text-zinc-400">{turn.context}</p>
-          <div className="mirror-card rounded-3xl p-6 font-serif-soft text-xl text-zinc-50 leading-snug">
-            {turn.line}
+          <div className="space-y-1.5">
+            <div className="text-[10px] uppercase tracking-[0.14em] text-zinc-500 font-medium pl-0.5">
+              They say
+            </div>
+            <div className="rounded-2xl rounded-bl-sm border border-white/[0.06] border-l-2 border-l-[var(--text-muted)] bg-white/[0.04] px-5 py-4 sm:px-6 sm:py-5 font-serif-soft text-xl text-zinc-50 leading-snug">
+              {turn.line}
+            </div>
           </div>
         </div>
 
         <div className="space-y-2.5">
+          {!picked && (
+            <div className="flex items-center justify-between px-0.5 text-[11px] text-zinc-400">
+              <span>How do you respond?</span>
+              <span className="sm:hidden text-[10px] text-zinc-500">
+                Tap a reply
+              </span>
+            </div>
+          )}
           {turn.choices.map((ch, idx) => {
             const isPicked = picked === ch;
             return (
@@ -600,17 +614,22 @@ export function CouplesPracticeView() {
                 type="button"
                 disabled={Boolean(picked)}
                 onClick={() => pickChoice(ch)}
-                className={`w-full rounded-2xl border p-4 text-left text-sm transition cursor-pointer ${
+                className={`group w-full rounded-2xl border p-4 text-left text-sm transition cursor-pointer ${
                   isPicked
                     ? ch.points === 100
                       ? "border-emerald-400/45 bg-emerald-500/12 text-zinc-50"
                       : "border-amber-400/40 bg-amber-500/10 text-zinc-100"
                     : picked
                       ? "border-[var(--border-subtle)] bg-white/[0.015] text-zinc-500 opacity-60"
-                      : "border-[var(--border-subtle)] bg-white/[0.025] hover:bg-white/[0.06] hover:border-[var(--border-strong)] text-zinc-200"
+                      : "border-[var(--border-subtle)] bg-white/[0.025] hover:bg-white/[0.06] hover:border-[var(--border-strong)] active:scale-[0.99] text-zinc-200"
                 }`}
               >
-                {ch.label}
+                <div className="flex items-center justify-between gap-3">
+                  <span>{ch.label}</span>
+                  {!picked && (
+                    <ChevronRight className="h-3.5 w-3.5 text-zinc-500 group-hover:text-zinc-200 transition shrink-0" />
+                  )}
+                </div>
               </button>
             );
           })}
