@@ -96,6 +96,12 @@ html[data-theme="dark"] {
   --theme-accent: #99a78d;
   --theme-accent-soft: rgba(153, 167, 141, 0.24);
   --theme-accent-muted: #9a9085;
+  --brand-sage: #9db8a0;
+  --brand-sage-mirror: #586c5c;
+  --brand-sand: #ddbb88;
+  --brand-sand-mirror: #8a7252;
+  --brand-lens: #f3eadb;
+  --brand-lens-mirror: #b2a899;
   --theme-canvas-bg: #171513;
   --theme-card-backdrop: none;
   --theme-card-shadow: none;
@@ -131,6 +137,12 @@ html[data-theme="light"] {
   --theme-accent: #6c8064;
   --theme-accent-soft: rgba(108, 128, 100, 0.22);
   --theme-accent-muted: #8d8073;
+  --brand-sage: #4a6f55;
+  --brand-sage-mirror: #8fa996;
+  --brand-sand: #b88446;
+  --brand-sand-mirror: #cfaf84;
+  --brand-lens: #284230;
+  --brand-lens-mirror: #6c8775;
   --theme-canvas-bg: #f6f1e8;
   --theme-card-backdrop: none;
   --theme-card-shadow: none;

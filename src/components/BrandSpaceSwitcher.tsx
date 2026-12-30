@@ -21,60 +21,22 @@ import {
 import { TRANSITION_POPOVER } from "@/lib/motion";
 import { sfx } from "@/lib/sfx";
 import type { CouplesSpaceSummary } from "@/modules/couples/types";
+import {
+  GentleStreamPairMark,
+  GentleStreamSoloMark,
+} from "@/components/BrandMarks";
 
-/** Single soft dot representing LoveMyself (subtly tinted by the active theme accent) */
+/** Gentle Stream Cut solo wavelength representing LoveMyself */
 export function MyselfLogoMark({ compact = false }: { compact?: boolean }) {
   return (
-    <div
-      className={`relative flex items-center justify-center rounded-full border border-[var(--border-strong)] bg-[var(--theme-accent-soft)]/50 shrink-0 transition-colors duration-300 ${
-        compact ? "h-6 w-6" : "h-8 w-8"
-      }`}
-    >
-      <div
-        className={`rounded-full bg-[var(--theme-accent)] opacity-90 transition-transform duration-300 group-hover:scale-110 ${
-          compact ? "h-2 w-2" : "h-2.5 w-2.5"
-        }`}
-      />
-    </div>
+    <GentleStreamSoloMark className={compact ? "h-6 w-6" : "h-8 w-8"} />
   );
 }
 
-/** Interdependent Venn-diagram pair of dots representing LoveOurselves */
+/** Interdependent overlapping Venn wavelengths representing LoveOurselves */
 export function OurselvesVennMark({ compact = false }: { compact?: boolean }) {
-  const sizeClass = compact ? "h-6 w-8" : "h-8 w-10";
   return (
-    <svg
-      viewBox="0 0 40 30"
-      fill="none"
-      className={`${sizeClass} shrink-0`}
-      aria-hidden
-    >
-      {/* Left circle - Partner A (warm oat sand) */}
-      <circle
-        cx="14.5"
-        cy="15"
-        r="9.5"
-        fill="currentColor"
-        fillOpacity="0.16"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        className="text-amber-300"
-      />
-      {/* Right circle - Partner B (eucalyptus sage) */}
-      <circle
-        cx="25.5"
-        cy="15"
-        r="9.5"
-        fill="currentColor"
-        fillOpacity="0.18"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        className="text-emerald-300"
-      />
-      {/* Two inner presence dots + quiet shared center */}
-      <circle cx="13" cy="15" r="2.2" fill="currentColor" className="text-amber-200" />
-      <circle cx="27" cy="15" r="2.2" fill="currentColor" className="text-emerald-200" />
-    </svg>
+    <GentleStreamPairMark className={compact ? "h-6 w-7" : "h-8 w-10"} />
   );
 }
 

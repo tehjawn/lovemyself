@@ -298,23 +298,84 @@ export function InitialLaunchSplash() {
               <circle cx="48" cy="24" r="2.3" fill="#c7dac0" />
             </g>
 
-            {/* Calm breathing center presence */}
+            {/* Gentle Stream Cut brand mark centered inside the breathing launch halo */}
             <g className="launch-core-dot">
-              <circle
-                cx="48"
-                cy="48"
-                r="10"
-                fill="currentColor"
-                fillOpacity="0.09"
-                className="text-zinc-200"
-              />
-              <circle
-                cx="48"
-                cy="48"
-                r="4.4"
-                fill="currentColor"
-                className="text-zinc-100"
-              />
+              {isOurselves ? (
+                <g transform="translate(24, 27.5) scale(0.63)">
+                  <defs>
+                    <clipPath id="splash-gsc-lt">
+                      <path d="M 4 34 C 14 34 18 12.5 27.5 12.5 C 37 12.5 41 34 51 34 Z" />
+                    </clipPath>
+                    <clipPath id="splash-gsc-lb">
+                      <path d="M 4 37 C 14 37 18 53 27.5 53 C 37 53 41 37 51 37 Z" />
+                    </clipPath>
+                    <mask id="splash-gsc-pm">
+                      <rect x="0" y="0" width="76" height="64" fill="white" />
+                      <path
+                        d="M 2 42.6 Q 20 39.4 38 42.6 T 74 42.6"
+                        stroke="black"
+                        strokeWidth="3.2"
+                        strokeLinecap="round"
+                        fill="none"
+                      />
+                    </mask>
+                  </defs>
+                  <path
+                    d="M 4 34 C 14 34 18 12.5 27.5 12.5 C 37 12.5 41 34 51 34 Z"
+                    fill="var(--brand-sand, #ddbb88)"
+                    fillOpacity="0.92"
+                  />
+                  <path
+                    d="M 25 34 C 35 34 39 12.5 48.5 12.5 C 58 12.5 62 34 72 34 Z"
+                    fill="var(--brand-sage, #9db8a0)"
+                    fillOpacity="0.92"
+                  />
+                  <path
+                    clipPath="url(#splash-gsc-lt)"
+                    d="M 25 34 C 35 34 39 12.5 48.5 12.5 C 58 12.5 62 34 72 34 Z"
+                    fill="var(--brand-lens, #f3eadb)"
+                  />
+                  <g mask="url(#splash-gsc-pm)">
+                    <path
+                      d="M 4 37 C 14 37 18 53 27.5 53 C 37 53 41 37 51 37 Z"
+                      fill="var(--brand-sand-mirror, #8a7252)"
+                    />
+                    <path
+                      d="M 25 37 C 35 37 39 53 48.5 53 C 58 53 62 37 72 37 Z"
+                      fill="var(--brand-sage-mirror, #586c5c)"
+                    />
+                    <path
+                      clipPath="url(#splash-gsc-lb)"
+                      d="M 25 37 C 35 37 39 53 48.5 53 C 58 53 62 37 72 37 Z"
+                      fill="var(--brand-lens-mirror, #b2a899)"
+                    />
+                  </g>
+                </g>
+              ) : (
+                <g transform="translate(27.5, 27.5) scale(0.64)">
+                  <defs>
+                    <mask id="splash-gsc-sm">
+                      <rect x="0" y="0" width="64" height="64" fill="white" />
+                      <path
+                        d="M 5 42.6 Q 18.5 39.4 32 42.6 T 59 42.6"
+                        stroke="black"
+                        strokeWidth="3.2"
+                        strokeLinecap="round"
+                        fill="none"
+                      />
+                    </mask>
+                  </defs>
+                  <path
+                    d="M 7 34 C 18 34 22 12 32 12 C 42 12 46 34 57 34 Z"
+                    fill="var(--brand-sage, #9db8a0)"
+                  />
+                  <path
+                    d="M 7 37 C 18 37 22 53.5 32 53.5 C 42 53.5 46 37 57 37 Z"
+                    fill="var(--brand-sage-mirror, #586c5c)"
+                    mask="url(#splash-gsc-sm)"
+                  />
+                </g>
+              )}
             </g>
           </svg>
         </div>

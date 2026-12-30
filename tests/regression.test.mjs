@@ -474,4 +474,14 @@ test("Visual hygiene: zero unguarded radial-gradient or blur-2xl glow clipping a
   }
   const catalogSrc = read("src/modules/practice/scenarioCatalog.ts");
   assert.match(catalogSrc, /chunk: "proactive"/, "Proactive scenarios should lazy-load via proactive chunk");
+
+  // Brand marks: Gentle Stream Cut across BrandMarks, BrandSpaceSwitcher, SpaceTransitionOverlay, and icons
+  const brandMarksSrc = read("src/components/BrandMarks.tsx");
+  assert.match(brandMarksSrc, /GentleStreamSoloMark/, "BrandMarks must export GentleStreamSoloMark");
+  assert.match(brandMarksSrc, /GentleStreamPairMark/, "BrandMarks must export GentleStreamPairMark");
+  assert.match(brandMarksSrc, /GENTLE_STREAM_SOLO_CUT/, "Gentle Stream Cut solo stream path must be present");
+  assert.equal(exists("public/icons/icon.svg"), true, "Vector favicon public/icons/icon.svg must exist");
+  const switcherSrc = read("src/components/BrandSpaceSwitcher.tsx");
+  assert.match(switcherSrc, /<GentleStreamSoloMark\b/, "MyselfLogoMark must render GentleStreamSoloMark");
+  assert.match(switcherSrc, /<GentleStreamPairMark\b/, "OurselvesVennMark must render GentleStreamPairMark");
 });

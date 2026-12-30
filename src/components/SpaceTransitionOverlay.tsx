@@ -81,140 +81,123 @@ export function SpaceTransitionOverlay({
           >
             <div className="relative flex h-28 w-44 items-center justify-center">
               <svg
-                viewBox="0 0 140 84"
+                viewBox="0 0 76 64"
                 fill="none"
                 className="h-full w-full overflow-visible"
                 aria-hidden
               >
+                <defs>
+                  <clipPath id="space-morph-lt">
+                    <path d="M 4 34 C 14 34 18 12.5 27.5 12.5 C 37 12.5 41 34 51 34 Z" />
+                  </clipPath>
+                  <clipPath id="space-morph-lb">
+                    <path d="M 4 37 C 14 37 18 53 27.5 53 C 37 53 41 37 51 37 Z" />
+                  </clipPath>
+                  <mask id="space-morph-stream">
+                    <rect x="0" y="0" width="76" height="64" fill="white" />
+                    <path
+                      d="M 2 42.6 Q 20 39.4 38 42.6 T 74 42.6"
+                      stroke="black"
+                      strokeWidth="3.1"
+                      strokeLinecap="round"
+                      fill="none"
+                    />
+                  </mask>
+                </defs>
+
                 {transition.to === "ourselves" ? (
                   <>
-                    {/* Expanding quiet aura behind the overlap */}
-                    <motion.circle
-                      cx={70}
-                      cy={42}
-                      r={24}
-                      fill="#dfc9ae"
-                      initial={{ opacity: 0.22, scale: 0.8 }}
-                      animate={{ opacity: 0.08, scale: 1.5 }}
-                      transition={{ duration: 0.72, ease: EASE_SILK }}
-                      style={{ transformOrigin: "70px 42px" }}
-                    />
+                    {/* Left wavelength (warm oat sand) gliding gently outward from center */}
+                    <motion.g
+                      initial={{ x: 10.5, opacity: 0.7 }}
+                      animate={{ x: 0, opacity: 1 }}
+                      transition={{ duration: 0.64, delay: 0.06, ease: EASE_SILK }}
+                    >
+                      <path
+                        d="M 4 34 C 14 34 18 12.5 27.5 12.5 C 37 12.5 41 34 51 34 Z"
+                        fill="var(--brand-sand, #ddbb88)"
+                        fillOpacity="0.92"
+                      />
+                      <path
+                        d="M 4 37 C 14 37 18 53 27.5 53 C 37 53 41 37 51 37 Z"
+                        fill="var(--brand-sand-mirror, #8a7252)"
+                        mask="url(#space-morph-stream)"
+                      />
+                    </motion.g>
 
-                    {/* Left circle (warm oat amber) gliding outward from center */}
-                    <motion.circle
-                      cy={42}
-                      r={24}
-                      fill="#d9b88c"
-                      stroke="#d9b88c"
-                      strokeWidth={1.6}
-                      initial={{ cx: 70, fillOpacity: 0.14, strokeOpacity: 0.5 }}
-                      animate={{ cx: 52, fillOpacity: 0.18, strokeOpacity: 0.9 }}
-                      transition={{ duration: 0.62, delay: 0.08, ease: EASE_SILK }}
-                    />
+                    {/* Right wavelength (eucalyptus sage) gliding gently outward from center */}
+                    <motion.g
+                      initial={{ x: -10.5, opacity: 0.9 }}
+                      animate={{ x: 0, opacity: 1 }}
+                      transition={{ duration: 0.64, delay: 0.06, ease: EASE_SILK }}
+                    >
+                      <path
+                        d="M 25 34 C 35 34 39 12.5 48.5 12.5 C 58 12.5 62 34 72 34 Z"
+                        fill="var(--brand-sage, #9db8a0)"
+                        fillOpacity="0.92"
+                      />
+                      <path
+                        d="M 25 37 C 35 37 39 53 48.5 53 C 58 53 62 37 72 37 Z"
+                        fill="var(--brand-sage-mirror, #586c5c)"
+                        mask="url(#space-morph-stream)"
+                      />
+                    </motion.g>
 
-                    {/* Right circle (eucalyptus sage) gliding outward from center */}
-                    <motion.circle
-                      cy={42}
-                      r={24}
-                      fill="#9db394"
-                      stroke="#9db394"
-                      strokeWidth={1.6}
-                      initial={{ cx: 70, fillOpacity: 0.14, strokeOpacity: 0.5 }}
-                      animate={{ cx: 88, fillOpacity: 0.2, strokeOpacity: 0.92 }}
-                      transition={{ duration: 0.62, delay: 0.08, ease: EASE_SILK }}
-                    />
-
-                    {/* Left & right presence dots parting cleanly */}
-                    <motion.circle
-                      cy={42}
-                      r={4.2}
-                      fill="#edd9be"
-                      initial={{ cx: 70, opacity: 0.9 }}
-                      animate={{ cx: 48, opacity: 0.95 }}
-                      transition={{ duration: 0.62, delay: 0.08, ease: EASE_SILK }}
-                    />
-                    <motion.circle
-                      cy={42}
-                      r={4.2}
-                      fill="#c4d6bc"
-                      initial={{ cx: 70, opacity: 0.9 }}
-                      animate={{ cx: 92, opacity: 0.95 }}
-                      transition={{ duration: 0.62, delay: 0.08, ease: EASE_SILK }}
-                    />
+                    {/* Radiant shared Venn overlap blooming cleanly in the center */}
+                    <motion.g
+                      initial={{ opacity: 0, scale: 0.92 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      transition={{ duration: 0.45, delay: 0.24, ease: EASE_SILK }}
+                      style={{ transformOrigin: "38px 34px" }}
+                    >
+                      <path
+                        clipPath="url(#space-morph-lt)"
+                        d="M 25 34 C 35 34 39 12.5 48.5 12.5 C 58 12.5 62 34 72 34 Z"
+                        fill="var(--brand-lens, #f3eadb)"
+                      />
+                      <path
+                        clipPath="url(#space-morph-lb)"
+                        d="M 25 37 C 35 37 39 53 48.5 53 C 58 53 62 37 72 37 Z"
+                        fill="var(--brand-lens-mirror, #b2a899)"
+                        mask="url(#space-morph-stream)"
+                      />
+                    </motion.g>
                   </>
                 ) : (
                   <>
-                    {/* Soft ripple halo as the two circles merge back into one grounded center */}
-                    <motion.circle
-                      cx={70}
-                      cy={42}
-                      r={24}
-                      stroke="currentColor"
-                      strokeWidth={1.2}
-                      className="text-zinc-300"
-                      initial={{ opacity: 0, scale: 0.9 }}
-                      animate={{ opacity: [0, 0.35, 0], scale: [0.95, 1.48] }}
-                      transition={{ duration: 0.68, delay: 0.28, ease: "easeOut" }}
-                      style={{ transformOrigin: "70px 42px" }}
-                    />
+                    {/* Left wave gliding home to center and softening into the unified sage wave */}
+                    <motion.g
+                      initial={{ x: 0, opacity: 0.9 }}
+                      animate={{ x: 10.5, opacity: 0 }}
+                      transition={{ duration: 0.56, delay: 0.05, ease: EASE_SILK }}
+                    >
+                      <path
+                        d="M 4 34 C 14 34 18 12.5 27.5 12.5 C 37 12.5 41 34 51 34 Z"
+                        fill="var(--brand-sand, #ddbb88)"
+                      />
+                      <path
+                        d="M 4 37 C 14 37 18 53 27.5 53 C 37 53 41 37 51 37 Z"
+                        fill="var(--brand-sand-mirror, #8a7252)"
+                        mask="url(#space-morph-stream)"
+                      />
+                    </motion.g>
 
-                    {/* Left circle gliding home to center */}
-                    <motion.circle
-                      cy={42}
-                      r={24}
-                      fill="#d9b88c"
-                      stroke="#d9b88c"
-                      strokeWidth={1.5}
-                      initial={{ cx: 52, fillOpacity: 0.16, strokeOpacity: 0.85 }}
-                      animate={{ cx: 70, fillOpacity: 0.06, strokeOpacity: 0.25 }}
-                      transition={{ duration: 0.58, delay: 0.06, ease: EASE_SILK }}
-                    />
-
-                    {/* Right circle gliding home to center */}
-                    <motion.circle
-                      cy={42}
-                      r={24}
-                      fill="#9db394"
-                      stroke="#9db394"
-                      strokeWidth={1.5}
-                      initial={{ cx: 88, fillOpacity: 0.16, strokeOpacity: 0.85 }}
-                      animate={{ cx: 70, fillOpacity: 0.06, strokeOpacity: 0.25 }}
-                      transition={{ duration: 0.58, delay: 0.06, ease: EASE_SILK }}
-                    />
-
-                    {/* Unified quiet center ring & presence dot */}
-                    <motion.circle
-                      cx={70}
-                      cy={42}
-                      r={24}
-                      fill="currentColor"
-                      fillOpacity={0.05}
-                      stroke="currentColor"
-                      strokeWidth={1.6}
-                      className="text-zinc-200"
-                      initial={{ opacity: 0, scale: 0.92 }}
-                      animate={{ opacity: 0.85, scale: 1 }}
-                      transition={{ duration: 0.45, delay: 0.26, ease: EASE_SILK }}
-                      style={{ transformOrigin: "70px 42px" }}
-                    />
-                    <motion.circle
-                      cy={42}
-                      r={5}
-                      fill="currentColor"
-                      className="text-zinc-100"
-                      initial={{ cx: 52, opacity: 0.7 }}
-                      animate={{ cx: 70, opacity: 0.95 }}
-                      transition={{ duration: 0.56, delay: 0.06, ease: EASE_SILK }}
-                    />
-                    <motion.circle
-                      cy={42}
-                      r={5}
-                      fill="currentColor"
-                      className="text-zinc-100"
-                      initial={{ cx: 88, opacity: 0.7 }}
-                      animate={{ cx: 70, opacity: 0 }}
-                      transition={{ duration: 0.52, delay: 0.06, ease: EASE_SILK }}
-                    />
+                    {/* Right sage wave gliding smoothly into the centered solo Gentle Stream Cut */}
+                    <motion.g
+                      initial={{ x: 0, opacity: 0.92 }}
+                      animate={{ x: -10.5, opacity: 1 }}
+                      transition={{ duration: 0.58, delay: 0.05, ease: EASE_SILK }}
+                    >
+                      <path
+                        d="M 25 34 C 35 34 39 12.5 48.5 12.5 C 58 12.5 62 34 72 34 Z"
+                        fill="var(--brand-sage, #9db8a0)"
+                      />
+                      <path
+                        d="M 25 37 C 35 37 39 53 48.5 53 C 58 53 62 37 72 37 Z"
+                        fill="var(--brand-sage-mirror, #586c5c)"
+                        mask="url(#space-morph-stream)"
+                      />
+                    </motion.g>
                   </>
                 )}
               </svg>
