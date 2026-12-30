@@ -356,4 +356,16 @@ test("Visual hygiene: zero unguarded radial-gradient or blur-2xl glow clipping a
     /snap-x snap-mandatory scroll-px-4/,
     "Horizontal snap-x carousels with -mx-4 px-4 must set scroll-px-4 so snap-start cards align with page padding"
   );
+
+  const softSpotsSrc = read("src/modules/soft-spots/SoftSpotsView.tsx");
+  assert.match(
+    softSpotsSrc,
+    /useState<"grid" \| "list">\("grid"\)/,
+    "Patterns should default to Card view so full titles and anchors are readable on mobile"
+  );
+  assert.match(
+    softSpotsSrc,
+    /aria-label="Patterns layout"\s+className="inline-flex/,
+    "Patterns Card/List toggle must be visible on mobile (not hidden sm:inline-flex)"
+  );
 });

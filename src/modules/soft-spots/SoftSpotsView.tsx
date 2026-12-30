@@ -74,7 +74,7 @@ import type {
 } from "@/types/mirror";
 
 const VEIL_STORAGE_KEY = "lovemyself_soft_veil_v1";
-const VIEW_MODE_KEY = "lovemyself_soft_spots_view_v2";
+const VIEW_MODE_KEY = "lovemyself_soft_spots_view_v3";
 
 const STAGE_META: {
   id: SoftSpotStage;
@@ -211,7 +211,7 @@ export function SoftSpotsView() {
   const [spots, setSpots] = useState<SoftSpotRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [veilOn, setVeilOn] = useState(false);
-  const [viewMode, setViewMode] = useState<"grid" | "list">("list");
+  const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [mounted, setMounted] = useState(false);
 
   // Tactile drag-and-drop state (works across both list & grid views)
@@ -1426,7 +1426,7 @@ export function SoftSpotsView() {
               })}
             </div>
 
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
               {activeSpots.length >= 3 && (
                 <button
                   type="button"
@@ -1442,47 +1442,57 @@ export function SoftSpotsView() {
                 </button>
               )}
 
-              {/* List / Grid View Toggle (desktop only - mobile stays in clean list flow) */}
-              <div className="hidden sm:inline-flex items-center rounded-full border border-[var(--border-subtle)] bg-white/[0.02] p-0.5">
+              {/* Card / List View Toggle (available on both mobile and desktop) */}
+              <div
+                role="group"
+                aria-label="Patterns layout"
+                className="inline-flex items-center rounded-full border border-[var(--border-subtle)] bg-white/[0.02] p-0.5"
+              >
+                <button
+                  type="button"
+                  onClick={() => changeViewMode("grid")}
+                  aria-label="Card view"
+                  aria-pressed={viewMode === "grid"}
+                  title="Card view"
+                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 sm:px-2.5 sm:py-1 text-xs transition cursor-pointer ${
+                    viewMode === "grid"
+                      ? "border border-[var(--border-strong)] bg-[var(--bg-elevated)] text-zinc-50 font-medium shadow-xs"
+                      : "border border-transparent text-zinc-400 hover:text-zinc-200"
+                  }`}
+                >
+                  <LayoutGrid className="h-3.5 w-3.5" />
+                  <span className="hidden md:inline">Cards</span>
+                </button>
                 <button
                   type="button"
                   onClick={() => changeViewMode("list")}
                   aria-label="List view"
+                  aria-pressed={viewMode === "list"}
                   title="List view"
-                  className={`rounded-full p-1.5 transition cursor-pointer ${
+                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 sm:px-2.5 sm:py-1 text-xs transition cursor-pointer ${
                     viewMode === "list"
-                      ? "bg-zinc-100 text-zinc-950"
-                      : "text-zinc-400 hover:text-zinc-200"
+                      ? "border border-[var(--border-strong)] bg-[var(--bg-elevated)] text-zinc-50 font-medium shadow-xs"
+                      : "border border-transparent text-zinc-400 hover:text-zinc-200"
                   }`}
                 >
                   <List className="h-3.5 w-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => changeViewMode("grid")}
-                  aria-label="Grid view"
-                  title="Grid view"
-                  className={`rounded-full p-1.5 transition cursor-pointer ${
-                    viewMode === "grid"
-                      ? "bg-zinc-100 text-zinc-950"
-                      : "text-zinc-400 hover:text-zinc-200"
-                  }`}
-                >
-                  <LayoutGrid className="h-3.5 w-3.5" />
+                  <span className="hidden md:inline">List</span>
                 </button>
               </div>
             </div>
           </div>
 
-          {/* Master Grid OR Master List with Smooth Drag-and-Drop & Animated Status Glyphs */}
+          {/* Master Card Grid (default) OR Compact List with Smooth Drag-and-Drop */}
           {viewMode === "grid" ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-3.5">
               {visibleSpots.map((spot) => {
                 const emblemMeta =
                   SOFT_SPOT_EMBLEMS.find((e) => e.id === spot.emblem) ??
                   SOFT_SPOT_EMBLEMS[0];
                 const isDragging = draggingId === spot.id;
                 const isDropTarget = dragOverId === spot.id && draggingId && draggingId !== spot.id;
+                const anchorText = spot.gentleAnchor?.trim() || "";
+                const protectingText = !anchorText ? spot.protecting?.trim() || "" : "";
 
                 return (
                   <motion.div
@@ -1510,7 +1520,7 @@ export function SoftSpotsView() {
                     }}
                     role="button"
                     tabIndex={0}
-                    className={`group group/veil mirror-card rounded-2xl p-4 sm:p-5 text-left transition flex flex-col justify-between gap-4 select-none ${
+                    className={`group group/veil mirror-card rounded-2xl p-4 sm:p-5 text-left transition flex flex-col justify-between gap-3.5 select-none ${
                       isDragging
                         ? "opacity-55 scale-[0.985] border-emerald-400/45 cursor-grabbing"
                         : isDropTarget
@@ -1518,32 +1528,50 @@ export function SoftSpotsView() {
                           : "hover:border-[var(--border-strong)] cursor-pointer"
                     }`}
                   >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-start gap-3 min-w-0">
-                        <div
-                          className={`flex h-10 w-10 items-center justify-center rounded-xl shrink-0 ${emblemMeta.bgClass}`}
-                        >
-                          <SoftSpotEmblem id={spot.emblem} className="h-7 w-7" />
+                    <div className="space-y-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-start gap-3 min-w-0">
+                          <div
+                            className={`flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-xl shrink-0 mt-0.5 ${emblemMeta.bgClass}`}
+                          >
+                            <SoftSpotEmblem id={spot.emblem} className="h-6 w-6 sm:h-7 sm:w-7" />
+                          </div>
+                          <h2
+                            className={`font-serif-soft text-[1.04rem] sm:text-base text-zinc-100 group-hover:text-zinc-50 leading-snug ${veilTextClass}`}
+                          >
+                            {spot.title}
+                          </h2>
                         </div>
-                        <h2
-                          className={`font-serif-soft text-base text-zinc-100 group-hover:text-zinc-50 leading-snug ${veilTextClass}`}
-                        >
-                          {spot.title}
-                        </h2>
+                        <GripVertical
+                          aria-hidden
+                          className={`hidden sm:block h-3.5 w-3.5 transition-all duration-200 shrink-0 -mr-1 mt-1 cursor-grab ${
+                            isDragging
+                              ? "opacity-95 text-emerald-300"
+                              : "opacity-15 text-zinc-500 group-hover:opacity-75 group-hover:text-zinc-300"
+                          }`}
+                        />
                       </div>
-                      <GripVertical
-                        aria-hidden
-                        className={`h-3.5 w-3.5 transition-all duration-200 shrink-0 -mr-1 mt-1 cursor-grab ${
-                          isDragging
-                            ? "opacity-95 text-emerald-300"
-                            : "opacity-15 text-zinc-500 group-hover:opacity-75 group-hover:text-zinc-300"
-                        }`}
-                      />
+
+                      {anchorText && (
+                        <p
+                          className={`border-l-2 border-emerald-400/35 pl-3 text-xs sm:text-[13px] text-zinc-300/90 leading-relaxed ${veilTextClass}`}
+                        >
+                          {anchorText}
+                        </p>
+                      )}
+
+                      {protectingText && (
+                        <p
+                          className={`text-xs text-zinc-400 leading-relaxed line-clamp-2 ${veilTextClass}`}
+                        >
+                          {protectingText}
+                        </p>
+                      )}
                     </div>
 
-                    <div className="flex items-center justify-between gap-2 pt-1">
+                    <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--border-subtle)]/70">
                       <div className="flex items-center gap-2">
-                        <PatternStatusGlyph stage={spot.stage} className="h-6 w-6" />
+                        <PatternStatusGlyph stage={spot.stage} className="h-5 w-5 sm:h-6 sm:w-6" />
                         <TendingDots
                           count={spot.handledCount}
                           lastTendedAt={spot.lastHandledAt}
