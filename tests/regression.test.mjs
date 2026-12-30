@@ -304,4 +304,5 @@ test("Support Circle: compact Table/Cards views, sorting options, search, and pi
   assert.match(connSrc, /circleViewMode === "table"/, "Support Circle must support compact Table view");
   assert.match(connSrc, /lg:grid-cols-3/, "Support Circle Cards view must fit 3 compact cards on desktop");
   assert.match(connSrc, /handleTogglePinConnection/, "Support Circle must wire pin toggle to API/webStore");
+  assert.match(connSrc, /createPortal\(/, "Support Circle detail modal must portal to document.body above mobile nav bars");
 });

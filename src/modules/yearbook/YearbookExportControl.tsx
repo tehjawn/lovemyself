@@ -55,7 +55,7 @@ const FORMAT_META: Record<
   pdf: {
     badge: "PDF",
     title: "Visual Keepsake",
-    subtitle: "Editorial cover & chapter pages",
+    subtitle: "Editorial cover & chapters",
     recommended: true,
     pillClass: "border-amber-300/35 bg-amber-400/14 text-amber-200",
     icon: FileText,

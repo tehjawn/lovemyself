@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import {
@@ -1576,7 +1577,7 @@ export function ConnectionsView({
                               href={conn.url}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-white/[0.03] hover:bg-white/[0.08] px-3.5 py-1.5 text-xs text-zinc-200 transition"
+                              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-white/[0.03] hover:bg-white/[0.08] px-3.5 py-2 sm:py-1.5 text-xs text-zinc-200 transition"
                             >
                               Portal <ArrowUpRight className="h-3.5 w-3.5" />
                             </a>
@@ -1586,7 +1587,7 @@ export function ConnectionsView({
                             onClick={() => void handleCopySessionBrief(conn)}
                             disabled={copyingBriefId === conn.id}
                             title="Copy your next-session notes, active patterns, and recent realizations as a clean brief"
-                            className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/10 hover:bg-emerald-500/18 px-3.5 py-1.5 text-xs font-medium text-emerald-200 transition cursor-pointer"
+                            className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/10 hover:bg-emerald-500/18 px-3.5 py-2 sm:py-1.5 text-xs font-medium text-emerald-200 transition cursor-pointer"
                           >
                             <Copy className="h-3.5 w-3.5" />
                             Copy session brief
@@ -1595,7 +1596,7 @@ export function ConnectionsView({
                             type="button"
                             onClick={() => openEditConnection(conn)}
                             aria-label={`Edit ${conn.name}`}
-                            className="flex h-8 w-8 items-center justify-center rounded-full text-zinc-500 hover:text-zinc-100 hover:bg-white/[0.06] transition cursor-pointer"
+                            className="flex h-9 w-9 sm:h-8 sm:w-8 items-center justify-center rounded-full text-zinc-500 hover:text-zinc-100 hover:bg-white/[0.06] transition cursor-pointer"
                           >
                             <Pencil className="h-3.5 w-3.5" />
                           </button>
@@ -1603,7 +1604,7 @@ export function ConnectionsView({
                             type="button"
                             onClick={() => void handleDeleteConnection(conn)}
                             aria-label={`Remove ${conn.name}`}
-                            className="flex h-8 w-8 items-center justify-center rounded-full text-zinc-500 hover:text-rose-300 hover:bg-rose-500/10 transition cursor-pointer"
+                            className="flex h-9 w-9 sm:h-8 sm:w-8 items-center justify-center rounded-full text-zinc-500 hover:text-rose-300 hover:bg-rose-500/10 transition cursor-pointer"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
@@ -2039,27 +2040,27 @@ export function ConnectionsView({
             ) : (
               <div className="space-y-3.5">
                 {/* Quiet Utility Bar: Search (when 4+), Sort & Table/Cards Toggle */}
-                <div className="flex flex-wrap items-center justify-between gap-2.5">
-                  <div className="flex-1 min-w-[180px] max-w-xs">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+                  <div className="w-full sm:flex-1 sm:min-w-[180px] sm:max-w-xs">
                     {supportCircle.length >= 4 ? (
                       <div className="relative">
-                        <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-zinc-500" />
+                        <Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-zinc-500" />
                         <input
                           type="text"
                           value={circleQuery}
                           onChange={(e) => setCircleQuery(e.target.value)}
                           placeholder="Find a person, group, or note..."
                           aria-label="Filter support circle"
-                          className="w-full rounded-full border border-[var(--border-subtle)] bg-white/[0.025] pl-8 pr-8 py-1.5 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-[var(--border-strong)] focus:outline-none transition"
+                          className="w-full rounded-full border border-[var(--border-subtle)] bg-white/[0.025] pl-9 pr-9 py-2 sm:py-1.5 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-[var(--border-strong)] focus:outline-none transition"
                         />
                         {circleQuery && (
                           <button
                             type="button"
                             onClick={() => setCircleQuery("")}
                             aria-label="Clear search"
-                            className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-0.5 text-zinc-500 hover:text-zinc-200 cursor-pointer"
+                            className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-1 text-zinc-500 hover:text-zinc-200 cursor-pointer"
                           >
-                            <X className="h-3 w-3" />
+                            <X className="h-3.5 w-3.5" />
                           </button>
                         )}
                       </div>
@@ -2071,7 +2072,7 @@ export function ConnectionsView({
                     )}
                   </div>
 
-                  <div className="flex items-center gap-2 ml-auto">
+                  <div className="w-full sm:w-auto flex items-center justify-between sm:justify-end gap-2">
                     {/* Calm Custom Sort Menu (no browser double-caret quirks) */}
                     <div
                       className="relative"
@@ -2086,7 +2087,7 @@ export function ConnectionsView({
                         aria-haspopup="listbox"
                         aria-expanded={circleSortOpen}
                         aria-label="Sort support circle"
-                        className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.025] hover:border-[var(--border-strong)] px-3 py-1.5 text-xs text-zinc-200 transition cursor-pointer"
+                        className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.025] hover:border-[var(--border-strong)] px-3.5 py-2 sm:px-3 sm:py-1.5 text-xs text-zinc-200 transition cursor-pointer"
                       >
                         <ArrowUpDown className="h-3 w-3 text-zinc-400" />
                         <span>
@@ -2109,7 +2110,7 @@ export function ConnectionsView({
                             animate={{ opacity: 1, y: 0, scale: 1 }}
                             exit={{ opacity: 0, y: 4, scale: 0.98 }}
                             transition={{ duration: 0.16, ease: EASE_PEACE }}
-                            className="absolute right-0 mt-1.5 z-30 w-52 rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-card-solid)] p-1.5 shadow-xl"
+                            className="absolute left-0 sm:left-auto sm:right-0 mt-1.5 z-30 w-52 rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-card-solid)] p-1.5 shadow-xl"
                           >
                             {CIRCLE_SORT_OPTIONS.map((opt) => {
                               const active = opt.value === circleSort;
@@ -2120,9 +2121,9 @@ export function ConnectionsView({
                                   role="option"
                                   aria-selected={active}
                                   onClick={() => updateCircleSort(opt.value)}
-                                  className={`w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs text-left transition cursor-pointer ${
+                                  className={`w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 sm:py-2 text-xs text-left transition cursor-pointer ${
                                     active
-                                      ? "bg-white/[0.09] text-zinc-50 font-medium"
+                                      ? "bg-[var(--bg-elevated)] text-zinc-50 font-medium"
                                       : "text-zinc-300 hover:bg-white/[0.05] hover:text-zinc-100"
                                   }`}
                                 >
@@ -2149,10 +2150,10 @@ export function ConnectionsView({
                         onClick={() => updateCircleViewMode("table")}
                         aria-pressed={circleViewMode === "table"}
                         title="Compact table view"
-                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs transition cursor-pointer ${
+                        className={`inline-flex items-center justify-center gap-1 rounded-full px-3 py-1.5 sm:px-2.5 sm:py-1 text-xs transition cursor-pointer ${
                           circleViewMode === "table"
-                            ? "bg-white/[0.11] text-zinc-100 font-medium"
-                            : "text-zinc-400 hover:text-zinc-200"
+                            ? "border border-[var(--border-strong)] bg-[var(--bg-elevated)] text-zinc-50 font-medium shadow-xs"
+                            : "border border-transparent text-zinc-400 hover:text-zinc-200"
                         }`}
                       >
                         <LayoutList className="h-3.5 w-3.5" />
@@ -2163,10 +2164,10 @@ export function ConnectionsView({
                         onClick={() => updateCircleViewMode("cards")}
                         aria-pressed={circleViewMode === "cards"}
                         title="Compact cards view"
-                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs transition cursor-pointer ${
+                        className={`inline-flex items-center justify-center gap-1 rounded-full px-3 py-1.5 sm:px-2.5 sm:py-1 text-xs transition cursor-pointer ${
                           circleViewMode === "cards"
-                            ? "bg-white/[0.11] text-zinc-100 font-medium"
-                            : "text-zinc-400 hover:text-zinc-200"
+                            ? "border border-[var(--border-strong)] bg-[var(--bg-elevated)] text-zinc-50 font-medium shadow-xs"
+                            : "border border-transparent text-zinc-400 hover:text-zinc-200"
                         }`}
                       >
                         <LayoutGrid className="h-3.5 w-3.5" />
@@ -2185,9 +2186,9 @@ export function ConnectionsView({
                         setCircleGroupFilter("all");
                         sfx.tick(480);
                       }}
-                      className={`shrink-0 whitespace-nowrap rounded-full border px-3 py-1 text-xs transition cursor-pointer ${
+                      className={`shrink-0 whitespace-nowrap rounded-full border px-3 py-1.5 sm:py-1 text-xs transition cursor-pointer ${
                         circleGroupFilter === "all"
-                          ? "border-[var(--border-strong)] bg-white/[0.1] text-zinc-100 font-medium"
+                          ? "border-[var(--border-strong)] bg-[var(--bg-elevated)] text-zinc-50 font-medium"
                           : "border-[var(--border-subtle)] bg-white/[0.02] text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.05]"
                       }`}
                     >
@@ -2205,7 +2206,7 @@ export function ConnectionsView({
                             setCircleGroupFilter(active ? "all" : grp.label);
                             sfx.tick(500);
                           }}
-                          className={`shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs transition cursor-pointer ${
+                          className={`shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 sm:py-1 text-xs transition cursor-pointer ${
                             active
                               ? getCircleTagTone(grp.label) + " font-medium"
                               : "border-[var(--border-subtle)] bg-white/[0.02] text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.05]"
@@ -2226,9 +2227,9 @@ export function ConnectionsView({
                           );
                           sfx.tick(480);
                         }}
-                        className={`shrink-0 whitespace-nowrap rounded-full border px-3 py-1 text-xs transition cursor-pointer ${
+                        className={`shrink-0 whitespace-nowrap rounded-full border px-3 py-1.5 sm:py-1 text-xs transition cursor-pointer ${
                           circleGroupFilter === "__untagged__"
-                            ? "border-[var(--border-strong)] bg-white/[0.1] text-zinc-100 font-medium"
+                            ? "border-[var(--border-strong)] bg-[var(--bg-elevated)] text-zinc-50 font-medium"
                             : "border-[var(--border-subtle)] bg-white/[0.02] text-zinc-500 hover:text-zinc-200"
                         }`}
                       >
@@ -2315,7 +2316,7 @@ export function ConnectionsView({
                             className="group transition-colors hover:bg-white/[0.025]"
                           >
                             {/* Mobile compact 2-line row (< sm) */}
-                            <div className="sm:hidden px-3.5 py-3 space-y-1.5">
+                            <div className="sm:hidden px-3.5 py-3 space-y-1.5 active:bg-white/[0.03] transition-colors">
                               <div className="flex items-center justify-between gap-2">
                                 <button
                                   type="button"
@@ -2323,7 +2324,7 @@ export function ConnectionsView({
                                     sfx.tick(520);
                                     setDetailConnId(conn.id);
                                   }}
-                                  className="flex items-center gap-1.5 min-w-0 text-left flex-1 cursor-pointer focus:outline-none"
+                                  className="flex items-center gap-1.5 min-w-0 text-left flex-1 py-0.5 cursor-pointer focus:outline-none"
                                 >
                                   {conn.pinned && (
                                     <Pin className="h-3 w-3 shrink-0 text-amber-200/85" />
@@ -2343,7 +2344,7 @@ export function ConnectionsView({
                                   }}
                                   aria-expanded={isPickerOpen}
                                   title={freshness.tooltip}
-                                  className={`shrink-0 inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] transition cursor-pointer ${
+                                  className={`shrink-0 inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] transition cursor-pointer ${
                                     isPickerOpen
                                       ? "border-emerald-400/40 bg-emerald-500/16 text-emerald-100"
                                       : freshness.tone === "stale"
@@ -2351,7 +2352,7 @@ export function ConnectionsView({
                                         : "border-[var(--border-subtle)] bg-white/[0.02] text-zinc-300"
                                   }`}
                                 >
-                                  <Calendar className="h-2.5 w-2.5 opacity-75" />
+                                  <Calendar className="h-3 w-3 opacity-75" />
                                   <span>
                                     {freshness.tone === "unset"
                                       ? "Log"
@@ -2586,15 +2587,15 @@ export function ConnectionsView({
                                               `Logged ${preset.label.toLowerCase()} with ${conn.name}`
                                             )
                                           }
-                                          className="rounded-full border border-[var(--border-subtle)] bg-white/[0.03] hover:border-emerald-400/35 hover:bg-emerald-500/12 px-2.5 py-1 text-[11px] text-zinc-200 hover:text-emerald-100 transition cursor-pointer"
+                                          className="rounded-full border border-[var(--border-subtle)] bg-white/[0.03] hover:border-emerald-400/35 hover:bg-emerald-500/12 px-3 py-1.5 sm:px-2.5 sm:py-1 text-xs sm:text-[11px] text-zinc-200 hover:text-emerald-100 transition cursor-pointer"
                                         >
                                           {preset.label}
                                         </button>
                                       ))}
                                     </div>
 
-                                    <div className="flex flex-wrap items-center gap-2.5 ml-auto">
-                                      <label className="inline-flex items-center gap-1.5 text-[11px] text-zinc-400">
+                                    <div className="flex flex-wrap items-center gap-2 ml-auto">
+                                      <label className="inline-flex items-center gap-1.5 text-xs sm:text-[11px] text-zinc-400">
                                         <span>Pick date</span>
                                         <input
                                           type="date"
@@ -2606,7 +2607,7 @@ export function ConnectionsView({
                                             const iso = new Date(`${val}T12:00:00`).toISOString();
                                             void handleSetLastConnected(conn, iso);
                                           }}
-                                          className="rounded-xl border border-[var(--border-subtle)] bg-white/[0.04] px-2.5 py-1 text-xs text-zinc-100 focus:border-[var(--border-strong)] focus:outline-none"
+                                          className="rounded-xl border border-[var(--border-subtle)] bg-white/[0.04] px-2.5 py-1.5 sm:py-1 text-xs text-zinc-100 focus:border-[var(--border-strong)] focus:outline-none"
                                         />
                                       </label>
 
@@ -2616,7 +2617,7 @@ export function ConnectionsView({
                                           onClick={() =>
                                             void handleSetLastConnected(conn, null)
                                           }
-                                          className="text-[11px] text-zinc-500 hover:text-rose-300 transition cursor-pointer"
+                                          className="rounded-full border border-transparent hover:border-rose-400/25 hover:bg-rose-500/10 px-2.5 py-1.5 sm:py-1 text-xs sm:text-[11px] text-zinc-500 hover:text-rose-300 transition cursor-pointer"
                                         >
                                           Clear
                                         </button>
@@ -2624,7 +2625,7 @@ export function ConnectionsView({
                                       <button
                                         type="button"
                                         onClick={() => setDatePickerConnId(null)}
-                                        className="text-[11px] text-zinc-400 hover:text-zinc-100 transition cursor-pointer"
+                                        className="rounded-full border border-[var(--border-subtle)] bg-white/[0.04] hover:bg-white/[0.09] px-3 py-1.5 sm:py-1 text-xs sm:text-[11px] text-zinc-200 hover:text-zinc-50 transition cursor-pointer"
                                       >
                                         Done
                                       </button>
@@ -2692,7 +2693,7 @@ export function ConnectionsView({
                                       : `Pin ${conn.name} to top`
                                   }
                                   title={conn.pinned ? "Unpin" : "Pin to top"}
-                                  className={`flex h-7 w-7 items-center justify-center rounded-full transition cursor-pointer ${
+                                  className={`flex h-9 w-9 sm:h-7 sm:w-7 items-center justify-center rounded-full transition cursor-pointer ${
                                     conn.pinned
                                       ? "text-amber-200 bg-amber-500/12"
                                       : "text-zinc-500 hover:text-zinc-100 hover:bg-white/[0.06]"
@@ -2704,7 +2705,7 @@ export function ConnectionsView({
                                   type="button"
                                   onClick={() => openEditConnection(conn)}
                                   aria-label={`Edit ${conn.name}`}
-                                  className="flex h-7 w-7 items-center justify-center rounded-full text-zinc-500 hover:text-zinc-100 hover:bg-white/[0.06] transition cursor-pointer"
+                                  className="flex h-9 w-9 sm:h-7 sm:w-7 items-center justify-center rounded-full text-zinc-500 hover:text-zinc-100 hover:bg-white/[0.06] transition cursor-pointer"
                                 >
                                   <Pencil className="h-3.5 w-3.5" />
                                 </button>
@@ -2712,7 +2713,7 @@ export function ConnectionsView({
                                   type="button"
                                   onClick={() => void handleDeleteConnection(conn)}
                                   aria-label={`Remove ${conn.name}`}
-                                  className="flex h-7 w-7 items-center justify-center rounded-full text-zinc-500 hover:text-rose-300 hover:bg-rose-500/10 transition cursor-pointer"
+                                  className="flex h-9 w-9 sm:h-7 sm:w-7 items-center justify-center rounded-full text-zinc-500 hover:text-rose-300 hover:bg-rose-500/10 transition cursor-pointer"
                                 >
                                   <Trash2 className="h-3.5 w-3.5" />
                                 </button>
@@ -2821,12 +2822,12 @@ export function ConnectionsView({
                                   className="overflow-hidden"
                                 >
                                   <div className="rounded-xl border border-[var(--border-subtle)] bg-white/[0.025] p-2.5 space-y-2">
-                                    <div className="flex flex-wrap items-center gap-1">
+                                    <div className="flex flex-wrap items-center gap-1.5">
                                       {[
                                         { label: "Today", days: 0 },
                                         { label: "Yesterday", days: 1 },
-                                        { label: "1w ago", days: 7 },
-                                        { label: "1m ago", days: 30 },
+                                        { label: "1 week ago", days: 7 },
+                                        { label: "1 month ago", days: 30 },
                                       ].map((preset) => (
                                         <button
                                           key={preset.label}
@@ -2838,14 +2839,14 @@ export function ConnectionsView({
                                               `Logged ${preset.label.toLowerCase()} with ${conn.name}`
                                             )
                                           }
-                                          className="rounded-full border border-[var(--border-subtle)] bg-white/[0.03] hover:border-emerald-400/35 hover:bg-emerald-500/12 px-2 py-0.5 text-[11px] text-zinc-200 hover:text-emerald-100 transition cursor-pointer"
+                                          className="rounded-full border border-[var(--border-subtle)] bg-white/[0.03] hover:border-emerald-400/35 hover:bg-emerald-500/12 px-2.5 py-1.5 sm:py-1 text-xs sm:text-[11px] text-zinc-200 hover:text-emerald-100 transition cursor-pointer"
                                         >
                                           {preset.label}
                                         </button>
                                       ))}
                                     </div>
 
-                                    <div className="flex flex-wrap items-center justify-between gap-1.5 pt-1 border-t border-[var(--border-subtle)]/70">
+                                    <div className="flex flex-wrap items-center justify-between gap-1.5 pt-1.5 border-t border-[var(--border-subtle)]/70">
                                       <input
                                         type="date"
                                         aria-label={`Pick last connected date for ${conn.name}`}
@@ -2857,17 +2858,17 @@ export function ConnectionsView({
                                           const iso = new Date(`${val}T12:00:00`).toISOString();
                                           void handleSetLastConnected(conn, iso);
                                         }}
-                                        className="rounded-lg border border-[var(--border-subtle)] bg-white/[0.04] px-2 py-0.5 text-[11px] text-zinc-100 focus:border-[var(--border-strong)] focus:outline-none"
+                                        className="rounded-lg border border-[var(--border-subtle)] bg-white/[0.04] px-2 py-1 text-xs sm:text-[11px] text-zinc-100 focus:border-[var(--border-strong)] focus:outline-none"
                                       />
 
-                                      <div className="flex items-center gap-2 ml-auto">
+                                      <div className="flex items-center gap-1.5 ml-auto">
                                         {conn.lastReachedOutAt && (
                                           <button
                                             type="button"
                                             onClick={() =>
                                               void handleSetLastConnected(conn, null)
                                             }
-                                            className="text-[11px] text-zinc-500 hover:text-rose-300 transition cursor-pointer"
+                                            className="rounded-full px-2.5 py-1 text-xs sm:text-[11px] text-zinc-500 hover:text-rose-300 transition cursor-pointer"
                                           >
                                             Clear
                                           </button>
@@ -2875,7 +2876,7 @@ export function ConnectionsView({
                                         <button
                                           type="button"
                                           onClick={() => setDatePickerConnId(null)}
-                                          className="text-[11px] text-zinc-400 hover:text-zinc-100 transition cursor-pointer"
+                                          className="rounded-full border border-[var(--border-subtle)] bg-white/[0.04] hover:bg-white/[0.09] px-3 py-1 text-xs sm:text-[11px] text-zinc-200 hover:text-zinc-50 transition cursor-pointer"
                                         >
                                           Done
                                         </button>
@@ -3348,28 +3349,30 @@ export function ConnectionsView({
       </AnimatePresence>
 
       {/* ==================== SUPPORT CIRCLE MEMBER DETAIL MODAL ==================== */}
-      <AnimatePresence>
-        {detailConn && (
-          <motion.div
-            key="circle-detail-backdrop"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.22, ease: EASE_PEACE }}
-            onClick={() => setDetailConnId(null)}
-            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm"
-          >
-            <motion.div
-              role="dialog"
-              aria-modal="true"
-              aria-label={detailConn.name}
-              initial={{ opacity: 0, y: 12, scale: 0.98 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 10, scale: 0.98 }}
-              transition={{ duration: 0.28, ease: EASE_PEACE }}
-              onClick={(e) => e.stopPropagation()}
-              className="mirror-card w-full max-w-lg max-h-[88dvh] overflow-y-auto rounded-3xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-6 sm:p-7 space-y-5 shadow-2xl"
-            >
+      {typeof document !== "undefined" &&
+        createPortal(
+          <AnimatePresence>
+            {detailConn && (
+              <motion.div
+                key="circle-detail-backdrop"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.22, ease: EASE_PEACE }}
+                onClick={() => setDetailConnId(null)}
+                className="fixed inset-0 z-[135] flex items-end sm:items-center justify-center p-3 sm:p-4 pb-[max(0.9rem,env(safe-area-inset-bottom))] bg-black/65 backdrop-blur-sm"
+              >
+                <motion.div
+                  role="dialog"
+                  aria-modal="true"
+                  aria-label={detailConn.name}
+                  initial={{ opacity: 0, y: 12, scale: 0.98 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: 10, scale: 0.98 }}
+                  transition={{ duration: 0.28, ease: EASE_PEACE }}
+                  onClick={(e) => e.stopPropagation()}
+                  className="mirror-card w-full max-w-lg max-h-[84dvh] overflow-y-auto rounded-3xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-5 sm:p-7 space-y-5 shadow-2xl"
+                >
               {/* Modal Header */}
               <div className="flex items-start justify-between gap-3">
                 <div className="space-y-2 min-w-0">
@@ -3548,10 +3551,12 @@ export function ConnectionsView({
                   <span>Edit details</span>
                 </button>
               </div>
-            </motion.div>
-          </motion.div>
+                </motion.div>
+              </motion.div>
+            )}
+          </AnimatePresence>,
+          document.body
         )}
-      </AnimatePresence>
     </motion.div>
   );
 }
