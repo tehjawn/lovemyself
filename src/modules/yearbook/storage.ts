@@ -347,123 +347,162 @@ export function getYearbookCompletion(
   };
 }
 
-/** Build calm Story Deck slides from a Yearbook entry so users can replay their completed year */
+/** Build calm, clearly labeled Story Deck slides from a Yearbook entry */
 export function buildYearbookStorySlides(entry: YearbookEntry): StorySlide[] {
   const slides: StorySlide[] = [];
-  const answeredCount = countAnsweredPrompts(entry);
+  const comp = getYearbookCompletion(entry);
+  const answeredCount = comp.totalAnsweredCount;
+  const themeWord = entry.cover.themeWord.trim();
+  const title = entry.cover.oneLineTitle.trim();
+  const favoriteMemory = entry.cover.favoriteMemory.trim();
 
+  const metaParts: string[] = [];
+  if (comp.completedChapters > 0) {
+    metaParts.push(
+      `${comp.completedChapters} chapter${comp.completedChapters === 1 ? "" : "s"}`
+    );
+  }
+  if (answeredCount > 0) {
+    metaParts.push(
+      `${answeredCount} reflection${answeredCount === 1 ? "" : "s"}`
+    );
+  }
+
+  // 1. Clean editorial cover slide (Theme Word + Year + Title + quiet count)
   slides.push({
     id: `yb-cover-${entry.year}`,
-    kind: "cover",
+    kind: "yearbook_cover",
     tone: "oat",
+    year: entry.year,
     kicker: `${entry.year} Yearbook`,
-    weatherLabel: entry.cover.themeWord.trim() || `${entry.year}`,
-    headline:
-      entry.cover.oneLineTitle.trim() || `A quiet look back at ${entry.year}`,
-    subtitle:
-      entry.cover.favoriteMemory.trim() ||
-      (answeredCount > 0
-        ? `${answeredCount} honest reflection${answeredCount === 1 ? "" : "s"} saved in your own words.`
-        : "Your annual space to pause, remember, and carry forward what matters."),
-    feelingsPreview: [],
+    themeWord: themeWord || undefined,
+    headline: title || `A quiet look back at ${entry.year}`,
+    metaLine:
+      metaParts.length > 0
+        ? metaParts.join(" · ")
+        : "Your annual space to pause, remember, and carry forward what matters.",
   });
 
-  // Prioritize Essential prompts first so all 10 chapters shine, then weave in Bonus reflections
-  const orderedPrompts = [
-    ...YEARBOOK_CHAPTERS.flatMap((ch) =>
-      ch.prompts.filter((p) => p.essential).map((p) => ({ chapter: ch, prompt: p }))
-    ),
-    ...YEARBOOK_CHAPTERS.flatMap((ch) =>
-      ch.prompts.filter((p) => !p.essential).map((p) => ({ chapter: ch, prompt: p }))
-    ),
-  ];
+  // 2. Dedicated Favorite Memory spotlight slide (so it never reads like an unlabeled subtitle)
+  if (favoriteMemory) {
+    slides.push({
+      id: `yb-memory-${entry.year}`,
+      kind: "yearbook_memory",
+      tone: "oat",
+      kicker: "Favorite Memory",
+      memory: favoriteMemory,
+      caption: `A moment from ${entry.year} worth keeping`,
+    });
+  }
 
-  let added = 0;
-  for (const { chapter, prompt } of orderedPrompts) {
-    const text = entry.answers[prompt.id]?.text?.trim();
-    if (!text) continue;
-    if (added >= 12) break;
+  // 3. Chapter reflections in natural Chapter 01 -> 10 narrative order.
+  // Always include every answered Essential prompt; weave in up to 1 bonus per chapter
+  // (up to 4 bonus slides total) so the story flows chronologically without dragging.
+  const MAX_BONUS_IN_STORY = 4;
+  let bonusAdded = 0;
 
-    if (chapter.id === "plot") {
+  YEARBOOK_CHAPTERS.forEach((chapter, idx) => {
+    const chapterNumber = idx + 1;
+    const essentialPrompt = chapter.prompts.find((p) => p.essential);
+    const essentialText = essentialPrompt
+      ? entry.answers[essentialPrompt.id]?.text?.trim() || ""
+      : "";
+
+    if (essentialPrompt && essentialText) {
       slides.push({
-        id: `yb-${prompt.id}`,
-        kind: "win",
+        id: `yb-${essentialPrompt.id}`,
+        kind: "yearbook_reflection",
         tone: chapter.tone,
-        kicker: chapter.title,
-        title: prompt.question,
-        note: text,
-      });
-    } else if (
-      chapter.id === "emotions" ||
-      chapter.id === "mindset" ||
-      chapter.id === "people"
-    ) {
-      slides.push({
-        id: `yb-${prompt.id}`,
-        kind: "tender",
-        tone: chapter.tone,
-        kicker: chapter.title,
-        title: prompt.question,
-        detail: chapter.subtitle,
-        quote: text,
-      });
-    } else if (chapter.id === "next_chapter") {
-      slides.push({
-        id: `yb-${prompt.id}`,
-        kind: "thread",
-        tone: chapter.tone,
-        kicker: chapter.title,
-        title: prompt.question,
-        invitation: text,
-      });
-    } else {
-      slides.push({
-        id: `yb-${prompt.id}`,
-        kind: "steadying",
-        tone: chapter.tone,
-        kicker: chapter.title,
-        title: prompt.question,
-        detail: text,
+        chapterNumber,
+        chapterTitle: chapter.title,
+        chapterSubtitle: chapter.subtitle,
+        isBonus: false,
+        question: essentialPrompt.question,
+        answer: essentialText,
       });
     }
-    added++;
-  }
 
-  const favParts: string[] = [];
+    // Include up to 1 answered bonus prompt in-place under its own chapter
+    // (or the first answered bonus if the chapter's essential was skipped)
+    const firstAnsweredBonus = chapter.prompts.find(
+      (p) => !p.essential && (entry.answers[p.id]?.text?.trim().length || 0) > 0
+    );
+    if (
+      firstAnsweredBonus &&
+      (!essentialText || bonusAdded < MAX_BONUS_IN_STORY)
+    ) {
+      const bonusText = entry.answers[firstAnsweredBonus.id]?.text?.trim() || "";
+      if (bonusText) {
+        slides.push({
+          id: `yb-${firstAnsweredBonus.id}`,
+          kind: "yearbook_reflection",
+          tone: chapter.tone,
+          chapterNumber,
+          chapterTitle: chapter.title,
+          chapterSubtitle: chapter.subtitle,
+          isBonus: true,
+          question: firstAnsweredBonus.question,
+          answer: bonusText,
+        });
+        if (essentialText) bonusAdded++;
+      }
+    }
+  });
+
+  // 4. Dedicated Culture & Small Anchors slide (cleanly labeled, never paired with a HeartPulse icon)
+  const anchorItems: { label: string; value: string }[] = [];
   if (entry.cover.favorites.bookOrRead.trim()) {
-    favParts.push(`Read: ${entry.cover.favorites.bookOrRead.trim()}`);
+    anchorItems.push({
+      label: "Book / Read",
+      value: entry.cover.favorites.bookOrRead.trim(),
+    });
   }
   if (entry.cover.favorites.songOrAlbum.trim()) {
-    favParts.push(`Listened to: ${entry.cover.favorites.songOrAlbum.trim()}`);
+    anchorItems.push({
+      label: "Song / Album",
+      value: entry.cover.favorites.songOrAlbum.trim(),
+    });
   }
   if (entry.cover.favorites.showOrFilm.trim()) {
-    favParts.push(`Watched: ${entry.cover.favorites.showOrFilm.trim()}`);
+    anchorItems.push({
+      label: "Show / Film",
+      value: entry.cover.favorites.showOrFilm.trim(),
+    });
   }
   if (entry.cover.favorites.smallJoy.trim()) {
-    favParts.push(`Small joy: ${entry.cover.favorites.smallJoy.trim()}`);
+    anchorItems.push({
+      label: "Small Joy",
+      value: entry.cover.favorites.smallJoy.trim(),
+    });
   }
 
-  const closingLines: string[] = [];
-  if (entry.cover.leavingBehind.trim()) {
-    closingLines.push(`Leaving behind: ${entry.cover.leavingBehind.trim()}`);
+  if (anchorItems.length > 0) {
+    slides.push({
+      id: `yb-anchors-${entry.year}`,
+      kind: "yearbook_anchors",
+      tone: "slate",
+      kicker: "Culture & Small Anchors",
+      headline: `What kept you company in ${entry.year}`,
+      items: anchorItems,
+    });
   }
-  if (entry.cover.carryingForward.trim()) {
-    closingLines.push(`Carrying forward: ${entry.cover.carryingForward.trim()}`);
-  }
+
+  // 5. Dedicated Closing slide with clearly separated Leaving Behind & Carrying Forward cards
+  const leavingBehind = entry.cover.leavingBehind.trim();
+  const carryingForward = entry.cover.carryingForward.trim();
 
   slides.push({
     id: `yb-closing-${entry.year}`,
-    kind: "closing",
+    kind: "yearbook_closing",
     tone: "sage",
     kicker: `Closing ${entry.year}`,
-    headline: entry.cover.carryingForward.trim()
-      ? `Carrying forward: ${entry.cover.carryingForward.trim()}`
-      : `Thank you, ${entry.year}.`,
+    headline: `Thank you, ${entry.year}.`,
+    leavingBehind: leavingBehind || undefined,
+    carryingForward: carryingForward || undefined,
     subtitle:
-      closingLines.length > 0
-        ? closingLines.join(" · ")
-        : "You can return to these pages anytime next year to see how far you have come.",
-    biometricNote: favParts.length > 0 ? favParts.join(" · ") : undefined,
+      !leavingBehind && !carryingForward
+        ? "You can return to these pages anytime next year to see how far you have come."
+        : undefined,
   });
 
   return slides;

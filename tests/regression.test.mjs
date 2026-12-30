@@ -281,4 +281,16 @@ test("Yearbook: Journey navigation, encrypted sync, clean prompts, and zero em d
   const openDownloadsSrc = read("src/app/api/system/open-downloads/route.ts");
   assert.match(openDownloadsSrc, /execFile\(/, "open-downloads must use execFile, never shell exec");
   assert.match(openDownloadsSrc, /SAFE_YEARBOOK_FILENAME/, "open-downloads must allowlist filename strictly");
+
+  const yearbookStorageSrc = read("src/modules/yearbook/storage.ts");
+  assert.match(yearbookStorageSrc, /kind: "yearbook_cover"/, "Yearbook Story Deck should use dedicated yearbook_cover slide");
+  assert.match(yearbookStorageSrc, /kind: "yearbook_memory"/, "Yearbook Story Deck should give Favorite Memory its own labeled slide");
+  assert.match(yearbookStorageSrc, /kind: "yearbook_reflection"/, "Yearbook Story Deck should render chapter reflections with answer-first hierarchy");
+  assert.match(yearbookStorageSrc, /kind: "yearbook_anchors"/, "Yearbook Story Deck should give Culture & Small Anchors its own labeled slide");
+  assert.match(yearbookStorageSrc, /kind: "yearbook_closing"/, "Yearbook Story Deck should use dedicated yearbook_closing slide");
+
+  const storyDeckSrc = read("src/components/ReviewStoryDeck.tsx");
+  assert.match(storyDeckSrc, /Word of \{currentSlide\.year\}/, "Yearbook cover pill should clearly label Word of YYYY");
+  assert.match(storyDeckSrc, /Leaving behind/, "Yearbook closing should clearly label Leaving behind");
+  assert.match(storyDeckSrc, /Carrying forward/, "Yearbook closing should clearly label Carrying forward");
 });

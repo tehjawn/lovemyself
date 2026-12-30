@@ -122,6 +122,53 @@ export type StorySlide =
       headline: string;
       subtitle: string;
       biometricNote?: string;
+    }
+  | {
+      id: string;
+      kind: "yearbook_cover";
+      tone: StorySlideTone;
+      year: number;
+      kicker: string;
+      themeWord?: string;
+      headline: string;
+      metaLine: string;
+    }
+  | {
+      id: string;
+      kind: "yearbook_memory";
+      tone: StorySlideTone;
+      kicker: string;
+      memory: string;
+      caption: string;
+    }
+  | {
+      id: string;
+      kind: "yearbook_reflection";
+      tone: StorySlideTone;
+      chapterNumber: number;
+      chapterTitle: string;
+      chapterSubtitle: string;
+      isBonus: boolean;
+      question: string;
+      answer: string;
+    }
+  | {
+      id: string;
+      kind: "yearbook_anchors";
+      tone: StorySlideTone;
+      kicker: string;
+      headline: string;
+      items: { label: string; value: string }[];
+    }
+  | {
+      id: string;
+      kind: "yearbook_closing";
+      tone: StorySlideTone;
+      kicker: string;
+      headline: string;
+      leavingBehind?: string;
+      carryingForward?: string;
+      subtitle?: string;
     };
 
 const WORD_TO_TONE = new Map<string, FeelingTone>();

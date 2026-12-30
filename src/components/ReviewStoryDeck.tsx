@@ -281,9 +281,9 @@ export function ReviewStoryDeck({
                     data-no-press
                     className="group flex-1 py-2 -my-2 cursor-pointer focus:outline-none"
                   >
-                    <div className="h-[2.5px] w-full overflow-hidden rounded-full bg-white/[0.12] group-hover:bg-white/[0.2] transition-colors">
+                    <div className="h-[2.5px] w-full overflow-hidden rounded-full bg-zinc-500/25 group-hover:bg-zinc-500/40 transition-colors">
                       {isDone ? (
-                        <div className="h-full w-full rounded-full bg-zinc-200/80" />
+                        <div className="h-full w-full rounded-full bg-zinc-300/80" />
                       ) : isCurrent ? (
                         <motion.div
                           key={`seg-${i}`}
@@ -655,6 +655,252 @@ export function ReviewStoryDeck({
                             setIndex(0);
                           }}
                           className="inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-xs text-zinc-400 hover:text-zinc-100 transition cursor-pointer"
+                        >
+                          <RotateCcw className="h-3.5 w-3.5" />
+                          Replay
+                        </button>
+                      </div>
+                    </>
+                  )}
+
+                  {/* ==================== YEARBOOK STORY SLIDES ==================== */}
+
+                  {/* YEARBOOK COVER */}
+                  {currentSlide.kind === "yearbook_cover" && (
+                    <>
+                      {currentSlide.themeWord && (
+                        <div className="inline-flex items-center gap-2 rounded-full border border-[var(--border-strong)] bg-white/[0.04] px-3.5 py-1.5 text-xs">
+                          <span className={`h-1.5 w-1.5 rounded-full ${aura.dot}`} />
+                          <span className="text-[10px] uppercase tracking-[0.14em] text-zinc-400">
+                            Word of {currentSlide.year}
+                          </span>
+                          <span className="text-zinc-600" aria-hidden>
+                            ·
+                          </span>
+                          <span className="font-medium text-zinc-100">
+                            {currentSlide.themeWord}
+                          </span>
+                        </div>
+                      )}
+
+                      <div className="space-y-3">
+                        <div className="text-[11px] uppercase tracking-[0.18em] text-zinc-500">
+                          {currentSlide.kicker}
+                        </div>
+                        <h2 className="font-serif-soft text-[2rem] sm:text-[2.75rem] text-zinc-50 leading-[1.18] tracking-tight">
+                          {currentSlide.headline}
+                        </h2>
+                      </div>
+
+                      <div className="h-px w-10 bg-[var(--border-strong)]" aria-hidden />
+
+                      <p className="text-xs text-zinc-400 tracking-wide">
+                        {currentSlide.metaLine}
+                      </p>
+                    </>
+                  )}
+
+                  {/* YEARBOOK FAVORITE MEMORY SPOTLIGHT */}
+                  {currentSlide.kind === "yearbook_memory" && (
+                    <>
+                      <div className={`text-[11px] uppercase tracking-[0.18em] ${aura.kicker}`}>
+                        {currentSlide.kicker}
+                      </div>
+
+                      <blockquote className="w-full max-w-lg rounded-3xl border border-[var(--border-subtle)] bg-white/[0.03] px-6 sm:px-8 py-7 sm:py-8">
+                        <p className="font-serif-soft text-[1.45rem] sm:text-[1.95rem] text-zinc-50 leading-[1.42]">
+                          &ldquo;{currentSlide.memory}&rdquo;
+                        </p>
+                      </blockquote>
+
+                      <p className="text-xs text-zinc-500">
+                        {currentSlide.caption}
+                      </p>
+                    </>
+                  )}
+
+                  {/* YEARBOOK CHAPTER REFLECTION (Answer is the hero, prompt is gentle context) */}
+                  {currentSlide.kind === "yearbook_reflection" && (() => {
+                    const len = currentSlide.answer.length;
+                    const isLong = len > 240;
+                    const isMedium = len > 110 && len <= 240;
+                    const chapterNum = String(currentSlide.chapterNumber).padStart(2, "0");
+                    return (
+                      <>
+                        <div className="inline-flex flex-wrap items-center justify-center gap-2 text-[11px] uppercase tracking-[0.16em]">
+                          <span className="text-zinc-500">Chapter {chapterNum}</span>
+                          <span className="text-zinc-600" aria-hidden>
+                            ·
+                          </span>
+                          <span className={aura.kicker}>{currentSlide.chapterTitle}</span>
+                          {currentSlide.isBonus && (
+                            <>
+                              <span className="text-zinc-600" aria-hidden>
+                                ·
+                              </span>
+                              <span className="text-zinc-400">Bonus</span>
+                            </>
+                          )}
+                        </div>
+
+                        <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed max-w-md">
+                          {currentSlide.question}
+                        </p>
+
+                        <div className="h-px w-8 bg-[var(--border-strong)]" aria-hidden />
+
+                        {isLong ? (
+                          <div className="w-full max-w-lg rounded-2xl border border-[var(--border-subtle)] bg-white/[0.025] px-5 sm:px-6 py-5 text-left">
+                            <p className="border-l-2 border-[var(--border-strong)] pl-4 font-serif-soft text-[1rem] sm:text-[1.14rem] text-zinc-100 leading-[1.72] whitespace-pre-line">
+                              {currentSlide.answer}
+                            </p>
+                          </div>
+                        ) : (
+                          <p
+                            className={`font-serif-soft text-zinc-50 max-w-lg whitespace-pre-line ${
+                              isMedium
+                                ? "text-[1.22rem] sm:text-[1.52rem] leading-[1.52]"
+                                : "text-[1.48rem] sm:text-[1.92rem] leading-[1.38]"
+                            }`}
+                          >
+                            {currentSlide.answer}
+                          </p>
+                        )}
+                      </>
+                    );
+                  })()}
+
+                  {/* YEARBOOK CULTURE & SMALL ANCHORS */}
+                  {currentSlide.kind === "yearbook_anchors" && (
+                    <>
+                      <div className={`text-[11px] uppercase tracking-[0.18em] ${aura.kicker}`}>
+                        {currentSlide.kicker}
+                      </div>
+
+                      <h2 className="font-serif-soft text-[1.7rem] sm:text-[2.15rem] text-zinc-50 leading-snug">
+                        {currentSlide.headline}
+                      </h2>
+
+                      <div
+                        className={`w-full max-w-lg grid gap-3 pt-1 text-left ${
+                          currentSlide.items.length === 1
+                            ? "grid-cols-1 max-w-sm"
+                            : "grid-cols-1 sm:grid-cols-2"
+                        }`}
+                      >
+                        {currentSlide.items.map((item) => (
+                          <div
+                            key={item.label}
+                            className="rounded-2xl border border-[var(--border-subtle)] bg-white/[0.03] px-4 py-3.5 space-y-1"
+                          >
+                            <div className="text-[10px] uppercase tracking-[0.15em] text-zinc-500">
+                              {item.label}
+                            </div>
+                            <div className="font-serif-soft text-sm sm:text-[0.98rem] text-zinc-100 leading-snug">
+                              {item.value}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </>
+                  )}
+
+                  {/* YEARBOOK CLOSING */}
+                  {currentSlide.kind === "yearbook_closing" && (
+                    <>
+                      <div className="flex h-11 w-11 items-center justify-center rounded-full border border-emerald-300/25 bg-emerald-400/10 text-emerald-200">
+                        <Sparkles className="h-4.5 w-4.5" />
+                      </div>
+
+                      <div className="space-y-2">
+                        <div className="text-[11px] uppercase tracking-[0.18em] text-zinc-500">
+                          {currentSlide.kicker}
+                        </div>
+                        <h2 className="font-serif-soft text-[1.95rem] sm:text-[2.45rem] text-zinc-50 leading-[1.2]">
+                          {currentSlide.headline}
+                        </h2>
+                        {currentSlide.subtitle && (
+                          <p className="text-sm text-zinc-400 leading-relaxed max-w-md mx-auto pt-1">
+                            {currentSlide.subtitle}
+                          </p>
+                        )}
+                      </div>
+
+                      {(currentSlide.leavingBehind || currentSlide.carryingForward) && (
+                        <div
+                          className={`w-full max-w-xl grid gap-3 pt-1 text-left ${
+                            currentSlide.leavingBehind && currentSlide.carryingForward
+                              ? "grid-cols-1 sm:grid-cols-2"
+                              : "grid-cols-1 max-w-md"
+                          }`}
+                        >
+                          {currentSlide.leavingBehind && (
+                            <div className="rounded-2xl border border-[var(--border-subtle)] bg-white/[0.025] px-5 py-4 space-y-1.5">
+                              <div className="text-[10px] uppercase tracking-[0.14em] text-zinc-500 whitespace-nowrap">
+                                Leaving behind
+                              </div>
+                              <p className="font-serif-soft text-sm sm:text-[0.98rem] text-zinc-200 leading-relaxed">
+                                {currentSlide.leavingBehind}
+                              </p>
+                            </div>
+                          )}
+
+                          {currentSlide.carryingForward && (
+                            <div className="rounded-2xl border border-emerald-300/20 bg-emerald-400/[0.05] px-5 py-4 space-y-1.5">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-[10px] uppercase tracking-[0.14em] text-emerald-300/85 whitespace-nowrap">
+                                  Carrying forward
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    void handleCopyIntention(
+                                      currentSlide.carryingForward!
+                                    )
+                                  }
+                                  aria-label="Copy carrying forward intention"
+                                  className="inline-flex items-center gap-1 shrink-0 rounded-full px-2 py-0.5 text-[10px] text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] transition cursor-pointer"
+                                >
+                                  {copiedThread ? (
+                                    <>
+                                      <Check className="h-3 w-3 text-emerald-300" />
+                                      Copied
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Copy className="h-3 w-3" />
+                                      Copy
+                                    </>
+                                  )}
+                                </button>
+                              </div>
+                              <p className="font-serif-soft text-sm sm:text-[0.98rem] text-zinc-100 leading-relaxed">
+                                {currentSlide.carryingForward}
+                              </p>
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            sfx.tick(520);
+                            onClose();
+                          }}
+                          className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-5 py-2.5 text-xs font-medium transition cursor-pointer"
+                        >
+                          Done
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            sfx.tick(500);
+                            setDirection(-1);
+                            setIndex(0);
+                          }}
+                          className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.03] hover:bg-white/[0.08] px-4 py-2.5 text-xs text-zinc-300 hover:text-zinc-100 transition cursor-pointer"
                         >
                           <RotateCcw className="h-3.5 w-3.5" />
                           Replay
