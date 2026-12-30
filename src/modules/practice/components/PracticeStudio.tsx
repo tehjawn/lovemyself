@@ -25,6 +25,7 @@ import {
   MessageCircleHeart,
   Pointer,
   RotateCcw,
+  Search,
   Shuffle,
   Sparkles,
   Sun,
@@ -206,11 +207,24 @@ export function PracticeStudio() {
   const [selectedSoftSpot, setSelectedSoftSpot] = useState<SoftSpotRecord | null>(
     null
   );
+  const [showAllModalPatterns, setShowAllModalPatterns] = useState(false);
+  const [modalPatternQuery, setModalPatternQuery] = useState("");
+  const [previousCustomDraft, setPreviousCustomDraft] = useState<string | null>(
+    null
+  );
   const [generating, setGenerating] = useState(false);
   const [genError, setGenError] = useState<string | null>(null);
   const [mounted, setMounted] = useState(false);
   const [loading, setLoading] = useState(true);
   const reactionCardRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!customModalOpen) {
+      setShowAllModalPatterns(false);
+      setModalPatternQuery("");
+      setPreviousCustomDraft(null);
+    }
+  }, [customModalOpen]);
 
   const setPersistedInteractionMode = useCallback((next: InteractionMode) => {
     setInteractionMode(next);
@@ -2040,7 +2054,14 @@ export function PracticeStudio() {
                       <textarea
                         rows={3}
                         value={customSituation}
-                        onChange={(e) => setCustomSituation(e.target.value)}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setCustomSituation(val);
+                          setPreviousCustomDraft(null);
+                          if (!val.trim()) {
+                            setSelectedSoftSpot(null);
+                          }
+                        }}
                         onKeyDown={(e) =>
                           handleActionModEnter(
                             e,
@@ -2053,55 +2074,190 @@ export function PracticeStudio() {
                         className="w-full rounded-2xl border border-[var(--border-subtle)] bg-white/[0.02] p-4 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-[var(--border-strong)] leading-relaxed"
                       />
 
-                      {softSpots.length > 0 && (
-                        <div className="space-y-2">
-                          <div className="text-xs text-zinc-500">
-                            Or start from a Pattern
-                          </div>
-                          <div className="flex flex-wrap gap-1.5">
-                            {softSpots.slice(0, 6).map((spot) => {
-                              const active = selectedSoftSpot?.id === spot.id;
-                              return (
+                      {softSpots.length > 0 && (() => {
+                        const q = modalPatternQuery.trim().toLowerCase();
+                        const filteredPatterns = showAllModalPatterns
+                          ? q
+                            ? softSpots.filter((sp) =>
+                                sp.title.toLowerCase().includes(q)
+                              )
+                            : softSpots
+                          : selectedSoftSpot &&
+                              !softSpots
+                                .slice(0, 3)
+                                .some((sp) => sp.id === selectedSoftSpot.id)
+                            ? [
+                                selectedSoftSpot,
+                                ...softSpots
+                                  .filter((sp) => sp.id !== selectedSoftSpot.id)
+                                  .slice(0, 2),
+                              ]
+                            : softSpots.slice(0, 3);
+
+                        const handleSelectPattern = (spot: SoftSpotRecord) => {
+                          const isAlreadySelected = selectedSoftSpot?.id === spot.id;
+                          sfx.tick(isAlreadySelected ? 480 : 540);
+                          if (isAlreadySelected) {
+                            setSelectedSoftSpot(null);
+                            if (customSituation.trim() === spot.title.trim()) {
+                              setCustomSituation(previousCustomDraft ?? "");
+                              setPreviousCustomDraft(null);
+                            }
+                            return;
+                          }
+
+                          const currentTrimmed = customSituation.trim();
+                          const matchesExistingPattern = softSpots.some(
+                            (sp) => sp.title.trim() === currentTrimmed
+                          );
+                          if (currentTrimmed && !matchesExistingPattern) {
+                            setPreviousCustomDraft(customSituation);
+                          }
+                          setSelectedSoftSpot(spot);
+                          setCustomSituation(spot.title);
+                          if (
+                            spot.dimension &&
+                            ASSESSMENT_DIMENSIONS.some(
+                              (d) => d.id === spot.dimension
+                            )
+                          ) {
+                            setCustomDim(spot.dimension as DimensionId);
+                          }
+                        };
+
+                        return (
+                          <div className="space-y-2">
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-2 min-w-0">
+                                <span className="text-xs text-zinc-500">
+                                  Or start from a Pattern
+                                </span>
+                                {previousCustomDraft !== null && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      sfx.tick(490);
+                                      setCustomSituation(previousCustomDraft);
+                                      setSelectedSoftSpot(null);
+                                      setPreviousCustomDraft(null);
+                                    }}
+                                    className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-white/[0.03] hover:bg-white/[0.08] px-2 py-0.5 text-[11px] text-zinc-300 hover:text-zinc-100 transition cursor-pointer"
+                                  >
+                                    <RotateCcw className="h-2.5 w-2.5" />
+                                    Undo
+                                  </button>
+                                )}
+                              </div>
+
+                              {softSpots.length > 3 && (
                                 <button
-                                  key={spot.id}
                                   type="button"
                                   onClick={() => {
-                                    sfx.tick(540);
-                                    if (active) {
-                                      setSelectedSoftSpot(null);
-                                    } else {
-                                      setSelectedSoftSpot(spot);
-                                      if (!customSituation.trim()) {
-                                        setCustomSituation(spot.title);
-                                      }
-                                      if (
-                                        spot.dimension &&
-                                        ASSESSMENT_DIMENSIONS.some(
-                                          (d) => d.id === spot.dimension
-                                        )
-                                      ) {
-                                        setCustomDim(
-                                          spot.dimension as DimensionId
-                                        );
-                                      }
-                                    }
+                                    sfx.tick(500);
+                                    setShowAllModalPatterns((v) => {
+                                      if (v) setModalPatternQuery("");
+                                      return !v;
+                                    });
                                   }}
-                                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs border transition cursor-pointer ${
-                                    active
-                                      ? "border-amber-400/50 bg-amber-500/18 text-amber-100 font-medium"
-                                      : "border-transparent bg-white/[0.03] text-zinc-300 hover:bg-white/[0.06]"
-                                  }`}
+                                  aria-expanded={showAllModalPatterns}
+                                  className="inline-flex items-center gap-1 text-xs text-zinc-400 hover:text-zinc-100 transition cursor-pointer shrink-0"
                                 >
-                                  <Feather className="h-3 w-3 text-amber-300 shrink-0" />
-                                  <span className="truncate max-w-[230px]">
-                                    {spot.title}
+                                  <span>
+                                    {showAllModalPatterns
+                                      ? "Show fewer"
+                                      : `View all (${softSpots.length})`}
                                   </span>
+                                  <ChevronDown
+                                    className={`h-3.5 w-3.5 transition-transform duration-200 ${
+                                      showAllModalPatterns ? "rotate-180" : ""
+                                    }`}
+                                  />
                                 </button>
-                              );
-                            })}
+                              )}
+                            </div>
+
+                            {showAllModalPatterns && softSpots.length >= 7 && (
+                              <div className="relative">
+                                <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-zinc-500" />
+                                <input
+                                  type="text"
+                                  value={modalPatternQuery}
+                                  onChange={(e) => setModalPatternQuery(e.target.value)}
+                                  placeholder="Filter patterns..."
+                                  aria-label="Filter patterns"
+                                  className="w-full rounded-full border border-[var(--border-subtle)] bg-white/[0.025] pl-8 pr-8 py-1.5 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-[var(--border-strong)] focus:outline-none"
+                                />
+                                {modalPatternQuery && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setModalPatternQuery("")}
+                                    aria-label="Clear pattern search"
+                                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-200 cursor-pointer"
+                                  >
+                                    <X className="h-3 w-3" />
+                                  </button>
+                                )}
+                              </div>
+                            )}
+
+                            <div
+                              className={`rounded-2xl border border-[var(--border-subtle)] bg-white/[0.02] divide-y divide-[var(--border-subtle)] overflow-hidden ${
+                                showAllModalPatterns
+                                  ? "max-h-[216px] overflow-y-auto"
+                                  : ""
+                              }`}
+                            >
+                              {filteredPatterns.length === 0 ? (
+                                <div className="px-3.5 py-4 text-center space-y-1.5">
+                                  <p className="text-xs text-zinc-500">
+                                    No matching patterns
+                                  </p>
+                                  <button
+                                    type="button"
+                                    onClick={() => setModalPatternQuery("")}
+                                    className="text-xs text-zinc-300 hover:text-zinc-100 underline underline-offset-2 cursor-pointer"
+                                  >
+                                    Clear filter
+                                  </button>
+                                </div>
+                              ) : (
+                                filteredPatterns.map((spot) => {
+                                  const active = selectedSoftSpot?.id === spot.id;
+                                  return (
+                                    <button
+                                      key={spot.id}
+                                      type="button"
+                                      onClick={() => handleSelectPattern(spot)}
+                                      aria-pressed={active}
+                                      className={`w-full px-3.5 py-2.5 text-left flex items-center justify-between gap-2.5 transition cursor-pointer ${
+                                        active
+                                          ? "bg-amber-500/[0.12] text-amber-100 font-medium"
+                                          : "text-zinc-300 hover:bg-white/[0.045] hover:text-zinc-100"
+                                      }`}
+                                    >
+                                      <span className="flex items-start gap-2 min-w-0">
+                                        <Feather
+                                          className={`h-3.5 w-3.5 shrink-0 mt-0.5 ${
+                                            active
+                                              ? "text-amber-300"
+                                              : "text-amber-300/75"
+                                          }`}
+                                        />
+                                        <span className="text-xs sm:text-[13px] leading-snug">
+                                          {spot.title}
+                                        </span>
+                                      </span>
+                                      {active && (
+                                        <Check className="h-3.5 w-3.5 text-amber-300 shrink-0" />
+                                      )}
+                                    </button>
+                                  );
+                                })
+                              )}
+                            </div>
                           </div>
-                        </div>
-                      )}
+                        );
+                      })()}
 
                       <div className="space-y-2">
                         <div className="text-xs text-zinc-500">

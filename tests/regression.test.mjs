@@ -356,6 +356,16 @@ test("Visual hygiene: zero unguarded radial-gradient or blur-2xl glow clipping a
     /snap-x snap-mandatory scroll-px-4/,
     "Horizontal snap-x carousels with -mx-4 px-4 must set scroll-px-4 so snap-start cards align with page padding"
   );
+  assert.match(
+    practiceSrc,
+    /showAllModalPatterns/,
+    "Build Custom Scenario should scale via 3-row preview + View all patterns expander"
+  );
+  assert.match(
+    practiceSrc,
+    /previousCustomDraft/,
+    "Build Custom Scenario should overwrite textarea on pattern selection with Undo safety net"
+  );
 
   const softSpotsSrc = read("src/modules/soft-spots/SoftSpotsView.tsx");
   assert.match(
