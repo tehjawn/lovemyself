@@ -484,4 +484,10 @@ test("Visual hygiene: zero unguarded radial-gradient or blur-2xl glow clipping a
   const switcherSrc = read("src/components/BrandSpaceSwitcher.tsx");
   assert.match(switcherSrc, /<GentleStreamSoloMark\b/, "MyselfLogoMark must render GentleStreamSoloMark");
   assert.match(switcherSrc, /<GentleStreamPairMark\b/, "OurselvesVennMark must render GentleStreamPairMark");
+
+  // TermTooltip must measure its actual rendered height and clamp within viewport bounds
+  const tooltipSrc = read("src/components/TermTooltip.tsx");
+  assert.match(tooltipSrc, /tooltipRef\.current\?\.getBoundingClientRect\(\)/, "TermTooltip must measure actual rendered height");
+  assert.doesNotMatch(tooltipSrc, /rect\.top < 150/, "TermTooltip must not rely on a fixed 150px top-flip guess");
+  assert.match(tooltipSrc, /Math\.min\(window\.innerHeight - tooltipHeight - margin, preferredTop\)/, "TermTooltip must clamp top within viewport");
 });

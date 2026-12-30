@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { getConceptById } from "@/modules/appendix/appendixData";
 
@@ -14,7 +14,8 @@ interface Props {
 
 /**
  * Whisper-subtle dotted underline with a portaled, viewport-clamped floating tooltip
- * on hover, keyboard focus, or touch tap - immune to overflow-hidden drawer/card clipping.
+ * on hover, keyboard focus, or touch tap - measures its real rendered height so it
+ * flips below or clamps cleanly and never clips past any viewport edge.
  */
 export function TermTooltip({
   children,
@@ -24,33 +25,68 @@ export function TermTooltip({
   className = "",
 }: Props) {
   const [open, setOpen] = useState(false);
-  const [pos, setPos] = useState<{ top?: number; bottom?: number; left: number } | null>(null);
+  const [pos, setPos] = useState<{ top: number; left: number; ready: boolean }>({
+    top: 12,
+    left: 12,
+    ready: false,
+  });
   const triggerRef = useRef<HTMLSpanElement | null>(null);
+  const tooltipRef = useRef<HTMLSpanElement | null>(null);
   const openedByTouchRef = useRef(false);
 
   const updatePos = useCallback(() => {
     const el = triggerRef.current;
-    if (!el) return;
+    if (!el || typeof window === "undefined") return;
     const rect = el.getBoundingClientRect();
-    const tooltipWidth = Math.min(264, window.innerWidth - 24);
     const margin = 12;
+    const gap = 8;
+
+    const tipRect = tooltipRef.current?.getBoundingClientRect();
+    const tooltipWidth = Math.min(
+      tipRect?.width && tipRect.width > 0 ? tipRect.width : 264,
+      window.innerWidth - margin * 2
+    );
+    const tooltipHeight =
+      tipRect?.height && tipRect.height > 0 ? tipRect.height : 160;
+
     const centerLeft = rect.left + rect.width / 2 - tooltipWidth / 2;
     const left = Math.max(
       margin,
       Math.min(window.innerWidth - tooltipWidth - margin, centerLeft)
     );
 
-    // Flip downward when close to top of viewport
-    if (rect.top < 150) {
-      setPos({ top: rect.bottom + 8, left });
+    const spaceAbove = rect.top - margin;
+    const spaceBelow = window.innerHeight - rect.bottom - margin;
+    const fitsAbove = spaceAbove >= tooltipHeight + gap;
+    const fitsBelow = spaceBelow >= tooltipHeight + gap;
+
+    let preferredTop: number;
+    if (fitsAbove) {
+      preferredTop = rect.top - gap - tooltipHeight;
+    } else if (fitsBelow || spaceBelow >= spaceAbove) {
+      preferredTop = rect.bottom + gap;
     } else {
-      setPos({ bottom: window.innerHeight - rect.top + 8, left });
+      preferredTop = rect.top - gap - tooltipHeight;
     }
+
+    const top = Math.max(
+      margin,
+      Math.min(window.innerHeight - tooltipHeight - margin, preferredTop)
+    );
+
+    setPos({ top, left, ready: true });
   }, []);
+
+  useLayoutEffect(() => {
+    if (!open) {
+      setPos((prev) => (prev.ready ? { ...prev, ready: false } : prev));
+      return;
+    }
+    updatePos();
+  }, [open, updatePos, title, definition, cue]);
 
   useEffect(() => {
     if (!open) return;
-    updatePos();
 
     const onPointerDownOutside = (ev: PointerEvent) => {
       if (triggerRef.current && !triggerRef.current.contains(ev.target as Node)) {
@@ -103,19 +139,20 @@ export function TermTooltip({
       {children}
 
       {open &&
-        pos &&
         typeof document !== "undefined" &&
         createPortal(
           <span
+            ref={tooltipRef}
             role="tooltip"
             style={{
               position: "fixed",
               left: pos.left,
               top: pos.top,
-              bottom: pos.bottom,
+              visibility: pos.ready ? "visible" : "hidden",
               maxWidth: "min(264px, calc(100vw - 24px))",
+              maxHeight: "calc(100dvh - 24px)",
             }}
-            className="pointer-events-none z-[85] w-[264px] rounded-xl border border-[var(--tooltip-border)] bg-[var(--tooltip-bg)] px-3.5 py-2.5 text-left shadow-xl"
+            className="pointer-events-none z-[85] w-[264px] overflow-y-auto rounded-xl border border-[var(--tooltip-border)] bg-[var(--tooltip-bg)] px-3.5 py-2.5 text-left shadow-xl"
           >
             {title && (
               <span className="block text-[11px] font-medium text-[var(--text-primary)] mb-1">
