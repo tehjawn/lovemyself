@@ -1195,18 +1195,6 @@ export function EpiphaniesView() {
                               <div className="flex items-center gap-0.5">
                                 <button
                                   type="button"
-                                  onClick={() => void handleTogglePin(item)}
-                                  title={item.pinned ? "Unpin anchor" : "Pin as anchor"}
-                                  className={`rounded-lg p-1.5 transition cursor-pointer ${
-                                    item.pinned
-                                      ? "text-amber-300 hover:bg-white/[0.06]"
-                                      : "text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.05] sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
-                                  }`}
-                                >
-                                  <Pin className="h-3.5 w-3.5" />
-                                </button>
-                                <button
-                                  type="button"
                                   onClick={() => void handleCopy(item.id, item.insight)}
                                   title="Copy epiphany"
                                   className="rounded-lg p-1.5 text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.05] sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 transition cursor-pointer"
@@ -1232,6 +1220,18 @@ export function EpiphaniesView() {
                                   className="rounded-lg p-1.5 text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.05] sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 transition cursor-pointer"
                                 >
                                   <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => void handleTogglePin(item)}
+                                  title={item.pinned ? "Unpin anchor" : "Pin as anchor"}
+                                  className={`rounded-lg p-1.5 transition cursor-pointer ${
+                                    item.pinned
+                                      ? "text-amber-300 hover:bg-white/[0.06]"
+                                      : "text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.05] sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
+                                  }`}
+                                >
+                                  <Pin className="h-3.5 w-3.5" />
                                 </button>
                               </div>
                             </div>

@@ -601,6 +601,15 @@ export function SmallWinsView() {
                       <div className="flex items-center gap-1">
                         <button
                           type="button"
+                          onClick={() => handleDelete(win.id)}
+                          aria-label="Remove win"
+                          title="Remove"
+                          className="flex h-8 w-8 items-center justify-center rounded-xl text-zinc-500 opacity-60 sm:opacity-0 group-hover:opacity-100 focus-visible:opacity-100 hover:text-rose-300 hover:bg-white/[0.05] transition cursor-pointer"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
                           onClick={() => handleTogglePin(win.id)}
                           aria-label={win.pinned ? "Unpin win" : "Keep at top"}
                           title={win.pinned ? "Pinned at top" : "Keep at top"}
@@ -614,15 +623,6 @@ export function SmallWinsView() {
                             className="h-3.5 w-3.5"
                             fill={win.pinned ? "currentColor" : "none"}
                           />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDelete(win.id)}
-                          aria-label="Remove win"
-                          title="Remove"
-                          className="flex h-8 w-8 items-center justify-center rounded-xl text-zinc-500 opacity-60 sm:opacity-0 group-hover:opacity-100 focus-visible:opacity-100 hover:text-rose-300 hover:bg-white/[0.05] transition cursor-pointer"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
                         </button>
                       </div>
                     </div>

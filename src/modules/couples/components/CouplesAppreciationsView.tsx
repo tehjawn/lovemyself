@@ -365,6 +365,14 @@ export function CouplesAppreciationsView() {
                       <div className="flex items-center gap-1">
                         <button
                           type="button"
+                          onClick={() => handleDelete(item.id)}
+                          aria-label="Remove appreciation"
+                          className="flex h-8 w-8 items-center justify-center rounded-xl text-zinc-500 opacity-60 sm:opacity-0 group-hover:opacity-100 hover:text-rose-300 transition cursor-pointer"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
                           onClick={() => void handleTogglePin(item.id)}
                           aria-label={item.pinned ? "Unpin" : "Pin"}
                           className={`flex h-8 w-8 items-center justify-center rounded-xl transition cursor-pointer ${
@@ -377,14 +385,6 @@ export function CouplesAppreciationsView() {
                             className="h-3.5 w-3.5"
                             fill={item.pinned ? "currentColor" : "none"}
                           />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDelete(item.id)}
-                          aria-label="Remove appreciation"
-                          className="flex h-8 w-8 items-center justify-center rounded-xl text-zinc-500 opacity-60 sm:opacity-0 group-hover:opacity-100 hover:text-rose-300 transition cursor-pointer"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
                         </button>
                       </div>
                     </div>

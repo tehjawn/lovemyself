@@ -490,4 +490,16 @@ test("Visual hygiene: zero unguarded radial-gradient or blur-2xl glow clipping a
   assert.match(tooltipSrc, /tooltipRef\.current\?\.getBoundingClientRect\(\)/, "TermTooltip must measure actual rendered height");
   assert.doesNotMatch(tooltipSrc, /rect\.top < 150/, "TermTooltip must not rely on a fixed 150px top-flip guess");
   assert.match(tooltipSrc, /Math\.min\(window\.innerHeight - tooltipHeight - margin, preferredTop\)/, "TermTooltip must clamp top within viewport");
+
+  // Pinned buttons on cards must sit rightmost (after hover-only Edit/Delete) so they never float mid-card
+  assert.match(
+    connSrc2,
+    /handleDeleteBookmark\(b\)[\s\S]{0,600}?handleTogglePinBookmark\(b\)/,
+    "Library card Pin button must render rightmost after hover-hidden Edit/Delete"
+  );
+  assert.match(
+    epiphaniesSrc,
+    /handleDelete\(item\)[\s\S]{0,600}?handleTogglePin\(item\)/,
+    "Epiphany card Pin button must render rightmost after hover-hidden Edit/Delete"
+  );
 });

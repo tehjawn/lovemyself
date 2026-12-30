@@ -3226,18 +3226,6 @@ export function ConnectionsView({
                           <div className="flex items-center gap-1">
                             <button
                               type="button"
-                              onClick={() => void handleTogglePinBookmark(b)}
-                              aria-label={b.pinned ? "Unpin bookmark" : "Pin bookmark"}
-                              className={`flex h-8 w-8 sm:h-7 sm:w-7 items-center justify-center rounded-full transition cursor-pointer ${
-                                b.pinned
-                                  ? "text-amber-300 bg-amber-500/12"
-                                  : "text-zinc-500 hover:text-zinc-100 hover:bg-white/[0.06] sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
-                              }`}
-                            >
-                              <Pin className="h-3.5 w-3.5" />
-                            </button>
-                            <button
-                              type="button"
                               onClick={() => openEditBookmark(b)}
                               aria-label={`Edit ${b.title}`}
                               className="flex h-8 w-8 sm:h-7 sm:w-7 items-center justify-center rounded-full text-zinc-500 hover:text-zinc-100 hover:bg-white/[0.06] sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 transition cursor-pointer"
@@ -3251,6 +3239,18 @@ export function ConnectionsView({
                               className="flex h-8 w-8 sm:h-7 sm:w-7 items-center justify-center rounded-full text-zinc-500 hover:text-rose-300 hover:bg-rose-500/10 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 transition cursor-pointer"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void handleTogglePinBookmark(b)}
+                              aria-label={b.pinned ? "Unpin bookmark" : "Pin bookmark"}
+                              className={`flex h-8 w-8 sm:h-7 sm:w-7 items-center justify-center rounded-full transition cursor-pointer ${
+                                b.pinned
+                                  ? "text-amber-300 bg-amber-500/12"
+                                  : "text-zinc-500 hover:text-zinc-100 hover:bg-white/[0.06] sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
+                              }`}
+                            >
+                              <Pin className="h-3.5 w-3.5" />
                             </button>
                           </div>
                         </div>
