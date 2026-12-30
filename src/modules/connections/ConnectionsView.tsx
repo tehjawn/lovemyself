@@ -4,6 +4,9 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
   ArrowUpRight,
   BookOpen,
   Calendar,
@@ -14,6 +17,8 @@ import {
   Headphones,
   HeartHandshake,
   HelpCircle,
+  LayoutGrid,
+  LayoutList,
   Pencil,
   Phone,
   Pin,
@@ -65,6 +70,24 @@ import {
 } from "./catalog";
 
 type ConnectionsTab = "care" | "circle" | "library";
+type CircleSortKey =
+  | "updated"
+  | "longest_ago"
+  | "recent_checkin"
+  | "name_asc"
+  | "name_desc";
+type CircleViewMode = "table" | "cards";
+
+const CIRCLE_SORT_STORAGE_KEY = "lovemyself_circle_sort_v1";
+const CIRCLE_VIEW_STORAGE_KEY = "lovemyself_circle_view_v1";
+
+const CIRCLE_SORT_OPTIONS: { value: CircleSortKey; label: string }[] = [
+  { value: "updated", label: "Last updated" },
+  { value: "longest_ago", label: "Longest since catch-up" },
+  { value: "recent_checkin", label: "Recent catch-up" },
+  { value: "name_asc", label: "Name (A - Z)" },
+  { value: "name_desc", label: "Name (Z - A)" },
+];
 
 const BOOKMARK_KIND_META: Record<
   ResourceBookmarkKind,
@@ -381,9 +404,72 @@ export function ConnectionsView({
   const [connTagInput, setConnTagInput] = useState("");
   const [savingConn, setSavingConn] = useState(false);
 
-  // Support Circle filtering & member detail modal
+  // Support Circle filtering, sorting, view mode & member detail modal
   const [circleGroupFilter, setCircleGroupFilter] = useState<string>("all");
+  const [circleQuery, setCircleQuery] = useState("");
+  const [circleSort, setCircleSort] = useState<CircleSortKey>("updated");
+  const [circleSortOpen, setCircleSortOpen] = useState(false);
+  const [circleViewMode, setCircleViewMode] = useState<CircleViewMode>("table");
   const [detailConnId, setDetailConnId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      const savedSort = window.localStorage.getItem(CIRCLE_SORT_STORAGE_KEY);
+      if (
+        savedSort === "updated" ||
+        savedSort === "longest_ago" ||
+        savedSort === "recent_checkin" ||
+        savedSort === "name_asc" ||
+        savedSort === "name_desc"
+      ) {
+        setCircleSort(savedSort);
+      }
+      const savedView = window.localStorage.getItem(CIRCLE_VIEW_STORAGE_KEY);
+      if (savedView === "table" || savedView === "cards") {
+        setCircleViewMode(savedView);
+      }
+    } catch {
+      // ignore storage access issues
+    }
+  }, []);
+
+  const updateCircleSort = useCallback((next: CircleSortKey) => {
+    setCircleSort(next);
+    setCircleSortOpen(false);
+    sfx.tick(500);
+    try {
+      window.localStorage.setItem(CIRCLE_SORT_STORAGE_KEY, next);
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  // Close Sort popover on Escape or outside click
+  useEffect(() => {
+    if (!circleSortOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setCircleSortOpen(false);
+    };
+    const onClick = () => setCircleSortOpen(false);
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("click", onClick);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("click", onClick);
+    };
+  }, [circleSortOpen]);
+
+  const updateCircleViewMode = useCallback((next: CircleViewMode) => {
+    setCircleViewMode(next);
+    setDatePickerConnId(null);
+    sfx.tick(510);
+    try {
+      window.localStorage.setItem(CIRCLE_VIEW_STORAGE_KEY, next);
+    } catch {
+      // ignore
+    }
+  }, []);
 
   // Inline "Bring to next session" drafts keyed by connection ID
   const [sessionDrafts, setSessionDrafts] = useState<Record<string, string>>({});
@@ -491,15 +577,67 @@ export function ConnectionsView({
   }, [circleGroupFilter, circleGroups]);
 
   const filteredSupportCircle = useMemo(() => {
-    if (circleGroupFilter === "all") return supportCircle;
+    let list = supportCircle;
     if (circleGroupFilter === "__untagged__") {
-      return supportCircle.filter((c) => !c.tags || c.tags.length === 0);
+      list = list.filter((c) => !c.tags || c.tags.length === 0);
+    } else if (circleGroupFilter !== "all") {
+      const target = circleGroupFilter.toLowerCase();
+      list = list.filter((c) =>
+        (c.tags || []).some((t) => t.trim().toLowerCase() === target)
+      );
     }
-    const target = circleGroupFilter.toLowerCase();
-    return supportCircle.filter((c) =>
-      (c.tags || []).some((t) => t.trim().toLowerCase() === target)
-    );
-  }, [supportCircle, circleGroupFilter]);
+
+    const q = circleQuery.trim().toLowerCase();
+    if (q) {
+      list = list.filter(
+        (c) =>
+          c.name.toLowerCase().includes(q) ||
+          c.role.toLowerCase().includes(q) ||
+          c.cadence.toLowerCase().includes(q) ||
+          c.notes.toLowerCase().includes(q) ||
+          (c.tags || []).some((t) => t.toLowerCase().includes(q))
+      );
+    }
+
+    const toTs = (iso: string | null | undefined): number | null => {
+      if (!iso) return null;
+      const ms = new Date(iso).getTime();
+      return Number.isFinite(ms) ? ms : null;
+    };
+
+    return [...list].sort((a, b) => {
+      // Keep pinned inner-circle anchors gently at the top
+      if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+
+      if (circleSort === "name_asc") {
+        return a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
+      }
+      if (circleSort === "name_desc") {
+        return b.name.localeCompare(a.name, undefined, { sensitivity: "base" });
+      }
+      if (circleSort === "longest_ago") {
+        const ta = toTs(a.lastReachedOutAt);
+        const tb = toTs(b.lastReachedOutAt);
+        if (ta !== null && tb !== null) return ta - tb;
+        if (ta !== null) return -1;
+        if (tb !== null) return 1;
+        return a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
+      }
+      if (circleSort === "recent_checkin") {
+        const ta = toTs(a.lastReachedOutAt);
+        const tb = toTs(b.lastReachedOutAt);
+        if (ta !== null && tb !== null) return tb - ta;
+        if (ta !== null) return -1;
+        if (tb !== null) return 1;
+        return a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
+      }
+      // Default: Last updated (most recently modified or added first)
+      const ua = toTs(a.updatedAt) ?? toTs(a.createdAt) ?? 0;
+      const ub = toTs(b.updatedAt) ?? toTs(b.createdAt) ?? 0;
+      if (ub !== ua) return ub - ua;
+      return a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
+    });
+  }, [supportCircle, circleGroupFilter, circleQuery, circleSort]);
 
   const detailConn = useMemo(
     () => (detailConnId ? supportCircle.find((c) => c.id === detailConnId) ?? null : null),
@@ -785,6 +923,49 @@ export function ConnectionsView({
         ? toastLabel || `Updated last connected with ${conn.name}`
         : `Cleared last connected date for ${conn.name}`,
       tone: nextIso ? "sage" : "calm",
+    });
+  };
+
+  const handleTogglePinConnection = async (conn: CareConnectionRecord) => {
+    const nextPinned = !conn.pinned;
+    if (nextPinned) sfx.chime();
+    else sfx.tick(450);
+
+    const prev = connections;
+    setConnections((list) =>
+      list.map((c) => (c.id === conn.id ? { ...c, pinned: nextPinned } : c))
+    );
+
+    if (webMode) {
+      setConnections(webUpdateConnection(conn.id, { pinned: nextPinned }));
+    } else {
+      try {
+        const res = await fetch("/api/connections", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            entity: "connection",
+            id: conn.id,
+            pinned: nextPinned,
+          }),
+        });
+        if (res.ok) {
+          const d = await res.json();
+          setConnections(d.connections || []);
+        } else {
+          setConnections(prev);
+          return;
+        }
+      } catch {
+        setConnections(prev);
+        return;
+      }
+    }
+
+    showCalmToast({
+      message: nextPinned ? `Pinned ${conn.name} to top` : `Unpinned ${conn.name}`,
+      tone: nextPinned ? "sage" : "calm",
+      durationMs: 2200,
     });
   };
 
@@ -1856,7 +2037,145 @@ export function ConnectionsView({
                 </p>
               </div>
             ) : (
-              <div className="space-y-4">
+              <div className="space-y-3.5">
+                {/* Quiet Utility Bar: Search (when 4+), Sort & Table/Cards Toggle */}
+                <div className="flex flex-wrap items-center justify-between gap-2.5">
+                  <div className="flex-1 min-w-[180px] max-w-xs">
+                    {supportCircle.length >= 4 ? (
+                      <div className="relative">
+                        <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-zinc-500" />
+                        <input
+                          type="text"
+                          value={circleQuery}
+                          onChange={(e) => setCircleQuery(e.target.value)}
+                          placeholder="Find a person, group, or note..."
+                          aria-label="Filter support circle"
+                          className="w-full rounded-full border border-[var(--border-subtle)] bg-white/[0.025] pl-8 pr-8 py-1.5 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-[var(--border-strong)] focus:outline-none transition"
+                        />
+                        {circleQuery && (
+                          <button
+                            type="button"
+                            onClick={() => setCircleQuery("")}
+                            aria-label="Clear search"
+                            className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-0.5 text-zinc-500 hover:text-zinc-200 cursor-pointer"
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        )}
+                      </div>
+                    ) : (
+                      <span className="hidden sm:inline text-xs text-zinc-500">
+                        {supportCircle.length}{" "}
+                        {supportCircle.length === 1 ? "person" : "people"} in your circle
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-2 ml-auto">
+                    {/* Calm Custom Sort Menu (no browser double-caret quirks) */}
+                    <div
+                      className="relative"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCircleSortOpen((o) => !o);
+                          sfx.tick(480);
+                        }}
+                        aria-haspopup="listbox"
+                        aria-expanded={circleSortOpen}
+                        aria-label="Sort support circle"
+                        className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.025] hover:border-[var(--border-strong)] px-3 py-1.5 text-xs text-zinc-200 transition cursor-pointer"
+                      >
+                        <ArrowUpDown className="h-3 w-3 text-zinc-400" />
+                        <span>
+                          {CIRCLE_SORT_OPTIONS.find((o) => o.value === circleSort)?.label ??
+                            "Last updated"}
+                        </span>
+                        <ChevronDown
+                          className={`h-3 w-3 text-zinc-500 transition-transform duration-200 ${
+                            circleSortOpen ? "rotate-180" : ""
+                          }`}
+                        />
+                      </button>
+
+                      <AnimatePresence>
+                        {circleSortOpen && (
+                          <motion.div
+                            role="listbox"
+                            aria-label="Sort support circle by"
+                            initial={{ opacity: 0, y: 4, scale: 0.98 }}
+                            animate={{ opacity: 1, y: 0, scale: 1 }}
+                            exit={{ opacity: 0, y: 4, scale: 0.98 }}
+                            transition={{ duration: 0.16, ease: EASE_PEACE }}
+                            className="absolute right-0 mt-1.5 z-30 w-52 rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-card-solid)] p-1.5 shadow-xl"
+                          >
+                            {CIRCLE_SORT_OPTIONS.map((opt) => {
+                              const active = opt.value === circleSort;
+                              return (
+                                <button
+                                  key={opt.value}
+                                  type="button"
+                                  role="option"
+                                  aria-selected={active}
+                                  onClick={() => updateCircleSort(opt.value)}
+                                  className={`w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs text-left transition cursor-pointer ${
+                                    active
+                                      ? "bg-white/[0.09] text-zinc-50 font-medium"
+                                      : "text-zinc-300 hover:bg-white/[0.05] hover:text-zinc-100"
+                                  }`}
+                                >
+                                  <span>{opt.label}</span>
+                                  {active && (
+                                    <Check className="h-3.5 w-3.5 text-emerald-300 shrink-0" />
+                                  )}
+                                </button>
+                              );
+                            })}
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
+                    </div>
+
+                    {/* Segmented Table / Compact Cards Switch */}
+                    <div
+                      role="group"
+                      aria-label="Support circle layout"
+                      className="inline-flex items-center rounded-full border border-[var(--border-subtle)] bg-white/[0.02] p-0.5"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => updateCircleViewMode("table")}
+                        aria-pressed={circleViewMode === "table"}
+                        title="Compact table view"
+                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs transition cursor-pointer ${
+                          circleViewMode === "table"
+                            ? "bg-white/[0.11] text-zinc-100 font-medium"
+                            : "text-zinc-400 hover:text-zinc-200"
+                        }`}
+                      >
+                        <LayoutList className="h-3.5 w-3.5" />
+                        <span className="hidden sm:inline">Table</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => updateCircleViewMode("cards")}
+                        aria-pressed={circleViewMode === "cards"}
+                        title="Compact cards view"
+                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs transition cursor-pointer ${
+                          circleViewMode === "cards"
+                            ? "bg-white/[0.11] text-zinc-100 font-medium"
+                            : "text-zinc-400 hover:text-zinc-200"
+                        }`}
+                      >
+                        <LayoutGrid className="h-3.5 w-3.5" />
+                        <span className="hidden sm:inline">Cards</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
                 {/* Quiet friend-group filter pills (only shown once groups exist) */}
                 {circleGroups.groups.length > 0 && (
                   <div className="flex flex-nowrap overflow-x-auto no-scrollbar -mx-1 px-1 pb-0.5 sm:mx-0 sm:px-0 sm:pb-0 sm:flex-wrap items-center gap-1.5">
@@ -1919,202 +2238,378 @@ export function ConnectionsView({
                   </div>
                 )}
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {filteredSupportCircle.map((conn) => {
-                    const isPickerOpen = datePickerConnId === conn.id;
-                    const currentDateVal = toLocalDateInputValue(conn.lastReachedOutAt);
-                    const todayDateVal = toLocalDateInputValue(new Date().toISOString());
-                    const hasLongNotes =
-                      conn.notes.length > 105 || conn.notes.includes("\n");
-
-                    const freshness = describeConnectionFreshness(conn.lastReachedOutAt);
-
-                    return (
-                      <div
-                        key={conn.id}
-                        className="group mirror-card rounded-3xl p-6 flex flex-col justify-between gap-5 hover:border-[var(--border-strong)] transition-colors"
+                {filteredSupportCircle.length === 0 ? (
+                  <div className="rounded-2xl border border-[var(--border-subtle)] bg-white/[0.015] p-6 text-center space-y-2.5">
+                    <p className="text-sm text-zinc-400">
+                      No one matches your current filter.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCircleQuery("");
+                        setCircleGroupFilter("all");
+                        sfx.tick(460);
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-white/[0.04] hover:bg-white/[0.08] px-3.5 py-1.5 text-xs text-zinc-200 transition cursor-pointer"
+                    >
+                      Clear filters
+                    </button>
+                  </div>
+                ) : circleViewMode === "table" ? (
+                  /* ==================== CALM TABLE / COMPACT LIST VIEW ==================== */
+                  <div className="mirror-card rounded-2xl overflow-hidden">
+                    {/* Desktop / Tablet Column Headers */}
+                    <div className="hidden sm:grid sm:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)_auto] lg:grid-cols-[minmax(0,1.3fr)_minmax(0,0.9fr)_minmax(0,1.25fr)_auto] items-center gap-3 px-4 py-2.5 border-b border-[var(--border-subtle)] bg-white/[0.018] text-[11px] uppercase tracking-[0.12em] text-zinc-500">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateCircleSort(
+                            circleSort === "name_asc" ? "name_desc" : "name_asc"
+                          )
+                        }
+                        className="inline-flex items-center gap-1 text-left uppercase tracking-[0.12em] hover:text-zinc-200 transition cursor-pointer w-fit"
                       >
-                        <div className="space-y-3">
-                          <div className="flex items-start justify-between gap-3">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                sfx.tick(520);
-                                setDetailConnId(conn.id);
-                              }}
-                              className="space-y-1 min-w-0 text-left flex-1 cursor-pointer focus:outline-none"
-                            >
-                              <h3 className="font-serif-soft text-2xl text-zinc-50 group-hover:text-white truncate transition-colors">
-                                {conn.name}
-                              </h3>
-                              {(conn.role || conn.cadence) && (
-                                <div className="text-xs text-zinc-400 truncate">
-                                  {[conn.role, conn.cadence].filter(Boolean).join(" · ")}
-                                </div>
-                              )}
-                            </button>
+                        <span>Person</span>
+                        {circleSort === "name_asc" && <ArrowUp className="h-3 w-3 text-emerald-300/80" />}
+                        {circleSort === "name_desc" && <ArrowDown className="h-3 w-3 text-emerald-300/80" />}
+                      </button>
 
-                            <div className="flex items-center gap-1 shrink-0 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100 transition-opacity">
-                              <button
-                                type="button"
-                                onClick={() => openEditConnection(conn)}
-                                aria-label={`Edit ${conn.name}`}
-                                className="flex h-8 w-8 items-center justify-center rounded-full text-zinc-500 hover:text-zinc-100 hover:bg-white/[0.06] transition cursor-pointer"
-                              >
-                                <Pencil className="h-3.5 w-3.5" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => void handleDeleteConnection(conn)}
-                                aria-label={`Remove ${conn.name}`}
-                                className="flex h-8 w-8 items-center justify-center rounded-full text-zinc-500 hover:text-rose-300 hover:bg-rose-500/10 transition cursor-pointer"
-                              >
-                                <Trash2 className="h-3.5 w-3.5" />
-                              </button>
-                            </div>
-                          </div>
+                      <span>Groups</span>
 
-                          {/* Friend-group tags */}
-                          {conn.tags && conn.tags.length > 0 && (
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              {conn.tags.map((tag) => (
+                      <span className="hidden lg:block">Note</span>
+
+                      <div className="flex items-center justify-start sm:min-w-[205px]">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateCircleSort(
+                              circleSort === "longest_ago" ? "recent_checkin" : "longest_ago"
+                            )
+                          }
+                          className="inline-flex items-center gap-1 uppercase tracking-[0.12em] hover:text-zinc-200 transition cursor-pointer"
+                        >
+                          <span>Last catch-up</span>
+                          {circleSort === "longest_ago" && (
+                            <ArrowUp className="h-3 w-3 text-amber-200/85" />
+                          )}
+                          {circleSort === "recent_checkin" && (
+                            <ArrowDown className="h-3 w-3 text-emerald-300/80" />
+                          )}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="divide-y divide-[var(--border-subtle)]">
+                      {filteredSupportCircle.map((conn) => {
+                        const isPickerOpen = datePickerConnId === conn.id;
+                        const currentDateVal = toLocalDateInputValue(conn.lastReachedOutAt);
+                        const todayDateVal = toLocalDateInputValue(new Date().toISOString());
+                        const freshness = describeConnectionFreshness(conn.lastReachedOutAt);
+                        const visibleTags = (conn.tags || []).slice(0, 2);
+                        const extraTagCount = Math.max(0, (conn.tags || []).length - 2);
+                        const noteExcerpt = conn.notes.trim() || conn.cadence.trim();
+
+                        return (
+                          <div
+                            key={conn.id}
+                            className="group transition-colors hover:bg-white/[0.025]"
+                          >
+                            {/* Mobile compact 2-line row (< sm) */}
+                            <div className="sm:hidden px-3.5 py-3 space-y-1.5">
+                              <div className="flex items-center justify-between gap-2">
                                 <button
-                                  key={tag}
                                   type="button"
                                   onClick={() => {
-                                    setCircleGroupFilter((curr) =>
-                                      curr.toLowerCase() === tag.toLowerCase() ? "all" : tag
-                                    );
-                                    sfx.tick(500);
+                                    sfx.tick(520);
+                                    setDetailConnId(conn.id);
                                   }}
-                                  className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] transition cursor-pointer ${getCircleTagTone(
-                                    tag
-                                  )}`}
+                                  className="flex items-center gap-1.5 min-w-0 text-left flex-1 cursor-pointer focus:outline-none"
                                 >
-                                  <Tag className="h-2.5 w-2.5 opacity-75" />
-                                  <span>{tag}</span>
+                                  {conn.pinned && (
+                                    <Pin className="h-3 w-3 shrink-0 text-amber-200/85" />
+                                  )}
+                                  <span className="font-serif-soft text-[1.06rem] text-zinc-50 truncate">
+                                    {conn.name}
+                                  </span>
                                 </button>
-                              ))}
+
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    sfx.tick(500);
+                                    setDatePickerConnId((curr) =>
+                                      curr === conn.id ? null : conn.id
+                                    );
+                                  }}
+                                  aria-expanded={isPickerOpen}
+                                  title={freshness.tooltip}
+                                  className={`shrink-0 inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] transition cursor-pointer ${
+                                    isPickerOpen
+                                      ? "border-emerald-400/40 bg-emerald-500/16 text-emerald-100"
+                                      : freshness.tone === "stale"
+                                        ? "border-amber-400/25 bg-amber-500/[0.06] text-amber-200/90"
+                                        : "border-[var(--border-subtle)] bg-white/[0.02] text-zinc-300"
+                                  }`}
+                                >
+                                  <Calendar className="h-2.5 w-2.5 opacity-75" />
+                                  <span>
+                                    {freshness.tone === "unset"
+                                      ? "Log"
+                                      : freshness.shortLabel}
+                                  </span>
+                                </button>
+                              </div>
+
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  sfx.tick(520);
+                                  setDetailConnId(conn.id);
+                                }}
+                                className="flex flex-wrap items-center gap-1.5 w-full text-left cursor-pointer focus:outline-none"
+                              >
+                                {conn.role && (
+                                  <span className="text-xs text-zinc-400 truncate max-w-[160px]">
+                                    {conn.role}
+                                  </span>
+                                )}
+                                {visibleTags.map((tag) => (
+                                  <span
+                                    key={tag}
+                                    className={`inline-flex items-center rounded-full border px-1.5 py-0 text-[10px] leading-4 ${getCircleTagTone(
+                                      tag
+                                    )}`}
+                                  >
+                                    {tag}
+                                  </span>
+                                ))}
+                                {extraTagCount > 0 && (
+                                  <span className="text-[10px] text-zinc-500">
+                                    +{extraTagCount}
+                                  </span>
+                                )}
+                                {!conn.role && visibleTags.length === 0 && noteExcerpt && (
+                                  <span className="text-xs text-zinc-500 truncate">
+                                    {noteExcerpt}
+                                  </span>
+                                )}
+                              </button>
                             </div>
-                          )}
 
-                          {/* Clamped description preview - click to open full detail modal */}
-                          {conn.notes && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                sfx.tick(520);
-                                setDetailConnId(conn.id);
-                              }}
-                              className="block w-full text-left space-y-1 group cursor-pointer focus:outline-none"
-                            >
-                              <p className="text-sm text-zinc-300 leading-relaxed line-clamp-2">
-                                {conn.notes}
-                              </p>
-                              {hasLongNotes && (
-                                <span className="inline-block text-xs text-emerald-300/80 group-hover:text-emerald-200 transition-colors">
-                                  Read full note
-                                </span>
-                              )}
-                            </button>
-                          )}
-                        </div>
-
-                        <div className="space-y-3 pt-3 border-t border-[var(--border-subtle)] text-xs">
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                sfx.tick(500);
-                                setDatePickerConnId((curr) =>
-                                  curr === conn.id ? null : conn.id
-                                );
-                              }}
-                              aria-expanded={isPickerOpen}
-                              title={freshness.tooltip}
-                              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 transition cursor-pointer ${
-                                isPickerOpen
-                                  ? "border-emerald-400/40 bg-emerald-500/16 text-emerald-100"
-                                  : freshness.tone === "stale"
-                                    ? "border-amber-400/25 bg-amber-500/[0.06] text-amber-200/90 hover:bg-amber-500/12"
-                                    : "border-[var(--border-subtle)] bg-white/[0.025] hover:border-[var(--border-strong)] text-zinc-300 hover:text-zinc-100"
-                              }`}
-                            >
-                              <Calendar className="h-3 w-3 opacity-80" />
-                              <span>
-                                {freshness.tone === "unset"
-                                  ? "Log catch-up"
-                                  : freshness.tone === "stale"
-                                    ? `Been a while · ${freshness.shortLabel}`
-                                    : freshness.shortLabel}
-                              </span>
-                            </button>
-
-                            {conn.url && (
-                              <a
-                                href={conn.url}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] px-3 py-1 text-zinc-300 hover:text-zinc-50 hover:bg-white/[0.05] transition"
+                            {/* Desktop / Tablet breathable table row (sm+) */}
+                            <div className="hidden sm:grid sm:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)_auto] lg:grid-cols-[minmax(0,1.3fr)_minmax(0,0.9fr)_minmax(0,1.25fr)_auto] items-center gap-3 px-4 py-2.5">
+                              {/* Col 1: Person + Role */}
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  sfx.tick(520);
+                                  setDetailConnId(conn.id);
+                                }}
+                                className="min-w-0 text-left cursor-pointer focus:outline-none py-0.5"
                               >
-                                Open <ArrowUpRight className="h-3 w-3" />
-                              </a>
-                            )}
-                          </div>
+                                <div className="flex items-center gap-1.5 min-w-0">
+                                  {conn.pinned && (
+                                    <Pin
+                                      aria-label="Pinned"
+                                      className="h-3 w-3 shrink-0 text-amber-200/85"
+                                    />
+                                  )}
+                                  <span className="font-serif-soft text-[1.04rem] text-zinc-50 group-hover:text-white truncate transition-colors">
+                                    {conn.name}
+                                  </span>
+                                </div>
+                                {conn.role && (
+                                  <div className="text-xs text-zinc-400 truncate">
+                                    {conn.role}
+                                  </div>
+                                )}
+                              </button>
 
-                          <AnimatePresence initial={false}>
-                            {isPickerOpen && (
-                              <motion.div
-                                key={`last-connected-${conn.id}`}
-                                initial={{ opacity: 0, height: 0 }}
-                                animate={{ opacity: 1, height: "auto" }}
-                                exit={{ opacity: 0, height: 0 }}
-                                transition={{ duration: 0.22, ease: EASE_PEACE }}
-                                className="overflow-hidden"
-                              >
-                                <div className="rounded-2xl border border-[var(--border-subtle)] bg-white/[0.025] p-3 space-y-2.5">
-                                  <div className="flex flex-wrap items-center gap-1.5">
-                                    {[
-                                      { label: "Today", days: 0 },
-                                      { label: "Yesterday", days: 1 },
-                                      { label: "1 week ago", days: 7 },
-                                      { label: "1 month ago", days: 30 },
-                                    ].map((preset) => (
+                              {/* Col 2: Group tags */}
+                              <div className="flex flex-wrap items-center gap-1 min-w-0">
+                                {visibleTags.length > 0 ? (
+                                  <>
+                                    {visibleTags.map((tag) => (
                                       <button
-                                        key={preset.label}
+                                        key={tag}
                                         type="button"
-                                        onClick={() =>
-                                          void handleSetLastConnected(
-                                            conn,
-                                            localOffsetDaysToIso(preset.days),
-                                            `Logged ${preset.label.toLowerCase()} with ${conn.name}`
-                                          )
-                                        }
-                                        className="rounded-full border border-[var(--border-subtle)] bg-white/[0.03] hover:border-emerald-400/35 hover:bg-emerald-500/12 px-2.5 py-1 text-[11px] text-zinc-200 hover:text-emerald-100 transition cursor-pointer"
+                                        onClick={() => {
+                                          setCircleGroupFilter((curr) =>
+                                            curr.toLowerCase() === tag.toLowerCase()
+                                              ? "all"
+                                              : tag
+                                          );
+                                          sfx.tick(500);
+                                        }}
+                                        className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] truncate max-w-[118px] transition cursor-pointer ${getCircleTagTone(
+                                          tag
+                                        )}`}
                                       >
-                                        {preset.label}
+                                        <span className="truncate">{tag}</span>
                                       </button>
                                     ))}
-                                  </div>
-
-                                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[var(--border-subtle)]/70">
-                                    <label className="inline-flex items-center gap-2 text-[11px] text-zinc-400">
-                                      <span>Pick date</span>
-                                      <input
-                                        type="date"
-                                        max={todayDateVal}
-                                        value={currentDateVal}
-                                        onChange={(e) => {
-                                          const val = e.target.value;
-                                          if (!val) return;
-                                          const iso = new Date(`${val}T12:00:00`).toISOString();
-                                          void handleSetLastConnected(conn, iso);
+                                    {extraTagCount > 0 && (
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          sfx.tick(500);
+                                          setDetailConnId(conn.id);
                                         }}
-                                        className="rounded-xl border border-[var(--border-subtle)] bg-white/[0.04] px-2.5 py-1 text-xs text-zinc-100 focus:border-[var(--border-strong)] focus:outline-none"
-                                      />
-                                    </label>
+                                        className="rounded-full border border-[var(--border-subtle)] px-1.5 py-0.5 text-[10px] text-zinc-400 hover:text-zinc-200 cursor-pointer"
+                                      >
+                                        +{extraTagCount}
+                                      </button>
+                                    )}
+                                  </>
+                                ) : (
+                                  <span className="text-xs text-zinc-600">-</span>
+                                )}
+                              </div>
 
-                                    <div className="flex items-center gap-2 ml-auto">
+                              {/* Col 3: Single-line Note / Rhythm excerpt (lg+) */}
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  sfx.tick(520);
+                                  setDetailConnId(conn.id);
+                                }}
+                                className="hidden lg:block min-w-0 text-left cursor-pointer focus:outline-none"
+                              >
+                                {noteExcerpt ? (
+                                  <span className="block text-xs text-zinc-400 group-hover:text-zinc-300 truncate transition-colors">
+                                    {noteExcerpt}
+                                  </span>
+                                ) : (
+                                  <span className="text-xs text-zinc-600">-</span>
+                                )}
+                              </button>
+
+                              {/* Col 4: Last catch-up pill + quiet hover actions */}
+                              <div className="flex items-center justify-between gap-2 sm:min-w-[205px]">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    sfx.tick(500);
+                                    setDatePickerConnId((curr) =>
+                                      curr === conn.id ? null : conn.id
+                                    );
+                                  }}
+                                  aria-expanded={isPickerOpen}
+                                  title={freshness.tooltip}
+                                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs whitespace-nowrap transition cursor-pointer ${
+                                    isPickerOpen
+                                      ? "border-emerald-400/40 bg-emerald-500/16 text-emerald-100"
+                                      : freshness.tone === "stale"
+                                        ? "border-amber-400/25 bg-amber-500/[0.06] text-amber-200/90 hover:bg-amber-500/12"
+                                        : "border-[var(--border-subtle)] bg-white/[0.025] hover:border-[var(--border-strong)] text-zinc-300 hover:text-zinc-100"
+                                  }`}
+                                >
+                                  <Calendar className="h-3 w-3 opacity-80" />
+                                  <span>
+                                    {freshness.tone === "unset"
+                                      ? "Log catch-up"
+                                      : freshness.shortLabel}
+                                  </span>
+                                </button>
+
+                                <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+                                  <button
+                                    type="button"
+                                    onClick={() => void handleTogglePinConnection(conn)}
+                                    aria-label={
+                                      conn.pinned
+                                        ? `Unpin ${conn.name}`
+                                        : `Pin ${conn.name} to top`
+                                    }
+                                    title={conn.pinned ? "Unpin" : "Pin to top"}
+                                    className={`flex h-7 w-7 items-center justify-center rounded-full transition cursor-pointer ${
+                                      conn.pinned
+                                        ? "text-amber-200 bg-amber-500/12"
+                                        : "text-zinc-500 hover:text-zinc-100 hover:bg-white/[0.06]"
+                                    }`}
+                                  >
+                                    <Pin className="h-3.5 w-3.5" />
+                                  </button>
+
+                                  {conn.url && (
+                                    <a
+                                      href={conn.url}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      aria-label={`Open link for ${conn.name}`}
+                                      title="Open link"
+                                      className="flex h-7 w-7 items-center justify-center rounded-full text-zinc-500 hover:text-zinc-100 hover:bg-white/[0.06] transition"
+                                    >
+                                      <ArrowUpRight className="h-3.5 w-3.5" />
+                                    </a>
+                                  )}
+
+                                  <button
+                                    type="button"
+                                    onClick={() => openEditConnection(conn)}
+                                    aria-label={`Edit ${conn.name}`}
+                                    title="Edit"
+                                    className="flex h-7 w-7 items-center justify-center rounded-full text-zinc-500 hover:text-zinc-100 hover:bg-white/[0.06] transition cursor-pointer"
+                                  >
+                                    <Pencil className="h-3.5 w-3.5" />
+                                  </button>
+                                </div>
+                              </div>
+                            </div>
+
+                            {/* Inline Quick-Log Catch-Up Drawer */}
+                            <AnimatePresence initial={false}>
+                              {isPickerOpen && (
+                                <motion.div
+                                  key={`table-last-connected-${conn.id}`}
+                                  initial={{ opacity: 0, height: 0 }}
+                                  animate={{ opacity: 1, height: "auto" }}
+                                  exit={{ opacity: 0, height: 0 }}
+                                  transition={{ duration: 0.22, ease: EASE_PEACE }}
+                                  className="overflow-hidden"
+                                >
+                                  <div className="mx-3.5 sm:mx-4 mb-3 rounded-2xl border border-[var(--border-subtle)] bg-white/[0.025] p-3 flex flex-wrap items-center justify-between gap-2.5">
+                                    <div className="flex flex-wrap items-center gap-1.5">
+                                      {[
+                                        { label: "Today", days: 0 },
+                                        { label: "Yesterday", days: 1 },
+                                        { label: "1 week ago", days: 7 },
+                                        { label: "1 month ago", days: 30 },
+                                      ].map((preset) => (
+                                        <button
+                                          key={preset.label}
+                                          type="button"
+                                          onClick={() =>
+                                            void handleSetLastConnected(
+                                              conn,
+                                              localOffsetDaysToIso(preset.days),
+                                              `Logged ${preset.label.toLowerCase()} with ${conn.name}`
+                                            )
+                                          }
+                                          className="rounded-full border border-[var(--border-subtle)] bg-white/[0.03] hover:border-emerald-400/35 hover:bg-emerald-500/12 px-2.5 py-1 text-[11px] text-zinc-200 hover:text-emerald-100 transition cursor-pointer"
+                                        >
+                                          {preset.label}
+                                        </button>
+                                      ))}
+                                    </div>
+
+                                    <div className="flex flex-wrap items-center gap-2.5 ml-auto">
+                                      <label className="inline-flex items-center gap-1.5 text-[11px] text-zinc-400">
+                                        <span>Pick date</span>
+                                        <input
+                                          type="date"
+                                          max={todayDateVal}
+                                          value={currentDateVal}
+                                          onChange={(e) => {
+                                            const val = e.target.value;
+                                            if (!val) return;
+                                            const iso = new Date(`${val}T12:00:00`).toISOString();
+                                            void handleSetLastConnected(conn, iso);
+                                          }}
+                                          className="rounded-xl border border-[var(--border-subtle)] bg-white/[0.04] px-2.5 py-1 text-xs text-zinc-100 focus:border-[var(--border-strong)] focus:outline-none"
+                                        />
+                                      </label>
+
                                       {conn.lastReachedOutAt && (
                                         <button
                                           type="button"
@@ -2135,15 +2630,267 @@ export function ConnectionsView({
                                       </button>
                                     </div>
                                   </div>
+                                </motion.div>
+                              )}
+                            </AnimatePresence>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ) : (
+                  /* ==================== COMPACT 3-COLUMN CARDS VIEW ==================== */
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                    {filteredSupportCircle.map((conn) => {
+                      const isPickerOpen = datePickerConnId === conn.id;
+                      const currentDateVal = toLocalDateInputValue(conn.lastReachedOutAt);
+                      const todayDateVal = toLocalDateInputValue(new Date().toISOString());
+                      const freshness = describeConnectionFreshness(conn.lastReachedOutAt);
+                      const visibleTags = (conn.tags || []).slice(0, 2);
+                      const extraTagCount = Math.max(0, (conn.tags || []).length - 2);
+
+                      return (
+                        <div
+                          key={conn.id}
+                          className="group relative mirror-card rounded-2xl p-4 flex flex-col justify-between gap-3 hover:border-[var(--border-strong)] transition-colors"
+                        >
+                          <div className="space-y-2">
+                            <div className="flex items-start justify-between gap-2">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  sfx.tick(520);
+                                  setDetailConnId(conn.id);
+                                }}
+                                className="space-y-0.5 min-w-0 text-left flex-1 cursor-pointer focus:outline-none"
+                              >
+                                <div className="flex items-center gap-1.5 min-w-0">
+                                  {conn.pinned && (
+                                    <Pin
+                                      aria-label="Pinned"
+                                      className="h-3 w-3 shrink-0 text-amber-200/85"
+                                    />
+                                  )}
+                                  <h3 className="font-serif-soft text-lg text-zinc-50 group-hover:text-white truncate transition-colors leading-snug">
+                                    {conn.name}
+                                  </h3>
                                 </div>
-                              </motion.div>
+                                {(conn.role || conn.cadence) && (
+                                  <div className="text-xs text-zinc-400 truncate">
+                                    {[conn.role, conn.cadence].filter(Boolean).join(" · ")}
+                                  </div>
+                                )}
+                              </button>
+
+                              <div className="flex items-center gap-0.5 shrink-0 sm:absolute sm:top-3 sm:right-3 sm:rounded-full sm:bg-[var(--bg-card-solid)]/90 sm:backdrop-blur-sm sm:px-0.5 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100 transition-opacity">
+                                <button
+                                  type="button"
+                                  onClick={() => void handleTogglePinConnection(conn)}
+                                  aria-label={
+                                    conn.pinned
+                                      ? `Unpin ${conn.name}`
+                                      : `Pin ${conn.name} to top`
+                                  }
+                                  title={conn.pinned ? "Unpin" : "Pin to top"}
+                                  className={`flex h-7 w-7 items-center justify-center rounded-full transition cursor-pointer ${
+                                    conn.pinned
+                                      ? "text-amber-200 bg-amber-500/12"
+                                      : "text-zinc-500 hover:text-zinc-100 hover:bg-white/[0.06]"
+                                  }`}
+                                >
+                                  <Pin className="h-3.5 w-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => openEditConnection(conn)}
+                                  aria-label={`Edit ${conn.name}`}
+                                  className="flex h-7 w-7 items-center justify-center rounded-full text-zinc-500 hover:text-zinc-100 hover:bg-white/[0.06] transition cursor-pointer"
+                                >
+                                  <Pencil className="h-3.5 w-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => void handleDeleteConnection(conn)}
+                                  aria-label={`Remove ${conn.name}`}
+                                  className="flex h-7 w-7 items-center justify-center rounded-full text-zinc-500 hover:text-rose-300 hover:bg-rose-500/10 transition cursor-pointer"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              </div>
+                            </div>
+
+                            {visibleTags.length > 0 && (
+                              <div className="flex flex-wrap items-center gap-1">
+                                {visibleTags.map((tag) => (
+                                  <button
+                                    key={tag}
+                                    type="button"
+                                    onClick={() => {
+                                      setCircleGroupFilter((curr) =>
+                                        curr.toLowerCase() === tag.toLowerCase() ? "all" : tag
+                                      );
+                                      sfx.tick(500);
+                                    }}
+                                    className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10.5px] transition cursor-pointer ${getCircleTagTone(
+                                      tag
+                                    )}`}
+                                  >
+                                    <span>{tag}</span>
+                                  </button>
+                                ))}
+                                {extraTagCount > 0 && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      sfx.tick(500);
+                                      setDetailConnId(conn.id);
+                                    }}
+                                    className="rounded-full border border-[var(--border-subtle)] px-1.5 py-0.5 text-[10px] text-zinc-400 hover:text-zinc-200 cursor-pointer"
+                                  >
+                                    +{extraTagCount}
+                                  </button>
+                                )}
+                              </div>
                             )}
-                          </AnimatePresence>
+
+                            {conn.notes && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  sfx.tick(520);
+                                  setDetailConnId(conn.id);
+                                }}
+                                className="block w-full text-left cursor-pointer focus:outline-none"
+                              >
+                                <p className="text-xs text-zinc-300/90 leading-relaxed line-clamp-1">
+                                  {conn.notes}
+                                </p>
+                              </button>
+                            )}
+                          </div>
+
+                          <div className="space-y-2.5 pt-2.5 border-t border-[var(--border-subtle)] text-xs">
+                            <div className="flex items-center justify-between gap-2">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  sfx.tick(500);
+                                  setDatePickerConnId((curr) =>
+                                    curr === conn.id ? null : conn.id
+                                  );
+                                }}
+                                aria-expanded={isPickerOpen}
+                                title={freshness.tooltip}
+                                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] transition cursor-pointer ${
+                                  isPickerOpen
+                                    ? "border-emerald-400/40 bg-emerald-500/16 text-emerald-100"
+                                    : freshness.tone === "stale"
+                                      ? "border-amber-400/25 bg-amber-500/[0.06] text-amber-200/90 hover:bg-amber-500/12"
+                                      : "border-[var(--border-subtle)] bg-white/[0.025] hover:border-[var(--border-strong)] text-zinc-300 hover:text-zinc-100"
+                                }`}
+                              >
+                                <Calendar className="h-3 w-3 opacity-80" />
+                                <span>
+                                  {freshness.tone === "unset"
+                                    ? "Log catch-up"
+                                    : freshness.shortLabel}
+                                </span>
+                              </button>
+
+                              {conn.url && (
+                                <a
+                                  href={conn.url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  aria-label={`Open link for ${conn.name}`}
+                                  className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] px-2.5 py-0.5 text-[11px] text-zinc-300 hover:text-zinc-50 hover:bg-white/[0.05] transition"
+                                >
+                                  Open <ArrowUpRight className="h-3 w-3" />
+                                </a>
+                              )}
+                            </div>
+
+                            <AnimatePresence initial={false}>
+                              {isPickerOpen && (
+                                <motion.div
+                                  key={`last-connected-${conn.id}`}
+                                  initial={{ opacity: 0, height: 0 }}
+                                  animate={{ opacity: 1, height: "auto" }}
+                                  exit={{ opacity: 0, height: 0 }}
+                                  transition={{ duration: 0.22, ease: EASE_PEACE }}
+                                  className="overflow-hidden"
+                                >
+                                  <div className="rounded-xl border border-[var(--border-subtle)] bg-white/[0.025] p-2.5 space-y-2">
+                                    <div className="flex flex-wrap items-center gap-1">
+                                      {[
+                                        { label: "Today", days: 0 },
+                                        { label: "Yesterday", days: 1 },
+                                        { label: "1w ago", days: 7 },
+                                        { label: "1m ago", days: 30 },
+                                      ].map((preset) => (
+                                        <button
+                                          key={preset.label}
+                                          type="button"
+                                          onClick={() =>
+                                            void handleSetLastConnected(
+                                              conn,
+                                              localOffsetDaysToIso(preset.days),
+                                              `Logged ${preset.label.toLowerCase()} with ${conn.name}`
+                                            )
+                                          }
+                                          className="rounded-full border border-[var(--border-subtle)] bg-white/[0.03] hover:border-emerald-400/35 hover:bg-emerald-500/12 px-2 py-0.5 text-[11px] text-zinc-200 hover:text-emerald-100 transition cursor-pointer"
+                                        >
+                                          {preset.label}
+                                        </button>
+                                      ))}
+                                    </div>
+
+                                    <div className="flex flex-wrap items-center justify-between gap-1.5 pt-1 border-t border-[var(--border-subtle)]/70">
+                                      <input
+                                        type="date"
+                                        aria-label={`Pick last connected date for ${conn.name}`}
+                                        max={todayDateVal}
+                                        value={currentDateVal}
+                                        onChange={(e) => {
+                                          const val = e.target.value;
+                                          if (!val) return;
+                                          const iso = new Date(`${val}T12:00:00`).toISOString();
+                                          void handleSetLastConnected(conn, iso);
+                                        }}
+                                        className="rounded-lg border border-[var(--border-subtle)] bg-white/[0.04] px-2 py-0.5 text-[11px] text-zinc-100 focus:border-[var(--border-strong)] focus:outline-none"
+                                      />
+
+                                      <div className="flex items-center gap-2 ml-auto">
+                                        {conn.lastReachedOutAt && (
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              void handleSetLastConnected(conn, null)
+                                            }
+                                            className="text-[11px] text-zinc-500 hover:text-rose-300 transition cursor-pointer"
+                                          >
+                                            Clear
+                                          </button>
+                                        )}
+                                        <button
+                                          type="button"
+                                          onClick={() => setDatePickerConnId(null)}
+                                          className="text-[11px] text-zinc-400 hover:text-zinc-100 transition cursor-pointer"
+                                        >
+                                          Done
+                                        </button>
+                                      </div>
+                                    </div>
+                                  </div>
+                                </motion.div>
+                              )}
+                            </AnimatePresence>
+                          </div>
                         </div>
-                      </div>
-                    );
-                  })}
-                </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             )}
           </motion.div>
@@ -2639,14 +3386,34 @@ export function ConnectionsView({
                   </div>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => setDetailConnId(null)}
-                  aria-label="Close detail view"
-                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] transition cursor-pointer"
-                >
-                  <X className="h-4 w-4" />
-                </button>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => void handleTogglePinConnection(detailConn)}
+                    aria-label={
+                      detailConn.pinned
+                        ? `Unpin ${detailConn.name}`
+                        : `Pin ${detailConn.name} to top`
+                    }
+                    className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs transition cursor-pointer ${
+                      detailConn.pinned
+                        ? "border-amber-400/35 bg-amber-500/14 text-amber-200"
+                        : "border-[var(--border-subtle)] bg-white/[0.03] text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.07]"
+                    }`}
+                  >
+                    <Pin className="h-3 w-3" />
+                    <span>{detailConn.pinned ? "Pinned" : "Pin"}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setDetailConnId(null)}
+                    aria-label="Close detail view"
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] transition cursor-pointer"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
               </div>
 
               {/* Friend-group tags */}

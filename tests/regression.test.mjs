@@ -294,3 +294,14 @@ test("Yearbook: Journey navigation, encrypted sync, clean prompts, and zero em d
   assert.match(storyDeckSrc, /Leaving behind/, "Yearbook closing should clearly label Leaving behind");
   assert.match(storyDeckSrc, /Carrying forward/, "Yearbook closing should clearly label Carrying forward");
 });
+
+test("Support Circle: compact Table/Cards views, sorting options, search, and pin toggle", () => {
+  const connSrc = read("src/modules/connections/ConnectionsView.tsx");
+  assert.match(connSrc, /CIRCLE_SORT_OPTIONS/, "Support Circle must expose sort options");
+  assert.match(connSrc, /longest_ago/, "Support Circle must support Longest since catch-up sort");
+  assert.match(connSrc, /recent_checkin/, "Support Circle must support Recent catch-up sort");
+  assert.match(connSrc, /name_asc/, "Support Circle must support A - Z sort");
+  assert.match(connSrc, /circleViewMode === "table"/, "Support Circle must support compact Table view");
+  assert.match(connSrc, /lg:grid-cols-3/, "Support Circle Cards view must fit 3 compact cards on desktop");
+  assert.match(connSrc, /handleTogglePinConnection/, "Support Circle must wire pin toggle to API/webStore");
+});
