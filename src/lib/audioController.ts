@@ -143,6 +143,7 @@ class MirrorAudioController {
   private convolver: ConvolverNode | null = null;
   private activeSessionGain: GainNode | null = null;
   private activeSources: AudioScheduledSourceNode[] = [];
+  private noiseBufCache = new Map<string, AudioBuffer>();
   private ambientSessionId = 0;
   private activeSoundscape: AmbientSoundscapeId | null = null;
   private noteTimer: ReturnType<typeof setTimeout> | null = null;
@@ -534,7 +535,7 @@ class MirrorAudioController {
     this.masterGain.gain.setTargetAtTime(target, this.ctx.currentTime, timeConstant);
   }
 
-  private createStereoReverbImpulse(ctx: AudioContext, seconds = 4.2): AudioBuffer {
+  private createStereoReverbImpulse(ctx: AudioContext, seconds = 2.6): AudioBuffer {
     const rate = ctx.sampleRate;
     const len = Math.floor(rate * seconds);
     const impulse = ctx.createBuffer(2, len, rate);
@@ -549,15 +550,19 @@ class MirrorAudioController {
     return impulse;
   }
 
-  /** Seamless crossfaded noise buffer (pink or brown) with zero loop seam clicks */
+  /** Seamless equal-power crossfaded noise buffer (pink or brown) with 0.0 dB loop seam dip */
   private createSeamlessNoiseBuffer(
     ctx: AudioContext,
     kind: "pink" | "brown",
-    seconds = 8
+    seconds = 14
   ): AudioBuffer {
+    const cacheKey = `${kind}:${ctx.sampleRate}:${seconds}`;
+    const cached = this.noiseBufCache.get(cacheKey);
+    if (cached) return cached;
+
     const rate = ctx.sampleRate;
     const len = Math.floor(rate * seconds);
-    const fadeLen = Math.floor(rate * 0.6);
+    const fadeLen = Math.floor(rate * 1.0);
     const buf = ctx.createBuffer(2, len, rate);
 
     for (let ch = 0; ch < 2; ch++) {
@@ -593,14 +598,16 @@ class MirrorAudioController {
       const data = buf.getChannelData(ch);
       for (let i = 0; i < len; i++) {
         if (i < fadeLen) {
-          const t = i / fadeLen;
-          data[i] = raw[i] * t + raw[len + i] * (1 - t);
+          // Equal-power sin/cos crossfade keeps uncorrelated noise RMS flat (0 dB dip)
+          const angle = (i / fadeLen) * (Math.PI * 0.5);
+          data[i] = raw[i] * Math.sin(angle) + raw[len + i] * Math.cos(angle);
         } else {
           data[i] = raw[i];
         }
       }
     }
 
+    this.noiseBufCache.set(cacheKey, buf);
     return buf;
   }
 
@@ -610,7 +617,24 @@ class MirrorAudioController {
       window.AudioContext ||
       (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     if (!this.ctx) {
-      this.ctx = new Ctor();
+      try {
+        // Larger playback render buffer prevents underrun hiccups during GC/UI/background pauses
+        this.ctx = new Ctor({ latencyHint: "playback" });
+      } catch {
+        this.ctx = new Ctor();
+      }
+      this.ctx.onstatechange = () => {
+        if (
+          this.ambientRunning &&
+          this.prefs.ambientOn &&
+          this.ctx &&
+          this.ctx.state === "suspended" &&
+          typeof document !== "undefined" &&
+          !document.hidden
+        ) {
+          this.ctx.resume().catch(() => {});
+        }
+      };
     }
     if (this.ctx.state === "suspended") {
       this.ctx.resume().catch(() => {});
@@ -692,6 +716,7 @@ class MirrorAudioController {
     const mode = this.prefs.ambientSoundscape;
     this.activeSoundscape = mode;
     this.ambientRunning = true;
+    sfx.setExternalAudioActive(true);
 
     const now = ctx.currentTime;
     const targetMaster =
@@ -730,7 +755,7 @@ class MirrorAudioController {
   ) {
     if (!this.convolver) {
       this.convolver = ctx.createConvolver();
-      this.convolver.buffer = this.createStereoReverbImpulse(ctx, 4.5);
+      this.convolver.buffer = this.createStereoReverbImpulse(ctx, 2.6);
     }
 
     const wetGain = ctx.createGain();
@@ -777,23 +802,29 @@ class MirrorAudioController {
     const scheduleNextNote = () => {
       if (!this.ambientRunning || this.ambientSessionId !== sessionId || !this.ctx) return;
 
-      const stepChoices = [-2, -1, 1, 2, 3];
-      const delta = stepChoices[Math.floor(Math.random() * stepChoices.length)];
-      this.lastNoteIdx = Math.max(
-        0,
-        Math.min(LULLY_NOTES_HZ.length - 1, this.lastNoteIdx + delta)
-      );
-      const freq = LULLY_NOTES_HZ[this.lastNoteIdx];
+      if (this.ctx.state === "running") {
+        const stepChoices = [-2, -1, 1, 2, 3];
+        const delta = stepChoices[Math.floor(Math.random() * stepChoices.length)];
+        this.lastNoteIdx = Math.max(
+          0,
+          Math.min(LULLY_NOTES_HZ.length - 1, this.lastNoteIdx + delta)
+        );
+        const freq = LULLY_NOTES_HZ[this.lastNoteIdx];
 
-      this.playLingeringNote(freq, dryGain, sceneConvolver, 1);
+        this.playLingeringNote(freq, dryGain, sceneConvolver, 1);
 
-      if (Math.random() < 0.28) {
-        const companionIdx = Math.min(LULLY_NOTES_HZ.length - 1, this.lastNoteIdx + 2);
-        setTimeout(() => {
-          if (this.ambientRunning && this.ambientSessionId === sessionId) {
-            this.playLingeringNote(LULLY_NOTES_HZ[companionIdx], dryGain, sceneConvolver, 0.55);
-          }
-        }, 480);
+        if (Math.random() < 0.28) {
+          const companionIdx = Math.min(LULLY_NOTES_HZ.length - 1, this.lastNoteIdx + 2);
+          setTimeout(() => {
+            if (
+              this.ambientRunning &&
+              this.ambientSessionId === sessionId &&
+              this.ctx?.state === "running"
+            ) {
+              this.playLingeringNote(LULLY_NOTES_HZ[companionIdx], dryGain, sceneConvolver, 0.55);
+            }
+          }, 480);
+        }
       }
 
       const nextDelayMs = 2800 + Math.random() * 2600;
@@ -811,7 +842,7 @@ class MirrorAudioController {
   ) {
     const now = ctx.currentTime;
     const rainSrc = ctx.createBufferSource();
-    rainSrc.buffer = this.createSeamlessNoiseBuffer(ctx, "pink", 8);
+    rainSrc.buffer = this.createSeamlessNoiseBuffer(ctx, "pink", 14);
     rainSrc.loop = true;
 
     const hp = ctx.createBiquadFilter();
@@ -846,24 +877,35 @@ class MirrorAudioController {
     // Occasional distant window raindrop plinks
     const scheduleDrop = () => {
       if (!this.ambientRunning || this.ambientSessionId !== sessionId || !this.ctx) return;
-      const t = this.ctx.currentTime;
-      const dropOsc = this.ctx.createOscillator();
-      const dropGain = this.ctx.createGain();
-      const panner = this.ctx.createStereoPanner();
-      const baseHz = 720 + Math.random() * 520;
-      dropOsc.type = "sine";
-      dropOsc.frequency.setValueAtTime(baseHz, t);
-      dropOsc.frequency.exponentialRampToValueAtTime(baseHz * 1.24, t + 0.055);
-      dropGain.gain.setValueAtTime(0.0001, t);
-      dropGain.gain.linearRampToValueAtTime(0.018 + Math.random() * 0.014, t + 0.006);
-      dropGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
-      panner.pan.setValueAtTime((Math.random() * 2 - 1) * 0.65, t);
+      if (this.ctx.state === "running") {
+        const t = this.ctx.currentTime;
+        const dropOsc = this.ctx.createOscillator();
+        const dropGain = this.ctx.createGain();
+        const panner = this.ctx.createStereoPanner();
+        const baseHz = 720 + Math.random() * 520;
+        dropOsc.type = "sine";
+        dropOsc.frequency.setValueAtTime(baseHz, t);
+        dropOsc.frequency.exponentialRampToValueAtTime(baseHz * 1.24, t + 0.055);
+        dropGain.gain.setValueAtTime(0.0001, t);
+        dropGain.gain.linearRampToValueAtTime(0.018 + Math.random() * 0.014, t + 0.006);
+        dropGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
+        panner.pan.setValueAtTime((Math.random() * 2 - 1) * 0.65, t);
 
-      dropOsc.connect(dropGain);
-      dropGain.connect(panner);
-      panner.connect(out);
-      dropOsc.start(t);
-      dropOsc.stop(t + 0.16);
+        dropOsc.connect(dropGain);
+        dropGain.connect(panner);
+        panner.connect(out);
+        dropOsc.onended = () => {
+          try {
+            dropOsc.disconnect();
+            dropGain.disconnect();
+            panner.disconnect();
+          } catch {
+            // ignore
+          }
+        };
+        dropOsc.start(t);
+        dropOsc.stop(t + 0.16);
+      }
 
       this.noteTimer = setTimeout(scheduleDrop, 900 + Math.random() * 2200);
     };
@@ -878,7 +920,7 @@ class MirrorAudioController {
   ) {
     const now = ctx.currentTime;
     const src = ctx.createBufferSource();
-    src.buffer = this.createSeamlessNoiseBuffer(ctx, "brown", 8);
+    src.buffer = this.createSeamlessNoiseBuffer(ctx, "brown", 14);
     src.loop = true;
 
     const hp = ctx.createBiquadFilter();
@@ -967,7 +1009,7 @@ class MirrorAudioController {
     sources: AudioScheduledSourceNode[]
   ) {
     const now = ctx.currentTime;
-    const noiseBuf = this.createSeamlessNoiseBuffer(ctx, "pink", 8);
+    const noiseBuf = this.createSeamlessNoiseBuffer(ctx, "pink", 14);
 
     // Canopy swell layer
     const windSrc = ctx.createBufferSource();
@@ -1034,7 +1076,7 @@ class MirrorAudioController {
 
     // Warm low chimney rumble
     const rumbleSrc = ctx.createBufferSource();
-    rumbleSrc.buffer = this.createSeamlessNoiseBuffer(ctx, "brown", 8);
+    rumbleSrc.buffer = this.createSeamlessNoiseBuffer(ctx, "brown", 14);
     rumbleSrc.loop = true;
 
     const lp = ctx.createBiquadFilter();
@@ -1070,26 +1112,38 @@ class MirrorAudioController {
 
     const scheduleCrackle = () => {
       if (!this.ambientRunning || this.ambientSessionId !== sessionId || !this.ctx) return;
-      const t = this.ctx.currentTime;
-      const spark = this.ctx.createBufferSource();
-      spark.buffer = crackleBuf;
+      if (this.ctx.state === "running") {
+        const t = this.ctx.currentTime;
+        const spark = this.ctx.createBufferSource();
+        spark.buffer = crackleBuf;
 
-      const bp = this.ctx.createBiquadFilter();
-      bp.type = "bandpass";
-      bp.frequency.setValueAtTime(1150 + Math.random() * 1700, t);
-      bp.Q.setValueAtTime(1.8, t);
+        const bp = this.ctx.createBiquadFilter();
+        bp.type = "bandpass";
+        bp.frequency.setValueAtTime(1150 + Math.random() * 1700, t);
+        bp.Q.setValueAtTime(1.8, t);
 
-      const g = this.ctx.createGain();
-      g.gain.setValueAtTime(0.045 + Math.random() * 0.06, t);
+        const g = this.ctx.createGain();
+        g.gain.setValueAtTime(0.045 + Math.random() * 0.06, t);
 
-      const panner = this.ctx.createStereoPanner();
-      panner.pan.setValueAtTime((Math.random() * 2 - 1) * 0.45, t);
+        const panner = this.ctx.createStereoPanner();
+        panner.pan.setValueAtTime((Math.random() * 2 - 1) * 0.45, t);
 
-      spark.connect(bp);
-      bp.connect(g);
-      g.connect(panner);
-      panner.connect(out);
-      spark.start(t);
+        spark.connect(bp);
+        bp.connect(g);
+        g.connect(panner);
+        panner.connect(out);
+        spark.onended = () => {
+          try {
+            spark.disconnect();
+            bp.disconnect();
+            g.disconnect();
+            panner.disconnect();
+          } catch {
+            // ignore
+          }
+        };
+        spark.start(t);
+      }
 
       this.noteTimer = setTimeout(scheduleCrackle, 320 + Math.random() * 1450);
     };
@@ -1138,6 +1192,17 @@ class MirrorAudioController {
     panner.connect(convolver);
     panner.connect(dryGain);
 
+    osc1.onended = () => {
+      try {
+        osc1.disconnect();
+        osc2.disconnect();
+        overtoneGain.disconnect();
+        noteGain.disconnect();
+        panner.disconnect();
+      } catch {
+        // ignore
+      }
+    };
     osc1.start(now);
     osc2.start(now);
     osc1.stop(now + tailSec + 0.1);
@@ -1148,6 +1213,7 @@ class MirrorAudioController {
     this.ambientRunning = false;
     this.activeSoundscape = null;
     this.ambientSessionId++;
+    sfx.setExternalAudioActive(false);
     this.fadeOutActiveSession(0.45);
   }
 

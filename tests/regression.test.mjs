@@ -252,6 +252,9 @@ test("Yearbook: Journey navigation, encrypted sync, clean prompts, and zero em d
   ]) {
     assert.ok(audioSrc.includes(id), `Missing ambient soundscape ${id}`);
   }
+  assert.match(audioSrc, /latencyHint:\s*["']playback["']/, "Ambient AudioContext should use playback latencyHint");
+  assert.match(audioSrc, /Math\.sin\(angle\)[\s\S]*?Math\.cos\(angle\)/, "Noise loop should use equal-power sin/cos crossfade");
+  assert.match(audioSrc, /setExternalAudioActive\(true\)/, "Ambient audio should coordinate with sfx idle suspend");
   const audioPopoverSrc = read("src/components/AudioSanctuaryPopover.tsx");
   assert.match(audioPopoverSrc, /AMBIENT_SOUNDSCAPES/);
   assert.match(audioPopoverSrc, /z-\[130\]/, "Sound Sanctuary popover must render above mobile drawer (z-95)");

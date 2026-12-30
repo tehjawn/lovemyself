@@ -17,6 +17,7 @@ class MirrorSfxEngine {
   private keepAliveGain: GainNode | null = null;
   private idleTimer: ReturnType<typeof setTimeout> | null = null;
   private gestureHooksInstalled = false;
+  private externalAudioActive = false;
 
   private bufSampleRate = 0;
   private typingBufSampleRate = 0;
@@ -119,12 +120,24 @@ class MirrorSfxEngine {
     }
   }
 
+  /** Coordinates with continuous ambient audio so CoreAudio isn't torn down every 45s while music plays */
+  setExternalAudioActive(active: boolean) {
+    this.externalAudioActive = active;
+    if (!active && this.ctx && this.ctx.state === "running") {
+      this.scheduleIdleSuspend();
+    }
+  }
+
   private suspendQuietly() {
     if (this.idleTimer) {
       clearTimeout(this.idleTimer);
       this.idleTimer = null;
     }
     this.stopKeepAlive();
+    if (this.externalAudioActive) {
+      // Avoid macOS CoreAudio hardware teardown/re-init glitches while continuous ambient playback is running
+      return;
+    }
     if (this.ctx && this.ctx.state === "running") {
       this.ctx.suspend().catch(() => {});
     }
