@@ -103,6 +103,7 @@ function listCustomScenarios(): ScenarioChain[] {
         dimensionLabel: String(r.dimension_label),
         durationLabel: formatTurnCountLabel(nodes, "Custom"),
         hook: String(r.hook),
+        proactive: Boolean(nodes[0]?.initiating),
         isCustom: true,
         promptContext: String(r.prompt_context || ""),
         createdAt: String(r.created_at),
@@ -166,7 +167,7 @@ Strict requirements:
 - Use natural, everyday human speech (never corporate jargon, never stiff therapy-speak, never em dashes - use regular hyphens or commas instead).
 - For EVERY turn:
   - "context": 1 short scene-setting sentence describing what just happened.
-  - "speakerLine": 1 realistic sentence spoken OUT LOUD by the OTHER person, wrapped in double quotes (never narrate what "You" do in speakerLine).
+  - "speakerLine": 1 realistic sentence spoken OUT LOUD by the OTHER person, wrapped in double quotes (never narrate what "You" do in speakerLine). EXCEPTION: if the user's situation is proactive (bringing up a desire, asking for closeness or help, setting an expectation ahead of time, expressing appreciation, or initiating a talk before the other person speaks), you may set "initiating": true and "speakerLine": "" on Turn 1 ONLY so the user opens the conversation first; Turns 2 and 3 MUST still have a quoted "speakerLine" from the other person.
   - "choices": EXACTLY 3 spoken first-person replies YOU could say back, wrapped in double quotes (never third-person instructions like "Ask them..." or "Let the quiet sit."). Include one "grounded" (100), one "mixed" (50), and one "reactive" (0), varying their slot order across the 3 turns.
   - Each choice includes a 1-sentence "partnerReaction" and a concise 1-sentence "insight".
 
@@ -324,6 +325,7 @@ Return ONLY valid JSON:
         dimensionLabel,
         durationLabel: formatTurnCountLabel(nodes, "Custom"),
         hook,
+        proactive: Boolean(nodes[0]?.initiating),
         isCustom: true,
         promptContext,
         createdAt,

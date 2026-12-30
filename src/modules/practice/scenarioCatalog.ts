@@ -1,5 +1,5 @@
 import type { DimensionId } from "@/modules/assessment/types";
-import type { ScenarioChain } from "./types";
+import type { ScenarioChain, ScenarioFormat } from "./types";
 
 export interface ExtraScenarioMeta {
   id: string;
@@ -8,7 +8,10 @@ export interface ExtraScenarioMeta {
   dimensionLabel: string;
   durationLabel: string;
   hook: string;
-  chunk: "a" | "b";
+  format?: ScenarioFormat;
+  proactive?: boolean;
+  featured?: boolean;
+  chunk: "a" | "b" | "proactive";
 }
 
 export const EXTRA_SCENARIO_CATALOG: ExtraScenarioMeta[] = [
@@ -192,17 +195,119 @@ export const EXTRA_SCENARIO_CATALOG: ExtraScenarioMeta[] = [
     hook: "You and a sibling got sharp on a phone call about family plans and hung up stiffly.",
     chunk: "b",
   },
+  // Proactive scenarios (You initiate a desire, ask, boundary, appreciation, or growth check-in)
+  {
+    id: "asking-for-more-closeness",
+    title: "Asking for More Quality Time",
+    dimension: "direct_expression",
+    dimensionLabel: "Directness",
+    durationLabel: "3 turns · ~1 min",
+    hook: "You've been missing unhurried time together and want to bring it up warmly without sounding like a complaint.",
+    format: "scene",
+    proactive: true,
+    featured: true,
+    chunk: "proactive",
+  },
+  {
+    id: "naming-what-feels-good",
+    title: "Sharing a Personal Desire",
+    dimension: "direct_expression",
+    dimensionLabel: "Directness",
+    durationLabel: "3 turns · ~1 min",
+    hook: "You want to ask for a specific kind of closeness or affection you've been shy to voice out loud.",
+    format: "scene",
+    proactive: true,
+    chunk: "proactive",
+  },
+  {
+    id: "asking-for-help-text",
+    title: "Asking for Support First",
+    dimension: "direct_expression",
+    dimensionLabel: "Directness",
+    durationLabel: "3 turns · ~1 min",
+    hook: "It's been an exhausting week and you want to ask someone close for real help instead of white-knuckling it solo.",
+    format: "text",
+    proactive: true,
+    featured: true,
+    chunk: "proactive",
+  },
+  {
+    id: "proactive-weekend-bandwidth",
+    title: "Naming Your Bandwidth Ahead",
+    dimension: "autonomy",
+    dimensionLabel: "Autonomy",
+    durationLabel: "3 turns · ~1 min",
+    hook: "Before a packed family weekend or trip, you want to name your need for solo recharge time before resentment ever builds.",
+    format: "scene",
+    proactive: true,
+    chunk: "proactive",
+  },
+  {
+    id: "where-we-stand-text",
+    title: "Saying Where You Stand",
+    dimension: "direct_expression",
+    dimensionLabel: "Directness",
+    durationLabel: "3 turns · ~1 min",
+    hook: "You've genuinely enjoyed seeing someone over the past month and want to share your interest plainly instead of playing it cool.",
+    format: "text",
+    proactive: true,
+    chunk: "proactive",
+  },
+  {
+    id: "reconnecting-after-drift",
+    title: "Reaching Out After Drift",
+    dimension: "repair",
+    dimensionLabel: "Repair",
+    durationLabel: "3 turns · ~1 min",
+    hook: "Months have slipped by with a close friend, and you want to reopen the door warmly without guilt or awkwardness.",
+    format: "text",
+    proactive: true,
+    chunk: "proactive",
+  },
+  {
+    id: "specific-appreciation",
+    title: "Saying What They Mean to You",
+    dimension: "repair",
+    dimensionLabel: "Repair",
+    durationLabel: "3 turns · ~1 min",
+    hook: "Someone close to you quietly showed up for you lately, and you want to thank them genuinely without deflecting with a joke.",
+    format: "scene",
+    proactive: true,
+    chunk: "proactive",
+  },
+  {
+    id: "advocating-for-growth",
+    title: "Bringing Up Your Growth at Work",
+    dimension: "ownership",
+    dimensionLabel: "Ownership",
+    durationLabel: "3 turns · ~1 min",
+    hook: "You've been stepping up quietly for months and want to initiate a calm, direct conversation about scope and next steps.",
+    format: "scene",
+    proactive: true,
+    chunk: "proactive",
+  },
 ];
 
 let chunkAPromise: Promise<ScenarioChain[]> | null = null;
 let chunkBPromise: Promise<ScenarioChain[]> | null = null;
+let chunkProactivePromise: Promise<ScenarioChain[]> | null = null;
 
-export function prefetchExtraScenarioChunk(chunk: "a" | "b"): Promise<ScenarioChain[]> {
+export function prefetchExtraScenarioChunk(
+  chunk: "a" | "b" | "proactive"
+): Promise<ScenarioChain[]> {
   if (chunk === "a") {
     if (!chunkAPromise) {
       chunkAPromise = import("./scenariosExtraA").then((m) => m.EXTRA_SCENARIOS_A);
     }
     return chunkAPromise;
+  }
+  if (chunk === "proactive") {
+    if (!chunkProactivePromise) {
+      chunkProactivePromise = import("./scenariosProactive").then(
+        (m) => m.PROACTIVE_SCENARIOS
+      );
+    }
+    return chunkProactivePromise;
   }
   if (!chunkBPromise) {
     chunkBPromise = import("./scenariosExtraB").then((m) => m.EXTRA_SCENARIOS_B);
@@ -212,7 +317,7 @@ export function prefetchExtraScenarioChunk(chunk: "a" | "b"): Promise<ScenarioCh
 
 export async function loadExtraScenarioById(
   id: string,
-  chunk: "a" | "b"
+  chunk: "a" | "b" | "proactive"
 ): Promise<ScenarioChain | null> {
   const list = await prefetchExtraScenarioChunk(chunk);
   return list.find((s) => s.id === id) ?? null;

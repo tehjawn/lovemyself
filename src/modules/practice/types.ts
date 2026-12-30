@@ -20,6 +20,8 @@ export interface ScenarioNode {
   stepNumber: number;
   context: string;
   speakerLine: string;
+  /** When true, you open the conversation on this turn before the other person speaks */
+  initiating?: boolean;
   choices: ScenarioChoice[];
 }
 
@@ -36,6 +38,8 @@ export interface ScenarioChain {
   format?: ScenarioFormat;
   /** Optional warm closing message shown after the final turn completes */
   closingReply?: string;
+  /** True when you proactively initiate the moment (e.g. voicing a desire, ask, boundary, or appreciation) */
+  proactive?: boolean;
   featured?: boolean;
   isCustom?: boolean;
   promptContext?: string;

@@ -448,4 +448,30 @@ test("Visual hygiene: zero unguarded radial-gradient or blur-2xl glow clipping a
     /isTextFormat \? "They text" : "They say"/,
     "Scenarios must label the incoming/spoken prompt clearly"
   );
+  assert.match(
+    practiceSrc,
+    /You open the moment/,
+    "Proactive initiating Turn 1 must render You open the moment instead of They say"
+  );
+  const proactiveSrc = read("src/modules/practice/scenariosProactive.ts");
+  assert.equal(
+    proactiveSrc.includes("\u2014"),
+    false,
+    "Proactive scenarios must not contain em dashes"
+  );
+  const proactiveIds = [
+    "asking-for-more-closeness",
+    "naming-what-feels-good",
+    "asking-for-help-text",
+    "proactive-weekend-bandwidth",
+    "where-we-stand-text",
+    "reconnecting-after-drift",
+    "specific-appreciation",
+    "advocating-for-growth",
+  ];
+  for (const id of proactiveIds) {
+    assert.ok(proactiveSrc.includes(`id: "${id}"`), `Missing proactive scenario ${id}`);
+  }
+  const catalogSrc = read("src/modules/practice/scenarioCatalog.ts");
+  assert.match(catalogSrc, /chunk: "proactive"/, "Proactive scenarios should lazy-load via proactive chunk");
 });

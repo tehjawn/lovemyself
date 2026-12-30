@@ -11,6 +11,7 @@ export interface RawGeneratedChoice {
 export interface RawGeneratedTurn {
   context?: unknown;
   speakerLine?: unknown;
+  initiating?: unknown;
   choices?: RawGeneratedChoice[];
 }
 
@@ -61,16 +62,21 @@ export function extractValidGeneratedTurns(
   for (const item of rawTurns) {
     if (!item || typeof item !== "object") continue;
     const turn = item as RawGeneratedTurn;
+    const context = cleanScenarioText(turn.context);
     const speakerLine = cleanScenarioText(turn.speakerLine);
+    const isInitiatingTurn1 =
+      valid.length === 0 &&
+      (turn.initiating === true || (!speakerLine && context.length > 0));
     const choices = Array.isArray(turn.choices)
       ? turn.choices.filter(
           (c) => c && typeof c === "object" && cleanScenarioText(c.label).length > 0
         )
       : [];
-    if (!speakerLine || choices.length < 2) continue;
+    if ((!speakerLine && !isInitiatingTurn1) || choices.length < 2) continue;
     valid.push({
-      context: turn.context,
-      speakerLine,
+      context,
+      speakerLine: isInitiatingTurn1 ? "" : speakerLine,
+      initiating: isInitiatingTurn1 || undefined,
       choices: choices.slice(0, 3),
     });
     if (valid.length >= maxTurns) break;
@@ -131,6 +137,7 @@ export function normalizeGeneratedTurnsToNodes(
       stepNumber: idx + 1,
       context: cleanScenarioText(t.context),
       speakerLine: cleanScenarioText(t.speakerLine),
+      ...(idx === 0 && t.initiating ? { initiating: true } : {}),
       choices: normalizedChoices,
     };
   });

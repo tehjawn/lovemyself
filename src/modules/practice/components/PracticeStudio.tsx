@@ -108,6 +108,8 @@ interface CatalogEntry {
   durationLabel: string;
   hook: string;
   format: "text" | "scene";
+  proactive?: boolean;
+  featured?: boolean;
   chain?: ScenarioChain;
   extraMeta?: ExtraScenarioMeta;
 }
@@ -157,7 +159,7 @@ const POST_PRACTICE_FEELINGS: {
 /** Top 1-per-skill text thread picks so Featured stays balanced across skills */
 const FEATURED_TEXT_IDS = new Set([
   "dry-text-shift",
-  "roommate-dishes-direct",
+  "asking-for-help-text",
   "forgot-birthday-dinner",
   "parent-guilt-visit",
   "argument-spiraling-text",
@@ -248,7 +250,7 @@ export function PracticeStudio() {
     }
   }, []);
 
-  // Unified catalog of all 44 built-in scenarios (18 Text Threads + 6 Featured Scenes + 20 Extra Scenes)
+  // Unified catalog of all 52 built-in scenarios (18 Text Threads + 6 Featured Scenes + 20 Extra Scenes + 8 Proactive)
   const unifiedCatalog = useMemo<CatalogEntry[]>(() => {
     const textEntries: CatalogEntry[] = TEXT_THREAD_SCENARIOS.map((s) => ({
       id: s.id,
@@ -258,6 +260,8 @@ export function PracticeStudio() {
       durationLabel: s.durationLabel,
       hook: s.hook,
       format: "text",
+      proactive: s.proactive,
+      featured: s.featured,
       chain: s,
     }));
     const featuredSceneEntries: CatalogEntry[] = FEATURED_SCENARIOS.map((s) => ({
@@ -268,6 +272,8 @@ export function PracticeStudio() {
       durationLabel: s.durationLabel,
       hook: s.hook,
       format: "scene",
+      proactive: s.proactive,
+      featured: s.featured,
       chain: { ...s, format: "scene" },
     }));
     const extraSceneEntries: CatalogEntry[] = EXTRA_SCENARIO_CATALOG.map((m) => ({
@@ -277,7 +283,9 @@ export function PracticeStudio() {
       dimensionLabel: m.dimensionLabel,
       durationLabel: m.durationLabel,
       hook: m.hook,
-      format: "scene",
+      format: m.format ?? "scene",
+      proactive: m.proactive,
+      featured: m.featured,
       extraMeta: m,
     }));
     return [...textEntries, ...featuredSceneEntries, ...extraSceneEntries];
@@ -328,7 +336,7 @@ export function PracticeStudio() {
           entry.extraMeta.id,
           entry.extraMeta.chunk
         );
-        if (loaded) startScenario({ ...loaded, format: "scene" });
+        if (loaded) startScenario({ ...loaded, format: loaded.format ?? entry.format });
       }
     },
     [startScenario]
@@ -435,8 +443,10 @@ export function PracticeStudio() {
     }
     const node = activeScenario.nodes.find((n) => n.id === currentNodeId);
     if (node) {
-      const cleanLine = node.speakerLine.replace(/^["(]|[")]$/g, "");
-      audioSanctuary.speak(cleanLine, { delayMs: 780 });
+      const cleanLine = node.speakerLine.replace(/^["(]|[")]$/g, "").trim();
+      if (cleanLine) {
+        audioSanctuary.speak(cleanLine, { delayMs: 780 });
+      }
     }
     return () => {
       audioSanctuary.stopSpeaking();
@@ -720,6 +730,7 @@ export function PracticeStudio() {
       activeScenario.nodes.find((n) => n.id === currentNodeId) ??
       activeScenario.nodes[0];
     const isTextFormat = activeScenario.format === "text";
+    const isInitiatingTurn = Boolean(node.initiating || !node.speakerLine.trim());
     const totalTurns = getScenarioStepCount(activeScenario.nodes);
     const currentStep = Math.min(
       totalTurns,
@@ -849,11 +860,13 @@ export function PracticeStudio() {
           <div className="space-y-2.5 opacity-75">
             {stepHistory.map((item) => (
               <div key={item.step} className="space-y-1.5">
-                <div className="flex justify-start">
-                  <div className="max-w-[85%] rounded-2xl rounded-bl-sm bg-white/[0.03] px-3.5 py-2 text-xs text-zinc-400 leading-relaxed">
-                    {item.speakerLine}
+                {item.speakerLine.trim() && (
+                  <div className="flex justify-start">
+                    <div className="max-w-[85%] rounded-2xl rounded-bl-sm bg-white/[0.03] px-3.5 py-2 text-xs text-zinc-400 leading-relaxed">
+                      {item.speakerLine}
+                    </div>
                   </div>
-                </div>
+                )}
                 <div className="flex justify-end">
                   <div className="max-w-[85%] rounded-2xl rounded-br-sm border border-emerald-300/15 bg-emerald-400/[0.07] px-3.5 py-2 text-xs text-zinc-200 leading-relaxed">
                     {item.choice.label}
@@ -873,36 +886,49 @@ export function PracticeStudio() {
             transition={TRANSITION_CARD}
             className="space-y-5 sm:space-y-6"
           >
-            {/* Scene Context + Active Incoming/Spoken Line */}
-            <div className="space-y-2.5">
-              {!isTextFormat && node.context && (
-                <p className="text-xs text-zinc-500 leading-relaxed">
-                  {node.context}
-                </p>
-              )}
+            {/* Scene Context + Active Incoming/Spoken Line (or You-Open Moment on Proactive Turn 1) */}
+            {isInitiatingTurn ? (
               <div className="space-y-1.5">
-                <div className="text-[10px] uppercase tracking-[0.14em] text-zinc-500 font-medium pl-0.5">
-                  {isTextFormat ? "They text" : "They say"}
+                <div className="text-[10px] uppercase tracking-[0.14em] text-emerald-300/80 font-medium pl-0.5">
+                  You open the moment
                 </div>
-                <div className="flex justify-start">
-                  <div
-                    className={`rounded-2xl rounded-bl-sm border border-white/[0.06] border-l-2 border-l-[var(--text-muted)] bg-white/[0.04] px-4 py-3.5 sm:px-5 sm:py-4 flex items-start justify-between gap-2.5 sm:gap-3 ${
-                      isTextFormat ? "max-w-[92%]" : "w-full"
-                    }`}
-                  >
-                    <span className="font-serif-soft text-[17px] sm:text-xl text-zinc-50 leading-snug">
-                      {node.speakerLine}
-                    </span>
-                    <SpeakButton
-                      text={node.speakerLine.replace(/^["(]|[")]$/g, "")}
-                      variant="subtle"
-                      className="shrink-0"
-                      title="Listen"
-                    />
+                <div className="rounded-2xl border border-emerald-400/20 bg-emerald-500/[0.04] px-4 py-3.5 sm:px-5 sm:py-4">
+                  <p className="font-serif-soft text-[16px] sm:text-lg text-zinc-100 leading-relaxed">
+                    {node.context || activeScenario.hook}
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                {!isTextFormat && node.context && (
+                  <p className="text-xs text-zinc-500 leading-relaxed">
+                    {node.context}
+                  </p>
+                )}
+                <div className="space-y-1.5">
+                  <div className="text-[10px] uppercase tracking-[0.14em] text-zinc-500 font-medium pl-0.5">
+                    {isTextFormat ? "They text" : "They say"}
+                  </div>
+                  <div className="flex justify-start">
+                    <div
+                      className={`rounded-2xl rounded-bl-sm border border-white/[0.06] border-l-2 border-l-[var(--text-muted)] bg-white/[0.04] px-4 py-3.5 sm:px-5 sm:py-4 flex items-start justify-between gap-2.5 sm:gap-3 ${
+                        isTextFormat ? "max-w-[92%]" : "w-full"
+                      }`}
+                    >
+                      <span className="font-serif-soft text-[17px] sm:text-xl text-zinc-50 leading-snug">
+                        {node.speakerLine}
+                      </span>
+                      <SpeakButton
+                        text={node.speakerLine.replace(/^["(]|[")]$/g, "")}
+                        variant="subtle"
+                        className="shrink-0"
+                        title="Listen"
+                      />
+                    </div>
                   </div>
                 </div>
               </div>
-            </div>
+            )}
 
             {/* Active Response Area: Tap Choices OR Type Composer (unless reaction is already shown) */}
             {!pickedChoice ? (
@@ -918,9 +944,15 @@ export function PracticeStudio() {
               ) : (
                 <div className="space-y-2 sm:space-y-2.5">
                   <div className="flex items-center justify-between px-0.5 text-[11px] text-zinc-400">
-                    <span>How do you respond?</span>
+                    <span>
+                      {isInitiatingTurn
+                        ? isTextFormat
+                          ? "What do you text first?"
+                          : "How do you open?"
+                        : "How do you respond?"}
+                    </span>
                     <span className="sm:hidden text-[10px] text-zinc-500">
-                      Tap a reply
+                      {isInitiatingTurn ? "Tap to open" : "Tap a reply"}
                     </span>
                   </div>
                   {node.choices.map((choice, idx) => (
@@ -1308,14 +1340,23 @@ export function PracticeStudio() {
         );
       }
       if (formatFilter === "scene") {
-        return unifiedCatalog.find(
-          (e) =>
-            e.format === "scene" &&
-            e.dimension === dim.id &&
-            e.chain?.featured
+        return (
+          unifiedCatalog.find(
+            (e) =>
+              e.format === "scene" &&
+              e.dimension === dim.id &&
+              e.proactive &&
+              e.featured
+          ) ??
+          unifiedCatalog.find(
+            (e) =>
+              e.format === "scene" &&
+              e.dimension === dim.id &&
+              (e.featured || e.chain?.featured)
+          )
         );
       }
-      // "all": mix 3 text threads + 3 in-person scenes, 1 per skill
+      // "all": mix 3 text threads + 3 in-person scenes, 1 per skill (includes proactive)
       if (MIXED_FEATURED_TEXT_DIMS.has(dim.id)) {
         return unifiedCatalog.find(
           (e) =>
@@ -1324,9 +1365,20 @@ export function PracticeStudio() {
             FEATURED_TEXT_IDS.has(e.id)
         );
       }
-      return unifiedCatalog.find(
-        (e) =>
-          e.format === "scene" && e.dimension === dim.id && e.chain?.featured
+      return (
+        unifiedCatalog.find(
+          (e) =>
+            e.format === "scene" &&
+            e.dimension === dim.id &&
+            e.proactive &&
+            e.featured
+        ) ??
+        unifiedCatalog.find(
+          (e) =>
+            e.format === "scene" &&
+            e.dimension === dim.id &&
+            (e.featured || e.chain?.featured)
+        )
       );
     })
     .filter((e): e is CatalogEntry => Boolean(e));
@@ -1589,6 +1641,11 @@ export function PracticeStudio() {
                 <button
                   key={scenario.id}
                   type="button"
+                  onMouseEnter={() => {
+                    if (scenario.extraMeta) {
+                      void prefetchExtraScenarioChunk(scenario.extraMeta.chunk);
+                    }
+                  }}
                   onClick={() => void startCatalogEntry(scenario)}
                   className="group mirror-card rounded-2xl hover:border-[var(--border-strong)] md:hover:-translate-y-0.5 p-4 md:p-5 text-left transition duration-200 space-y-3 cursor-pointer flex flex-col justify-between w-[80vw] max-w-[286px] md:w-auto md:max-w-none shrink-0 snap-start"
                 >
@@ -1629,6 +1686,11 @@ export function PracticeStudio() {
                                 In-person
                               </>
                             )}
+                          </span>
+                        )}
+                        {scenario.proactive && (
+                          <span className="hidden sm:inline-flex items-center rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] text-emerald-300/90">
+                            You open
                           </span>
                         )}
                       </span>
@@ -1710,7 +1772,7 @@ export function PracticeStudio() {
                         </>
                       )}
                       <span aria-hidden>·</span>
-                      <span>~1 min</span>
+                      <span>{scenario.proactive ? "You open" : "~1 min"}</span>
                     </span>
                     <ArrowRight className="h-3.5 w-3.5 text-zinc-400" />
                   </div>
@@ -1955,6 +2017,11 @@ export function PracticeStudio() {
                                   </span>
                                 </>
                               )}
+                              {scenario.proactive && (
+                                <span className="shrink-0 inline-flex items-center rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] text-emerald-300/90">
+                                  You open
+                                </span>
+                              )}
                             </div>
                             <p className="text-xs text-zinc-400 leading-relaxed line-clamp-2 sm:line-clamp-none">
                               {scenario.hook}
@@ -2101,7 +2168,7 @@ export function PracticeStudio() {
                             Boolean(customSituation.trim()) && !generating
                           )
                         }
-                        placeholder="e.g., Telling my mom I need a quiet weekend without feeling guilty, or bringing up a hurt feeling with my partner..."
+                        placeholder="e.g., Asking my partner for more quality time, naming a need ahead of a trip, or replying calmly to a tense text..."
                         maxLength={420}
                         className="w-full rounded-2xl border border-[var(--border-subtle)] bg-white/[0.02] p-4 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-[var(--border-strong)] leading-relaxed"
                       />
