@@ -18,6 +18,7 @@ import { createCouplesPulse, loadCouplesData } from "@/lib/couplesStore";
 import { formatLocalTime, getLocalDateKey, isTodayEntry } from "@/lib/dateUtils";
 import { sfx } from "@/lib/sfx";
 import { DraftRestoredPill } from "@/components/DraftRestoredPill";
+import { PageHeader } from "@/components/PageHeader";
 import { PatternStatusGlyph } from "@/components/PatternStatusGlyph";
 import { readDraft, useAutoDraft } from "@/lib/draftStore";
 import { handleFormModEnter } from "@/lib/keyboardShortcuts";
@@ -312,9 +313,12 @@ export function CouplesTodayView() {
             transition={TRANSITION_TAB}
             className="space-y-9"
           >
-      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div className="space-y-1.5">
-          {pulseDraft.restoredAt && (
+      <PageHeader
+        stackActionsOnMobile
+        eyebrow={`Together Pulse · ${labels.pairTitle}`}
+        title="How are we feeling today?"
+        topSlot={
+          pulseDraft.restoredAt ? (
             <DraftRestoredPill
               restoredAt={pulseDraft.restoredAt}
               label="Together pulse draft restored"
@@ -329,22 +333,18 @@ export function CouplesTodayView() {
               }}
               className="mb-1"
             />
-          )}
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs text-zinc-500">Together Pulse · {labels.pairTitle}</span>
-          </div>
-          <h1 className="text-2xl sm:text-3xl text-zinc-50 leading-tight">
-            How are we feeling today?
-          </h1>
-        </div>
-        <PartnerSpeakerPill
-          value={speaker}
-          onChange={setSpeaker}
-          names={names}
-          layoutPrefix="today-speaker"
-          prefixLabel="Sharing as"
-        />
-      </header>
+          ) : undefined
+        }
+        actions={
+          <PartnerSpeakerPill
+            value={speaker}
+            onChange={setSpeaker}
+            names={names}
+            layoutPrefix="today-speaker"
+            prefixLabel="Sharing as"
+          />
+        }
+      />
 
       {todaySharedWave.length > 0 && (
         <div className="rounded-2xl border border-[var(--border-subtle)] bg-white/[0.02] px-4 py-3 space-y-2">

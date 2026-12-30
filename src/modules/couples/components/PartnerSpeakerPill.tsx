@@ -36,7 +36,7 @@ export function PartnerSpeakerPill({
       <div
         role="radiogroup"
         aria-label={prefixLabel || "Who is sharing"}
-        className="inline-flex items-center gap-0.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.025] p-1 text-xs"
+        className="inline-flex h-9 items-center gap-0.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.025] p-1 text-xs shrink-0"
       >
         {options.map((opt) => {
           const active = value === opt.id;
@@ -50,7 +50,7 @@ export function PartnerSpeakerPill({
                 onChange(opt.id);
                 sfx.tick(520);
               }}
-              className={`relative rounded-full px-3 py-1 font-medium transition-colors cursor-pointer ${
+              className={`relative inline-flex h-7 items-center justify-center rounded-full px-3 font-medium transition-colors cursor-pointer ${
                 active ? "text-zinc-950" : "text-zinc-400 hover:text-zinc-100"
               }`}
             >

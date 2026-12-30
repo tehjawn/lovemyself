@@ -35,6 +35,11 @@ import {
   Wind,
   X,
 } from "lucide-react";
+import {
+  HEADER_PRIMARY_ACTION_CLASS,
+  HEADER_SECONDARY_ACTION_CLASS,
+  PageHeader,
+} from "@/components/PageHeader";
 import { SpeakButton } from "@/components/SpeakButton";
 import { RotatingCalmText } from "@/components/RotatingCalmText";
 import { audioSanctuary } from "@/lib/audioController";
@@ -1406,52 +1411,45 @@ export function PracticeStudio() {
   return (
     <div className="space-y-4 sm:space-y-8">
       {/* Desktop Header */}
-      <div className="hidden sm:flex items-end justify-between gap-4">
-        <div className="space-y-1 min-w-0">
-          <div className="flex items-baseline gap-3">
-            <h1 className="font-sans font-medium text-2xl tracking-tight text-zinc-50">
-              Scenarios
-            </h1>
-            {sessions.length > 0 && !showScores && (
-              <span className="text-xs text-zinc-500">
-                {sessions.length} rehearsed
-              </span>
-            )}
-          </div>
-          <p className="text-sm text-zinc-500">
-            Everyday texts and real-life conversations - tap or type calm, honest
-            responses.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={() => void startRandomScenario()}
-            className="inline-flex items-center gap-2 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-4 py-2 text-xs font-medium transition cursor-pointer shrink-0"
-          >
-            <Shuffle className="h-3.5 w-3.5" />
-            Choose for me
-          </button>
-
-          {!isWebMode() && (
+      <PageHeader
+        desktopOnly
+        eyebrow={
+          sessions.length > 0 && !showScores
+            ? `Practice · ${sessions.length} rehearsed`
+            : "Practice"
+        }
+        title="Scenarios"
+        subtitle="Everyday texts and real-life conversations - tap or type calm, honest responses."
+        actions={
+          <>
             <button
               type="button"
-              onClick={() => {
-                setGenError(null);
-                setCustomModalOpen(true);
-                sfx.tick(560);
-              }}
-              aria-label="Build a Custom Scenario"
-              title="Custom Scenario"
-              className="inline-flex items-center gap-2 rounded-full border border-white/12 bg-white/[0.04] hover:bg-white/[0.08] px-4 py-2 text-xs text-zinc-200 transition cursor-pointer shrink-0"
+              onClick={() => void startRandomScenario()}
+              className={HEADER_PRIMARY_ACTION_CLASS}
             >
-              <Sparkles className="h-3.5 w-3.5 text-emerald-400" />
-              Custom Scenario
+              <Shuffle className="h-3.5 w-3.5" />
+              Choose for me
             </button>
-          )}
-        </div>
-      </div>
+
+            {!isWebMode() && (
+              <button
+                type="button"
+                onClick={() => {
+                  setGenError(null);
+                  setCustomModalOpen(true);
+                  sfx.tick(560);
+                }}
+                aria-label="Build a Custom Scenario"
+                title="Custom Scenario"
+                className={HEADER_SECONDARY_ACTION_CLASS}
+              >
+                <Sparkles className="h-3.5 w-3.5 text-emerald-400" />
+                Custom Scenario
+              </button>
+            )}
+          </>
+        }
+      />
 
       {/* Unified Calm Control Bar (2 clean rows on mobile: Format+Random, then Skills) */}
       <div className="space-y-2.5">

@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { SPRING_GENTLE, TRANSITION_PAGE } from "@/lib/motion";
 import { Bookmark, ChevronDown, ChevronUp, Plus, Trash2 } from "lucide-react";
 import { DraftRestoredPill } from "@/components/DraftRestoredPill";
+import { HEADER_PRIMARY_ACTION_CLASS, PageHeader } from "@/components/PageHeader";
 import { UndoToast } from "@/components/UndoToast";
 import {
   WIN_STICKERS,
@@ -310,41 +311,33 @@ export function SmallWinsView() {
       transition={TRANSITION_PAGE}
       className="max-w-5xl mx-auto space-y-5 sm:space-y-10"
     >
-      {/* 1. Calm Visual Header (compact single row on mobile) */}
-      <header className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3.5 min-w-0">
-          <div className="hidden sm:flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-400/10 border border-[var(--border-subtle)] shrink-0">
-            <WinSticker id="daisy" className="h-9 w-9" />
-          </div>
-          <div className="space-y-0.5 min-w-0">
-            <span className="sm:hidden text-xs text-zinc-400">
-              {wins.length > 0 ? `${wins.length} wins kept` : "Every quiet step counts"}
-            </span>
-            <h1 className="hidden sm:block text-3xl text-zinc-50 leading-tight">
-              Small Wins
-            </h1>
-            <p className="hidden sm:block text-sm text-zinc-400">
-              Big or tiny - every quiet step counts.
-            </p>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2 shrink-0">
-          {wins.length > 0 && (
+      {/* 1. Calm Visual Header (compact single row on mobile; aligned editorial header on sm+) */}
+      <PageHeader
+        hideTitleOnMobile
+        eyebrow="Notes"
+        title="Small Wins"
+        subtitle="Big or tiny - every quiet step counts."
+        mobileSummary={
+          <span className="text-xs text-zinc-400">
+            {wins.length > 0 ? `${wins.length} wins kept` : "Every quiet step counts"}
+          </span>
+        }
+        actions={
+          wins.length > 0 ? (
             <button
               type="button"
               onClick={() => {
                 setMobileComposerOpen((v) => !v);
                 sfx.tick(520);
               }}
-              className="sm:hidden inline-flex items-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-3.5 py-2 text-xs font-medium transition cursor-pointer"
+              className={`sm:hidden ${HEADER_PRIMARY_ACTION_CLASS}`}
             >
               <Plus className="h-3.5 w-3.5" />
               <span>{mobileComposerOpen ? "Close" : "Keep win"}</span>
             </button>
-          )}
-        </div>
-      </header>
+          ) : undefined
+        }
+      />
 
       {/* 2. Cozy 1-Field Sticker Capture (collapsed behind "+ Keep win" on mobile once wins exist) */}
       <form

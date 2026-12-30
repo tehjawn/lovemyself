@@ -28,6 +28,10 @@ import {
   Wind,
   X,
 } from "lucide-react";
+import {
+  HEADER_SEGMENTED_TAB_BASE_CLASS,
+  PageHeader,
+} from "@/components/PageHeader";
 import { EASE_PEACE } from "@/lib/motion";
 import { isWebMode } from "@/lib/runtime";
 import { sfx } from "@/lib/sfx";
@@ -904,56 +908,48 @@ export function YearbookView() {
       {/* ==================== TOP HEADER (Hidden inside Studio for low cognitive load) ==================== */}
       {view !== "studio" && (
         <>
-          <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-            <div className="space-y-1 min-w-0">
-              <div className="inline-flex items-center gap-1.5 text-xs uppercase tracking-[0.16em] text-zinc-500">
-                <BookOpen className="h-3.5 w-3.5 text-amber-200/80" />
-                <span>Annual Keepsake</span>
+          <PageHeader
+            stackActionsOnMobile
+            eyebrow="Journey · Annual Keepsake"
+            title="Yearbook"
+            subtitle="Track who you are becoming from year to year, one unhurried question at a time."
+            actions={
+              <div
+                role="tablist"
+                aria-label="Yearbook view"
+                className="grid grid-cols-2 sm:inline-flex h-9 items-center rounded-full border border-[var(--border-subtle)] bg-white/[0.025] p-1 gap-0.5 shrink-0 w-full sm:w-auto"
+              >
+                {(
+                  [
+                    { id: "overview", label: `${activeYear} Chapter` },
+                    { id: "compare", label: "Across Years" },
+                  ] as { id: "overview" | "compare"; label: string }[]
+                ).map((item) => {
+                  const active = view === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      role="tab"
+                      aria-selected={active}
+                      type="button"
+                      onClick={() => {
+                        flushPendingSave();
+                        sfx.tick(520);
+                        setView(item.id);
+                      }}
+                      className={`${HEADER_SEGMENTED_TAB_BASE_CLASS} ${
+                        active
+                          ? "bg-zinc-100 text-zinc-950"
+                          : "text-zinc-400 hover:text-zinc-100"
+                      }`}
+                    >
+                      {item.label}
+                    </button>
+                  );
+                })}
               </div>
-              <h1 className="font-serif-soft text-3xl sm:text-4xl text-zinc-50 leading-tight">
-                Yearbook
-              </h1>
-              <p className="text-sm text-zinc-400 leading-relaxed max-w-lg">
-                Track who you are becoming from year to year, one unhurried question at a time.
-              </p>
-            </div>
-
-            {/* Clean 2-tab switch: This Year vs Across Years */}
-            <div
-              role="tablist"
-              aria-label="Yearbook view"
-              className="grid grid-cols-2 sm:inline-flex items-center rounded-2xl sm:rounded-full border border-[var(--border-subtle)] bg-white/[0.02] p-1 gap-1 shrink-0"
-            >
-              {(
-                [
-                  { id: "overview", label: `${activeYear} Chapter` },
-                  { id: "compare", label: "Across Years" },
-                ] as { id: "overview" | "compare"; label: string }[]
-              ).map((item) => {
-                const active = view === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    role="tab"
-                    aria-selected={active}
-                    type="button"
-                    onClick={() => {
-                      flushPendingSave();
-                      sfx.tick(520);
-                      setView(item.id);
-                    }}
-                    className={`rounded-xl sm:rounded-full px-3.5 py-1.5 text-xs sm:text-[13px] whitespace-nowrap text-center transition-colors cursor-pointer ${
-                      active
-                        ? "bg-white/[0.12] text-zinc-50 font-medium"
-                        : "text-zinc-400 hover:text-zinc-200"
-                    }`}
-                  >
-                    {item.label}
-                  </button>
-                );
-              })}
-            </div>
-          </header>
+            }
+          />
 
           {/* Scrollable Year Shelf */}
           <section className="space-y-2.5">

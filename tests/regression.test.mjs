@@ -518,4 +518,32 @@ test("Visual hygiene: zero unguarded radial-gradient or blur-2xl glow clipping a
     const src = read(rel);
     assert.match(src, /max-w-5xl mx-auto/, `${rel} must align to the unified max-w-5xl room width`);
   }
+
+  // Unified standard room header & interactable rhythm (PageHeader + h-9 header controls)
+  const pageHeaderSrc = read("src/components/PageHeader.tsx");
+  assert.match(pageHeaderSrc, /HEADER_PRIMARY_ACTION_CLASS[\s\S]*?h-9/, "PageHeader primary actions must standardize to h-9");
+  assert.match(pageHeaderSrc, /HEADER_SEGMENTED_GROUP_CLASS[\s\S]*?h-9/, "PageHeader segmented switchers must standardize to h-9");
+  assert.equal(pageHeaderSrc.includes("\u2014"), false, "PageHeader.tsx must not contain em dashes");
+  for (const rel of [
+    "src/modules/practice/components/PracticeStudio.tsx",
+    "src/modules/flashcards/FlashcardsView.tsx",
+    "src/modules/wins/SmallWinsView.tsx",
+    "src/modules/soft-spots/SoftSpotsView.tsx",
+    "src/modules/epiphanies/EpiphaniesView.tsx",
+    "src/modules/connections/ConnectionsView.tsx",
+    "src/app/reviews/page.tsx",
+    "src/app/analytics/page.tsx",
+    "src/modules/yearbook/YearbookView.tsx",
+    "src/modules/appendix/AppendixView.tsx",
+    "src/app/vault/page.tsx",
+    "src/app/markers/page.tsx",
+    "src/modules/couples/components/CouplesTodayView.tsx",
+    "src/modules/couples/components/CouplesPracticeView.tsx",
+    "src/modules/couples/components/CouplesLoopsView.tsx",
+    "src/modules/couples/components/CouplesAppreciationsView.tsx",
+    "src/modules/couples/components/CouplesJourneyView.tsx",
+  ]) {
+    const src = read(rel);
+    assert.match(src, /<PageHeader\b/, `${rel} must use shared PageHeader for consistent header alignment`);
+  }
 });

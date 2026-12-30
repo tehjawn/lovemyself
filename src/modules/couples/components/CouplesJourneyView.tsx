@@ -10,6 +10,7 @@ import {
   subscribePersonalNames,
   type PersonalNames,
 } from "@/lib/appSpace";
+import { PageHeader } from "@/components/PageHeader";
 import { loadCouplesData } from "@/lib/couplesStore";
 import type { CouplesDataBundle } from "@/modules/couples/types";
 
@@ -96,24 +97,23 @@ export function CouplesJourneyView() {
 
   return (
     <div className="max-w-5xl mx-auto space-y-8">
-      <header className="space-y-2">
-        <h1 className="text-2xl sm:text-3xl text-zinc-50 leading-tight">
-          Our Journey · {labels.pairTitle}
-        </h1>
-        <p className="text-sm text-zinc-400">
-          How your shared connection, repair habits, and pillars grow over time.
-        </p>
-        {journeyMilestones.length > 0 && (
-          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 pt-1 text-xs text-zinc-400">
-            {journeyMilestones.map((item, idx) => (
-              <React.Fragment key={item}>
-                {idx > 0 && <span aria-hidden className="text-zinc-600">·</span>}
-                <span>{item}</span>
-              </React.Fragment>
-            ))}
-          </div>
-        )}
-      </header>
+      <PageHeader
+        eyebrow={`LoveOurselves · ${labels.pairTitle}`}
+        title="Our Journey"
+        subtitle="How your shared connection, repair habits, and pillars grow over time."
+        bottomSlot={
+          journeyMilestones.length > 0 ? (
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 pt-1 text-xs text-zinc-400">
+              {journeyMilestones.map((item, idx) => (
+                <React.Fragment key={item}>
+                  {idx > 0 && <span aria-hidden className="text-zinc-600">·</span>}
+                  <span>{item}</span>
+                </React.Fragment>
+              ))}
+            </div>
+          ) : undefined
+        }
+      />
 
       {/* Couples Self-Check Trajectory */}
       <div className="mirror-card rounded-3xl p-6 space-y-4">

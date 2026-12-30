@@ -8,6 +8,7 @@ import type {
   MarkerStatus,
   MaturityMarker,
 } from "@/types/mirror";
+import { PageHeader } from "@/components/PageHeader";
 import { STATUS_META, StatusPill } from "@/components/StatusPill";
 import { sfx } from "@/lib/sfx";
 import {
@@ -176,56 +177,53 @@ export default function MarkersPage() {
   return (
     <div className="space-y-4 sm:space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2.5 sm:gap-4">
-        <div className="hidden sm:block">
-          <h1 className="font-sans text-2xl font-semibold tracking-tight text-zinc-50">
-            20 Signs of Emotional Maturity
-          </h1>
-          <p className="text-xs text-zinc-400 mt-1">
-            Click any sign to update where you are today or jot down a quick reflection.
-          </p>
-        </div>
-
-        {/* Status Filter Pills */}
-        <div className="flex flex-nowrap overflow-x-auto no-scrollbar -mx-1 px-1 pb-0.5 sm:mx-0 sm:px-0 sm:pb-0 sm:flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => {
-              setFilter("all");
-              sfx.tick(460);
-            }}
-            className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-medium border transition cursor-pointer ${
-              filter === "all"
-                ? "border-zinc-100 bg-zinc-100 text-zinc-950"
-                : "border-white/[0.07] bg-white/[0.02] text-zinc-400 hover:text-zinc-200"
-            }`}
-          >
-            All ({counts.all})
-          </button>
-          {STATUS_ORDER.map((st) => {
-            const meta = STATUS_META[st];
-            const active = filter === st;
-            return (
-              <button
-                key={st}
-                type="button"
-                onClick={() => {
-                  setFilter(st);
-                  sfx.tick(540);
-                }}
-                className={`shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium border transition cursor-pointer ${
-                  active
-                    ? meta.pillClass
-                    : "border-white/[0.07] bg-white/[0.02] text-zinc-400 hover:text-zinc-200"
-                }`}
-              >
-                <span className={`h-2 w-2 rounded-full ${meta.dotClass}`} />
-                {meta.label} ({counts[st]})
-              </button>
-            );
-          })}
-        </div>
-      </div>
+      <PageHeader
+        hideTitleOnMobile
+        stackActionsOnMobile
+        eyebrow="Journey"
+        title="20 Signs of Emotional Maturity"
+        subtitle="Click any sign to update where you are today or jot down a quick reflection."
+        actions={
+          <div className="flex flex-nowrap overflow-x-auto no-scrollbar -mx-1 px-1 pb-0.5 sm:mx-0 sm:px-0 sm:pb-0 sm:flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                setFilter("all");
+                sfx.tick(460);
+              }}
+              className={`shrink-0 whitespace-nowrap inline-flex h-9 items-center rounded-full px-3.5 text-xs font-medium border transition cursor-pointer ${
+                filter === "all"
+                  ? "border-zinc-100 bg-zinc-100 text-zinc-950"
+                  : "border-white/[0.07] bg-white/[0.02] text-zinc-400 hover:text-zinc-200"
+              }`}
+            >
+              All ({counts.all})
+            </button>
+            {STATUS_ORDER.map((st) => {
+              const meta = STATUS_META[st];
+              const active = filter === st;
+              return (
+                <button
+                  key={st}
+                  type="button"
+                  onClick={() => {
+                    setFilter(st);
+                    sfx.tick(540);
+                  }}
+                  className={`shrink-0 whitespace-nowrap inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-xs font-medium border transition cursor-pointer ${
+                    active
+                      ? meta.pillClass
+                      : "border-white/[0.07] bg-white/[0.02] text-zinc-400 hover:text-zinc-200"
+                  }`}
+                >
+                  <span className={`h-2 w-2 rounded-full ${meta.dotClass}`} />
+                  {meta.label} ({counts[st]})
+                </button>
+              );
+            })}
+          </div>
+        }
+      />
 
       {/* Mobile Card List (< sm) + Crisp Dark Table (sm+) */}
       <div className="sm:hidden space-y-2">

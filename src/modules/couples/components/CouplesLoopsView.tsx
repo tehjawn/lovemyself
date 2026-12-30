@@ -11,11 +11,11 @@ import {
   List,
   Pencil,
   Plus,
-  Repeat,
   Trash2,
   X,
 } from "lucide-react";
 import { DraftRestoredPill } from "@/components/DraftRestoredPill";
+import { HEADER_PRIMARY_ACTION_CLASS, PageHeader } from "@/components/PageHeader";
 import { PatternStatusGlyph } from "@/components/PatternStatusGlyph";
 import { TendingDots } from "@/components/TendingDots";
 import { SOFT_SPOT_EMBLEMS, SoftSpotEmblem } from "@/components/SoftSpotEmblems";
@@ -378,55 +378,49 @@ export function CouplesLoopsView() {
 
   return (
     <div className="max-w-5xl mx-auto space-y-8">
-      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div className="flex items-center gap-3.5">
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-400/10 border border-[var(--border-subtle)] shrink-0">
-            <Repeat className="h-5 w-5 text-amber-300" />
-          </div>
-          <div className="space-y-0.5">
-            <h1 className="text-2xl sm:text-3xl text-zinc-50 leading-tight">Our Loops</h1>
-            <p className="text-sm text-zinc-400">
-              It&apos;s {labels.pairTitle} vs. the loop - map your pause signals &amp; repair rituals.
-            </p>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={() => {
-              setBlurOn((v) => !v);
-              sfx.tick(500);
-            }}
-            className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs border transition cursor-pointer ${
-              blurOn
-                ? "border-amber-400/40 bg-amber-500/12 text-amber-200"
-                : "border-[var(--border-subtle)] bg-white/[0.02] text-zinc-400 hover:text-zinc-100"
-            }`}
-          >
-            {blurOn ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-            {blurOn ? "Privacy blur on" : "Privacy blur"}
-          </button>
-
-          {loops.length > 0 && (
+      <PageHeader
+        stackActionsOnMobile
+        eyebrow={`LoveOurselves · ${labels.pairTitle}`}
+        title="Our Loops"
+        subtitle={`It's ${labels.pairTitle} vs. the loop - map your pause signals & repair rituals.`}
+        actions={
+          <>
             <button
               type="button"
               onClick={() => {
-                if (composerOpen && !editingId) setComposerOpen(false);
-                else {
-                  resetForm(false);
-                  setComposerOpen(true);
-                }
-                sfx.tick(540);
+                setBlurOn((v) => !v);
+                sfx.tick(500);
               }}
-              className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-4 py-2 text-xs font-medium transition cursor-pointer"
+              className={`inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-xs border transition cursor-pointer shrink-0 whitespace-nowrap ${
+                blurOn
+                  ? "border-amber-400/40 bg-amber-500/12 text-amber-200"
+                  : "border-[var(--border-subtle)] bg-white/[0.02] text-zinc-400 hover:text-zinc-100 hover:border-[var(--border-strong)]"
+              }`}
             >
-              <Plus className="h-3.5 w-3.5" />
-              {composerOpen && !editingId ? "Close form" : "Add Loop"}
+              {blurOn ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+              {blurOn ? "Privacy blur on" : "Privacy blur"}
             </button>
-          )}
-        </div>
-      </header>
+
+            {loops.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (composerOpen && !editingId) setComposerOpen(false);
+                  else {
+                    resetForm(false);
+                    setComposerOpen(true);
+                  }
+                  sfx.tick(540);
+                }}
+                className={HEADER_PRIMARY_ACTION_CLASS}
+              >
+                <Plus className="h-3.5 w-3.5" />
+                {composerOpen && !editingId ? "Close form" : "Add Loop"}
+              </button>
+            )}
+          </>
+        }
+      />
 
       {composerOpen && (
         <form onSubmit={handleSubmit} onKeyDown={handleFormModEnter} className="mirror-card rounded-3xl p-5 sm:p-6 space-y-4">

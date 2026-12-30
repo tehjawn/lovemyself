@@ -25,6 +25,10 @@ import {
   Trash2,
 } from "lucide-react";
 import { DraftRestoredPill } from "@/components/DraftRestoredPill";
+import {
+  HEADER_SEGMENTED_TAB_BASE_CLASS,
+  PageHeader,
+} from "@/components/PageHeader";
 import type { DistillApplySelection } from "@/components/DistillModal";
 import { describeTending, TendingDots } from "@/components/TendingDots";
 import { UndoToast } from "@/components/UndoToast";
@@ -788,51 +792,49 @@ export function EpiphaniesView() {
   return (
     <div className="max-w-5xl mx-auto space-y-5 sm:space-y-8">
       {/* Header + Tucked-Away Library Switcher (clean segmented pill on mobile; editorial header on sm+) */}
-      <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:border-b sm:border-[var(--border-subtle)] sm:pb-6">
-        <div className="hidden sm:block space-y-1.5 min-w-0">
-          <h1 className="text-3xl text-zinc-50 leading-tight">
-            Epiphanies
-          </h1>
-          <p className="text-sm text-zinc-400">
-            Keep what clicks for you - and explore timeless realizations whenever you&apos;re curious.
-          </p>
-        </div>
-
-        <div className="grid grid-cols-2 sm:inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] p-1 text-xs shrink-0 w-full sm:w-auto">
-          {[
-            { id: "mine" as const, label: `Mine (${activeEpiphanies.length})`, fullLabel: `My Epiphanies (${activeEpiphanies.length})` },
-            { id: "library" as const, label: "Library", fullLabel: "Library" },
-          ].map((item) => {
-            const active = tab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => {
-                  setTab(item.id);
-                  sfx.tick(item.id === "library" ? 580 : 520);
-                }}
-                className={`relative rounded-full px-3 sm:px-4 py-1.5 font-medium transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5 ${
-                  active ? "text-zinc-950" : "text-zinc-400 hover:text-zinc-100"
-                }`}
-              >
-                {active && (
-                  <motion.span
-                    layoutId="epiphanies-tab-active"
-                    transition={SPRING_PILL}
-                    className="absolute inset-0 rounded-full bg-zinc-100"
-                  />
-                )}
-                {item.id === "library" && (
-                  <BookOpen className="relative z-10 h-3.5 w-3.5" />
-                )}
-                <span className="relative z-10 sm:hidden">{item.label}</span>
-                <span className="relative z-10 hidden sm:inline">{item.fullLabel}</span>
-              </button>
-            );
-          })}
-        </div>
-      </header>
+      <PageHeader
+        hideTitleOnMobile
+        stackActionsOnMobile
+        eyebrow="Notes"
+        title="Epiphanies"
+        subtitle="Keep what clicks for you - and explore timeless realizations whenever you're curious."
+        actions={
+          <div className="grid grid-cols-2 sm:inline-flex h-9 items-center gap-0.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.025] p-1 text-xs shrink-0 w-full sm:w-auto">
+            {[
+              { id: "mine" as const, label: `Mine (${activeEpiphanies.length})`, fullLabel: `My Epiphanies (${activeEpiphanies.length})` },
+              { id: "library" as const, label: "Library", fullLabel: "Library" },
+            ].map((item) => {
+              const active = tab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    setTab(item.id);
+                    sfx.tick(item.id === "library" ? 580 : 520);
+                  }}
+                  className={`${HEADER_SEGMENTED_TAB_BASE_CLASS} gap-1.5 sm:px-3.5 ${
+                    active ? "text-zinc-950" : "text-zinc-400 hover:text-zinc-100"
+                  }`}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="epiphanies-tab-active"
+                      transition={SPRING_PILL}
+                      className="absolute inset-0 rounded-full bg-zinc-100"
+                    />
+                  )}
+                  {item.id === "library" && (
+                    <BookOpen className="relative z-10 h-3.5 w-3.5" />
+                  )}
+                  <span className="relative z-10 sm:hidden">{item.label}</span>
+                  <span className="relative z-10 hidden sm:inline">{item.fullLabel}</span>
+                </button>
+              );
+            })}
+          </div>
+        }
+      />
 
       <AnimatePresence mode="wait">
         {tab === "library" ? (

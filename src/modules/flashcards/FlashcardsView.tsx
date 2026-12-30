@@ -27,6 +27,11 @@ import {
   Shuffle,
 } from "lucide-react";
 import { EASE_PEACE, TRANSITION_PAGE } from "@/lib/motion";
+import {
+  HEADER_ICON_ACTION_CLASS,
+  HEADER_SECONDARY_ACTION_CLASS,
+  PageHeader,
+} from "@/components/PageHeader";
 import { GlossaryTerm } from "@/components/TermTooltip";
 import { sfx } from "@/lib/sfx";
 import { CLOUD_SYNCED_EVENT, recordSyncTombstone } from "@/lib/syncEvents";
@@ -1193,101 +1198,97 @@ export function FlashcardsView() {
       className="max-w-5xl mx-auto space-y-4 sm:space-y-8"
     >
       {/* ==================== SERENE HEADER (Desktop) & INLINE UTILITY BAR (Mobile) ==================== */}
-      <header className="flex items-center sm:items-end justify-between gap-2 sm:gap-4 sm:border-b sm:border-[var(--border-subtle)] pb-1 sm:pb-6">
-        {/* Desktop Title Block */}
-        <div className="hidden sm:block space-y-1.5 min-w-0">
-          <div className="inline-flex items-center gap-1.5 text-[11px] uppercase tracking-[0.15em] text-zinc-500">
-            <Layers className="h-3.5 w-3.5 text-emerald-300/85" />
-            Practice Deck
-          </div>
-          <h1 className="font-serif-soft text-4xl text-zinc-50 leading-tight truncate">
-            Emotional Maturity
-          </h1>
-          <p className="text-sm text-zinc-400 leading-relaxed max-w-md">
+      <PageHeader
+        hideTitleOnMobile
+        eyebrow="Practice · Deck"
+        title="Emotional Maturity"
+        subtitle={
+          <>
             Everyday{" "}
             <GlossaryTerm id="emotional_maturity">emotional maturity</GlossaryTerm> habits,
             at your own pace.
-          </p>
-        </div>
-
-        {/* Mobile Inline Library Button (Left side, aligned with Shuffle on Right) */}
-        <button
-          type="button"
-          onClick={() => {
-            setLibraryMounted(true);
-            setExternalEditCardId("__open__");
-          }}
-          className="sm:hidden inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-white/[0.03] hover:bg-white/[0.07] px-3 py-1.5 text-xs text-zinc-200 transition-colors cursor-pointer shrink-0"
-        >
-          <BookCopy className="h-3.5 w-3.5 text-emerald-300/85" />
-          <span>Library</span>
-          <span className="font-mono text-[11px] text-zinc-400 tabular-nums">
-            {counts.all}/{libraryCards.length}
-          </span>
-        </button>
-
-        <div className="flex items-center gap-1.5 shrink-0">
-          {counts.reviewLater > 0 && (
-            <button
-              type="button"
-              onClick={() => {
-                setReviewLaterOnly((v) => !v);
-                setNavEvent(null);
-                setFlippedCardId(null);
-                setFlipCount(0);
-                setCurrentIndex(0);
-                sfx.tick(520);
-              }}
-              aria-pressed={reviewLaterOnly}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs transition-colors cursor-pointer ${
-                reviewLaterOnly
-                  ? "border-amber-400/40 bg-amber-500/14 text-amber-200 font-medium"
-                  : "border-[var(--border-subtle)] bg-white/[0.02] text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.05]"
-              }`}
-            >
-              <Bookmark className="h-3 w-3" />
-              <span>Later ({counts.reviewLater})</span>
-            </button>
-          )}
-
+          </>
+        }
+        mobileSummary={
           <button
             type="button"
-            onClick={handleToggleShuffle}
-            disabled={activeLibraryCards.length <= 1 || shufflePhase !== "idle"}
-            title="Shuffle deck"
-            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs transition-colors cursor-pointer disabled:opacity-55 ${
-              shufflePhase !== "idle"
-                ? "border-emerald-400/45 bg-emerald-500/16 text-emerald-100 font-medium"
-                : shuffled
-                  ? "border-emerald-400/35 bg-emerald-500/12 text-emerald-200 font-medium hover:bg-emerald-500/18"
-                  : "border-[var(--border-subtle)] bg-white/[0.02] text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.05]"
-            }`}
+            onClick={() => {
+              setLibraryMounted(true);
+              setExternalEditCardId("__open__");
+            }}
+            className={HEADER_SECONDARY_ACTION_CLASS}
           >
-            <motion.span
-              key={shuffleSeq}
-              initial={shuffleSeq > 0 && !prefersReducedMotion ? { x: -2, rotate: -14 } : false}
-              animate={{ x: 0, rotate: 0 }}
-              transition={{ duration: 0.36, ease: EASE_PEACE }}
-              className="inline-flex"
-            >
-              <Shuffle className="h-3.5 w-3.5" />
-            </motion.span>
-            <span>{shufflePhase !== "idle" ? "Shuffling..." : "Shuffle"}</span>
+            <BookCopy className="h-3.5 w-3.5 text-emerald-300/85" />
+            <span>Library</span>
+            <span className="font-mono text-[11px] text-zinc-400 tabular-nums">
+              {counts.all}/{libraryCards.length}
+            </span>
           </button>
+        }
+        actions={
+          <>
+            {counts.reviewLater > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setReviewLaterOnly((v) => !v);
+                  setNavEvent(null);
+                  setFlippedCardId(null);
+                  setFlipCount(0);
+                  setCurrentIndex(0);
+                  sfx.tick(520);
+                }}
+                aria-pressed={reviewLaterOnly}
+                className={`inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-xs transition-colors cursor-pointer shrink-0 whitespace-nowrap ${
+                  reviewLaterOnly
+                    ? "border-amber-400/40 bg-amber-500/14 text-amber-200 font-medium"
+                    : "border-[var(--border-subtle)] bg-white/[0.02] text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06]"
+                }`}
+              >
+                <Bookmark className="h-3.5 w-3.5" />
+                <span>Later ({counts.reviewLater})</span>
+              </button>
+            )}
 
-          {hasAnyMarks && (
             <button
               type="button"
-              onClick={handleResetMarks}
-              title="Clear all card marks"
-              aria-label="Clear all card marks"
-              className="inline-flex items-center justify-center rounded-full border border-[var(--border-subtle)] bg-white/[0.02] hover:bg-white/[0.06] p-1.5 text-zinc-500 hover:text-zinc-200 transition-colors cursor-pointer"
+              onClick={handleToggleShuffle}
+              disabled={activeLibraryCards.length <= 1 || shufflePhase !== "idle"}
+              title="Shuffle deck"
+              className={`inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-xs transition-colors cursor-pointer disabled:opacity-55 shrink-0 whitespace-nowrap ${
+                shufflePhase !== "idle"
+                  ? "border-emerald-400/45 bg-emerald-500/16 text-emerald-100 font-medium"
+                  : shuffled
+                    ? "border-emerald-400/35 bg-emerald-500/12 text-emerald-200 font-medium hover:bg-emerald-500/18"
+                    : "border-[var(--border-strong)] bg-white/[0.03] text-zinc-200 hover:bg-white/[0.07]"
+              }`}
             >
-              <RotateCcw className="h-3.5 w-3.5" />
+              <motion.span
+                key={shuffleSeq}
+                initial={shuffleSeq > 0 && !prefersReducedMotion ? { x: -2, rotate: -14 } : false}
+                animate={{ x: 0, rotate: 0 }}
+                transition={{ duration: 0.36, ease: EASE_PEACE }}
+                className="inline-flex"
+              >
+                <Shuffle className="h-3.5 w-3.5" />
+              </motion.span>
+              <span>{shufflePhase !== "idle" ? "Shuffling..." : "Shuffle"}</span>
             </button>
-          )}
-        </div>
-      </header>
+
+            {hasAnyMarks && (
+              <button
+                type="button"
+                onClick={handleResetMarks}
+                title="Clear all card marks"
+                aria-label="Clear all card marks"
+                className={HEADER_ICON_ACTION_CLASS}
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </>
+        }
+      />
 
       {/* ==================== PHYSICAL CYCLING CARD STACK ==================== */}
       <div className="max-w-2xl mx-auto space-y-4 sm:space-y-8">

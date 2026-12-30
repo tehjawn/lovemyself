@@ -32,6 +32,7 @@ import {
   Users,
   X,
 } from "lucide-react";
+import { HEADER_PRIMARY_ACTION_CLASS, PageHeader } from "@/components/PageHeader";
 import { GlossaryTerm } from "@/components/TermTooltip";
 import {
   EASE_PEACE,
@@ -1395,36 +1396,39 @@ export function ConnectionsView({
             className="space-y-6 sm:space-y-8"
           >
             {/* My Care Team Header */}
-            <header className="flex items-center sm:items-end justify-between gap-3 sm:gap-4 sm:border-b sm:border-[var(--border-subtle)] sm:pb-6">
-              <div className="space-y-1 min-w-0">
-                <span className="sm:hidden text-xs text-zinc-400">
+            <PageHeader
+              hideTitleOnMobile
+              eyebrow="Connections"
+              title="Care & Therapy"
+              subtitle={
+                <>
+                  Keep session times, portal links, and notes for your{" "}
+                  <GlossaryTerm id="therapy_vs_coaching">therapist or coach</GlossaryTerm>.
+                </>
+              }
+              mobileSummary={
+                <span className="text-xs text-zinc-400">
                   {careTeam.length > 0
                     ? `${careTeam.length} in your care team`
                     : "Therapists & coaches"}
                 </span>
-                <h1 className="hidden sm:block font-serif-soft text-3xl text-zinc-50 leading-tight">
-                  Care &amp; Therapy
-                </h1>
-                <p className="hidden sm:block text-sm text-zinc-400 leading-relaxed max-w-xl">
-                  Keep session times, portal links, and notes for your{" "}
-                  <GlossaryTerm id="therapy_vs_coaching">therapist or coach</GlossaryTerm>.
-                </p>
-              </div>
-
-              <button
-                type="button"
-                onClick={() =>
-                  composerGroup === "care_team"
-                    ? resetConnComposer()
-                    : openNewConnection("care_team")
-                }
-                className="inline-flex items-center gap-1.5 sm:gap-2 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-3.5 py-2 sm:px-5 sm:py-2.5 text-xs sm:text-sm font-medium transition cursor-pointer shrink-0"
-              >
-                <Plus className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-                <span className="sm:hidden">Add</span>
-                <span className="hidden sm:inline">Add therapist or coach</span>
-              </button>
-            </header>
+              }
+              actions={
+                <button
+                  type="button"
+                  onClick={() =>
+                    composerGroup === "care_team"
+                      ? resetConnComposer()
+                      : openNewConnection("care_team")
+                  }
+                  className={HEADER_PRIMARY_ACTION_CLASS}
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span className="sm:hidden">Add</span>
+                  <span className="hidden sm:inline">Add therapist or coach</span>
+                </button>
+              }
+            />
 
             {/* Inline Add / Edit Care Team Form */}
             <AnimatePresence>
@@ -1821,38 +1825,41 @@ export function ConnectionsView({
             transition={TRANSITION_TAB}
             className="space-y-5 sm:space-y-7"
           >
-            <header className="flex items-center sm:items-end justify-between gap-3 sm:gap-4 sm:border-b sm:border-[var(--border-subtle)] sm:pb-6">
-              <div className="space-y-1 min-w-0">
-                <span className="sm:hidden text-xs text-zinc-400">
-                  {supportCircle.length > 0
-                    ? `${supportCircle.length} ${supportCircle.length === 1 ? "person" : "people"} in your circle`
-                    : "Friends, family & mentors"}
-                </span>
-                <h1 className="hidden sm:block font-serif-soft text-3xl text-zinc-50 leading-tight">
-                  Support Circle
-                </h1>
-                <p className="hidden sm:block text-sm text-zinc-400 leading-relaxed max-w-xl">
+            <PageHeader
+              hideTitleOnMobile
+              eyebrow="Connections"
+              title="Support Circle"
+              subtitle={
+                <>
                   Friends, family, mentors, or{" "}
                   <GlossaryTerm id="support_group">support groups</GlossaryTerm> you feel
                   safe leaning on - practicing quiet{" "}
                   <GlossaryTerm id="vulnerability">vulnerability</GlossaryTerm> at your own pace.
-                </p>
-              </div>
-
-              <button
-                type="button"
-                onClick={() =>
-                  composerGroup === "support_circle"
-                    ? resetConnComposer()
-                    : openNewConnection("support_circle")
-                }
-                className="inline-flex items-center gap-1.5 sm:gap-2 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-3.5 py-2 sm:px-5 sm:py-2.5 text-xs sm:text-sm font-medium transition cursor-pointer shrink-0"
-              >
-                <Plus className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-                <span className="sm:hidden">Add</span>
-                <span className="hidden sm:inline">Add person or group</span>
-              </button>
-            </header>
+                </>
+              }
+              mobileSummary={
+                <span className="text-xs text-zinc-400">
+                  {supportCircle.length > 0
+                    ? `${supportCircle.length} ${supportCircle.length === 1 ? "person" : "people"} in your circle`
+                    : "Friends, family & mentors"}
+                </span>
+              }
+              actions={
+                <button
+                  type="button"
+                  onClick={() =>
+                    composerGroup === "support_circle"
+                      ? resetConnComposer()
+                      : openNewConnection("support_circle")
+                  }
+                  className={HEADER_PRIMARY_ACTION_CLASS}
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span className="sm:hidden">Add</span>
+                  <span className="hidden sm:inline">Add person or group</span>
+                </button>
+              }
+            />
 
             {/* Inline Add / Edit Support Circle Form */}
             <AnimatePresence>
@@ -2931,37 +2938,36 @@ export function ConnectionsView({
             transition={TRANSITION_TAB}
             className="space-y-5 sm:space-y-7"
           >
-            <header className="flex items-center sm:items-end justify-between gap-3 sm:gap-4 sm:border-b sm:border-[var(--border-subtle)] sm:pb-6">
-              <div className="space-y-1 min-w-0">
-                <span className="sm:hidden text-xs text-zinc-400">
+            <PageHeader
+              hideTitleOnMobile
+              eyebrow="Notes"
+              title="Library"
+              subtitle="Bookmark books, articles, videos, and podcasts that help you stay grounded."
+              mobileSummary={
+                <span className="text-xs text-zinc-400">
                   {bookmarks.length > 0
                     ? `${bookmarks.length} saved ${bookmarks.length === 1 ? "resource" : "resources"}`
                     : "Books, videos & articles"}
                 </span>
-                <h1 className="hidden sm:block font-serif-soft text-3xl text-zinc-50 leading-tight">
-                  Library
-                </h1>
-                <p className="hidden sm:block text-sm text-zinc-400 leading-relaxed max-w-xl">
-                  Bookmark books, articles, videos, and podcasts that help you stay grounded.
-                </p>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => {
-                  if (bmComposerOpen) resetBmComposer();
-                  else {
-                    sfx.tick(540);
-                    setBmComposerOpen(true);
-                  }
-                }}
-                className="inline-flex items-center gap-1.5 sm:gap-2 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-3.5 py-2 sm:px-5 sm:py-2.5 text-xs sm:text-sm font-medium transition cursor-pointer shrink-0"
-              >
-                <Plus className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-                <span className="sm:hidden">Add</span>
-                <span className="hidden sm:inline">Add bookmark</span>
-              </button>
-            </header>
+              }
+              actions={
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (bmComposerOpen) resetBmComposer();
+                    else {
+                      sfx.tick(540);
+                      setBmComposerOpen(true);
+                    }
+                  }}
+                  className={HEADER_PRIMARY_ACTION_CLASS}
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span className="sm:hidden">Add</span>
+                  <span className="hidden sm:inline">Add bookmark</span>
+                </button>
+              }
+            />
 
             {/* Inline Add / Edit Bookmark Composer */}
             <AnimatePresence>

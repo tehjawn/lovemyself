@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { BODY_REGIONS } from "@/types/mirror";
+import { PageHeader } from "@/components/PageHeader";
 import { StatusPill } from "@/components/StatusPill";
 import { getWorkspacePrefs, subscribeWorkspacePrefs } from "@/lib/workspacePrefs";
 import { getOuraEnabled, subscribeOuraEnabled } from "@/lib/ouraPreference";
@@ -191,19 +192,16 @@ export default function AnalyticsPage() {
       transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
       className="space-y-4 sm:space-y-7"
     >
-      <div className="hidden sm:block space-y-1.5 border-b border-[var(--border-subtle)] pb-6">
-        <div className="text-[11px] uppercase tracking-[0.16em] text-zinc-500">
-          Journey
-        </div>
-        <h1 className="font-serif-soft text-4xl text-zinc-50 leading-tight">
-          Trends
-        </h1>
-        <p className="text-sm text-zinc-400">
-          {ouraEnabled
+      <PageHeader
+        desktopOnly
+        eyebrow="Journey"
+        title="Trends"
+        subtitle={
+          ouraEnabled
             ? "Private patterns from your check-ins, chapters, and sleep data - all computed locally."
-            : "Private patterns from your check-ins and chapters - all computed locally on your device."}
-        </p>
-      </div>
+            : "Private patterns from your check-ins and chapters - all computed locally on your device."
+        }
+      />
 
       {/* Mobile Focused Tab Bar (keeps each screen calm instead of a 6-chart wall) */}
       <div

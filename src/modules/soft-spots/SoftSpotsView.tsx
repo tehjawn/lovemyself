@@ -14,6 +14,7 @@ import {
 } from "@/lib/motion";
 import type { DistillApplySelection } from "@/components/DistillModal";
 import { describeTending, TendingDots } from "@/components/TendingDots";
+import { HEADER_PRIMARY_ACTION_CLASS, PageHeader } from "@/components/PageHeader";
 import { GlossaryTerm } from "@/components/TermTooltip";
 import { UndoToast } from "@/components/UndoToast";
 import {
@@ -1006,69 +1007,67 @@ export function SoftSpotsView() {
       className="max-w-5xl mx-auto space-y-5 sm:space-y-8"
     >
       {/* 1. Calm Visual Header (ultra-compact single row on mobile; full editorial header on sm+) */}
-      <header className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3.5 min-w-0">
-          <div className="hidden sm:flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-400/10 border border-[var(--border-subtle)] shrink-0">
-            <SoftSpotEmblem id="pebble" className="h-9 w-9" />
-          </div>
-          <div className="space-y-0.5 min-w-0">
-            <span className="sm:hidden text-xs text-zinc-400">
-              {activeSpots.length > 0
-                ? `${activeSpots.length} active · ${totalHandled} tended`
-                : "Recurring loops & soft spots"}
-            </span>
-            <h1 className="hidden sm:block text-3xl text-zinc-50 leading-tight">
-              Patterns
-            </h1>
-            <p className="hidden sm:block text-sm text-zinc-400">
-              Recurring loops and{" "}
-              <GlossaryTerm id="triggers_soft_spots">soft spots</GlossaryTerm> you&apos;re
-              untangling - tap any one to open its note card.
-            </p>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={toggleVeil}
-            aria-label={veilOn ? "Turn off privacy blur" : "Turn on privacy blur"}
-            className={`inline-flex items-center gap-2 rounded-full p-2 sm:px-3.5 sm:py-2 text-xs transition cursor-pointer ${
-              veilOn
-                ? "border border-amber-400/40 bg-amber-500/12 text-amber-200"
-                : "border border-[var(--border-subtle)] bg-white/[0.02] text-zinc-400 hover:text-zinc-200 hover:border-[var(--border-strong)]"
-            }`}
-            title="Blur pattern titles until hovered"
-          >
-            {veilOn ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-            <span className="hidden sm:inline">
-              {veilOn ? "Privacy blur on" : "Privacy blur"}
-            </span>
-          </button>
-
-          {spots.length > 0 && (
+      <PageHeader
+        hideTitleOnMobile
+        eyebrow="Notes"
+        title="Patterns"
+        subtitle={
+          <>
+            Recurring loops and{" "}
+            <GlossaryTerm id="triggers_soft_spots">soft spots</GlossaryTerm> you&apos;re
+            untangling - tap any one to open its note card.
+          </>
+        }
+        mobileSummary={
+          <span className="text-xs text-zinc-400">
+            {activeSpots.length > 0
+              ? `${activeSpots.length} active · ${totalHandled} tended`
+              : "Recurring loops & soft spots"}
+          </span>
+        }
+        actions={
+          <>
             <button
               type="button"
-              onClick={() => {
-                if (composerOpen && !editingId) {
-                  setComposerOpen(false);
-                } else {
-                  resetComposer(false);
-                  setComposerOpen(true);
-                }
-                sfx.tick(540);
-              }}
-              className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-3.5 sm:px-4 py-2 text-xs font-medium transition cursor-pointer"
+              onClick={toggleVeil}
+              aria-label={veilOn ? "Turn off privacy blur" : "Turn on privacy blur"}
+              className={`inline-flex h-9 w-9 sm:w-auto items-center justify-center gap-1.5 rounded-full sm:px-3.5 text-xs transition cursor-pointer shrink-0 ${
+                veilOn
+                  ? "border border-amber-400/40 bg-amber-500/12 text-amber-200"
+                  : "border border-[var(--border-subtle)] bg-white/[0.02] text-zinc-400 hover:text-zinc-200 hover:border-[var(--border-strong)]"
+              }`}
+              title="Blur pattern titles until hovered"
             >
-              <Plus className="h-3.5 w-3.5" />
-              <span>{composerOpen && !editingId ? "Close" : "Add"}</span>
+              {veilOn ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
               <span className="hidden sm:inline">
-                {composerOpen && !editingId ? "form" : "Pattern"}
+                {veilOn ? "Privacy blur on" : "Privacy blur"}
               </span>
             </button>
-          )}
-        </div>
-      </header>
+
+            {spots.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (composerOpen && !editingId) {
+                    setComposerOpen(false);
+                  } else {
+                    resetComposer(false);
+                    setComposerOpen(true);
+                  }
+                  sfx.tick(540);
+                }}
+                className={HEADER_PRIMARY_ACTION_CLASS}
+              >
+                <Plus className="h-3.5 w-3.5" />
+                <span>{composerOpen && !editingId ? "Close" : "Add"}</span>
+                <span className="hidden sm:inline">
+                  {composerOpen && !editingId ? "form" : "Pattern"}
+                </span>
+              </button>
+            )}
+          </>
+        }
+      />
 
       {/* 2. Collapsible Quick Composer */}
       <AnimatePresence initial={false}>

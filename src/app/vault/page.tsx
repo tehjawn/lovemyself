@@ -28,6 +28,7 @@ import {
   UserRound,
   X,
 } from "lucide-react";
+import { PageHeader } from "@/components/PageHeader";
 import type { BiometricRecord, LocalSettings } from "@/types/mirror";
 import {
   DEFAULT_WORKSPACE_PREFS,
@@ -738,14 +739,11 @@ export default function VaultPage() {
   return (
     <div className="max-w-5xl mx-auto space-y-6">
       {/* Calm Header */}
-      <header className="space-y-1">
-        <h1 className="text-2xl sm:text-3xl text-zinc-50 leading-tight">
-          Settings
-        </h1>
-        <p className="text-sm text-zinc-400">
-          Private by default on this device. Optional encrypted sync is always in your control.
-        </p>
-      </header>
+      <PageHeader
+        eyebrow="Preferences & Privacy"
+        title="Settings"
+        subtitle="Private by default on this device. Optional encrypted sync is always in your control."
+      />
 
       {/* Gentle Dismissible Status / Error Feedback */}
       <AnimatePresence initial={false}>

@@ -6,7 +6,6 @@ import { AnimatePresence, motion } from "framer-motion";
 import { EASE_PEACE, SPRING_PILL, TRANSITION_PAGE, TRANSITION_TAB } from "@/lib/motion";
 import {
   ArrowUpRight,
-  BookMarked,
   ChevronDown,
   Compass,
   Layers,
@@ -15,6 +14,7 @@ import {
   Waves,
   X,
 } from "lucide-react";
+import { PageHeader } from "@/components/PageHeader";
 import { PatternStatusGlyph } from "@/components/PatternStatusGlyph";
 import { DimensionIcon, FrameworkIcon } from "@/components/SemanticIcons";
 import { sfx } from "@/lib/sfx";
@@ -124,42 +124,35 @@ export function AppendixView() {
       className="max-w-5xl mx-auto space-y-5 sm:space-y-8 pb-8"
     >
       {/* Quiet Header + Compact Search */}
-      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-2.5 sm:gap-4 pb-3 sm:pb-6 border-b border-[var(--border-subtle)]">
-        <div className="flex items-start gap-3.5">
-          <div className="hidden sm:flex h-11 w-11 items-center justify-center rounded-2xl bg-white/[0.05] border border-[var(--border-subtle)] text-zinc-300 shrink-0">
-            <BookMarked className="h-5 w-5" />
+      <PageHeader
+        hideTitleOnMobile
+        stackActionsOnMobile
+        eyebrow="Reference"
+        title="Appendix"
+        subtitle="A quiet pocket glossary of concepts, lenses, and visual cues used across the app."
+        actions={
+          <div className="relative w-full sm:w-64 shrink-0">
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-zinc-500" />
+            <input
+              type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Filter terms or lenses..."
+              className="mirror-input h-9 w-full rounded-full pl-9 pr-8 text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none"
+            />
+            {query && (
+              <button
+                type="button"
+                onClick={() => setQuery("")}
+                aria-label="Clear filter"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-0.5 text-zinc-500 hover:text-zinc-200 cursor-pointer"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
           </div>
-          <div className="space-y-1">
-            <h1 className="hidden sm:block font-serif-soft text-3xl text-zinc-50 leading-tight">
-              Appendix
-            </h1>
-            <p className="hidden sm:block text-xs sm:text-sm text-zinc-400">
-              A quiet pocket glossary of concepts, lenses, and visual cues used across the app.
-            </p>
-          </div>
-        </div>
-
-        <div className="relative w-full sm:w-64 shrink-0">
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-zinc-500" />
-          <input
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Filter terms or lenses..."
-            className="mirror-input w-full rounded-full pl-9 pr-8 py-2 text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none"
-          />
-          {query && (
-            <button
-              type="button"
-              onClick={() => setQuery("")}
-              aria-label="Clear filter"
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-0.5 text-zinc-500 hover:text-zinc-200 cursor-pointer"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          )}
-        </div>
-      </header>
+        }
+      />
 
       {/* Unified Search Results View when filtering */}
       {q ? (

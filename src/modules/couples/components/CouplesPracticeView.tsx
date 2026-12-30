@@ -25,6 +25,7 @@ import {
   recordCouplesPractice,
   updateCouplesPracticeFeeling,
 } from "@/lib/couplesStore";
+import { HEADER_PRIMARY_ACTION_CLASS, PageHeader } from "@/components/PageHeader";
 import { sfx } from "@/lib/sfx";
 import type { CouplesPillarId } from "@/modules/couples/pillars";
 import type { CouplesPracticeRecord } from "@/modules/couples/types";
@@ -673,27 +674,24 @@ export function CouplesPracticeView() {
 
   return (
     <div className="max-w-5xl mx-auto space-y-8">
-      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div className="space-y-1">
-          <div className="text-xs text-zinc-500">Repair Practice · {labels.pairTitle}</div>
-          <h1 className="text-2xl sm:text-3xl text-zinc-50 leading-tight">
-            Practice calm repair together
-          </h1>
-          <p className="text-sm text-zinc-400">
-            Short everyday couples moments to rehearse turning toward each other with kindness.
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => {
-            const pick = COUPLES_SCENARIOS[Math.floor(Math.random() * COUPLES_SCENARIOS.length)];
-            startScenario(pick);
-          }}
-          className="inline-flex items-center gap-2 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-5 py-2.5 text-xs font-medium transition cursor-pointer shrink-0 self-start sm:self-auto"
-        >
-          <Shuffle className="h-3.5 w-3.5" /> Choose for us
-        </button>
-      </header>
+      <PageHeader
+        stackActionsOnMobile
+        eyebrow={`Repair Practice · ${labels.pairTitle}`}
+        title="Practice calm repair together"
+        subtitle="Short everyday couples moments to rehearse turning toward each other with kindness."
+        actions={
+          <button
+            type="button"
+            onClick={() => {
+              const pick = COUPLES_SCENARIOS[Math.floor(Math.random() * COUPLES_SCENARIOS.length)];
+              startScenario(pick);
+            }}
+            className={HEADER_PRIMARY_ACTION_CLASS}
+          >
+            <Shuffle className="h-3.5 w-3.5" /> Choose for us
+          </button>
+        }
+      />
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {COUPLES_SCENARIOS.map((sc) => {

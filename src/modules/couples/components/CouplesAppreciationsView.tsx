@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { SPRING_GENTLE } from "@/lib/motion";
 import { Bookmark, Plus, Trash2 } from "lucide-react";
 import { DraftRestoredPill } from "@/components/DraftRestoredPill";
+import { PageHeader } from "@/components/PageHeader";
 import { UndoToast } from "@/components/UndoToast";
 import { WIN_STICKERS, WinSticker, type WinStickerId } from "@/components/WinStickers";
 import { readDraft, useAutoDraft } from "@/lib/draftStore";
@@ -221,29 +222,21 @@ export function CouplesAppreciationsView() {
 
   return (
     <div className="max-w-5xl mx-auto space-y-9">
-      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div className="flex items-center gap-3.5">
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-400/12 border border-[var(--border-subtle)] shrink-0">
-            <WinSticker id="daisy" className="h-9 w-9" />
-          </div>
-          <div className="space-y-0.5">
-            <h1 className="text-2xl sm:text-3xl text-zinc-50 leading-tight">
-              Appreciations
-            </h1>
-            <p className="text-sm text-zinc-400">
-              Little things {labels.pairTitle} love and appreciate about each other.
-            </p>
-          </div>
-        </div>
-
-        <PartnerSpeakerPill
-          value={author}
-          onChange={setAuthor}
-          names={names}
-          layoutPrefix="appreciation-author"
-          prefixLabel="From"
-        />
-      </header>
+      <PageHeader
+        stackActionsOnMobile
+        eyebrow={`LoveOurselves · ${labels.pairTitle}`}
+        title="Appreciations"
+        subtitle={`Little things ${labels.pairTitle} love and appreciate about each other.`}
+        actions={
+          <PartnerSpeakerPill
+            value={author}
+            onChange={setAuthor}
+            names={names}
+            layoutPrefix="appreciation-author"
+            prefixLabel="From"
+          />
+        }
+      />
 
       <form onSubmit={handleAdd} onKeyDown={handleFormModEnter} className="mirror-card rounded-3xl p-5 sm:p-6 space-y-4">
         {apprDraft.restoredAt && (title.trim() || note.trim()) && (

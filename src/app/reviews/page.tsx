@@ -5,6 +5,11 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
+import {
+  HEADER_SEGMENTED_GROUP_CLASS,
+  HEADER_SEGMENTED_TAB_BASE_CLASS,
+  PageHeader,
+} from "@/components/PageHeader";
 import { RotatingCalmText } from "@/components/RotatingCalmText";
 import {
   ArrowRight,
@@ -239,53 +244,48 @@ export default function PatternReviewPage() {
       className="max-w-5xl mx-auto space-y-6 sm:space-y-8 pb-8"
     >
       {/* Top Quiet Header + Period Switcher */}
-      <header className="flex items-end justify-between gap-3">
-        <div className="space-y-1">
-          <div className="hidden sm:block text-[11px] uppercase tracking-[0.16em] text-zinc-500">
-            Journey
+      <PageHeader
+        eyebrow="Journey"
+        title="Review"
+        subtitle="How your recent days felt, gathered into a quiet story."
+        actions={
+          <div
+            role="tablist"
+            aria-label="Review timeframe"
+            className={HEADER_SEGMENTED_GROUP_CLASS}
+          >
+            {(
+              [
+                { id: "weekly", label: "2 weeks" },
+                { id: "monthly", label: "30 days" },
+              ] as const
+            ).map((item) => {
+              const selected = period === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  onClick={() => {
+                    sfx.tick(500);
+                    setPeriod(item.id);
+                    const matching = reviews.find((r) => r.periodType === item.id);
+                    setActiveId(matching ? matching.id : null);
+                  }}
+                  className={`${HEADER_SEGMENTED_TAB_BASE_CLASS} ${
+                    selected
+                      ? "bg-zinc-100 text-zinc-950"
+                      : "text-zinc-400 hover:text-zinc-100"
+                  }`}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
           </div>
-          <h1 className="font-serif-soft text-[1.7rem] sm:text-4xl text-zinc-50 leading-tight">
-            Review
-          </h1>
-        </div>
-
-        {/* Compact 2-week / 30-day pill switcher */}
-        <div
-          role="tablist"
-          aria-label="Review timeframe"
-          className="inline-flex items-center gap-0.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.025] p-1 text-xs shrink-0"
-        >
-          {(
-            [
-              { id: "weekly", label: "2 weeks" },
-              { id: "monthly", label: "30 days" },
-            ] as const
-          ).map((item) => {
-            const selected = period === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                role="tab"
-                aria-selected={selected}
-                onClick={() => {
-                  sfx.tick(500);
-                  setPeriod(item.id);
-                  const matching = reviews.find((r) => r.periodType === item.id);
-                  setActiveId(matching ? matching.id : null);
-                }}
-                className={`rounded-full px-3 py-1 font-medium whitespace-nowrap transition cursor-pointer ${
-                  selected
-                    ? "bg-zinc-100 text-zinc-950"
-                    : "text-zinc-400 hover:text-zinc-100"
-                }`}
-              >
-                {item.label}
-              </button>
-            );
-          })}
-        </div>
-      </header>
+        }
+      />
 
       {/* 1. HERO STORY INVITATION CARD (Centerpiece -> Launches Spotify-Wrapped-style Deck) */}
       <section className="relative overflow-hidden mirror-card rounded-3xl p-5 sm:p-8 space-y-5">
