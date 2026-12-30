@@ -5,6 +5,7 @@ import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowRight, BookOpen, RefreshCw, X } from "lucide-react";
 import { WinSticker } from "@/components/WinStickers";
+import { radialGlow } from "@/lib/glow";
 import { EASE_PEACE } from "@/lib/motion";
 import { sfx } from "@/lib/sfx";
 import {
@@ -20,10 +21,9 @@ function SanctuaryCandleGlyph({ lit }: { lit: boolean }) {
         <span
           aria-hidden
           style={{
-            background:
-              "radial-gradient(circle, rgba(232,199,144,0.34) 0%, rgba(232,199,144,0.08) 55%, transparent 75%)",
+            background: radialGlow("232,199,144", 0.34),
           }}
-          className="pointer-events-none absolute -inset-1 rounded-full"
+          className="pointer-events-none absolute -inset-1.5 rounded-full"
         />
       )}
       <svg

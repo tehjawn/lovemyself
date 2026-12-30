@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
+import { radialGlow } from "@/lib/glow";
 import { EASE_PEACE, EASE_SILK, TRANSITION_BACKDROP, TRANSITION_CARD } from "@/lib/motion";
 import {
   Archive,
@@ -2050,10 +2051,9 @@ export function TalkView() {
                     <span
                       aria-hidden
                       style={{
-                        background:
-                          "radial-gradient(circle, rgba(153,167,141,0.3) 0%, rgba(153,167,141,0.1) 42%, transparent 68%)",
+                        background: radialGlow("153,167,141", 0.30),
                       }}
-                      className="pointer-events-none absolute inset-0 rounded-full mirror-breathe"
+                      className="pointer-events-none absolute -inset-2 rounded-full mirror-breathe"
                     />
                     <span className="relative h-10 w-10 sm:h-12 sm:w-12 rounded-full border border-emerald-400/30 bg-emerald-400/10 flex items-center justify-center">
                       <span className="h-2.5 w-2.5 rounded-full bg-emerald-300/85" />
@@ -2149,8 +2149,7 @@ export function TalkView() {
                           ease: "easeInOut",
                         }}
                         style={{
-                          background:
-                            "radial-gradient(circle, rgba(153,167,141,0.44) 0%, rgba(153,167,141,0.15) 46%, rgba(153,167,141,0) 72%)",
+                          background: radialGlow("153,167,141", 0.42),
                         }}
                         className="pointer-events-none absolute -inset-3 rounded-full"
                       />

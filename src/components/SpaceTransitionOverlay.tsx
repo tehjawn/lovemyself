@@ -8,6 +8,7 @@ import {
   type AppSpace,
   type PersonalNames,
 } from "@/lib/appSpace";
+import { radialGlow } from "@/lib/glow";
 
 export interface SpaceTransitionState {
   id: number;
@@ -54,29 +55,21 @@ export function SpaceTransitionOverlay({
           transition={{ duration: 0.3, ease: EASE_SILK }}
           className="fixed inset-0 z-[120] flex items-center justify-center overflow-hidden bg-[var(--bg-obsidian)]/92 backdrop-blur-2xl"
         >
-          {/* Ambient atmospheric glow blooms */}
+          {/* Full-bleed atmospheric glow bloom (closest-side so edges never clip) */}
           <motion.div
             aria-hidden
-            initial={{ scale: 0.82, opacity: 0 }}
-            animate={{ scale: 1.08, opacity: 1 }}
-            exit={{ scale: 1.18, opacity: 0 }}
+            initial={{ scale: 0.88, opacity: 0 }}
+            animate={{ scale: 1.04, opacity: 1 }}
+            exit={{ scale: 1.1, opacity: 0 }}
             transition={{ duration: 0.82, ease: EASE_SILK }}
-            className="pointer-events-none absolute inset-0 flex items-center justify-center"
-          >
-            <div
-              style={{
-                background:
-                  transition.to === "ourselves"
-                    ? theme === "dark"
-                      ? "radial-gradient(circle, rgba(207,163,151,0.16) 0%, rgba(207,163,151,0.06) 42%, rgba(207,163,151,0) 72%)"
-                      : "radial-gradient(circle, rgba(207,163,151,0.32) 0%, rgba(207,163,151,0.12) 42%, rgba(207,163,151,0) 72%)"
-                    : theme === "dark"
-                      ? "radial-gradient(circle, rgba(223,201,174,0.13) 0%, rgba(223,201,174,0.05) 42%, rgba(223,201,174,0) 72%)"
-                      : "radial-gradient(circle, rgba(223,201,174,0.28) 0%, rgba(223,201,174,0.10) 42%, rgba(223,201,174,0) 72%)",
-              }}
-              className="h-[620px] w-[620px] sm:h-[760px] sm:w-[760px] rounded-full"
-            />
-          </motion.div>
+            style={{
+              background:
+                transition.to === "ourselves"
+                  ? radialGlow("207,163,151", theme === "dark" ? 0.16 : 0.30)
+                  : radialGlow("223,201,174", theme === "dark" ? 0.14 : 0.26),
+            }}
+            className="pointer-events-none absolute inset-0"
+          />
 
           {/* Centered Morphing Emblem + Soft Serif Nameplate */}
           <motion.div

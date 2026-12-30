@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import { radialGlow } from "@/lib/glow";
 import {
   Activity,
   Camera,
@@ -458,7 +459,8 @@ export function BiometricHud({
             <div className="relative p-9 sm:p-11 text-center space-y-4 max-w-md">
               <div
                 aria-hidden
-                className="pointer-events-none absolute inset-0 m-auto h-40 w-40 rounded-full bg-amber-400/[0.08] blur-2xl"
+                style={{ background: radialGlow("212,189,160", 0.16) }}
+                className="pointer-events-none absolute inset-0 m-auto h-52 w-52 rounded-full"
               />
               <div className="relative mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-[var(--border-strong)] bg-white/[0.03] text-zinc-200">
                 <Camera className="h-5 w-5" />

@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { createPortal } from "react-dom";
+import { radialGlow } from "@/lib/glow";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   Clock,
@@ -77,8 +78,8 @@ function SanctuaryLockGlyph({
         }
         style={{
           background: errorFlash
-            ? "radial-gradient(circle, rgba(207,139,133,0.34) 0%, rgba(207,139,133,0) 68%)"
-            : "radial-gradient(circle, var(--theme-accent-soft) 0%, transparent 68%)",
+            ? radialGlow("207,139,133", 0.34)
+            : "radial-gradient(circle closest-side, var(--theme-accent-soft) 0%, transparent 94%)",
         }}
         className="pointer-events-none absolute -inset-3 rounded-full"
       />

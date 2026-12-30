@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
+import { radialGlow } from "@/lib/glow";
 
 const MIN_VISIBLE_MS = 0;
 const FADE_OUT_MS = 150;
@@ -229,20 +230,16 @@ export function InitialLaunchSplash() {
           : "opacity-100 scale-100"
       }`}
     >
-      {/* Zero-blur-filter pure radial gradient atmospheric glow */}
+      {/* Full-bleed closest-side radial atmospheric glow (zero inner box clipping) */}
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden"
-      >
-        <div
-          style={{
-            background: isOurselves
-              ? "radial-gradient(circle, rgba(207,163,151,0.22) 0%, rgba(207,163,151,0.08) 40%, rgba(207,163,151,0) 70%)"
-              : "radial-gradient(circle, rgba(223,201,174,0.18) 0%, rgba(223,201,174,0.06) 40%, rgba(223,201,174,0) 70%)",
-          }}
-          className="launch-halo h-[440px] w-[440px] sm:h-[540px] sm:w-[540px] rounded-full"
-        />
-      </div>
+        style={{
+          background: isOurselves
+            ? radialGlow("207,163,151", 0.20)
+            : radialGlow("223,201,174", 0.17),
+        }}
+        className="pointer-events-none launch-halo absolute inset-0"
+      />
 
       {/* Centered Emblem: calm core + energetic counter-rotating orbital arcs */}
       <div className="relative z-10 flex flex-col items-center gap-4 px-6 text-center">

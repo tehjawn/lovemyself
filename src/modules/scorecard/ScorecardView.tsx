@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import { radialGlow } from "@/lib/glow";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowRight,
@@ -388,10 +389,9 @@ export function ScorecardView() {
                 animate={{ scale: [0.95, 1.04, 0.95], opacity: [0.4, 0.8, 0.4] }}
                 transition={{ duration: 4.8, repeat: Infinity, ease: "easeInOut" }}
                 style={{
-                  background:
-                    "radial-gradient(circle, rgba(153,167,141,0.34) 0%, rgba(153,167,141,0.12) 42%, rgba(153,167,141,0) 68%)",
+                  background: radialGlow("153,167,141", 0.32),
                 }}
-                className="pointer-events-none absolute inset-0 rounded-full"
+                className="pointer-events-none absolute -inset-2 rounded-full"
               />
               <svg width={96} height={96} className="-rotate-90 overflow-visible">
                 <circle

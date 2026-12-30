@@ -3,6 +3,7 @@
 import React, { Suspense, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import { radialGlow } from "@/lib/glow";
 import { useSearchParams } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import {
@@ -857,10 +858,10 @@ function DailyContent() {
 
     const haloGlowGradient =
       waveMeta.stage === "softening"
-        ? "radial-gradient(circle, rgba(153,167,141,0.34) 0%, rgba(153,167,141,0.12) 45%, rgba(153,167,141,0) 72%)"
+        ? radialGlow("153,167,141", 0.32)
         : waveMeta.stage === "noticing"
-          ? "radial-gradient(circle, rgba(194,168,136,0.34) 0%, rgba(194,168,136,0.12) 45%, rgba(194,168,136,0) 72%)"
-          : "radial-gradient(circle, rgba(194,142,128,0.34) 0%, rgba(194,142,128,0.12) 45%, rgba(194,142,128,0) 72%)";
+          ? radialGlow("194,168,136", 0.32)
+          : radialGlow("194,142,128", 0.32);
     const haloRing =
       waveMeta.stage === "softening"
         ? "border-emerald-400/35 bg-emerald-400/12"
@@ -907,7 +908,7 @@ function DailyContent() {
               animate={{ scale: [0.94, 1.04, 0.94], opacity: [0.45, 0.85, 0.45] }}
               transition={{ duration: 4.8, repeat: Infinity, ease: "easeInOut" }}
               style={{ background: haloGlowGradient }}
-              className="pointer-events-none absolute inset-0 rounded-full"
+              className="pointer-events-none absolute -inset-3 rounded-full"
             />
             <div
               className={`relative flex h-14 w-14 items-center justify-center rounded-full border ${haloRing}`}
@@ -1332,10 +1333,9 @@ function DailyContent() {
                           ease: "easeInOut",
                         }}
                         style={{
-                          background:
-                            "radial-gradient(circle, rgba(153,167,141,0.34) 0%, rgba(153,167,141,0.12) 42%, rgba(153,167,141,0) 68%)",
+                          background: radialGlow("153,167,141", 0.32),
                         }}
-                        className="pointer-events-none absolute inset-0 rounded-full"
+                        className="pointer-events-none absolute -inset-3 rounded-full"
                       />
                       <motion.div
                         aria-hidden

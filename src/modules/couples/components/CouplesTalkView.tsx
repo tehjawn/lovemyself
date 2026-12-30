@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
+import { radialGlow } from "@/lib/glow";
 import {
   ArrowDown,
   ArrowUp,
@@ -781,8 +782,7 @@ export function CouplesTalkView() {
                       animate={{ scale: [0.92, 1.24, 0.92], opacity: [0.45, 0.9, 0.45] }}
                       transition={{ duration: 2.8, repeat: Infinity, ease: "easeInOut" }}
                       style={{
-                        background:
-                          "radial-gradient(circle, rgba(153,167,141,0.44) 0%, rgba(153,167,141,0.15) 46%, rgba(153,167,141,0) 72%)",
+                        background: radialGlow("153,167,141", 0.42),
                       }}
                       className="pointer-events-none absolute -inset-3 rounded-full"
                     />

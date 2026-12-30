@@ -306,3 +306,47 @@ test("Support Circle: compact Table/Cards views, sorting options, search, and pi
   assert.match(connSrc, /handleTogglePinConnection/, "Support Circle must wire pin toggle to API/webStore");
   assert.match(connSrc, /createPortal\(/, "Support Circle detail modal must portal to document.body above mobile nav bars");
 });
+
+test("Visual hygiene: zero unguarded radial-gradient or blur-2xl glow clipping across src/", () => {
+  const violations = [];
+  const walk = (dir) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        walk(full);
+      } else if (entry.isFile() && /\.(tsx|ts|css)$/.test(entry.name)) {
+        const rel = path.relative(ROOT, full);
+        if (rel === "src/lib/glow.ts") continue;
+        const text = fs.readFileSync(full, "utf8");
+        const lines = text.split("\n");
+        lines.forEach((line, idx) => {
+          // 1. Bare radial-gradient(circle, ...) or radial-gradient(circle at ...) without closest-side
+          //    defaults to farthest-corner (box edge sits at 70.71%), causing hard circular clipping.
+          //    Ignore tiny 1px dot-grid patterns (e.g., MindCanvasView).
+          if (
+            /radial-gradient\(\s*(circle|ellipse)\s*(,|at\s)/i.test(line) &&
+            !/closest-side/i.test(line) &&
+            !/1px\s*,\s*transparent\s+1px/i.test(line) &&
+            !/rgba\(0,0,0,0\.12\)\s+100%/.test(line)
+          ) {
+            violations.push(`${rel}:${idx + 1} bare radial-gradient without closest-side (use radialGlow/atmosphericWash)`);
+          }
+          // 2. CSS filter blur-xl/2xl/3xl on rounded-full decorative glow divs clips against overflow-hidden parents
+          if (
+            /rounded-full/.test(line) &&
+            /\bblur-(xl|2xl|3xl)\b/.test(line) &&
+            !/backdrop-blur/.test(line)
+          ) {
+            violations.push(`${rel}:${idx + 1} blur-xl/2xl/3xl on rounded-full glow (use radialGlow instead)`);
+          }
+        });
+      }
+    }
+  };
+  walk(path.join(ROOT, "src"));
+  assert.deepEqual(violations, [], `Found clip-prone glows:\n${violations.join("\n")}`);
+
+  const appShellSrc = read("src/components/AppShell.tsx");
+  assert.match(appShellSrc, /atmosphericWash\(/, "AppShell must use full-bleed atmosphericWash instead of bounded ovals");
+  assert.doesNotMatch(appShellSrc, /w-\[960px\]/, "AppShell must not place bounded 960px oval divs that clip mid-viewport on mobile");
+});

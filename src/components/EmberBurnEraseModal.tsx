@@ -187,7 +187,7 @@ export function EmberBurnEraseModal({
                 style={{
                   opacity: 0.16 + progress * 0.24,
                   background:
-                    "radial-gradient(ellipse at 50% 62%, rgba(245,158,11,0.45) 0%, rgba(244,63,94,0.2) 42%, transparent 72%)",
+                    "radial-gradient(ellipse closest-side at 50% 62%, rgba(245,158,11,0.42) 0%, rgba(244,63,94,0.16) 48%, rgba(244,63,94,0) 94%)",
                 }}
                 className="pointer-events-none absolute inset-0 transition-opacity duration-200"
               />

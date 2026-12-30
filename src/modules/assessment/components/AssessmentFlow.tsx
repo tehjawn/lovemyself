@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import { radialGlow } from "@/lib/glow";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   EASE_PEACE,
@@ -569,10 +570,9 @@ export function AssessmentFlow() {
             <span
               aria-hidden
               style={{
-                background:
-                  "radial-gradient(circle, rgba(153,167,141,0.28) 0%, rgba(223,201,174,0.1) 42%, transparent 68%)",
+                background: radialGlow("153,167,141", 0.28),
               }}
-              className="pointer-events-none absolute inset-0 rounded-full mirror-breathe"
+              className="pointer-events-none absolute -inset-2 rounded-full mirror-breathe"
             />
             <span className="relative flex h-11 w-11 sm:h-13 sm:w-13 items-center justify-center rounded-full border border-emerald-300/25 bg-emerald-500/[0.08]">
               <span className="flex h-6 w-6 sm:h-7 sm:w-7 items-center justify-center rounded-full border border-emerald-200/25 bg-white/[0.03]">

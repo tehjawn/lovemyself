@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import type { AppSpace, PersonalNames } from "@/lib/appSpace";
 import { audioSanctuary } from "@/lib/audioController";
+import { radialGlow } from "@/lib/glow";
 import {
   breathAudio,
   type BreathPhaseKind,
@@ -1252,11 +1253,11 @@ export function PauseGroundModal({
                 ease: "easeInOut",
               }}
               style={{
-                background: `radial-gradient(circle at 50% 45%, ${
+                background: `radial-gradient(ellipse closest-side at 50% 45%, ${
                   stage === "breathe"
                     ? currentPhase.glowColor
-                    : "rgba(153, 167, 141, 0.28)"
-                } 0%, transparent 68%)`,
+                    : "rgba(153, 167, 141, 0.24)"
+                } 0%, rgba(153, 167, 141, 0.05) 56%, rgba(153, 167, 141, 0) 94%)`,
               }}
               className="pointer-events-none absolute inset-0 rounded-[28px]"
             />
@@ -1503,10 +1504,9 @@ export function PauseGroundModal({
                       <span
                         aria-hidden
                         style={{
-                          background:
-                            "radial-gradient(circle, rgba(153,167,141,0.32) 0%, rgba(153,167,141,0.08) 46%, transparent 68%)",
+                          background: radialGlow("153,167,141", 0.30),
                         }}
-                        className="pointer-events-none absolute inset-0 rounded-full mirror-breathe"
+                        className="pointer-events-none absolute -inset-2 rounded-full mirror-breathe"
                       />
                       <span className="relative flex h-16 w-16 items-center justify-center rounded-full border border-emerald-300/25 bg-emerald-500/10 text-emerald-200">
                         <Wind className="h-6 w-6" />
@@ -1578,10 +1578,9 @@ export function PauseGroundModal({
                         animate={{ opacity: prepareCountdown !== null ? 0.72 : 0.55 }}
                         transition={{ duration: 1.6, ease: EASE_PEACE }}
                         style={{
-                          background:
-                            "radial-gradient(circle, rgba(223,201,174,0.32) 0%, rgba(153,167,141,0.12) 46%, transparent 68%)",
+                          background: radialGlow("223,201,174", 0.30),
                         }}
-                        className="pointer-events-none absolute inset-0 rounded-full"
+                        className="pointer-events-none absolute -inset-2 rounded-full"
                       />
                       <span className="relative flex h-20 w-20 items-center justify-center rounded-full border border-emerald-300/25 bg-emerald-500/[0.07]">
                         <AnimatePresence mode="wait">
@@ -1815,9 +1814,9 @@ export function PauseGroundModal({
                           ease: "easeInOut",
                         }}
                         style={{
-                          background: `radial-gradient(circle, ${currentPhase.glowColor} 0%, rgba(153,167,141,0.08) 48%, transparent 72%)`,
+                          background: `radial-gradient(circle closest-side, ${currentPhase.glowColor} 0%, rgba(153,167,141,0.08) 54%, rgba(153,167,141,0) 94%)`,
                         }}
-                        className="pointer-events-none absolute inset-0 rounded-full"
+                        className="pointer-events-none absolute -inset-2 rounded-full"
                       />
 
                       {/* Fixed-size 6-petal lotus silhouette (soft opacity breathing only - zero scale/rotation jump!) */}
@@ -2040,10 +2039,9 @@ export function PauseGroundModal({
                       <span
                         aria-hidden
                         style={{
-                          background:
-                            "radial-gradient(circle, rgba(153,167,141,0.34) 0%, rgba(223,201,174,0.12) 46%, transparent 68%)",
+                          background: radialGlow("153,167,141", 0.32),
                         }}
-                        className="pointer-events-none absolute inset-0 rounded-full"
+                        className="pointer-events-none absolute -inset-2 rounded-full"
                       />
                       <span className="relative flex h-14 w-14 items-center justify-center rounded-full border border-emerald-400/35 bg-emerald-500/12 text-emerald-200">
                         <Check className="h-6 w-6" />

@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import dynamic from "next/dynamic";
+import { atmosphericWash } from "@/lib/glow";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
@@ -1961,43 +1962,44 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           isFullHeightTalkShell ? "h-[100dvh] overflow-hidden" : "min-h-[100dvh]"
         }`}
       >
-        {/* Subtle mood-aware atmospheric wash (completely silent in Minimal mood) */}
+        {/* Subtle mood-aware full-bleed atmospheric wash (zero inner box edges, completely silent in Minimal mood) */}
         {themeMood !== "minimal" && (
           <div
             aria-hidden
-            className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
-          >
-            <div
-              style={{
-                background:
-                  themeMood === "horizon"
+            style={{
+              background:
+                themeMood === "horizon"
+                  ? theme === "dark"
+                    ? atmosphericWash([
+                        { rgb: "168,179,146", peakAlpha: 0.14, at: "26% 6%", size: "62% 46%" },
+                        { rgb: "67,98,136", peakAlpha: 0.18, at: "84% 92%", size: "58% 44%" },
+                      ])
+                    : atmosphericWash([
+                        { rgb: "234,187,142", peakAlpha: 0.30, at: "26% 6%", size: "62% 46%" },
+                        { rgb: "156,190,214", peakAlpha: 0.26, at: "84% 92%", size: "58% 44%" },
+                      ])
+                  : space === "ourselves"
                     ? theme === "dark"
-                      ? "radial-gradient(ellipse at center, rgba(168,179,146,0.16) 0%, rgba(206,168,122,0.07) 40%, rgba(21,28,39,0) 72%)"
-                      : "radial-gradient(ellipse at center, rgba(234,187,142,0.34) 0%, rgba(234,187,142,0.12) 42%, rgba(234,187,142,0) 72%)"
-                    : space === "ourselves"
-                      ? theme === "dark"
-                        ? "radial-gradient(ellipse at center, rgba(207,163,151,0.065) 0%, rgba(207,163,151,0.025) 42%, rgba(207,163,151,0) 72%)"
-                        : "radial-gradient(ellipse at center, rgba(207,163,151,0.20) 0%, rgba(207,163,151,0.07) 42%, rgba(207,163,151,0) 72%)"
-                      : theme === "dark"
-                        ? "radial-gradient(ellipse at center, rgba(196,152,98,0.095) 0%, rgba(196,152,98,0.032) 42%, rgba(23,21,19,0) 72%)"
-                        : "radial-gradient(ellipse at center, rgba(219,187,138,0.22) 0%, rgba(219,187,138,0.08) 42%, rgba(219,187,138,0) 72%)",
-              }}
-              className="absolute -top-64 left-[12%] h-[780px] w-[960px] rounded-full transition-opacity duration-500"
-            />
-            <div
-              style={{
-                background:
-                  themeMood === "horizon"
-                    ? theme === "dark"
-                      ? "radial-gradient(ellipse at center, rgba(67,98,136,0.22) 0%, rgba(67,98,136,0.08) 44%, rgba(21,28,39,0) 72%)"
-                      : "radial-gradient(ellipse at center, rgba(156,190,214,0.30) 0%, rgba(156,190,214,0.10) 44%, rgba(156,190,214,0) 72%)"
+                      ? atmosphericWash([
+                          { rgb: "207,163,151", peakAlpha: 0.065, at: "24% 8%", size: "64% 48%" },
+                          { rgb: "153,167,141", peakAlpha: 0.045, at: "84% 92%", size: "58% 46%" },
+                        ])
+                      : atmosphericWash([
+                          { rgb: "207,163,151", peakAlpha: 0.18, at: "24% 8%", size: "64% 48%" },
+                          { rgb: "153,167,141", peakAlpha: 0.14, at: "84% 92%", size: "58% 46%" },
+                        ])
                     : theme === "dark"
-                      ? "radial-gradient(ellipse at center, rgba(153,167,141,0.045) 0%, rgba(153,167,141,0.015) 42%, rgba(153,167,141,0) 72%)"
-                      : "radial-gradient(ellipse at center, rgba(153,167,141,0.15) 0%, rgba(153,167,141,0.05) 42%, rgba(153,167,141,0) 72%)",
-              }}
-              className="absolute -bottom-32 right-[12%] h-[640px] w-[820px] rounded-full transition-opacity duration-500"
-            />
-          </div>
+                      ? atmosphericWash([
+                          { rgb: "196,152,98", peakAlpha: 0.085, at: "24% 8%", size: "64% 48%" },
+                          { rgb: "153,167,141", peakAlpha: 0.045, at: "84% 92%", size: "58% 46%" },
+                        ])
+                      : atmosphericWash([
+                          { rgb: "219,187,138", peakAlpha: 0.20, at: "24% 8%", size: "64% 48%" },
+                          { rgb: "153,167,141", peakAlpha: 0.14, at: "84% 92%", size: "58% 46%" },
+                        ]),
+            }}
+            className="pointer-events-none fixed inset-0 z-0 transition-opacity duration-500"
+          />
         )}
 
         <div

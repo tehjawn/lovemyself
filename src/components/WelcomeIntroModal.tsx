@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
+import { radialGlow } from "@/lib/glow";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   ArrowLeft,
@@ -263,10 +264,9 @@ export function WelcomeIntroModal({
                             : { duration: 5.2, repeat: Infinity, ease: "easeInOut" }
                         }
                         style={{
-                          background:
-                            "radial-gradient(circle, rgba(153,167,141,0.34) 0%, rgba(153,167,141,0.12) 42%, rgba(153,167,141,0) 68%)",
+                          background: radialGlow("153,167,141", 0.32),
                         }}
-                        className="pointer-events-none absolute inset-0 rounded-full"
+                        className="pointer-events-none absolute -inset-2 rounded-full"
                       />
                       <div className="relative flex h-16 w-16 items-center justify-center rounded-full border border-[var(--border-strong)] bg-white/[0.04]">
                         <div className="h-4.5 w-4.5 rounded-full bg-[var(--text-primary)] opacity-85" />
@@ -556,10 +556,9 @@ export function WelcomeIntroModal({
                       <div
                         aria-hidden
                         style={{
-                          background:
-                            "radial-gradient(circle, rgba(153,167,141,0.32) 0%, rgba(153,167,141,0.10) 44%, rgba(153,167,141,0) 68%)",
+                          background: radialGlow("153,167,141", 0.30),
                         }}
-                        className="pointer-events-none absolute inset-0 rounded-full"
+                        className="pointer-events-none absolute -inset-2 rounded-full"
                       />
                       <div className="relative flex h-12 w-12 items-center justify-center rounded-full border border-emerald-400/30 bg-emerald-500/12 text-emerald-300">
                         <PlusCircle className="h-5 w-5" />
