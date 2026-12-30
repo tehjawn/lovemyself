@@ -11,7 +11,6 @@ import {
   Check,
   ChevronDown,
   Compass,
-  Download,
   Eye,
   EyeOff,
   Feather,
@@ -57,13 +56,13 @@ import {
   buildYearbookStorySlides,
   countChapterBonusAnswers,
   createEmptyYearbookEntry,
-  exportYearbookMarkdown,
   getYearbookCompletion,
   isChapterComplete,
   hydrateYearbookFromServer,
   loadYearbookStore,
   persistYearbookEntry,
 } from "./storage";
+import { YearbookExportControl } from "./YearbookExportControl";
 import type {
   YearbookChapter,
   YearbookChapterId,
@@ -730,34 +729,6 @@ export function YearbookView() {
     [flushPendingSave, store.entries, syncMilestoneBaseline]
   );
 
-  const handleExportMarkdown = useCallback(() => {
-    sfx.tick(540);
-    const md = exportYearbookMarkdown(activeEntry);
-    try {
-      const blob = new Blob([md], { type: "text/markdown;charset=utf-8" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `lovemyself-yearbook-${activeYear}.md`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
-      showCalmToast({
-        message: `Downloaded ${activeYear} Yearbook (.md)`,
-        tone: "sage",
-        durationMs: 2400,
-      });
-    } catch {
-      void navigator.clipboard?.writeText(md);
-      showCalmToast({
-        message: `Copied ${activeYear} Yearbook to clipboard`,
-        tone: "sage",
-        durationMs: 2400,
-      });
-    }
-  }, [activeEntry, activeYear]);
-
   const addableYears = useMemo(() => {
     const candidates: number[] = [];
     for (let y = currentCalendarYear + 1; y >= currentCalendarYear - 5; y--) {
@@ -1148,14 +1119,7 @@ export function YearbookView() {
                       >
                         <span>Revisit chapters</span>
                       </button>
-                      <button
-                        type="button"
-                        onClick={handleExportMarkdown}
-                        className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] hover:bg-white/[0.06] px-3.5 py-2.5 text-xs text-zinc-300 transition-colors cursor-pointer"
-                      >
-                        <Download className="h-3.5 w-3.5" />
-                        <span>Export</span>
-                      </button>
+                      <YearbookExportControl entry={activeEntry} variant="pill" />
                     </>
                   ) : completion.hasStarted ? (
                     <>
@@ -1180,25 +1144,20 @@ export function YearbookView() {
                           <span>Preview draft</span>
                         </button>
                       )}
-                      <button
-                        type="button"
-                        onClick={handleExportMarkdown}
-                        aria-label={`Export ${activeYear} notes`}
-                        title="Export notes (.md)"
-                        className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-white/[0.02] hover:bg-white/[0.06] text-zinc-400 hover:text-zinc-100 transition-colors cursor-pointer"
-                      >
-                        <Download className="h-4 w-4" />
-                      </button>
+                      <YearbookExportControl entry={activeEntry} variant="pill" />
                     </>
                   ) : (
-                    <button
-                      type="button"
-                      onClick={() => jumpToStep(YEARBOOK_CHAPTERS[0].id, 0)}
-                      className="inline-flex items-center gap-2 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-5 py-2.5 text-sm font-medium transition-colors cursor-pointer"
-                    >
-                      <span>Reflect on {activeYear}</span>
-                      <ArrowRight className="h-4 w-4" />
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => jumpToStep(YEARBOOK_CHAPTERS[0].id, 0)}
+                        className="inline-flex items-center gap-2 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-5 py-2.5 text-sm font-medium transition-colors cursor-pointer"
+                      >
+                        <span>Reflect on {activeYear}</span>
+                        <ArrowRight className="h-4 w-4" />
+                      </button>
+                      <YearbookExportControl entry={activeEntry} variant="pill" />
+                    </>
                   )}
                 </div>
               </div>
@@ -1569,10 +1528,11 @@ export function YearbookView() {
                           <Play className="h-3.5 w-3.5 fill-current" />
                           <span>Read {activeYear} Story</span>
                         </button>
+                        <YearbookExportControl entry={activeEntry} variant="subtle" />
                         <button
                           type="button"
                           onClick={() => setYearCompleteBanner(false)}
-                          className="rounded-full border border-[var(--border-subtle)] bg-white/[0.03] hover:bg-white/[0.07] px-3 py-2 text-xs text-zinc-300 transition-colors cursor-pointer"
+                          className="rounded-full border border-[var(--border-subtle)] bg-white/[0.03] hover:bg-white/[0.07] px-3 py-1.5 text-xs text-zinc-300 transition-colors cursor-pointer"
                         >
                           Keep writing
                         </button>

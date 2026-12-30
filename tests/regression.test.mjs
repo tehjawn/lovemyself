@@ -266,8 +266,19 @@ test("Yearbook: Journey navigation, encrypted sync, clean prompts, and zero em d
     "src/modules/yearbook/prompts.ts",
     "src/modules/yearbook/storage.ts",
     "src/modules/yearbook/YearbookView.tsx",
+    "src/modules/yearbook/exporters.ts",
+    "src/modules/yearbook/YearbookExportControl.tsx",
   ]) {
     const src = read(file);
     assert.equal(src.includes("\u2014"), false, `Unexpected em dash found in ${file}`);
   }
+
+  const exportersSrc = read("src/modules/yearbook/exporters.ts");
+  assert.match(exportersSrc, /%PDF-1\.4/, "PDF exporter must emit valid PDF 1.4 header");
+  assert.match(exportersSrc, /word\/document\.xml/, "DOCX exporter must emit OOXML document.xml");
+  assert.match(exportersSrc, /buildYearbookMarkdownBlob/, "Markdown exporter must be present");
+
+  const openDownloadsSrc = read("src/app/api/system/open-downloads/route.ts");
+  assert.match(openDownloadsSrc, /execFile\(/, "open-downloads must use execFile, never shell exec");
+  assert.match(openDownloadsSrc, /SAFE_YEARBOOK_FILENAME/, "open-downloads must allowlist filename strictly");
 });
