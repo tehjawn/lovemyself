@@ -14,6 +14,8 @@ import {
   Copy,
   Edit3,
   Layers,
+  LayoutGrid,
+  List,
   Pin,
   Plus,
   RotateCcw,
@@ -27,6 +29,8 @@ import type { DistillApplySelection } from "@/components/DistillModal";
 import { describeTending, TendingDots } from "@/components/TendingDots";
 import { UndoToast } from "@/components/UndoToast";
 import { getLocalDateKey } from "@/lib/dateUtils";
+
+const EPIPHANY_VIEW_MODE_KEY = "lovemyself_epiphanies_view_v1";
 
 function formatWarmEntryDate(dateKey: string): string {
   if (!dateKey) return "";
@@ -166,14 +170,37 @@ export function EpiphaniesView() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Filter, resurfacing, distill & archive drawer state
+  // Filter, resurfacing, view mode, distill & archive drawer state
   const [themeFilter, setThemeFilter] = useState<"all" | "quiet" | EpiphanyThemeId>("all");
   const [search, setSearch] = useState("");
   const deferredSearch = useDeferredValue(search);
+  const [viewMode, setViewMode] = useState<"cards" | "list">("cards");
+  const [expandedListId, setExpandedListId] = useState<string | null>(null);
   const [resurfaceOffset, setResurfaceOffset] = useState(0);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [distillOpen, setDistillOpen] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(EPIPHANY_VIEW_MODE_KEY);
+      if (saved === "cards" || saved === "list") {
+        setViewMode(saved);
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const changeViewMode = (next: "cards" | "list") => {
+    setViewMode(next);
+    sfx.tick(510);
+    try {
+      window.localStorage.setItem(EPIPHANY_VIEW_MODE_KEY, next);
+    } catch {
+      // ignore
+    }
+  };
 
   // Inline editing
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -1063,181 +1090,232 @@ export function EpiphaniesView() {
                     })}
                   </div>
 
-                  {activeEpiphanies.length >= 3 && (
-                    <div className="flex items-center gap-2 w-full sm:w-auto">
-                      <div className="relative flex-1 sm:w-48">
-                        <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-zinc-500" />
-                        <input
-                          type="text"
-                          value={search}
-                          onChange={(e) => setSearch(e.target.value)}
-                          placeholder="Filter yours..."
-                          className="mirror-input w-full rounded-full pl-8 pr-3 py-1.5 text-xs text-zinc-100 placeholder:text-zinc-500"
-                        />
+                  {activeEpiphanies.length >= 2 && (
+                    <div className="flex items-center justify-between sm:justify-end gap-2 w-full sm:w-auto">
+                      {activeEpiphanies.length >= 3 && (
+                        <div className="relative flex-1 sm:w-44">
+                          <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-zinc-500" />
+                          <input
+                            type="text"
+                            value={search}
+                            onChange={(e) => setSearch(e.target.value)}
+                            placeholder="Filter yours..."
+                            className="mirror-input w-full rounded-full pl-8 pr-3 py-1.5 text-xs text-zinc-100 placeholder:text-zinc-500"
+                          />
+                        </div>
+                      )}
+                      <div className="flex items-center gap-1.5 shrink-0 ml-auto">
+                        {activeEpiphanies.length >= 3 && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              sfx.tick(540);
+                              setDistillOpen(true);
+                            }}
+                            title="Gently weave overlapping epiphanies into a shorter list"
+                            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.025] hover:bg-white/[0.07] hover:border-[var(--border-strong)] p-2 sm:px-3 sm:py-1.5 text-xs text-zinc-300 hover:text-zinc-100 transition cursor-pointer shrink-0"
+                          >
+                            <Layers className="h-3.5 w-3.5 text-emerald-300/85" />
+                            <span className="hidden sm:inline">Distill</span>
+                          </button>
+                        )}
+                        <div
+                          role="group"
+                          aria-label="Epiphanies layout"
+                          className="inline-flex items-center rounded-full border border-[var(--border-subtle)] bg-white/[0.02] p-0.5"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => changeViewMode("cards")}
+                            aria-label="Card view"
+                            aria-pressed={viewMode === "cards"}
+                            title="Card view"
+                            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 sm:py-1 text-xs transition cursor-pointer ${
+                              viewMode === "cards"
+                                ? "border border-[var(--border-strong)] bg-[var(--bg-elevated)] text-zinc-50 font-medium shadow-xs"
+                                : "border border-transparent text-zinc-400 hover:text-zinc-200"
+                            }`}
+                          >
+                            <LayoutGrid className="h-3.5 w-3.5" />
+                            <span className="hidden md:inline">Cards</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => changeViewMode("list")}
+                            aria-label="List view"
+                            aria-pressed={viewMode === "list"}
+                            title="List view"
+                            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 sm:py-1 text-xs transition cursor-pointer ${
+                              viewMode === "list"
+                                ? "border border-[var(--border-strong)] bg-[var(--bg-elevated)] text-zinc-50 font-medium shadow-xs"
+                                : "border border-transparent text-zinc-400 hover:text-zinc-200"
+                            }`}
+                          >
+                            <List className="h-3.5 w-3.5" />
+                            <span className="hidden md:inline">List</span>
+                          </button>
+                        </div>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          sfx.tick(540);
-                          setDistillOpen(true);
-                        }}
-                        title="Gently weave overlapping epiphanies into a shorter list"
-                        className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.025] hover:bg-white/[0.07] hover:border-[var(--border-strong)] px-3 py-1.5 text-xs text-zinc-300 hover:text-zinc-100 transition cursor-pointer shrink-0"
-                      >
-                        <Layers className="h-3.5 w-3.5 text-emerald-300/85" />
-                        Distill
-                      </button>
                     </div>
                   )}
                 </div>
 
-                <div className="space-y-3">
-                  {filteredMine.map((item) => {
-                    const meta = getThemeMeta(item.theme);
-                    const isEditing = editingId === item.id;
+                {viewMode === "cards" ? (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                    {filteredMine.map((item) => {
+                      const meta = getThemeMeta(item.theme);
+                      const isEditing = editingId === item.id;
 
-                    return (
-                      <article
-                        key={item.id}
-                        className="group mirror-card rounded-3xl p-5 space-y-3"
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span
-                              className={`inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${meta.toneClass}`}
-                            >
-                              {meta.shortLabel}
-                            </span>
-                            {item.sourceAuthor && (
-                              <span className="inline-flex items-center gap-1 text-[11px] text-zinc-400">
-                                <BookOpen className="h-3 w-3 text-zinc-500" />
-                                {item.sourceAuthor}
-                              </span>
-                            )}
-                            <span className="text-[11px] text-zinc-500">
-                              {formatWarmEntryDate(item.entryDate)}
-                            </span>
-                          </div>
-
-                          <div className="flex items-center gap-1">
-                            <button
-                              type="button"
-                              onClick={() => void handleTogglePin(item)}
-                              title={item.pinned ? "Unpin anchor" : "Pin as anchor"}
-                              className={`rounded-lg p-1.5 transition cursor-pointer ${
-                                item.pinned
-                                  ? "text-amber-300 hover:bg-white/[0.06]"
-                                  : "text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.05] sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
-                              }`}
-                            >
-                              <Pin className="h-3.5 w-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => void handleCopy(item.id, item.insight)}
-                              title="Copy epiphany"
-                              className="rounded-lg p-1.5 text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.05] sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 transition cursor-pointer"
-                            >
-                              {copiedId === item.id ? (
-                                <Check className="h-3.5 w-3.5 text-emerald-300" />
-                              ) : (
-                                <Copy className="h-3.5 w-3.5" />
-                              )}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => startEdit(item)}
-                              title="Edit"
-                              className="rounded-lg p-1.5 text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.05] sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 transition cursor-pointer"
-                            >
-                              <Edit3 className="h-3.5 w-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleDelete(item)}
-                              title="Remove"
-                              className="rounded-lg p-1.5 text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.05] sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 transition cursor-pointer"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
-                          </div>
-                        </div>
-
-                        {isEditing ? (
-                          <div className="space-y-3 pt-1">
-                            <textarea
-                              rows={2}
-                              value={editInsight}
-                              onChange={(e) => setEditInsight(e.target.value)}
-                              onKeyDown={(e) =>
-                                handleActionModEnter(
-                                  e,
-                                  () => void saveEdit(item.id),
-                                  Boolean(editInsight.trim())
-                                )
-                              }
-                              className="mirror-input w-full rounded-2xl px-3.5 py-2.5 font-serif-soft text-base text-zinc-100 resize-none"
-                            />
-                            <input
-                              type="text"
-                              value={editContext}
-                              onChange={(e) => setEditContext(e.target.value)}
-                              onKeyDown={(e) =>
-                                handleActionModEnter(
-                                  e,
-                                  () => void saveEdit(item.id),
-                                  Boolean(editInsight.trim())
-                                )
-                              }
-                              placeholder="Context or note (optional)..."
-                              className="mirror-input w-full rounded-xl px-3.5 py-2 text-xs text-zinc-200 placeholder:text-zinc-500"
-                            />
+                      return (
+                        <article
+                          key={item.id}
+                          className={`group mirror-card rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-3 ${
+                            isEditing ? "md:col-span-2" : ""
+                          }`}
+                        >
+                          <div className="space-y-3">
                             <div className="flex flex-wrap items-center justify-between gap-2">
-                              <select
-                                value={editTheme}
-                                onChange={(e) =>
-                                  setEditTheme(e.target.value as EpiphanyThemeId)
-                                }
-                                className="mirror-input rounded-xl px-3 py-1.5 text-xs text-zinc-200"
-                              >
-                                {EPIPHANY_THEMES.map((t) => (
-                                  <option key={t.id} value={t.id}>
-                                    {t.label}
-                                  </option>
-                                ))}
-                              </select>
-                              <div className="flex items-center gap-2">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span
+                                  className={`inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${meta.toneClass}`}
+                                >
+                                  {meta.shortLabel}
+                                </span>
+                                {item.sourceAuthor && (
+                                  <span className="inline-flex items-center gap-1 text-[11px] text-zinc-400">
+                                    <BookOpen className="h-3 w-3 text-zinc-500" />
+                                    {item.sourceAuthor}
+                                  </span>
+                                )}
+                                <span className="text-[11px] text-zinc-500">
+                                  {formatWarmEntryDate(item.entryDate)}
+                                </span>
+                              </div>
+
+                              <div className="flex items-center gap-0.5">
                                 <button
                                   type="button"
-                                  onClick={() => setEditingId(null)}
-                                  className="rounded-full border border-[var(--border-subtle)] px-3.5 py-1.5 text-xs text-zinc-400 hover:text-zinc-100 cursor-pointer"
+                                  onClick={() => void handleTogglePin(item)}
+                                  title={item.pinned ? "Unpin anchor" : "Pin as anchor"}
+                                  className={`rounded-lg p-1.5 transition cursor-pointer ${
+                                    item.pinned
+                                      ? "text-amber-300 hover:bg-white/[0.06]"
+                                      : "text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.05] sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
+                                  }`}
                                 >
-                                  Cancel
+                                  <Pin className="h-3.5 w-3.5" />
                                 </button>
                                 <button
                                   type="button"
-                                  onClick={() => void saveEdit(item.id)}
-                                  className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-4 py-1.5 text-xs font-medium cursor-pointer"
+                                  onClick={() => void handleCopy(item.id, item.insight)}
+                                  title="Copy epiphany"
+                                  className="rounded-lg p-1.5 text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.05] sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 transition cursor-pointer"
                                 >
-                                  Save
-                                  <kbd className="hidden sm:inline font-mono text-[10px] opacity-55">
-                                    {submitShortcut}
-                                  </kbd>
+                                  {copiedId === item.id ? (
+                                    <Check className="h-3.5 w-3.5 text-emerald-300" />
+                                  ) : (
+                                    <Copy className="h-3.5 w-3.5" />
+                                  )}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => startEdit(item)}
+                                  title="Edit"
+                                  className="rounded-lg p-1.5 text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.05] sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 transition cursor-pointer"
+                                >
+                                  <Edit3 className="h-3.5 w-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDelete(item)}
+                                  title="Remove"
+                                  className="rounded-lg p-1.5 text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.05] sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 transition cursor-pointer"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
                                 </button>
                               </div>
                             </div>
-                          </div>
-                        ) : (
-                          <>
-                            <p className="font-serif-soft text-lg sm:text-xl text-zinc-50 leading-snug">
-                              {item.insight}
-                            </p>
-                            {item.context && (
-                              <p className="text-xs text-zinc-400 leading-relaxed border-l border-[var(--border-strong)] pl-3">
-                                {item.context}
-                              </p>
+
+                            {isEditing ? (
+                              <div className="space-y-3 pt-1">
+                                <textarea
+                                  rows={2}
+                                  value={editInsight}
+                                  onChange={(e) => setEditInsight(e.target.value)}
+                                  onKeyDown={(e) =>
+                                    handleActionModEnter(
+                                      e,
+                                      () => void saveEdit(item.id),
+                                      Boolean(editInsight.trim())
+                                    )
+                                  }
+                                  className="mirror-input w-full rounded-2xl px-3.5 py-2.5 font-serif-soft text-base text-zinc-100 resize-none"
+                                />
+                                <input
+                                  type="text"
+                                  value={editContext}
+                                  onChange={(e) => setEditContext(e.target.value)}
+                                  onKeyDown={(e) =>
+                                    handleActionModEnter(
+                                      e,
+                                      () => void saveEdit(item.id),
+                                      Boolean(editInsight.trim())
+                                    )
+                                  }
+                                  placeholder="Context or note (optional)..."
+                                  className="mirror-input w-full rounded-xl px-3.5 py-2 text-xs text-zinc-200 placeholder:text-zinc-500"
+                                />
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                  <select
+                                    value={editTheme}
+                                    onChange={(e) =>
+                                      setEditTheme(e.target.value as EpiphanyThemeId)
+                                    }
+                                    className="mirror-input rounded-xl px-3 py-1.5 text-xs text-zinc-200"
+                                  >
+                                    {EPIPHANY_THEMES.map((t) => (
+                                      <option key={t.id} value={t.id}>
+                                        {t.label}
+                                      </option>
+                                    ))}
+                                  </select>
+                                  <div className="flex items-center gap-2">
+                                    <button
+                                      type="button"
+                                      onClick={() => setEditingId(null)}
+                                      className="rounded-full border border-[var(--border-subtle)] px-3.5 py-1.5 text-xs text-zinc-400 hover:text-zinc-100 cursor-pointer"
+                                    >
+                                      Cancel
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => void saveEdit(item.id)}
+                                      className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-4 py-1.5 text-xs font-medium cursor-pointer"
+                                    >
+                                      Save
+                                      <kbd className="hidden sm:inline font-mono text-[10px] opacity-55">
+                                        {submitShortcut}
+                                      </kbd>
+                                    </button>
+                                  </div>
+                                </div>
+                              </div>
+                            ) : (
+                              <>
+                                <p className="font-serif-soft text-[1.06rem] sm:text-lg text-zinc-50 leading-snug">
+                                  {item.insight}
+                                </p>
+                                {item.context && (
+                                  <p className="text-xs text-zinc-400 leading-relaxed border-l border-[var(--border-strong)] pl-3">
+                                    {item.context}
+                                  </p>
+                                )}
+                              </>
                             )}
-                            <div className="pt-1 flex items-center justify-between gap-2">
+                          </div>
+
+                          {!isEditing && (
+                            <div className="pt-2 border-t border-[var(--border-subtle)]/70 flex items-center justify-between gap-2">
                               <TendingDots
                                 count={item.tendedCount ?? 0}
                                 lastTendedAt={item.lastTendedAt}
@@ -1251,12 +1329,195 @@ export function EpiphaniesView() {
                                 </span>
                               )}
                             </div>
-                          </>
-                        )}
-                      </article>
-                    );
-                  })}
-                </div>
+                          )}
+                        </article>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="mirror-card rounded-2xl divide-y divide-[var(--border-subtle)] overflow-hidden">
+                    {filteredMine.map((item) => {
+                      const meta = getThemeMeta(item.theme);
+                      const isEditing = editingId === item.id;
+                      const isExpanded = expandedListId === item.id || isEditing;
+
+                      return (
+                        <div
+                          key={item.id}
+                          className="group px-4 py-3 transition-colors hover:bg-white/[0.025]"
+                        >
+                          <div className="flex items-start justify-between gap-3">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                sfx.tick(500);
+                                setExpandedListId((curr) =>
+                                  curr === item.id ? null : item.id
+                                );
+                              }}
+                              className="min-w-0 flex-1 text-left space-y-1 cursor-pointer focus:outline-none"
+                            >
+                              <div className="flex items-start gap-1.5">
+                                {item.pinned && (
+                                  <Pin className="h-3 w-3 shrink-0 text-amber-300 mt-1" />
+                                )}
+                                <p
+                                  className={`font-serif-soft text-[0.98rem] sm:text-base text-zinc-100 leading-snug ${
+                                    isExpanded ? "" : "line-clamp-2"
+                                  }`}
+                                >
+                                  {item.insight}
+                                </p>
+                              </div>
+                              <div className="flex flex-wrap items-center gap-2 text-[11px] text-zinc-500">
+                                <span
+                                  className={`inline-flex rounded-full border px-2 py-0 text-[10px] leading-4 ${meta.toneClass}`}
+                                >
+                                  {meta.shortLabel}
+                                </span>
+                                {item.sourceAuthor && (
+                                  <span className="truncate max-w-[140px]">
+                                    {item.sourceAuthor}
+                                  </span>
+                                )}
+                                <span>{formatWarmEntryDate(item.entryDate)}</span>
+                              </div>
+                            </button>
+
+                            <div className="flex items-center gap-0.5 shrink-0 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100 transition-opacity">
+                              <button
+                                type="button"
+                                onClick={() => void handleTogglePin(item)}
+                                title={item.pinned ? "Unpin anchor" : "Pin as anchor"}
+                                className={`rounded-lg p-1.5 transition cursor-pointer ${
+                                  item.pinned
+                                    ? "text-amber-300"
+                                    : "text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.05]"
+                                }`}
+                              >
+                                <Pin className="h-3.5 w-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => void handleCopy(item.id, item.insight)}
+                                title="Copy epiphany"
+                                className="rounded-lg p-1.5 text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.05] transition cursor-pointer"
+                              >
+                                {copiedId === item.id ? (
+                                  <Check className="h-3.5 w-3.5 text-emerald-300" />
+                                ) : (
+                                  <Copy className="h-3.5 w-3.5" />
+                                )}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setExpandedListId(item.id);
+                                  startEdit(item);
+                                }}
+                                title="Edit"
+                                className="rounded-lg p-1.5 text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.05] transition cursor-pointer"
+                              >
+                                <Edit3 className="h-3.5 w-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDelete(item)}
+                                title="Remove"
+                                className="rounded-lg p-1.5 text-zinc-500 hover:text-rose-300 hover:bg-rose-500/10 transition cursor-pointer"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          </div>
+
+                          {isExpanded && (
+                            <div className="pt-3 mt-2.5 border-t border-[var(--border-subtle)]/70 space-y-2.5">
+                              {isEditing ? (
+                                <div className="space-y-2.5">
+                                  <textarea
+                                    rows={2}
+                                    value={editInsight}
+                                    onChange={(e) => setEditInsight(e.target.value)}
+                                    onKeyDown={(e) =>
+                                      handleActionModEnter(
+                                        e,
+                                        () => void saveEdit(item.id),
+                                        Boolean(editInsight.trim())
+                                      )
+                                    }
+                                    className="mirror-input w-full rounded-2xl px-3.5 py-2.5 font-serif-soft text-base text-zinc-100 resize-none"
+                                  />
+                                  <input
+                                    type="text"
+                                    value={editContext}
+                                    onChange={(e) => setEditContext(e.target.value)}
+                                    placeholder="Context or note (optional)..."
+                                    className="mirror-input w-full rounded-xl px-3.5 py-2 text-xs text-zinc-200 placeholder:text-zinc-500"
+                                  />
+                                  <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <select
+                                      value={editTheme}
+                                      onChange={(e) =>
+                                        setEditTheme(e.target.value as EpiphanyThemeId)
+                                      }
+                                      className="mirror-input rounded-xl px-3 py-1.5 text-xs text-zinc-200"
+                                    >
+                                      {EPIPHANY_THEMES.map((t) => (
+                                        <option key={t.id} value={t.id}>
+                                          {t.label}
+                                        </option>
+                                      ))}
+                                    </select>
+                                    <div className="flex items-center gap-2">
+                                      <button
+                                        type="button"
+                                        onClick={() => setEditingId(null)}
+                                        className="rounded-full border border-[var(--border-subtle)] px-3.5 py-1.5 text-xs text-zinc-400 hover:text-zinc-100 cursor-pointer"
+                                      >
+                                        Cancel
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => void saveEdit(item.id)}
+                                        className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 text-zinc-950 hover:bg-white px-4 py-1.5 text-xs font-medium cursor-pointer"
+                                      >
+                                        Save
+                                      </button>
+                                    </div>
+                                  </div>
+                                </div>
+                              ) : (
+                                <>
+                                  {item.context && (
+                                    <p className="text-xs text-zinc-400 leading-relaxed border-l border-[var(--border-strong)] pl-3">
+                                      {item.context}
+                                    </p>
+                                  )}
+                                  <div className="flex items-center justify-between gap-2">
+                                    <TendingDots
+                                      count={item.tendedCount ?? 0}
+                                      lastTendedAt={item.lastTendedAt}
+                                      createdAt={item.createdAt}
+                                      onTend={() => void handleTend(item)}
+                                      compact
+                                    />
+                                    {quietEpiphanyIds.has(item.id) &&
+                                      (item.tendedCount ?? 0) > 0 && (
+                                        <span className="text-[11px] text-amber-200/70">
+                                          Quiet lately
+                                        </span>
+                                      )}
+                                  </div>
+                                </>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
 
                 {/* Quiet collapsible drawer for distilled/archived originals */}
                 {archivedEpiphanies.length > 0 && (

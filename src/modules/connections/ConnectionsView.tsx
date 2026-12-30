@@ -81,6 +81,7 @@ type CircleViewMode = "table" | "cards";
 
 const CIRCLE_SORT_STORAGE_KEY = "lovemyself_circle_sort_v1";
 const CIRCLE_VIEW_STORAGE_KEY = "lovemyself_circle_view_v1";
+const LIBRARY_VIEW_STORAGE_KEY = "lovemyself_library_view_v1";
 
 const CIRCLE_SORT_OPTIONS: { value: CircleSortKey; label: string }[] = [
   { value: "updated", label: "Last updated" },
@@ -481,10 +482,33 @@ export function ConnectionsView({
   const [showDirectory, setShowDirectory] = useState(false);
   const [showConsultGuide, setShowConsultGuide] = useState(false);
 
-  // Bookmark composer & filter state
+  // Bookmark composer, filter & view mode state
   const [bmFilter, setBmFilter] = useState<ResourceBookmarkKind | "all">("all");
   const [bmQuery, setBmQuery] = useState("");
+  const [bmViewMode, setBmViewMode] = useState<"cards" | "list">("cards");
   const [bmComposerOpen, setBmComposerOpen] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      const saved = window.localStorage.getItem(LIBRARY_VIEW_STORAGE_KEY);
+      if (saved === "cards" || saved === "list") {
+        setBmViewMode(saved);
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const updateBmViewMode = useCallback((next: "cards" | "list") => {
+    setBmViewMode(next);
+    sfx.tick(510);
+    try {
+      window.localStorage.setItem(LIBRARY_VIEW_STORAGE_KEY, next);
+    } catch {
+      // ignore
+    }
+  }, []);
   const [editingBmId, setEditingBmId] = useState<string | null>(null);
   const [bmKind, setBmKind] = useState<ResourceBookmarkKind>("book");
   const [bmTitle, setBmTitle] = useState("");
@@ -2763,7 +2787,7 @@ export function ConnectionsView({
                                 }}
                                 className="block w-full text-left cursor-pointer focus:outline-none"
                               >
-                                <p className="text-xs text-zinc-300/90 leading-relaxed line-clamp-1">
+                                <p className="text-xs text-zinc-300/90 leading-relaxed line-clamp-2">
                                   {conn.notes}
                                 </p>
                               </button>
@@ -3064,7 +3088,7 @@ export function ConnectionsView({
               )}
             </AnimatePresence>
 
-            {/* Filter Pills + Search (only show used media types once 2+ bookmarks exist) */}
+            {/* Filter Pills + Search + Cards/List Toggle (once 2+ bookmarks exist) */}
             {bookmarks.length >= 2 && (() => {
               const presentKinds = (["book", "article", "video", "podcast"] as const).filter(
                 (k) => bookmarks.some((b) => b.kind === k)
@@ -3096,24 +3120,63 @@ export function ConnectionsView({
                       })}
                     </div>
                   ) : (
-                    <div />
+                    <div className="hidden sm:block" />
                   )}
 
-                  <div className="relative w-full sm:w-56">
-                    <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-zinc-500" />
-                    <input
-                      type="text"
-                      value={bmQuery}
-                      onChange={(e) => setBmQuery(e.target.value)}
-                      placeholder="Filter library..."
-                      className="w-full rounded-full border border-[var(--border-subtle)] bg-white/[0.025] pl-9 pr-4 py-1.5 text-xs text-zinc-200 placeholder:text-zinc-500 focus:border-[var(--border-strong)] focus:outline-none"
-                    />
+                  <div className="flex items-center gap-2 w-full sm:w-auto">
+                    <div className="relative flex-1 sm:w-52">
+                      <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-zinc-500" />
+                      <input
+                        type="text"
+                        value={bmQuery}
+                        onChange={(e) => setBmQuery(e.target.value)}
+                        placeholder="Filter library..."
+                        className="w-full rounded-full border border-[var(--border-subtle)] bg-white/[0.025] pl-9 pr-4 py-1.5 text-xs text-zinc-200 placeholder:text-zinc-500 focus:border-[var(--border-strong)] focus:outline-none"
+                      />
+                    </div>
+
+                    <div
+                      role="group"
+                      aria-label="Library layout"
+                      className="inline-flex items-center rounded-full border border-[var(--border-subtle)] bg-white/[0.02] p-0.5 shrink-0"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => updateBmViewMode("cards")}
+                        aria-label="Card view"
+                        aria-pressed={bmViewMode === "cards"}
+                        title="Card view"
+                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 sm:py-1 text-xs transition cursor-pointer ${
+                          bmViewMode === "cards"
+                            ? "border border-[var(--border-strong)] bg-[var(--bg-elevated)] text-zinc-50 font-medium shadow-xs"
+                            : "border border-transparent text-zinc-400 hover:text-zinc-200"
+                        }`}
+                      >
+                        <LayoutGrid className="h-3.5 w-3.5" />
+                        <span className="hidden md:inline">Cards</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => updateBmViewMode("list")}
+                        aria-label="List view"
+                        aria-pressed={bmViewMode === "list"}
+                        title="List view"
+                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 sm:py-1 text-xs transition cursor-pointer ${
+                          bmViewMode === "list"
+                            ? "border border-[var(--border-strong)] bg-[var(--bg-elevated)] text-zinc-50 font-medium shadow-xs"
+                            : "border border-transparent text-zinc-400 hover:text-zinc-200"
+                        }`}
+                      >
+                        <LayoutList className="h-3.5 w-3.5" />
+                        <span className="hidden md:inline">List</span>
+                      </button>
+                    </div>
                   </div>
                 </div>
               );
             })()}
 
-            {/* Bookmark Cards */}
+            {/* Bookmark Cards OR Compact Shelf List */}
             {filteredBookmarks.length === 0 ? (
               <div className="rounded-3xl border border-[var(--border-subtle)] bg-white/[0.015] p-5 sm:p-8 text-center space-y-2">
                 <p className="font-serif-soft text-xl text-zinc-100">
@@ -3140,8 +3203,8 @@ export function ConnectionsView({
                   </button>
                 )}
               </div>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            ) : bmViewMode === "cards" ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
                 {filteredBookmarks.map((b) => {
                   const kindMeta = BOOKMARK_KIND_META[b.kind];
                   const KindIcon = kindMeta.icon;
@@ -3149,9 +3212,9 @@ export function ConnectionsView({
                   return (
                     <div
                       key={b.id}
-                      className="group mirror-card rounded-3xl p-6 flex flex-col justify-between gap-4"
+                      className="group mirror-card rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-3.5"
                     >
-                      <div className="space-y-3">
+                      <div className="space-y-2.5">
                         <div className="flex items-center justify-between gap-2">
                           <span
                             className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs ${kindMeta.tone}`}
@@ -3165,7 +3228,7 @@ export function ConnectionsView({
                               type="button"
                               onClick={() => void handleTogglePinBookmark(b)}
                               aria-label={b.pinned ? "Unpin bookmark" : "Pin bookmark"}
-                              className={`flex h-7 w-7 items-center justify-center rounded-full transition cursor-pointer ${
+                              className={`flex h-8 w-8 sm:h-7 sm:w-7 items-center justify-center rounded-full transition cursor-pointer ${
                                 b.pinned
                                   ? "text-amber-300 bg-amber-500/12"
                                   : "text-zinc-500 hover:text-zinc-100 hover:bg-white/[0.06] sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
@@ -3177,7 +3240,7 @@ export function ConnectionsView({
                               type="button"
                               onClick={() => openEditBookmark(b)}
                               aria-label={`Edit ${b.title}`}
-                              className="flex h-7 w-7 items-center justify-center rounded-full text-zinc-500 hover:text-zinc-100 hover:bg-white/[0.06] sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 transition cursor-pointer"
+                              className="flex h-8 w-8 sm:h-7 sm:w-7 items-center justify-center rounded-full text-zinc-500 hover:text-zinc-100 hover:bg-white/[0.06] sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 transition cursor-pointer"
                             >
                               <Pencil className="h-3.5 w-3.5" />
                             </button>
@@ -3185,7 +3248,7 @@ export function ConnectionsView({
                               type="button"
                               onClick={() => void handleDeleteBookmark(b)}
                               aria-label={`Remove ${b.title}`}
-                              className="flex h-7 w-7 items-center justify-center rounded-full text-zinc-500 hover:text-rose-300 hover:bg-rose-500/10 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 transition cursor-pointer"
+                              className="flex h-8 w-8 sm:h-7 sm:w-7 items-center justify-center rounded-full text-zinc-500 hover:text-rose-300 hover:bg-rose-500/10 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 transition cursor-pointer"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
@@ -3193,7 +3256,7 @@ export function ConnectionsView({
                         </div>
 
                         <div className="space-y-1">
-                          <h3 className="font-serif-soft text-xl text-zinc-50 leading-snug">
+                          <h3 className="font-serif-soft text-lg sm:text-xl text-zinc-50 leading-snug">
                             {b.title}
                           </h3>
                           {b.author && (
@@ -3202,13 +3265,13 @@ export function ConnectionsView({
                         </div>
 
                         {b.note && (
-                          <p className="text-sm text-zinc-300 leading-relaxed">
+                          <p className="text-xs sm:text-sm text-zinc-300 leading-relaxed">
                             {b.note}
                           </p>
                         )}
                       </div>
 
-                      <div className="flex items-center justify-between gap-2 pt-3 border-t border-[var(--border-subtle)] text-xs">
+                      <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-[var(--border-subtle)] text-xs">
                         <button
                           type="button"
                           onClick={() => void handleCycleBookmarkStatus(b)}
@@ -3229,6 +3292,100 @@ export function ConnectionsView({
                             Open <ArrowUpRight className="h-3.5 w-3.5" />
                           </a>
                         )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="mirror-card rounded-2xl divide-y divide-[var(--border-subtle)] overflow-hidden">
+                {filteredBookmarks.map((b) => {
+                  const kindMeta = BOOKMARK_KIND_META[b.kind];
+                  const KindIcon = kindMeta.icon;
+                  const statusMeta = STATUS_META[b.status];
+                  return (
+                    <div
+                      key={b.id}
+                      className="group px-4 py-3 flex items-center justify-between gap-3 hover:bg-white/[0.025] transition-colors"
+                    >
+                      <div className="flex items-center gap-3 min-w-0 flex-1">
+                        <span
+                          title={kindMeta.label}
+                          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border ${kindMeta.tone}`}
+                        >
+                          <KindIcon className="h-3.5 w-3.5" />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            {b.pinned && (
+                              <Pin className="h-3 w-3 shrink-0 text-amber-300" />
+                            )}
+                            <h3 className="font-serif-soft text-[0.98rem] sm:text-base text-zinc-50 truncate">
+                              {b.title}
+                            </h3>
+                          </div>
+                          {(b.author || b.note) && (
+                            <p className="text-xs text-zinc-400 truncate">
+                              {[b.author, b.note].filter(Boolean).join(" · ")}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => void handleCycleBookmarkStatus(b)}
+                          title="Tap to update reading status"
+                          className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] whitespace-nowrap transition cursor-pointer ${statusMeta.pillClass}`}
+                        >
+                          {b.status === "finished" && <Check className="h-3 w-3" />}
+                          {statusMeta.label}
+                        </button>
+
+                        {b.url && (
+                          <a
+                            href={b.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            aria-label={`Open ${b.title}`}
+                            title="Open link"
+                            className="flex h-8 w-8 sm:h-7 sm:w-7 items-center justify-center rounded-full border border-[var(--border-subtle)] text-zinc-300 hover:text-zinc-50 hover:bg-white/[0.06] transition"
+                          >
+                            <ArrowUpRight className="h-3.5 w-3.5" />
+                          </a>
+                        )}
+
+                        <div className="hidden sm:flex items-center gap-0.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+                          <button
+                            type="button"
+                            onClick={() => void handleTogglePinBookmark(b)}
+                            aria-label={b.pinned ? "Unpin bookmark" : "Pin bookmark"}
+                            className={`flex h-7 w-7 items-center justify-center rounded-full transition cursor-pointer ${
+                              b.pinned
+                                ? "text-amber-300 bg-amber-500/12"
+                                : "text-zinc-500 hover:text-zinc-100 hover:bg-white/[0.06]"
+                            }`}
+                          >
+                            <Pin className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openEditBookmark(b)}
+                            aria-label={`Edit ${b.title}`}
+                            className="flex h-7 w-7 items-center justify-center rounded-full text-zinc-500 hover:text-zinc-100 hover:bg-white/[0.06] transition cursor-pointer"
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleDeleteBookmark(b)}
+                            aria-label={`Remove ${b.title}`}
+                            className="flex h-7 w-7 items-center justify-center rounded-full text-zinc-500 hover:text-rose-300 hover:bg-rose-500/10 transition cursor-pointer"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
                       </div>
                     </div>
                   );

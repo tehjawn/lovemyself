@@ -368,4 +368,30 @@ test("Visual hygiene: zero unguarded radial-gradient or blur-2xl glow clipping a
     /aria-label="Patterns layout"\s+className="inline-flex/,
     "Patterns Card/List toggle must be visible on mobile (not hidden sm:inline-flex)"
   );
+
+  const epiphaniesSrc = read("src/modules/epiphanies/EpiphaniesView.tsx");
+  assert.match(
+    epiphaniesSrc,
+    /useState<"cards" \| "list">\("cards"\)/,
+    "Epiphanies should default to Cards view"
+  );
+  assert.match(
+    epiphaniesSrc,
+    /aria-label="Epiphanies layout"/,
+    "Epiphanies should expose Cards | List toggle"
+  );
+
+  const connSrc2 = read("src/modules/connections/ConnectionsView.tsx");
+  assert.match(
+    connSrc2,
+    /aria-label="Library layout"/,
+    "Library should expose Cards | List toggle"
+  );
+
+  const loopsSrc = read("src/modules/couples/components/CouplesLoopsView.tsx");
+  assert.match(
+    loopsSrc,
+    /aria-label="Loops layout"/,
+    "LoveOurselves Loops should expose unified Cards | List toggle"
+  );
 });

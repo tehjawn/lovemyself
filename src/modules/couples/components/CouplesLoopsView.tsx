@@ -94,6 +94,8 @@ const STARTER_LOOPS = [
   },
 ];
 
+const COUPLES_LOOPS_VIEW_KEY = "lovemyself_couples_loops_view_v1";
+
 export function CouplesLoopsView() {
   const [loops, setLoops] = useState<CouplesLoopRecord[]>([]);
   const [names, setNames] = useState<PersonalNames>({ myName: "", partnerName: "" });
@@ -102,6 +104,27 @@ export function CouplesLoopsView() {
 
   const [blurOn, setBlurOn] = useState(false);
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(COUPLES_LOOPS_VIEW_KEY);
+      if (saved === "grid" || saved === "list") {
+        setViewMode(saved);
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const changeViewMode = (next: "grid" | "list") => {
+    setViewMode(next);
+    sfx.tick(510);
+    try {
+      window.localStorage.setItem(COUPLES_LOOPS_VIEW_KEY, next);
+    } catch {
+      // ignore
+    }
+  };
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [composerOpen, setComposerOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -563,26 +586,40 @@ export function CouplesLoopsView() {
         <section className="space-y-4">
           <div className="flex items-center justify-between">
             <span className="text-xs text-zinc-400">{loops.length} saved</span>
-            <div className="inline-flex items-center rounded-full border border-[var(--border-subtle)] bg-white/[0.02] p-0.5">
+            <div
+              role="group"
+              aria-label="Loops layout"
+              className="inline-flex items-center rounded-full border border-[var(--border-subtle)] bg-white/[0.02] p-0.5"
+            >
               <button
                 type="button"
-                onClick={() => setViewMode("grid")}
-                aria-label="Grid view"
-                className={`rounded-full p-1.5 cursor-pointer ${
-                  viewMode === "grid" ? "bg-zinc-100 text-zinc-950" : "text-zinc-400"
+                onClick={() => changeViewMode("grid")}
+                aria-label="Card view"
+                aria-pressed={viewMode === "grid"}
+                title="Card view"
+                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 sm:py-1 text-xs transition cursor-pointer ${
+                  viewMode === "grid"
+                    ? "border border-[var(--border-strong)] bg-[var(--bg-elevated)] text-zinc-50 font-medium shadow-xs"
+                    : "border border-transparent text-zinc-400 hover:text-zinc-200"
                 }`}
               >
                 <LayoutGrid className="h-3.5 w-3.5" />
+                <span className="hidden md:inline">Cards</span>
               </button>
               <button
                 type="button"
-                onClick={() => setViewMode("list")}
+                onClick={() => changeViewMode("list")}
                 aria-label="List view"
-                className={`rounded-full p-1.5 cursor-pointer ${
-                  viewMode === "list" ? "bg-zinc-100 text-zinc-950" : "text-zinc-400"
+                aria-pressed={viewMode === "list"}
+                title="List view"
+                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 sm:py-1 text-xs transition cursor-pointer ${
+                  viewMode === "list"
+                    ? "border border-[var(--border-strong)] bg-[var(--bg-elevated)] text-zinc-50 font-medium shadow-xs"
+                    : "border border-transparent text-zinc-400 hover:text-zinc-200"
                 }`}
               >
                 <List className="h-3.5 w-3.5" />
+                <span className="hidden md:inline">List</span>
               </button>
             </div>
           </div>
@@ -605,17 +642,26 @@ export function CouplesLoopsView() {
                   }}
                   className={
                     viewMode === "grid"
-                      ? "group group/veil mirror-card rounded-2xl p-4 sm:p-5 text-left hover:border-[var(--border-strong)] transition cursor-pointer flex flex-col justify-between gap-4"
+                      ? "group group/veil mirror-card rounded-2xl p-4 sm:p-5 text-left hover:border-[var(--border-strong)] transition cursor-pointer flex flex-col justify-between gap-3.5"
                       : "group group/veil w-full px-4 py-3.5 text-left hover:bg-white/[0.03] transition flex items-center justify-between gap-4 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--focus-ring)]"
                   }
                 >
-                  <div className="flex items-start gap-3 min-w-0">
-                    <SoftSpotEmblem id={loop.emblem} className="h-7 w-7 shrink-0" />
-                    <span
-                      className={`font-serif-soft text-base text-zinc-100 leading-snug ${blurClass}`}
-                    >
-                      {loop.title}
-                    </span>
+                  <div className="space-y-2.5 min-w-0">
+                    <div className="flex items-start gap-3 min-w-0">
+                      <SoftSpotEmblem id={loop.emblem} className="h-7 w-7 shrink-0" />
+                      <span
+                        className={`font-serif-soft text-base text-zinc-100 leading-snug ${blurClass}`}
+                      >
+                        {loop.title}
+                      </span>
+                    </div>
+                    {viewMode === "grid" && loop.pauseSignal?.trim() && (
+                      <p
+                        className={`border-l-2 border-emerald-400/35 pl-3 text-xs text-zinc-300/90 leading-relaxed line-clamp-2 ${blurClass}`}
+                      >
+                        {loop.pauseSignal.trim()}
+                      </p>
+                    )}
                   </div>
                   <div className="flex items-center justify-between gap-2.5 shrink-0">
                     <div className="hidden sm:flex items-center">
