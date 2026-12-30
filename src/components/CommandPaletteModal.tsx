@@ -459,7 +459,7 @@ export function CommandPaletteModal({
         id: "control-theme",
         group: "Controls",
         title: theme === "dark" ? "Switch to Light theme" : "Switch to Dark theme",
-        subtitle: "Flip day / night within your current mood",
+        subtitle: "Flip Light / Dark within your current element",
         keywords: "theme dark light mode appearance colors",
         icon: theme === "dark" ? Sun : Moon,
         defaultVisible: true,
@@ -472,9 +472,9 @@ export function CommandPaletteModal({
         ? THEME_OPTIONS.filter((opt) => opt.id !== themeId).map((opt) => ({
             id: `control-theme-${opt.id}`,
             group: "Controls" as const,
-            title: `Theme: ${opt.name}`,
-            subtitle: `${opt.moodLabel} (${opt.polarity === "light" ? "Light" : "Dark"}) · ${opt.tagline}`,
-            keywords: `theme mood palette appearance ${opt.name} ${opt.moodLabel} ${opt.polarity}`,
+            title: `Theme: ${opt.moodLabel} (${opt.name})`,
+            subtitle: `${opt.feel} · ${opt.polarity === "light" ? "Light" : "Dark"} · ${opt.tagline}`,
+            keywords: `theme element palette appearance ${opt.name} ${opt.moodLabel} ${opt.feel} ${opt.polarity}`,
             icon: Palette,
             run: () => {
               onSelectTheme(opt.id);

@@ -36,19 +36,32 @@ const THEME_INIT_SCRIPT = `
 (function() {
   try {
     var THEME_META = {
-      'sunlit-linen': { polarity: 'light', mood: 'paper', color: '#f6f1e8' },
-      'candlelight': { polarity: 'dark', mood: 'paper', color: '#171513' },
-      'break-of-dawn': { polarity: 'light', mood: 'horizon', color: '#e7eff5' },
-      'living-dusk': { polarity: 'dark', mood: 'horizon', color: '#141b26' },
-      'minimal-light': { polarity: 'light', mood: 'minimal', color: '#ffffff' },
-      'minimal-dark': { polarity: 'dark', mood: 'minimal', color: '#080808' }
+      'sunlight': { polarity: 'light', mood: 'fire', color: '#f6f1e8' },
+      'starlight': { polarity: 'dark', mood: 'fire', color: '#171513' },
+      'rapids': { polarity: 'light', mood: 'water', color: '#e7eff4' },
+      'rain': { polarity: 'dark', mood: 'water', color: '#111923' },
+      'marble': { polarity: 'light', mood: 'earth', color: '#f3f1ec' },
+      'obsidian': { polarity: 'dark', mood: 'earth', color: '#0e0e0f' },
+      'nimbus': { polarity: 'light', mood: 'air', color: '#f1f4f8' },
+      'gale': { polarity: 'dark', mood: 'air', color: '#141820' }
+    };
+    var LEGACY_MAP = {
+      'sunlit-linen': 'sunlight',
+      'candlelight': 'starlight',
+      'break-of-dawn': 'rapids',
+      'living-dusk': 'rain',
+      'minimal-light': 'marble',
+      'minimal-dark': 'obsidian',
+      'high-contrast': 'obsidian',
+      'light': 'sunlight',
+      'dark': 'starlight'
     };
     var savedId = localStorage.getItem('lovemyself_theme_id_v1');
-    if (savedId === 'high-contrast') savedId = 'minimal-dark';
+    if (savedId && LEGACY_MAP[savedId]) savedId = LEGACY_MAP[savedId];
     var legacy = localStorage.getItem('mirror_theme');
     var themeId = THEME_META[savedId]
       ? savedId
-      : (legacy === 'light' ? 'sunlit-linen' : 'candlelight');
+      : (legacy === 'light' ? 'sunlight' : 'starlight');
     var info = THEME_META[themeId];
     document.documentElement.setAttribute('data-theme', info.polarity);
     document.documentElement.setAttribute('data-mood', info.mood);
@@ -102,7 +115,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" data-theme="dark" data-mood="paper" data-theme-id="candlelight" data-font-scale="lg" suppressHydrationWarning>
+    <html lang="en" data-theme="dark" data-mood="fire" data-theme-id="starlight" data-font-scale="lg" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>

@@ -2,15 +2,17 @@
 
 import { flushSync } from "react-dom";
 
-export type ThemeMood = "paper" | "horizon" | "minimal";
+export type ThemeMood = "fire" | "water" | "earth" | "air";
 export type ThemePolarity = "light" | "dark";
 export type ThemeId =
-  | "sunlit-linen"
-  | "candlelight"
-  | "break-of-dawn"
-  | "living-dusk"
-  | "minimal-light"
-  | "minimal-dark";
+  | "sunlight"
+  | "starlight"
+  | "rapids"
+  | "rain"
+  | "marble"
+  | "obsidian"
+  | "nimbus"
+  | "gale";
 
 export interface ThemeMeta {
   id: ThemeId;
@@ -18,10 +20,13 @@ export interface ThemeMeta {
   shortName: string;
   mood: ThemeMood;
   moodLabel: string;
+  feel: string;
   polarity: ThemePolarity;
   tagline: string;
-  /** Primary background hex (used for swatch + PWA meta theme-color) */
+  /** Primary background hex (used for PWA meta theme-color) */
   themeColor: string;
+  /** Three overlapping preview swatch hexes [canvas, primaryAccent, secondaryAccent] */
+  swatches: [string, string, string];
   swatchSidebar: string;
   swatchAccent: string;
   swatchInk: string;
@@ -30,131 +35,205 @@ export interface ThemeMeta {
 export const THEME_STORAGE_KEY = "lovemyself_theme_id_v1";
 export const LEGACY_THEME_STORAGE_KEY = "mirror_theme";
 export const THEME_CHANGE_EVENT = "lovemyself:theme-change";
-export const DEFAULT_THEME_ID: ThemeId = "candlelight";
+export const DEFAULT_THEME_ID: ThemeId = "starlight";
 
 export const THEME_OPTIONS: ThemeMeta[] = [
   {
-    id: "sunlit-linen",
-    name: "Sunlit Linen",
-    shortName: "Sunlit Linen",
-    mood: "paper",
-    moodLabel: "Paper",
+    id: "sunlight",
+    name: "Sunlight",
+    shortName: "Sunlight",
+    mood: "fire",
+    moodLabel: "Fire",
+    feel: "Warm",
     polarity: "light",
-    tagline: "Warm cotton paper, eucalyptus sage, gentle morning light.",
+    tagline: "Warm sunlit linen, honeyed paper, and eucalyptus sage.",
     themeColor: "#f6f1e8",
+    swatches: ["#f6f1e8", "#b88446", "#6c8064"],
     swatchSidebar: "#ede6da",
     swatchAccent: "#6c8064",
     swatchInk: "#2c2620",
   },
   {
-    id: "candlelight",
-    name: "Candlelight",
-    shortName: "Candlelight",
-    mood: "paper",
-    moodLabel: "Paper",
+    id: "starlight",
+    name: "Starlight",
+    shortName: "Starlight",
+    mood: "fire",
+    moodLabel: "Fire",
+    feel: "Warm",
     polarity: "dark",
-    tagline: "Cozy umber study, warm lamp glow, soft sage.",
+    tagline: "Cozy umber night, warm ember glow, and soft sage.",
     themeColor: "#171513",
+    swatches: ["#171513", "#ddbb88", "#99a78d"],
     swatchSidebar: "#1c1916",
     swatchAccent: "#99a78d",
     swatchInk: "#efe8dc",
   },
   {
-    id: "break-of-dawn",
-    name: "Break of Dawn",
-    shortName: "Break of Dawn",
-    mood: "horizon",
-    moodLabel: "Horizon",
+    id: "rapids",
+    name: "Rapids",
+    shortName: "Rapids",
+    mood: "water",
+    moodLabel: "Water",
+    feel: "Cool",
     polarity: "light",
-    tagline: "Morning sky mist, warm horizon wash, airy frosted glass.",
-    themeColor: "#e7eff5",
-    swatchSidebar: "#f4f7fa",
-    swatchAccent: "#52827c",
-    swatchInk: "#1e2a35",
+    tagline: "Crisp spring-water mist, cool river slate, and sea-glass teal.",
+    themeColor: "#e7eff4",
+    swatches: ["#e7eff4", "#3e767b", "#5c7e96"],
+    swatchSidebar: "#dce7ef",
+    swatchAccent: "#3e767b",
+    swatchInk: "#182733",
   },
   {
-    id: "living-dusk",
-    name: "Living Dusk",
-    shortName: "Living Dusk",
-    mood: "horizon",
-    moodLabel: "Horizon",
+    id: "rain",
+    name: "Rain",
+    shortName: "Rain",
+    mood: "water",
+    moodLabel: "Water",
+    feel: "Cool",
     polarity: "dark",
-    tagline: "Velvety twilight indigo, dusk mist, smoked glass.",
-    themeColor: "#141b26",
-    swatchSidebar: "#1b2433",
-    swatchAccent: "#9ec4b6",
-    swatchInk: "#eef3f7",
+    tagline: "Quiet night-rain indigo, cool glass reflection, and seafoam.",
+    themeColor: "#111923",
+    swatches: ["#111923", "#88beb6", "#7ea0b8"],
+    swatchSidebar: "#16212f",
+    swatchAccent: "#88beb6",
+    swatchInk: "#e9f1f7",
   },
   {
-    id: "minimal-light",
-    name: "Minimal Light",
-    shortName: "Minimal",
-    mood: "minimal",
-    moodLabel: "Minimal",
+    id: "marble",
+    name: "Marble",
+    shortName: "Marble",
+    mood: "earth",
+    moodLabel: "Earth",
+    feel: "Textured",
     polarity: "light",
-    tagline: "Crisp high-contrast paper & ink (WCAG AAA) - zero glows, pure clarity.",
-    themeColor: "#ffffff",
-    swatchSidebar: "#f4f4f2",
-    swatchAccent: "#171716",
-    swatchInk: "#0c0c0b",
+    tagline: "Honed travertine stone grain, forest moss, and crisp ink.",
+    themeColor: "#f3f1ec",
+    swatches: ["#f3f1ec", "#4d6953", "#8c765c"],
+    swatchSidebar: "#e9e6df",
+    swatchAccent: "#4d6953",
+    swatchInk: "#1f1d1a",
   },
   {
-    id: "minimal-dark",
-    name: "Minimal Dark",
-    shortName: "Minimal",
-    mood: "minimal",
-    moodLabel: "Minimal",
+    id: "obsidian",
+    name: "Obsidian",
+    shortName: "Obsidian",
+    mood: "earth",
+    moodLabel: "Earth",
+    feel: "Textured",
     polarity: "dark",
-    tagline: "Crisp high-contrast obsidian & white (WCAG AAA) - zero ornament, maximum legibility.",
-    themeColor: "#080808",
-    swatchSidebar: "#101010",
-    swatchAccent: "#7ce8a6",
-    swatchInk: "#ffffff",
+    tagline: "Honed volcanic stone grain, lichen sage, and high-contrast ink.",
+    themeColor: "#0e0e0f",
+    swatches: ["#0e0e0f", "#8fb398", "#b8a48c"],
+    swatchSidebar: "#151517",
+    swatchAccent: "#8fb398",
+    swatchInk: "#f4f2ee",
+  },
+  {
+    id: "nimbus",
+    name: "Nimbus",
+    shortName: "Nimbus",
+    mood: "air",
+    moodLabel: "Air",
+    feel: "Airy",
+    polarity: "light",
+    tagline: "Luminous cloud mist, translucent glass, and soft sky slate.",
+    themeColor: "#f1f4f8",
+    swatches: ["#f1f4f8", "#5c7794", "#98a9be"],
+    swatchSidebar: "#f7f9fc",
+    swatchAccent: "#5c7794",
+    swatchInk: "#1e2733",
+  },
+  {
+    id: "gale",
+    name: "Gale",
+    shortName: "Gale",
+    mood: "air",
+    moodLabel: "Air",
+    feel: "Airy",
+    polarity: "dark",
+    tagline: "Open night-wind slate, smoked glass, and cool silver mist.",
+    themeColor: "#141820",
+    swatches: ["#141820", "#a3bdd4", "#8cb6b0"],
+    swatchSidebar: "#1a202b",
+    swatchAccent: "#a3bdd4",
+    swatchInk: "#eef2f7",
   },
 ];
 
-export const THEME_GROUPS: Array<{
+export interface ThemeGroup {
   mood: ThemeMood;
   label: string;
+  feel: string;
   description: string;
   light: ThemeMeta;
   dark: ThemeMeta;
-}> = [
+}
+
+export const THEME_GROUPS: ThemeGroup[] = [
   {
-    mood: "paper",
-    label: "Paper",
-    description: "Warm tactile paper & candlelit umber",
+    mood: "fire",
+    label: "Fire",
+    feel: "Warm",
+    description: "Sunlight & Starlight - warm linen and cozy ember glow",
     light: THEME_OPTIONS[0],
     dark: THEME_OPTIONS[1],
   },
   {
-    mood: "horizon",
-    label: "Horizon",
-    description: "Soft sky mist & airy frosted glass",
+    mood: "water",
+    label: "Water",
+    feel: "Cool",
+    description: "Rapids & Rain - crisp aquatic mist and cool slate calm",
     light: THEME_OPTIONS[2],
     dark: THEME_OPTIONS[3],
   },
   {
-    mood: "minimal",
-    label: "Minimal",
-    description: "High-contrast monochrome stillness (WCAG AAA)",
+    mood: "earth",
+    label: "Earth",
+    feel: "Textured",
+    description: "Marble & Obsidian - honed mineral grain and crisp clarity",
     light: THEME_OPTIONS[4],
     dark: THEME_OPTIONS[5],
+  },
+  {
+    mood: "air",
+    label: "Air",
+    feel: "Airy",
+    description: "Nimbus & Gale - weightless mist and frosted glass",
+    light: THEME_OPTIONS[6],
+    dark: THEME_OPTIONS[7],
   },
 ];
 
 const THEME_MAP = new Map<ThemeId, ThemeMeta>(THEME_OPTIONS.map((t) => [t.id, t]));
 
+const LEGACY_THEME_MIGRATION: Record<string, ThemeId> = {
+  "sunlit-linen": "sunlight",
+  candlelight: "starlight",
+  "break-of-dawn": "rapids",
+  "living-dusk": "rain",
+  "minimal-light": "marble",
+  "minimal-dark": "obsidian",
+  "high-contrast": "obsidian",
+  light: "sunlight",
+  dark: "starlight",
+};
+
 export function getThemeMeta(id: ThemeId): ThemeMeta {
   return THEME_MAP.get(id) ?? THEME_OPTIONS[1];
 }
 
+export function getThemeIdForMoodAndPolarity(
+  mood: ThemeMood,
+  polarity: ThemePolarity
+): ThemeId {
+  const group = THEME_GROUPS.find((g) => g.mood === mood) ?? THEME_GROUPS[0];
+  return polarity === "light" ? group.light.id : group.dark.id;
+}
+
 export function resolveThemeId(raw: string | null | undefined): ThemeId | null {
   if (!raw) return null;
-  if (raw === "high-contrast") return "minimal-dark";
   if (THEME_MAP.has(raw as ThemeId)) return raw as ThemeId;
-  if (raw === "light") return "sunlit-linen";
-  if (raw === "dark") return "candlelight";
+  if (raw in LEGACY_THEME_MIGRATION) return LEGACY_THEME_MIGRATION[raw];
   return null;
 }
 
@@ -182,8 +261,10 @@ export function readDomThemeId(): ThemeId {
 
 export function getOppositePolarityTheme(currentId: ThemeId): ThemeId {
   const meta = getThemeMeta(currentId);
-  const group = THEME_GROUPS.find((g) => g.mood === meta.mood) ?? THEME_GROUPS[0];
-  return meta.polarity === "dark" ? group.light.id : group.dark.id;
+  return getThemeIdForMoodAndPolarity(
+    meta.mood,
+    meta.polarity === "dark" ? "light" : "dark"
+  );
 }
 
 export function syncPwaThemeColorForTheme(meta: ThemeMeta): void {

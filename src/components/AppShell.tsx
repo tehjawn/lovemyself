@@ -1962,41 +1962,51 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           isFullHeightTalkShell ? "h-[100dvh] overflow-hidden" : "min-h-[100dvh]"
         }`}
       >
-        {/* Subtle mood-aware full-bleed atmospheric wash (zero inner box edges, completely silent in Minimal mood) */}
-        {themeMood !== "minimal" && (
+        {/* Subtle element-aware full-bleed atmospheric wash (silent in Earth so the mineral grain stays crisp) */}
+        {themeMood !== "earth" && (
           <div
             aria-hidden
             style={{
               background:
-                themeMood === "horizon"
+                themeMood === "water"
                   ? theme === "dark"
                     ? atmosphericWash([
-                        { rgb: "168,179,146", peakAlpha: 0.14, at: "26% 6%", size: "62% 46%" },
-                        { rgb: "67,98,136", peakAlpha: 0.18, at: "84% 92%", size: "58% 44%" },
+                        { rgb: "120,178,176", peakAlpha: 0.14, at: "24% 8%", size: "62% 46%" },
+                        { rgb: "72,112,152", peakAlpha: 0.18, at: "84% 92%", size: "58% 44%" },
                       ])
                     : atmosphericWash([
-                        { rgb: "234,187,142", peakAlpha: 0.30, at: "26% 6%", size: "62% 46%" },
-                        { rgb: "156,190,214", peakAlpha: 0.26, at: "84% 92%", size: "58% 44%" },
+                        { rgb: "146,196,204", peakAlpha: 0.28, at: "24% 6%", size: "62% 46%" },
+                        { rgb: "152,184,212", peakAlpha: 0.24, at: "84% 92%", size: "58% 44%" },
                       ])
-                  : space === "ourselves"
+                  : themeMood === "air"
                     ? theme === "dark"
                       ? atmosphericWash([
-                          { rgb: "207,163,151", peakAlpha: 0.065, at: "24% 8%", size: "64% 48%" },
-                          { rgb: "153,167,141", peakAlpha: 0.045, at: "84% 92%", size: "58% 46%" },
+                          { rgb: "164,190,218", peakAlpha: 0.12, at: "28% 8%", size: "64% 48%" },
+                          { rgb: "140,182,176", peakAlpha: 0.10, at: "82% 90%", size: "58% 44%" },
                         ])
                       : atmosphericWash([
-                          { rgb: "207,163,151", peakAlpha: 0.18, at: "24% 8%", size: "64% 48%" },
-                          { rgb: "153,167,141", peakAlpha: 0.14, at: "84% 92%", size: "58% 46%" },
+                          { rgb: "184,204,228", peakAlpha: 0.24, at: "26% 6%", size: "64% 48%" },
+                          { rgb: "208,198,224", peakAlpha: 0.20, at: "84% 92%", size: "58% 44%" },
                         ])
-                    : theme === "dark"
-                      ? atmosphericWash([
-                          { rgb: "196,152,98", peakAlpha: 0.085, at: "24% 8%", size: "64% 48%" },
-                          { rgb: "153,167,141", peakAlpha: 0.045, at: "84% 92%", size: "58% 46%" },
-                        ])
-                      : atmosphericWash([
-                          { rgb: "219,187,138", peakAlpha: 0.20, at: "24% 8%", size: "64% 48%" },
-                          { rgb: "153,167,141", peakAlpha: 0.14, at: "84% 92%", size: "58% 46%" },
-                        ]),
+                    : space === "ourselves"
+                      ? theme === "dark"
+                        ? atmosphericWash([
+                            { rgb: "207,163,151", peakAlpha: 0.065, at: "24% 8%", size: "64% 48%" },
+                            { rgb: "153,167,141", peakAlpha: 0.045, at: "84% 92%", size: "58% 46%" },
+                          ])
+                        : atmosphericWash([
+                            { rgb: "207,163,151", peakAlpha: 0.18, at: "24% 8%", size: "64% 48%" },
+                            { rgb: "153,167,141", peakAlpha: 0.14, at: "84% 92%", size: "58% 46%" },
+                          ])
+                      : theme === "dark"
+                        ? atmosphericWash([
+                            { rgb: "196,152,98", peakAlpha: 0.085, at: "24% 8%", size: "64% 48%" },
+                            { rgb: "153,167,141", peakAlpha: 0.045, at: "84% 92%", size: "58% 46%" },
+                          ])
+                        : atmosphericWash([
+                            { rgb: "219,187,138", peakAlpha: 0.20, at: "24% 8%", size: "64% 48%" },
+                            { rgb: "153,167,141", peakAlpha: 0.14, at: "84% 92%", size: "58% 46%" },
+                          ]),
             }}
             className="pointer-events-none fixed inset-0 z-0 transition-opacity duration-500"
           />

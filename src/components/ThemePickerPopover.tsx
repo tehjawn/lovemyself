@@ -3,56 +3,35 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
-import { Check, Moon, Palette, Sun, Sunrise, Sunset } from "lucide-react";
-import { EASE_PEACE, TRANSITION_POPOVER } from "@/lib/motion";
+import { Check, Moon, Palette, Sun } from "lucide-react";
+import { TRANSITION_POPOVER } from "@/lib/motion";
 import { sfx } from "@/lib/sfx";
 import {
   THEME_GROUPS,
+  getThemeIdForMoodAndPolarity,
   getThemeMeta,
   type ThemeId,
-  type ThemeMeta,
+  type ThemeMood,
+  type ThemePolarity,
 } from "@/lib/theme";
 
-function ThemeTriggerIcon({
-  themeMeta,
-  className = "h-4 w-4",
+function OverlappingSwatches({
+  swatches,
+  size = "sm",
 }: {
-  themeMeta: ThemeMeta;
-  className?: string;
+  swatches: [string, string, string];
+  size?: "sm" | "md";
 }) {
-  if (themeMeta.mood === "horizon") {
-    return themeMeta.polarity === "light" ? (
-      <Sunrise className={className} />
-    ) : (
-      <Sunset className={className} />
-    );
-  }
-  return themeMeta.polarity === "light" ? (
-    <Sun className={className} />
-  ) : (
-    <Moon className={className} />
-  );
-}
-
-function ThemeMiniSwatch({ meta, size = "md" }: { meta: ThemeMeta; size?: "sm" | "md" }) {
+  const dim = size === "sm" ? "h-4 w-4" : "h-4.5 w-4.5";
   return (
-    <span
-      aria-hidden
-      style={{ backgroundColor: meta.themeColor }}
-      className={`relative flex shrink-0 items-center justify-center overflow-hidden rounded-full border border-black/15 shadow-inner ${
-        size === "sm" ? "h-5 w-5" : "h-6 w-6"
-      }`}
-    >
-      <span
-        style={{ backgroundColor: meta.swatchSidebar }}
-        className={`absolute inset-y-0 left-0 ${size === "sm" ? "w-1.5" : "w-2"}`}
-      />
-      <span
-        style={{ backgroundColor: meta.swatchAccent }}
-        className={`relative z-10 rounded-full ${
-          size === "sm" ? "ml-0.5 h-1.5 w-1.5" : "ml-1 h-2 w-2"
-        }`}
-      />
+    <span aria-hidden="true" className="flex shrink-0 items-center -space-x-1">
+      {swatches.map((hex, i) => (
+        <span
+          key={`${hex}-${i}`}
+          style={{ backgroundColor: hex }}
+          className={`${dim} rounded-full border border-[var(--border-strong)] shadow-xs`}
+        />
+      ))}
     </span>
   );
 }
@@ -77,6 +56,7 @@ export function ThemePickerPopover({
   const panelRef = useRef<HTMLDivElement | null>(null);
 
   const currentMeta = getThemeMeta(themeId);
+  const isDark = currentMeta.polarity === "dark";
 
   useEffect(() => {
     setMounted(true);
@@ -86,7 +66,7 @@ export function ThemePickerPopover({
     const btn = buttonRef.current;
     if (!btn) return;
     const rect = btn.getBoundingClientRect();
-    const panelWidth = Math.min(340, window.innerWidth - 24);
+    const panelWidth = Math.min(272, window.innerWidth - 24);
     const margin = 12;
     const preferredLeft =
       window.innerWidth < 640
@@ -99,7 +79,7 @@ export function ThemePickerPopover({
       Math.min(window.innerWidth - panelWidth - margin, preferredLeft)
     );
     const spaceAbove = rect.top;
-    const openUpward = spaceAbove > 310;
+    const openUpward = spaceAbove > 315;
     if (openUpward) {
       setPos({
         bottom: window.innerHeight - rect.top + 10,
@@ -117,18 +97,6 @@ export function ThemePickerPopover({
     if (!open) return;
     updatePosition();
 
-    // Move keyboard focus directly into the portaled menu for WAI-ARIA navigation
-    const focusTimer = window.setTimeout(() => {
-      const items = panelRef.current?.querySelectorAll<HTMLButtonElement>(
-        '[role="menuitemradio"]'
-      );
-      if (!items || items.length === 0) return;
-      const checked = Array.from(items).find(
-        (el) => el.getAttribute("aria-checked") === "true"
-      );
-      (checked ?? items[0]).focus();
-    }, 30);
-
     const onDocClick = (e: MouseEvent) => {
       const target = e.target as Node;
       if (
@@ -144,26 +112,6 @@ export function ThemePickerPopover({
         e.preventDefault();
         setOpen(false);
         buttonRef.current?.focus();
-        return;
-      }
-      const items = panelRef.current?.querySelectorAll<HTMLButtonElement>(
-        '[role="menuitemradio"]'
-      );
-      if (!items || items.length === 0) return;
-      const list = Array.from(items);
-      const curIdx = list.indexOf(document.activeElement as HTMLButtonElement);
-      if (e.key === "ArrowDown" || e.key === "ArrowRight") {
-        e.preventDefault();
-        list[(curIdx + 1 + list.length) % list.length].focus();
-      } else if (e.key === "ArrowUp" || e.key === "ArrowLeft") {
-        e.preventDefault();
-        list[(curIdx - 1 + list.length) % list.length].focus();
-      } else if (e.key === "Home") {
-        e.preventDefault();
-        list[0].focus();
-      } else if (e.key === "End") {
-        e.preventDefault();
-        list[list.length - 1].focus();
       }
     };
     document.addEventListener("mousedown", onDocClick);
@@ -171,13 +119,26 @@ export function ThemePickerPopover({
     window.addEventListener("resize", updatePosition);
     window.addEventListener("scroll", updatePosition, true);
     return () => {
-      window.clearTimeout(focusTimer);
       document.removeEventListener("mousedown", onDocClick);
       document.removeEventListener("keydown", onKey);
       window.removeEventListener("resize", updatePosition);
       window.removeEventListener("scroll", updatePosition, true);
     };
   }, [open, updatePosition]);
+
+  const handleSetPolarity = (nextPolarity: ThemePolarity) => {
+    if (nextPolarity === currentMeta.polarity) return;
+    sfx.tick(nextPolarity === "light" ? 560 : 480);
+    onSelectTheme(getThemeIdForMoodAndPolarity(currentMeta.mood, nextPolarity));
+  };
+
+  const handleSetElement = (nextMood: ThemeMood) => {
+    const nextId = getThemeIdForMoodAndPolarity(nextMood, currentMeta.polarity);
+    sfx.tick(540);
+    if (nextId !== themeId) {
+      onSelectTheme(nextId);
+    }
+  };
 
   return (
     <div className="relative">
@@ -188,28 +149,17 @@ export function ThemePickerPopover({
           setOpen((v) => !v);
           sfx.tick(520);
         }}
-        aria-haspopup="menu"
+        aria-haspopup="dialog"
         aria-expanded={open}
-        title={`Theme: ${currentMeta.name}`}
-        aria-label={`Choose theme (currently ${currentMeta.name})`}
+        title={`Theme: ${currentMeta.moodLabel} - ${currentMeta.name} (${isDark ? "Dark" : "Light"})`}
+        aria-label={`Theme and element palette (currently ${currentMeta.moodLabel}, ${currentMeta.name})`}
         className={`group flex h-8 w-8 items-center justify-center rounded-xl transition cursor-pointer ${
           open
             ? "bg-white/[0.09] text-zinc-100"
             : "text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06]"
         }`}
       >
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.span
-            key={currentMeta.id}
-            initial={{ opacity: 0, rotate: -24, scale: 0.8 }}
-            animate={{ opacity: 1, rotate: 0, scale: 1 }}
-            exit={{ opacity: 0, rotate: 24, scale: 0.8 }}
-            transition={{ duration: 0.28, ease: EASE_PEACE }}
-            className="flex items-center justify-center"
-          >
-            <ThemeTriggerIcon themeMeta={currentMeta} className="h-4 w-4" />
-          </motion.span>
-        </AnimatePresence>
+        <Palette className="h-4 w-4" strokeWidth={1.75} />
       </button>
 
       {mounted &&
@@ -218,8 +168,8 @@ export function ThemePickerPopover({
             {open && pos && (
               <motion.div
                 ref={panelRef}
-                role="menu"
-                aria-label="Choose theme"
+                role="dialog"
+                aria-label="Choose light or dark mode and element palette"
                 initial={{ opacity: 0, y: pos.bottom ? 6 : -6, scale: 0.98 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: pos.bottom ? 4 : -4, scale: 0.98 }}
@@ -229,62 +179,87 @@ export function ThemePickerPopover({
                   left: pos.left,
                   top: pos.top,
                   bottom: pos.bottom,
-                  width: "min(340px, calc(100vw - 24px))",
+                  width: "min(272px, calc(100vw - 24px))",
                 }}
-                className="z-[130] rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated)] p-3.5 shadow-2xl space-y-3"
+                className="z-[130] rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated)] p-3.5 shadow-2xl"
               >
-                <div className="flex items-center justify-between px-1">
-                  <span className="text-[11px] uppercase tracking-[0.14em] text-zinc-500">
-                    Theme
-                  </span>
-                  <span className="text-[11px] text-zinc-400">
-                    {currentMeta.name}
-                  </span>
+                {/* Light / Dark Mode Switch */}
+                <div
+                  role="group"
+                  aria-label="Appearance mode"
+                  className="grid grid-cols-2 gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-obsidian)] p-1"
+                >
+                  <button
+                    type="button"
+                    aria-pressed={!isDark}
+                    onClick={() => handleSetPolarity("light")}
+                    className={`flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                      !isDark
+                        ? "bg-[var(--bg-elevated)] text-zinc-50 shadow-xs border border-[var(--border-subtle)]"
+                        : "text-zinc-400 hover:text-zinc-100"
+                    }`}
+                  >
+                    <Sun className="h-3.5 w-3.5" />
+                    <span>Light</span>
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={isDark}
+                    onClick={() => handleSetPolarity("dark")}
+                    className={`flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                      isDark
+                        ? "bg-[var(--bg-elevated)] text-zinc-50 shadow-xs border border-[var(--border-subtle)]"
+                        : "text-zinc-400 hover:text-zinc-100"
+                    }`}
+                  >
+                    <Moon className="h-3.5 w-3.5" />
+                    <span>Dark</span>
+                  </button>
                 </div>
 
-                <div className="space-y-2.5">
-                  {THEME_GROUPS.map((group) => (
-                    <div key={group.mood} className="space-y-1">
-                      <div className="px-1 text-[10px] uppercase tracking-[0.12em] text-zinc-500">
-                        {group.label}
-                      </div>
-                      <div className="grid grid-cols-2 gap-1.5">
-                        {[group.light, group.dark].map((opt) => {
-                          const active = opt.id === themeId;
-                          return (
-                            <button
-                              key={opt.id}
-                              type="button"
-                              role="menuitemradio"
-                              aria-checked={active}
-                              onClick={() => {
-                                onSelectTheme(opt.id);
-                                setOpen(false);
-                              }}
-                              className={`flex items-center gap-2 rounded-xl border px-2.5 py-2 text-left transition-colors cursor-pointer ${
-                                active
-                                  ? "border-[var(--border-strong)] bg-white/[0.09] text-zinc-50 font-medium"
-                                  : "border-[var(--border-subtle)] bg-white/[0.02] text-zinc-300 hover:bg-white/[0.06] hover:text-zinc-100"
-                              }`}
-                            >
-                              <ThemeMiniSwatch meta={opt} size="sm" />
-                              <div className="min-w-0 flex-1">
-                                <div className="text-[11px] leading-tight whitespace-nowrap">
-                                  {opt.shortName}
-                                </div>
-                                <div className="text-[10px] text-zinc-500 leading-tight mt-0.5">
-                                  {opt.polarity === "light" ? "Light" : "Dark"}
-                                </div>
-                              </div>
-                              {active && (
-                                <Check className="h-3 w-3 shrink-0 text-[var(--theme-accent)]" />
-                              )}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  ))}
+                {/* 4 Element Palettes */}
+                <p className="mt-3.5 mb-2 px-1 text-[11px] font-medium uppercase tracking-[0.12em] text-zinc-500">
+                  Element palette
+                </p>
+
+                <div role="radiogroup" aria-label="Element palette" className="space-y-1">
+                  {THEME_GROUPS.map((group) => {
+                    const selected = currentMeta.mood === group.mood;
+                    const variant = isDark ? group.dark : group.light;
+                    return (
+                      <button
+                        key={group.mood}
+                        type="button"
+                        role="radio"
+                        aria-checked={selected}
+                        onClick={() => handleSetElement(group.mood)}
+                        className={`flex min-h-[44px] w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left transition-colors cursor-pointer ${
+                          selected
+                            ? "bg-[var(--theme-accent-soft)] text-zinc-50"
+                            : "text-zinc-300 hover:bg-white/[0.05] hover:text-zinc-100"
+                        }`}
+                      >
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <OverlappingSwatches swatches={variant.swatches} size="sm" />
+                          <div className="min-w-0">
+                            <p className="text-xs font-medium leading-tight text-zinc-100">
+                              {group.label}
+                              <span className="ml-1.5 font-normal text-zinc-400">
+                                ({variant.name})
+                              </span>
+                            </p>
+                            <p className="text-[10.5px] leading-tight text-zinc-500 mt-0.5">
+                              {group.feel}
+                            </p>
+                          </div>
+                        </div>
+
+                        {selected ? (
+                          <Check className="h-4 w-4 shrink-0 text-[var(--theme-accent)]" />
+                        ) : null}
+                      </button>
+                    );
+                  })}
                 </div>
               </motion.div>
             )}
@@ -295,7 +270,7 @@ export function ThemePickerPopover({
   );
 }
 
-/** Full-width Settings theme gallery (3 moods x Light/Dark) */
+/** Full-width Settings theme gallery (Light | Dark switch + 4 Elements) */
 export function ThemeSettingsCard({
   themeId,
   onSelectTheme,
@@ -303,75 +278,109 @@ export function ThemeSettingsCard({
   themeId: ThemeId;
   onSelectTheme: (nextId: ThemeId) => void;
 }) {
+  const currentMeta = getThemeMeta(themeId);
+  const isDark = currentMeta.polarity === "dark";
+
   return (
     <section
       id="appearance"
       className="mirror-card rounded-3xl p-6 space-y-5 scroll-mt-8"
     >
-      <div className="flex items-center gap-3">
-        <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-emerald-500/12 text-emerald-300 shrink-0">
-          <Palette className="h-5 w-5" />
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-emerald-500/12 text-emerald-300 shrink-0">
+            <Palette className="h-5 w-5" />
+          </div>
+          <div>
+            <h2 className="font-serif-soft text-lg text-zinc-100">
+              Theme &amp; Atmosphere
+            </h2>
+            <p className="text-xs text-zinc-400">
+              Switch Light or Dark and choose your element - Fire, Water, Earth, or Air.
+            </p>
+          </div>
         </div>
-        <div>
-          <h2 className="font-serif-soft text-lg text-zinc-100">
-            Theme &amp; Atmosphere
-          </h2>
-          <p className="text-xs text-zinc-400">
-            Choose the mood that feels calmest right now - Paper, Horizon, or Minimal.
-          </p>
+
+        {/* Light / Dark Segmented Toggle */}
+        <div
+          role="group"
+          aria-label="Appearance mode"
+          className="inline-flex h-9 items-center gap-0.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.025] p-1 text-xs shrink-0 self-start sm:self-auto"
+        >
+          <button
+            type="button"
+            aria-pressed={!isDark}
+            onClick={() => {
+              sfx.tick(560);
+              onSelectTheme(getThemeIdForMoodAndPolarity(currentMeta.mood, "light"));
+            }}
+            className={`inline-flex h-7 items-center gap-1.5 rounded-full px-3 font-medium transition-colors cursor-pointer ${
+              !isDark
+                ? "bg-zinc-100 text-zinc-950"
+                : "text-zinc-400 hover:text-zinc-100"
+            }`}
+          >
+            <Sun className="h-3.5 w-3.5" />
+            <span>Light</span>
+          </button>
+          <button
+            type="button"
+            aria-pressed={isDark}
+            onClick={() => {
+              sfx.tick(480);
+              onSelectTheme(getThemeIdForMoodAndPolarity(currentMeta.mood, "dark"));
+            }}
+            className={`inline-flex h-7 items-center gap-1.5 rounded-full px-3 font-medium transition-colors cursor-pointer ${
+              isDark
+                ? "bg-zinc-100 text-zinc-950"
+                : "text-zinc-400 hover:text-zinc-100"
+            }`}
+          >
+            <Moon className="h-3.5 w-3.5" />
+            <span>Dark</span>
+          </button>
         </div>
       </div>
 
-      <div className="space-y-4">
-        {THEME_GROUPS.map((group) => (
-          <div key={group.mood} className="space-y-2">
-            <div className="flex items-baseline justify-between gap-2">
-              <span className="text-xs font-medium text-zinc-200">
-                {group.label}
-              </span>
-              <span className="text-[11px] text-zinc-500">
-                {group.description}
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              {[group.light, group.dark].map((opt) => {
-                const active = opt.id === themeId;
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => onSelectTheme(opt.id)}
-                    className={`rounded-2xl border px-3.5 py-3 text-left transition cursor-pointer flex items-center gap-3 ${
-                      active
-                        ? "border-emerald-400/50 bg-emerald-500/10 text-zinc-50"
-                        : "border-[var(--border-subtle)] bg-white/[0.02] text-zinc-300 hover:bg-white/[0.05] hover:border-[var(--border-strong)]"
-                    }`}
-                  >
-                    <ThemeMiniSwatch meta={opt} />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-medium text-zinc-100">
-                          {opt.name}
-                        </span>
-                        <span className="text-[10px] text-zinc-500">
-                          {opt.polarity === "light" ? "Light" : "Dark"}
-                        </span>
-                      </div>
-                      <div className="text-[11px] text-zinc-400 mt-0.5 line-clamp-1">
-                        {opt.tagline}
-                      </div>
-                    </div>
-                    {active && (
-                      <Check className="h-4 w-4 shrink-0 text-[var(--theme-accent)]" />
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        ))}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        {THEME_GROUPS.map((group) => {
+          const active = currentMeta.mood === group.mood;
+          const variant = isDark ? group.dark : group.light;
+          return (
+            <button
+              key={group.mood}
+              type="button"
+              aria-pressed={active}
+              onClick={() => {
+                sfx.tick(540);
+                onSelectTheme(variant.id);
+              }}
+              className={`rounded-2xl border px-4 py-3.5 text-left transition cursor-pointer flex items-center gap-3.5 ${
+                active
+                  ? "border-[var(--border-strong)] bg-[var(--theme-accent-soft)] text-zinc-50"
+                  : "border-[var(--border-subtle)] bg-white/[0.02] text-zinc-300 hover:bg-white/[0.05] hover:border-[var(--border-strong)]"
+              }`}
+            >
+              <OverlappingSwatches swatches={variant.swatches} size="md" />
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-medium text-zinc-100">
+                    {group.label} · {variant.name}
+                  </span>
+                  <span className="text-[10.5px] text-zinc-500 shrink-0">
+                    {group.feel}
+                  </span>
+                </div>
+                <div className="text-[11px] text-zinc-400 mt-0.5 line-clamp-1">
+                  {variant.tagline}
+                </div>
+              </div>
+              {active && (
+                <Check className="h-4 w-4 shrink-0 text-[var(--theme-accent)]" />
+              )}
+            </button>
+          );
+        })}
       </div>
     </section>
   );

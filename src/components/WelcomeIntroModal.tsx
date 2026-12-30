@@ -65,7 +65,7 @@ export function WelcomeIntroModal({
   const [mounted, setMounted] = useState(false);
   const [step, setStep] = useState(0);
   const [draftName, setDraftName] = useState("");
-  const [selectedTheme, setSelectedTheme] = useState<ThemeId>("candlelight");
+  const [selectedTheme, setSelectedTheme] = useState<ThemeId>("starlight");
   const [couplesOptIn, setCouplesOptIn] = useState(false);
   const [initialNames, setInitialNames] = useState<PersonalNames>({
     myName: "",
@@ -320,39 +320,39 @@ export function WelcomeIntroModal({
                         <ArrowRight className="h-4 w-4" />
                       </button>
 
-                      {/* Warm Dark / Paper Light quick choice right on Step 0 */}
+                      {/* Starlight Dark / Sunlight Light quick choice right on Step 0 */}
                       <div className="flex items-center justify-center gap-2 pt-1">
                         <button
                           type="button"
                           onClick={() => {
                             sfx.tick(520);
-                            setSelectedTheme("candlelight");
-                            applyThemeId("candlelight");
+                            setSelectedTheme("starlight");
+                            applyThemeId("starlight");
                           }}
                           className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs whitespace-nowrap transition cursor-pointer ${
-                            selectedTheme !== "sunlit-linen"
+                            selectedTheme !== "sunlight"
                               ? "border-[var(--border-strong)] bg-white/[0.08] text-zinc-100 font-medium"
                               : "border-[var(--border-subtle)] text-zinc-400 hover:text-zinc-200"
                           }`}
                         >
                           <Moon className="h-3.5 w-3.5" />
-                          Warm Dark
+                          Starlight Dark
                         </button>
                         <button
                           type="button"
                           onClick={() => {
                             sfx.tick(560);
-                            setSelectedTheme("sunlit-linen");
-                            applyThemeId("sunlit-linen");
+                            setSelectedTheme("sunlight");
+                            applyThemeId("sunlight");
                           }}
                           className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs whitespace-nowrap transition cursor-pointer ${
-                            selectedTheme === "sunlit-linen"
+                            selectedTheme === "sunlight"
                               ? "border-[var(--border-strong)] bg-white/[0.08] text-zinc-100 font-medium"
                               : "border-[var(--border-subtle)] text-zinc-400 hover:text-zinc-200"
                           }`}
                         >
                           <Sun className="h-3.5 w-3.5" />
-                          Paper Light
+                          Sunlight Light
                         </button>
                       </div>
                     </SpokenLine>

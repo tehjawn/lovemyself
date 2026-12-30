@@ -546,4 +546,16 @@ test("Visual hygiene: zero unguarded radial-gradient or blur-2xl glow clipping a
     const src = read(rel);
     assert.match(src, /<PageHeader\b/, `${rel} must use shared PageHeader for consistent header alignment`);
   }
+
+  // Element Theme Picker (MyMori-style Light | Dark toggle + Palette icon + 4 Elements)
+  const themeSrc = read("src/lib/theme.ts");
+  for (const id of ["sunlight", "starlight", "rapids", "rain", "marble", "obsidian", "nimbus", "gale"]) {
+    assert.ok(themeSrc.includes(`id: "${id}"`), `Missing element theme ${id}`);
+  }
+  assert.match(themeSrc, /LEGACY_THEME_MIGRATION/, "Legacy theme IDs must migrate seamlessly");
+  const pickerSrc = read("src/components/ThemePickerPopover.tsx");
+  assert.match(pickerSrc, /<Palette className="h-4 w-4"/, "Theme trigger must use the Palette icon");
+  assert.match(pickerSrc, /Element palette/, "Theme popover must show Element palette picker");
+  assert.match(pickerSrc, /OverlappingSwatches/, "Theme picker must display overlapping color swatches");
+  assert.equal(pickerSrc.includes("\u2014"), false, "ThemePickerPopover.tsx must not contain em dashes");
 });
