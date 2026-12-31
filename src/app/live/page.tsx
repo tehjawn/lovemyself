@@ -6,8 +6,9 @@ import Link from "next/link";
 import { Check, Loader2, Shield, Sparkles } from "lucide-react";
 import { LinguisticScoreCard } from "@/components/LinguisticScoreCard";
 import { RotatingCalmText } from "@/components/RotatingCalmText";
-import type { CheckInRecord, ProsodyMetrics } from "@/types/mirror";
+import type { BodyTensionPoint, CheckInRecord, ProsodyMetrics } from "@/types/mirror";
 import { sfx } from "@/lib/sfx";
+import { isWebMode, webSaveCheckIn } from "@/lib/webStore";
 
 const BiometricHud = dynamic(
   () => import("@/components/BiometricHud").then((m) => m.BiometricHud),
@@ -53,6 +54,27 @@ export default function LiveMirrorStudioPage() {
         mediaType: "video",
         mediaDurationSec: prosody?.durationSec ?? null,
       };
+
+      if (isWebMode()) {
+        const saved = webSaveCheckIn({
+          entryDate: payload.entryDate,
+          anxietyScore: payload.anxietyScore,
+          moodScore: payload.moodScore,
+          tensionMap: payload.tensionMap as BodyTensionPoint[],
+          triggerText: payload.triggerText,
+          underlyingFear: payload.underlyingFear,
+          restraintWin: payload.restraintWin,
+          journalText: payload.journalText,
+          contextTags: payload.contextTags,
+          linkedMarkerIds: payload.linkedMarkerIds,
+          prosody: payload.prosody,
+          mediaType: null,
+          mediaDurationSec: payload.mediaDurationSec,
+        });
+        sfx.chime();
+        setSavedCheckIn(saved);
+        return;
+      }
 
       const fd = new FormData();
       fd.append("payload", JSON.stringify(payload));

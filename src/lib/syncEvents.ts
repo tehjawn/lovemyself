@@ -15,7 +15,11 @@ export type SyncTombstoneCollection =
   | "patterns"
   | "connections"
   | "bookmarks"
-  | "flashcards";
+  | "flashcards"
+  | "couples_space"
+  | "couples_appreciation"
+  | "couples_loop"
+  | "couples_reveal";
 
 export function emitLocalMutation(): void {
   if (typeof window === "undefined") return;

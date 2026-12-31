@@ -1426,6 +1426,34 @@ export function webBuildExport(format: "json" | "markdown"): {
     };
   }
 
+  let yearbook: unknown = undefined;
+  let ourselvesSpaces: unknown = undefined;
+  if (typeof window !== "undefined") {
+    try {
+      const ybRaw = window.localStorage.getItem("lovemyself_yearbook_v1");
+      if (ybRaw) yearbook = JSON.parse(ybRaw);
+    } catch {
+      // ignore
+    }
+    try {
+      const csRaw = window.localStorage.getItem("loveourselves_spaces_v2");
+      if (csRaw) {
+        const parsed = JSON.parse(csRaw) as {
+          spaces?: Array<{ id: string }>;
+          dataBySpace?: Record<string, Record<string, unknown>>;
+        };
+        if (Array.isArray(parsed.spaces)) {
+          ourselvesSpaces = parsed.spaces.map((space) => ({
+            space,
+            ...(parsed.dataBySpace?.[space.id] || {}),
+          }));
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }
+
   return {
     filename: `lovemyself-backup-${stamp}.json`,
     mime: "application/json;charset=utf-8",
@@ -1445,6 +1473,8 @@ export function webBuildExport(format: "json" | "markdown"): {
         epiphanies,
         connections,
         bookmarks,
+        ...(yearbook ? { yearbook } : {}),
+        ...(ourselvesSpaces ? { ourselvesSpaces } : {}),
       },
       null,
       2
@@ -1454,7 +1484,8 @@ export function webBuildExport(format: "json" | "markdown"): {
 
 export function webWipeAllData() {
   if (typeof window === "undefined") return;
-  const extraKeys = [
+  const knownKeys = new Set<string>([
+    ...Object.values(KEYS),
     "loveourselves_data_v1",
     "loveourselves_spaces_v2",
     "loveourselves_active_space_id_v1",
@@ -1468,13 +1499,43 @@ export function webWipeAllData() {
     "lovemyself_offline_queue_v1",
     "lovemyself_monthly_rollups_v1",
     "lovemyself_mind_canvas_v1",
-  ];
-  for (const key of [...Object.values(KEYS), ...extraKeys]) {
-    try {
-      window.localStorage.removeItem(key);
-    } catch {
-      // ignore
+    "lovemyself_cloud_sync_v1",
+    "lovemyself_privacy_lock_v1",
+    "lovemyself_flashcards_v1",
+    "lovemyself_yearbook_v1",
+    "lovemyself_appendix_reviews_v1",
+    "lovemyself_web_talk_messages_v1",
+    "loveourselves_web_talk_messages_v1",
+    "lovemyself_workspace_prefs_v1",
+    "lovemyself_storage_prefs_v1",
+    "lovemyself_sync_tombstones_v1",
+  ]);
+  try {
+    for (let i = window.localStorage.length - 1; i >= 0; i--) {
+      const k = window.localStorage.key(i);
+      if (
+        k &&
+        (knownKeys.has(k) ||
+          k.startsWith("lovemyself_") ||
+          k.startsWith("loveourselves_") ||
+          k.startsWith("mirror_"))
+      ) {
+        window.localStorage.removeItem(k);
+      }
     }
+  } catch {
+    for (const key of knownKeys) {
+      try {
+        window.localStorage.removeItem(key);
+      } catch {
+        // ignore
+      }
+    }
+  }
+  try {
+    window.sessionStorage.removeItem("lovemyself_privacy_unlocked_v1");
+  } catch {
+    // ignore
   }
   void clearDeepArchive();
 }

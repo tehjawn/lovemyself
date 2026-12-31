@@ -294,7 +294,7 @@ export const EMOTIONAL_MATURITY_DECK: EmotionalMaturityCard[] = [
     dimension: "direct_expression",
     tag: "Boundaries",
     front:
-      "A friend asks for a big favor on your only free day and you don't have the bandwidth. Clean way to say no?",
+      "A friend asks for a big favor on your only free day and you don't have the energy. Clean way to say no?",
     back: "Decline warmly without over-explaining or inventing excuses: 'I can't make it this Saturday - I need the day to recharge.'",
   },
   {

@@ -664,6 +664,51 @@ export default function VaultPage() {
     flash("Backup saved to your device. Erase option unlocked.");
   };
 
+  const handleImportJsonBackup = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setBusy(true);
+    setErrorMsg(null);
+    try {
+      const rawText = await file.text();
+      const { importPlainJsonBackup } = await import("@/lib/encryptedSync");
+      const counts = await importPlainJsonBackup(rawText);
+      const totalAdded =
+        counts.checkIns +
+        counts.assessments +
+        counts.wins +
+        counts.epiphanies +
+        counts.patterns +
+        counts.practiceSessions +
+        (counts.connections ?? 0) +
+        (counts.bookmarks ?? 0) +
+        counts.couplesPulses +
+        counts.couplesAssessments +
+        counts.couplesAppreciations +
+        counts.couplesLoops +
+        counts.couplesPassReveals +
+        counts.couplesPractice;
+      const extras = [
+        counts.yearbookUpdated ? "Yearbook" : "",
+        counts.flashcardsUpdated ? "Practice Deck" : "",
+      ].filter(Boolean);
+      if (totalAdded > 0 || extras.length > 0) {
+        const extraSuffix = extras.length > 0 ? ` (plus ${extras.join(" & ")})` : "";
+        flash(
+          `Restored ${totalAdded} item${totalAdded === 1 ? "" : "s"}${extraSuffix} from your JSON backup.`
+        );
+      } else {
+        flash("Backup checked - all entries in this file are already saved here.");
+      }
+      void loadAll();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Could not import JSON backup.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const runManage = async (
     action: "clear_demo" | "seed_demo" | "secure_wipe"
   ): Promise<boolean> => {
@@ -1253,6 +1298,17 @@ export default function VaultPage() {
                             <FileText className="h-3.5 w-3.5" />
                             Export Markdown
                           </button>
+                          <label className="inline-flex items-center gap-2 rounded-full border border-[var(--border-strong)] bg-white/[0.03] px-5 py-2.5 text-xs font-medium text-zinc-200 hover:bg-white/[0.07] transition cursor-pointer">
+                            <Upload className="h-3.5 w-3.5" />
+                            Import JSON Backup
+                            <input
+                              type="file"
+                              accept=".json,application/json"
+                              disabled={busy}
+                              onChange={handleImportJsonBackup}
+                              className="hidden"
+                            />
+                          </label>
                         </>
                       ) : (
                         <>
@@ -1278,6 +1334,17 @@ export default function VaultPage() {
                             <FileText className="h-3.5 w-3.5" />
                             Export Markdown
                           </a>
+                          <label className="inline-flex items-center gap-2 rounded-full border border-[var(--border-strong)] bg-white/[0.03] px-5 py-2.5 text-xs font-medium text-zinc-200 hover:bg-white/[0.07] transition cursor-pointer">
+                            <Upload className="h-3.5 w-3.5" />
+                            Import JSON Backup
+                            <input
+                              type="file"
+                              accept=".json,application/json"
+                              disabled={busy}
+                              onChange={handleImportJsonBackup}
+                              className="hidden"
+                            />
+                          </label>
 
                           {health && health.storage.demoCount > 0 ? (
                             <button

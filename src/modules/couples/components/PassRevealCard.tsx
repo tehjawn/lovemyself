@@ -150,21 +150,19 @@ export function PassRevealCard({
 
   const revealDraft = useAutoDraft(
     "couples_pass_reveal",
-    { promptIndex, stage, answerA, answerB },
+    { promptIndex, answerA },
     {
-      enabled: stage !== "revealed",
-      isEmpty: (d) => !d.answerA.trim() && !d.answerB.trim(),
+      enabled: stage === "partner_a",
+      isEmpty: (d) => !d.answerA.trim(),
     }
   );
 
   useEffect(() => {
     const saved = readDraft<{
       promptIndex?: number;
-      stage?: Stage;
       answerA?: string;
-      answerB?: string;
     }>("couples_pass_reveal");
-    if (saved?.data && (saved.data.answerA?.trim() || saved.data.answerB?.trim())) {
+    if (saved?.data && saved.data.answerA?.trim()) {
       if (
         typeof saved.data.promptIndex === "number" &&
         saved.data.promptIndex >= 0 &&
@@ -172,15 +170,7 @@ export function PassRevealCard({
       ) {
         setPromptIndex(saved.data.promptIndex);
       }
-      if (saved.data.answerA) setAnswerA(saved.data.answerA);
-      if (saved.data.answerB) setAnswerB(saved.data.answerB);
-      if (
-        saved.data.stage === "partner_a" ||
-        saved.data.stage === "handoff" ||
-        saved.data.stage === "partner_b"
-      ) {
-        setStage(saved.data.stage);
-      }
+      setAnswerA(saved.data.answerA);
       revealDraft.markHydrated(saved.updatedAt);
     } else {
       revealDraft.markHydrated(null);
@@ -205,6 +195,8 @@ export function PassRevealCard({
   const handleSealA = (e: React.FormEvent) => {
     e.preventDefault();
     if (!answerA.trim()) return;
+    // Clear plaintext draft before handing the device to Partner B
+    revealDraft.clearNow();
     sfx.tick(560);
     setStage("handoff");
   };

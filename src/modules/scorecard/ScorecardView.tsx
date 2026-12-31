@@ -724,6 +724,14 @@ export function ScorecardView() {
           </Link>
         </div>
 
+        {/* Gentle Echo - Quiet personal memory if the user has logged past wins or epiphanies */}
+        {echoPool.length > 0 && (
+          <GentleEchoCard
+            pool={echoPool}
+            initiallyDismissed={echoDismissedToday}
+          />
+        )}
+
         {/* Quiet preview of the 6 everyday skills */}
         <section className="space-y-3.5 pt-1">
           <div className="text-[13.5px] text-zinc-500">

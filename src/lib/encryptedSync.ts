@@ -626,29 +626,35 @@ export async function mergeSyncPayloadIntoCurrentRuntime(
   };
 
   if (Array.isArray(payload.ourselvesSpaces) && payload.ourselvesSpaces.length > 0) {
-    cCounts = mergeWebCouplesSpacesFromSync(payload.ourselvesSpaces);
+    cCounts = mergeWebCouplesSpacesFromSync(payload.ourselvesSpaces, mergedTombstones);
   } else if (payload.ourselves) {
     const now = new Date().toISOString();
     const sid = payload.ourselves.spaceId || "default";
-    cCounts = mergeWebCouplesSpacesFromSync([
-      {
-        space: payload.ourselves.space ?? {
-          id: sid,
-          partnerName: payload.ourselves.profile?.partnerName || payload.personalNames?.partnerName || "",
-          label: "",
-          status: "active",
-          createdAt: now,
-          archivedAt: null,
-          updatedAt: now,
+    cCounts = mergeWebCouplesSpacesFromSync(
+      [
+        {
+          space: payload.ourselves.space ?? {
+            id: sid,
+            partnerName:
+              payload.ourselves.profile?.partnerName ||
+              payload.personalNames?.partnerName ||
+              "",
+            label: "",
+            status: "active",
+            createdAt: now,
+            archivedAt: null,
+            updatedAt: now,
+          },
+          pulses: payload.ourselves.pulses || [],
+          assessments: payload.ourselves.assessments || [],
+          appreciations: payload.ourselves.appreciations || [],
+          loops: payload.ourselves.loops || [],
+          practiceSessions: payload.ourselves.practiceSessions || [],
+          passReveals: payload.ourselves.passReveals || [],
         },
-        pulses: payload.ourselves.pulses || [],
-        assessments: payload.ourselves.assessments || [],
-        appreciations: payload.ourselves.appreciations || [],
-        loops: payload.ourselves.loops || [],
-        practiceSessions: payload.ourselves.practiceSessions || [],
-        passReveals: payload.ourselves.passReveals || [],
-      },
-    ]);
+      ],
+      mergedTombstones
+    );
   }
 
   return {
@@ -666,4 +672,188 @@ export async function mergeSyncPayloadIntoCurrentRuntime(
     yearbookUpdated,
     ...cCounts,
   };
+}
+
+function stableBackupId(prefix: string, seed: string): string {
+  let h = 2166136261;
+  for (let i = 0; i < seed.length; i++) {
+    h ^= seed.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return `${prefix}-${(h >>> 0).toString(36)}`;
+}
+
+/**
+ * Restores a plain JSON backup exported from either Web mode (`webBuildExport("json")`)
+ * or Local Mac mode (`/api/sovereignty/export?format=json`), or an unencrypted SyncPayload.
+ * Merges non-destructively into the current runtime (never overwrites newer entries).
+ */
+export async function importPlainJsonBackup(rawText: string): Promise<SyncMergeCounts> {
+  let parsed: Record<string, unknown>;
+  try {
+    parsed = JSON.parse(rawText) as Record<string, unknown>;
+  } catch {
+    throw new Error("This file is not valid JSON. Please choose a LoveMyself .json backup file.");
+  }
+
+  if (!parsed || typeof parsed !== "object") {
+    throw new Error("Backup file is empty or unreadable.");
+  }
+
+  if (parsed.cipher === "AES-256-GCM" && parsed.ciphertextB64) {
+    throw new Error(
+      "This is an encrypted .mirror-sync file. Import it under Privacy & Sync -> Encrypted Backup instead."
+    );
+  }
+
+  // Case 1: Full SyncPayload shape
+  if (parsed.version === 1 && parsed.myself && typeof parsed.myself === "object") {
+    return mergeSyncPayloadIntoCurrentRuntime(parsed as unknown as SyncPayload);
+  }
+
+  const hasRecognizedBackupField = [
+    "checkIns",
+    "assessments",
+    "wins",
+    "epiphanies",
+    "softSpots",
+    "patterns",
+    "practice",
+    "practiceSessions",
+    "connections",
+    "bookmarks",
+    "yearbook",
+    "ourselvesSpaces",
+  ].some((k) => Array.isArray(parsed[k]) || (parsed[k] && typeof parsed[k] === "object"));
+
+  if (!hasRecognizedBackupField) {
+    throw new Error(
+      "No LoveMyself entries were found in this JSON file. Please pick a backup exported from Settings."
+    );
+  }
+
+  const now = new Date().toISOString();
+  const rawCheckIns = Array.isArray(parsed.checkIns) ? (parsed.checkIns as CheckInRecord[]) : [];
+  const rawAssessments = Array.isArray(parsed.assessments)
+    ? (parsed.assessments as AssessmentAttempt[])
+    : [];
+  const rawPractice = Array.isArray(parsed.practice)
+    ? (parsed.practice as PracticeSessionRecord[])
+    : Array.isArray(parsed.practiceSessions)
+      ? (parsed.practiceSessions as PracticeSessionRecord[])
+      : [];
+  const rawConnections = Array.isArray(parsed.connections)
+    ? (parsed.connections as CareConnectionRecord[])
+    : [];
+  const rawBookmarks = Array.isArray(parsed.bookmarks)
+    ? (parsed.bookmarks as ResourceBookmarkRecord[])
+    : [];
+
+  const rawWins = Array.isArray(parsed.wins) ? (parsed.wins as Record<string, unknown>[]) : [];
+  const normalizedWins: SmallWinRecord[] = rawWins
+    .filter((w) => w && typeof w.title === "string" && w.title.trim())
+    .map((w) => {
+      const winDate = typeof w.winDate === "string" && w.winDate ? w.winDate : now.slice(0, 10);
+      const title = String(w.title).trim();
+      const note = typeof w.note === "string" ? w.note : "";
+      const createdAt = typeof w.createdAt === "string" && w.createdAt ? w.createdAt : `${winDate}T12:00:00.000Z`;
+      return {
+        id: typeof w.id === "string" && w.id ? w.id : stableBackupId("imp-win", `${winDate}|${title}|${note}`),
+        title,
+        note,
+        sticker: (typeof w.sticker === "string" && w.sticker ? w.sticker : "daisy") as SmallWinRecord["sticker"],
+        winDate,
+        pinned: Boolean(w.pinned),
+        createdAt,
+      };
+    });
+
+  const rawEpiphanies = Array.isArray(parsed.epiphanies)
+    ? (parsed.epiphanies as Record<string, unknown>[])
+    : [];
+  const normalizedEpiphanies: EpiphanyRecord[] = rawEpiphanies
+    .filter((e) => e && typeof e.insight === "string" && e.insight.trim())
+    .map((e) => {
+      const entryDate =
+        typeof e.entryDate === "string" && e.entryDate ? e.entryDate : now.slice(0, 10);
+      const insight = String(e.insight).trim();
+      const context = typeof e.context === "string" ? e.context : "";
+      const createdAt =
+        typeof e.createdAt === "string" && e.createdAt ? e.createdAt : `${entryDate}T12:00:00.000Z`;
+      return {
+        id:
+          typeof e.id === "string" && e.id
+            ? e.id
+            : stableBackupId("imp-epi", `${entryDate}|${insight}|${context}`),
+        insight,
+        context,
+        theme: (typeof e.theme === "string" && e.theme ? e.theme : "perspective") as EpiphanyRecord["theme"],
+        sourceAuthor: typeof e.sourceAuthor === "string" ? e.sourceAuthor : null,
+        sourceLibraryId: typeof e.sourceLibraryId === "string" ? e.sourceLibraryId : null,
+        entryDate,
+        pinned: Boolean(e.pinned),
+        archived: Boolean(e.archived),
+        tendedCount: typeof e.tendedCount === "number" ? e.tendedCount : 0,
+        lastTendedAt: typeof e.lastTendedAt === "string" ? e.lastTendedAt : null,
+        createdAt,
+      };
+    });
+
+  const rawPatterns = Array.isArray(parsed.softSpots)
+    ? (parsed.softSpots as Record<string, unknown>[])
+    : Array.isArray(parsed.patterns)
+      ? (parsed.patterns as Record<string, unknown>[])
+      : [];
+  const normalizedPatterns: SoftSpotRecord[] = rawPatterns
+    .filter((p) => p && typeof p.title === "string" && p.title.trim())
+    .map((p) => {
+      const title = String(p.title).trim();
+      const createdAt = typeof p.createdAt === "string" && p.createdAt ? p.createdAt : now;
+      const updatedAt = typeof p.updatedAt === "string" && p.updatedAt ? p.updatedAt : createdAt;
+      return {
+        id: typeof p.id === "string" && p.id ? p.id : stableBackupId("imp-pat", title.toLowerCase()),
+        title,
+        emblem: (typeof p.emblem === "string" && p.emblem ? p.emblem : "pebble") as SoftSpotRecord["emblem"],
+        stage: (typeof p.stage === "string" && p.stage ? p.stage : "tender") as SoftSpotRecord["stage"],
+        protecting: typeof p.protecting === "string" ? p.protecting : "",
+        gentleAnchor: typeof p.gentleAnchor === "string" ? p.gentleAnchor : "",
+        bodyCues: Array.isArray(p.bodyCues) ? p.bodyCues.map(String) : [],
+        oldReflexes: Array.isArray(p.oldReflexes) ? p.oldReflexes.map(String) : [],
+        dimension: typeof p.dimension === "string" ? p.dimension : null,
+        visitedCount: typeof p.visitedCount === "number" ? p.visitedCount : 0,
+        handledCount: typeof p.handledCount === "number" ? p.handledCount : 0,
+        lastVisitedAt: typeof p.lastVisitedAt === "string" ? p.lastVisitedAt : null,
+        lastHandledAt: typeof p.lastHandledAt === "string" ? p.lastHandledAt : null,
+        createdAt,
+        updatedAt,
+      };
+    });
+
+  const currentCouples = await loadCouplesData();
+  const payload: SyncPayload = {
+    version: 1,
+    exportedAt: typeof parsed.exportedAt === "string" ? parsed.exportedAt : now,
+    sourceRuntime: isWebMode() ? "web" : "local",
+    personalNames: getPersonalNames(),
+    myself: {
+      checkIns: rawCheckIns,
+      assessments: rawAssessments,
+      wins: normalizedWins,
+      epiphanies: normalizedEpiphanies,
+      patterns: normalizedPatterns,
+      practiceSessions: rawPractice,
+      connections: rawConnections,
+      bookmarks: rawBookmarks,
+      yearbook:
+        parsed.yearbook && typeof parsed.yearbook === "object"
+          ? (parsed.yearbook as YearbookStore)
+          : undefined,
+    },
+    ourselves: currentCouples,
+    ourselvesSpaces: Array.isArray(parsed.ourselvesSpaces)
+      ? (parsed.ourselvesSpaces as CouplesSpaceSyncBundle[])
+      : undefined,
+  };
+
+  return mergeSyncPayloadIntoCurrentRuntime(payload);
 }

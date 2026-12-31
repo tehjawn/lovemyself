@@ -594,3 +594,62 @@ test("Visual hygiene: zero unguarded radial-gradient or blur-2xl glow clipping a
   assert.equal(scorecardSrc.includes("\u2014"), false, "ScorecardView.tsx must not contain em dashes");
   assert.match(appShellSrc, /min-h-\[45px\][\s\S]{0,1400}?text-\[15\.5px\] sm:text-\[16px\]/, "Sidebar nav rows must use comfortable 44-46px height and 15.5-16px labels");
 });
+
+test("User testing priorities: secure web wipe, /live web guard, couples tombstones, JSON restore, desktop Check a Draft & Take a Breath bridge", () => {
+  // 1. Complete webWipeAllData prefix sweep + sessionStorage unlock + IndexedDB clear
+  const webStoreSrc = read("src/lib/webStore.ts");
+  assert.match(webStoreSrc, /k\.startsWith\("lovemyself_"\)/, "webWipeAllData must prefix-sweep lovemyself_* keys");
+  assert.match(webStoreSrc, /k\.startsWith\("loveourselves_"\)/, "webWipeAllData must prefix-sweep loveourselves_* keys");
+  assert.match(webStoreSrc, /lovemyself_privacy_unlocked_v1/, "webWipeAllData must clear session privacy unlock flag");
+  assert.match(webStoreSrc, /clearDeepArchive\(\)/, "webWipeAllData must wipe IndexedDB deep archive");
+
+  // 2. /live web mode saves cleanly via webSaveCheckIn instead of failing on /api/check-ins
+  const liveSrc = read("src/app/live/page.tsx");
+  assert.match(liveSrc, /if \(isWebMode\(\)\)/, "/live saveSessionAsCheckIn must branch cleanly for web mode");
+  assert.match(liveSrc, /webSaveCheckIn\(/, "/live must persist check-in via webSaveCheckIn in web mode");
+
+  // 3. Couples sync tombstones across web and local SQLite
+  const syncEventsSrc = read("src/lib/syncEvents.ts");
+  for (const col of ["couples_space", "couples_appreciation", "couples_loop", "couples_reveal"]) {
+    assert.ok(syncEventsSrc.includes(`"${col}"`), `SyncTombstoneCollection must include ${col}`);
+  }
+  const couplesStoreSrc = read("src/lib/couplesStore.ts");
+  assert.match(couplesStoreSrc, /recordSyncTombstone\("couples_space"/, "deleteCouplesSpace must record tombstone");
+  assert.match(couplesStoreSrc, /recordSyncTombstone\("couples_appreciation"/, "deleteCouplesAppreciation must record tombstone");
+  assert.match(couplesStoreSrc, /recordSyncTombstone\("couples_loop"/, "deleteCouplesLoop must record tombstone");
+  assert.match(couplesStoreSrc, /recordSyncTombstone\("couples_reveal"/, "deleteCouplesPassReveal must record tombstone");
+  const syncRouteSrc = read("src/app/api/sovereignty/sync/route.ts");
+  assert.match(syncRouteSrc, /couples_space:\s*\{/, "SQLite sync route must apply couples_space tombstones");
+  assert.match(syncRouteSrc, /isTombstoned\("couples_reveal"/, "SQLite sync route must skip tombstoned pass reveals");
+
+  // 4. Plain-JSON backup restore in encryptedSync.ts & Settings -> Data & Backups
+  const encSyncSrc = read("src/lib/encryptedSync.ts");
+  assert.match(encSyncSrc, /export async function importPlainJsonBackup\(/, "encryptedSync must export importPlainJsonBackup");
+  const vaultSrc = read("src/app/vault/page.tsx");
+  assert.match(vaultSrc, /Import JSON Backup/, "Settings Data & Backups must offer Import JSON Backup");
+
+  // 5. Desktop Talk Check a Draft parity via shared DraftCheckerPanel
+  const draftPanelSrc = read("src/modules/talk/DraftCheckerPanel.tsx");
+  assert.match(draftPanelSrc, /export function DraftCheckerPanel\(/, "Shared DraftCheckerPanel must exist");
+  assert.equal(draftPanelSrc.includes("\u2014"), false, "DraftCheckerPanel.tsx must not contain em dashes");
+  const talkViewSrc = read("src/modules/talk/TalkView.tsx");
+  assert.match(talkViewSrc, /<DraftCheckerPanel\b/, "Desktop TalkView must render DraftCheckerPanel");
+  assert.match(talkViewSrc, /tab === "draft"/, "Desktop TalkView must honor ?tab=draft");
+
+  // 6. Take a Breath persists preferences + offers calm closing bridges
+  const breathSrc = read("src/components/PauseGroundModal.tsx");
+  assert.match(breathSrc, /lovemyself_breath_prefs_v1/, "Take a Breath must persist rhythm/duration preferences");
+  assert.match(breathSrc, /Check a draft →/, "Take a Breath Words step must bridge to Check a draft");
+  assert.match(breathSrc, /Log how I feel →/, "Take a Breath Words step must bridge to Quick Check-in");
+  assert.equal(breathSrc.includes("\u2014"), false, "PauseGroundModal.tsx must not contain em dashes");
+
+  // 7. Light warmth, label clarity, jargon cleanup & Pass & Reveal draft privacy
+  const scorecardSrc = read("src/modules/scorecard/ScorecardView.tsx");
+  const firstRunSection = scorecardSrc.split("if (!evaluation)")[1]?.split("// Returning user view")[0] ?? "";
+  assert.match(firstRunSection, /<GentleEchoCard\b/, "First-run Summary should show GentleEchoCard when past wins/epiphanies exist");
+  assert.match(read("src/modules/epiphanies/EpiphaniesView.tsx"), /Curated Quotes/, "Epiphanies secondary tab should be labeled Curated Quotes");
+  assert.doesNotMatch(read("src/modules/flashcards/deck.ts"), /\bbandwidth\b/i, "Practice Deck should avoid corporate jargon like bandwidth");
+  const passRevealSrc = read("src/modules/couples/components/PassRevealCard.tsx");
+  assert.match(passRevealSrc, /enabled:\s*stage === "partner_a"/, "Pass & Reveal auto-draft should only persist while Partner A is typing");
+  assert.match(passRevealSrc, /handleSealA[\s\S]{0,200}?revealDraft\.clearNow\(\)/, "Pass & Reveal must clear plaintext draft immediately when Partner A seals their answer");
+});

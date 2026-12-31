@@ -14,6 +14,7 @@ import {
 import { formatCouplesSpaceExport } from "@/lib/couplesExport";
 import { isWebMode } from "@/lib/runtime";
 import { safeSetLocalStorage } from "@/lib/storageHealth";
+import { readSyncTombstones, recordSyncTombstone } from "@/lib/syncEvents";
 import type { CouplesPillarId } from "@/modules/couples/pillars";
 import type {
   CouplesAppreciationRecord,
@@ -650,6 +651,7 @@ export async function restoreCouplesSpace(
 }
 
 export async function deleteCouplesSpace(spaceId: string): Promise<CouplesSpacesState> {
+  recordSyncTombstone("couples_space", spaceId);
   if (!isWebMode()) {
     try {
       const res = await fetch(
@@ -799,7 +801,8 @@ export function collectWebCouplesSpacesForSync(): {
 }
 
 export function mergeWebCouplesSpacesFromSync(
-  incomingSpaces: CouplesSpaceSyncBundle[]
+  incomingSpaces: CouplesSpaceSyncBundle[],
+  tombstones?: Record<string, string>
 ): {
   couplesPulses: number;
   couplesAssessments: number;
@@ -809,6 +812,38 @@ export function mergeWebCouplesSpacesFromSync(
   couplesPractice: number;
 } {
   const store = readLocalSpacesStore();
+  const activeTombstones = tombstones ?? readSyncTombstones();
+  const isDeleted = (col: string, id: string, itemTs?: string) => {
+    const deletedAt = activeTombstones[`${col}:${id}`];
+    if (!deletedAt) return false;
+    return !itemTs || deletedAt >= itemTs;
+  };
+
+  // Prune any locally held spaces or items covered by incoming tombstones
+  store.spaces = store.spaces.filter(
+    (s) => !isDeleted("couples_space", s.id, s.updatedAt || s.createdAt)
+  );
+  for (const sid of Object.keys(store.dataBySpace)) {
+    if (isDeleted("couples_space", sid)) {
+      delete store.dataBySpace[sid];
+      continue;
+    }
+    const curr = store.dataBySpace[sid];
+    if (!curr) continue;
+    store.dataBySpace[sid] = {
+      ...curr,
+      appreciations: (curr.appreciations || []).filter(
+        (a) => !isDeleted("couples_appreciation", a.id, a.createdAt)
+      ),
+      loops: (curr.loops || []).filter(
+        (l) => !isDeleted("couples_loop", l.id, l.updatedAt || l.createdAt)
+      ),
+      passReveals: (curr.passReveals || []).filter(
+        (r) => !isDeleted("couples_reveal", r.id, r.createdAt)
+      ),
+    };
+  }
+
   const counts = {
     couplesPulses: 0,
     couplesAssessments: 0,
@@ -818,25 +853,41 @@ export function mergeWebCouplesSpacesFromSync(
     couplesPractice: 0,
   };
 
-  const mergeArr = <T extends { id: string }>(existing: T[], incoming: T[]) => {
-    const seen = new Set(existing.map((i) => i.id));
-    const toAdd = (incoming || []).filter((i) => i && i.id && !seen.has(i.id));
-    return { merged: [...toAdd, ...existing], added: toAdd.length };
+  const mergeArr = <T extends { id: string; createdAt?: string; updatedAt?: string }>(
+    existing: T[],
+    incoming: T[],
+    tombstoneCol?: string
+  ) => {
+    const liveExisting = tombstoneCol
+      ? existing.filter((i) => !isDeleted(tombstoneCol, i.id, i.updatedAt || i.createdAt))
+      : existing;
+    const seen = new Set(liveExisting.map((i) => i.id));
+    const toAdd = (incoming || []).filter(
+      (i) =>
+        i &&
+        i.id &&
+        !seen.has(i.id) &&
+        (!tombstoneCol || !isDeleted(tombstoneCol, i.id, i.updatedAt || i.createdAt))
+    );
+    return { merged: [...toAdd, ...liveExisting], added: toAdd.length };
   };
 
   for (const spBundle of incomingSpaces) {
     if (!spBundle?.space?.id) continue;
     const sid = spBundle.space.id;
+    if (isDeleted("couples_space", sid, spBundle.space.updatedAt || spBundle.space.createdAt)) {
+      continue;
+    }
     if (!store.spaces.some((s) => s.id === sid)) {
       store.spaces.push(spBundle.space);
     }
     const curr = store.dataBySpace[sid] || emptySlice();
     const p = mergeArr(curr.pulses, spBundle.pulses || []);
     const a = mergeArr(curr.assessments, spBundle.assessments || []);
-    const ap = mergeArr(curr.appreciations, spBundle.appreciations || []);
-    const l = mergeArr(curr.loops, spBundle.loops || []);
+    const ap = mergeArr(curr.appreciations, spBundle.appreciations || [], "couples_appreciation");
+    const l = mergeArr(curr.loops, spBundle.loops || [], "couples_loop");
     const pr = mergeArr(curr.practiceSessions, spBundle.practiceSessions || []);
-    const rev = mergeArr(curr.passReveals, spBundle.passReveals || []);
+    const rev = mergeArr(curr.passReveals, spBundle.passReveals || [], "couples_reveal");
 
     counts.couplesPulses += p.added;
     counts.couplesAssessments += a.added;
@@ -1104,6 +1155,7 @@ export async function togglePinCouplesAppreciation(id: string): Promise<CouplesD
 }
 
 export async function deleteCouplesAppreciation(id: string): Promise<CouplesDataBundle> {
+  recordSyncTombstone("couples_appreciation", id);
   const spaceId = getActiveCouplesSpaceId();
   if (!isWebMode()) {
     try {
@@ -1231,6 +1283,7 @@ export async function updateCouplesLoop(
 }
 
 export async function deleteCouplesLoop(id: string): Promise<CouplesDataBundle> {
+  recordSyncTombstone("couples_loop", id);
   const spaceId = getActiveCouplesSpaceId();
   if (!isWebMode()) {
     try {
@@ -1373,6 +1426,7 @@ export async function createCouplesPassReveal(input: {
 }
 
 export async function deleteCouplesPassReveal(id: string): Promise<CouplesDataBundle> {
+  recordSyncTombstone("couples_reveal", id);
   const spaceId = getActiveCouplesSpaceId();
   if (!isWebMode()) {
     try {

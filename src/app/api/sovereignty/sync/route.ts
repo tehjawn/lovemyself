@@ -666,6 +666,10 @@ export async function POST(request: Request) {
         patterns: { table: "soft_spots", tsCol: "updated_at" },
         connections: { table: "care_connections", tsCol: "updated_at" },
         bookmarks: { table: "resource_bookmarks", tsCol: "updated_at" },
+        couples_space: { table: "couples_spaces", tsCol: "updated_at" },
+        couples_appreciation: { table: "couples_appreciations", tsCol: "created_at" },
+        couples_loop: { table: "couples_loops", tsCol: "updated_at" },
+        couples_reveal: { table: "couples_pass_reveals", tsCol: "created_at" },
       };
       for (const [key, deletedAt] of Object.entries(tombstones)) {
         const sepIdx = key.indexOf(":");
@@ -674,9 +678,21 @@ export async function POST(request: Request) {
         const recId = key.slice(sepIdx + 1);
         const spec = tombstoneTables[col];
         if (!spec || !recId) continue;
-        sqlite
+        const res = sqlite
           .prepare(`DELETE FROM ${spec.table} WHERE id = ? AND ${spec.tsCol} <= ?`)
           .run(recId, deletedAt);
+        if (col === "couples_space" && res.changes > 0) {
+          for (const childTable of [
+            "couples_pulses",
+            "couples_assessments",
+            "couples_appreciations",
+            "couples_loops",
+            "couples_pass_reveals",
+            "couples_practice",
+          ]) {
+            sqlite.prepare(`DELETE FROM ${childTable} WHERE space_id = ?`).run(recId);
+          }
+        }
       }
 
       // Persist merged tombstones
@@ -775,7 +791,7 @@ export async function POST(request: Request) {
         }
 
         for (const a of capArray(slice.appreciations)) {
-          if (!a?.id) continue;
+          if (!a?.id || isTombstoned("couples_appreciation", a.id, a.createdAt)) continue;
           const r = insApp.run(
             a.id,
             spaceId,
@@ -791,7 +807,7 @@ export async function POST(request: Request) {
         }
 
         for (const l of capArray(slice.loops)) {
-          if (!l?.id) continue;
+          if (!l?.id || isTombstoned("couples_loop", l.id, l.updatedAt || l.createdAt)) continue;
           const r = insLoop.run(
             l.id,
             spaceId,
@@ -813,7 +829,7 @@ export async function POST(request: Request) {
         }
 
         for (const rev of capArray(slice.passReveals)) {
-          if (!rev?.id) continue;
+          if (!rev?.id || isTombstoned("couples_reveal", rev.id, rev.createdAt)) continue;
           const r = insRev.run(
             rev.id,
             spaceId,
@@ -848,6 +864,7 @@ export async function POST(request: Request) {
         for (const spBundle of payload.ourselvesSpaces.slice(0, 50)) {
           if (!spBundle?.space?.id) continue;
           const sp = spBundle.space;
+          if (isTombstoned("couples_space", sp.id, sp.updatedAt || sp.createdAt)) continue;
           insSpace.run(
             capStr(sp.id, 128),
             capStr(sp.partnerName, 32),

@@ -648,6 +648,36 @@ function formatClock(sec: number): string {
 }
 
 const PURE_FADE = { duration: 0.52, ease: EASE_PEACE };
+const BREATH_PREFS_KEY = "lovemyself_breath_prefs_v1";
+const VALID_RHYTHM_IDS = new Set<RhythmId>(RHYTHMS.map((r) => r.id));
+const VALID_DURATIONS = new Set<DurationSec>([60, 120, 180, 0]);
+
+function readBreathPrefs(): { rhythmId: RhythmId; durationSec: DurationSec } {
+  if (typeof window === "undefined") return { rhythmId: "calm", durationSec: 60 };
+  try {
+    const raw = window.localStorage.getItem(BREATH_PREFS_KEY);
+    if (!raw) return { rhythmId: "calm", durationSec: 60 };
+    const parsed = JSON.parse(raw) as { rhythmId?: RhythmId; durationSec?: DurationSec };
+    const r = parsed.rhythmId && VALID_RHYTHM_IDS.has(parsed.rhythmId) ? parsed.rhythmId : "calm";
+    const d =
+      typeof parsed.durationSec === "number" && VALID_DURATIONS.has(parsed.durationSec)
+        ? parsed.durationSec
+        : 60;
+    return { rhythmId: r, durationSec: d };
+  } catch {
+    return { rhythmId: "calm", durationSec: 60 };
+  }
+}
+
+function saveBreathPrefs(patch: Partial<{ rhythmId: RhythmId; durationSec: DurationSec }>) {
+  if (typeof window === "undefined") return;
+  try {
+    const curr = readBreathPrefs();
+    window.localStorage.setItem(BREATH_PREFS_KEY, JSON.stringify({ ...curr, ...patch }));
+  } catch {
+    // ignore storage errors
+  }
+}
 
 export function PauseGroundModal({
   open,
@@ -800,12 +830,15 @@ export function PauseGroundModal({
       return;
     }
 
+    const prefs = readBreathPrefs();
+    const initialRhythm = RHYTHMS.find((r) => r.id === prefs.rhythmId) ?? RHYTHMS[0];
+
     setStage("invite");
     setAnchorMode("breathe");
     setBilateralSide("left");
     setBilateralTapPulse(null);
-    setRhythmId("calm");
-    setDurationSec(60);
+    setRhythmId(prefs.rhythmId);
+    setDurationSec(prefs.durationSec);
     setSoundBed("quiet");
     setSoundMuted(true);
     setVoiceOn(false);
@@ -817,12 +850,12 @@ export function PauseGroundModal({
     setCopiedIdx(null);
     setWinSaved(false);
     phaseRef.current = 0;
-    secondsLeftRef.current = RHYTHMS[0].phases[0].seconds;
+    secondsLeftRef.current = initialRhythm.phases[0].seconds;
     elapsedSecRef.current = 0;
     cyclesRef.current = 0;
     setPrepareCountdown(null);
     setPhaseIdx(0);
-    setSecondsLeft(RHYTHMS[0].phases[0].seconds);
+    setSecondsLeft(initialRhythm.phases[0].seconds);
     setElapsedSec(0);
     setCyclesDone(0);
     setArcKey((k) => k + 1);
@@ -1017,10 +1050,10 @@ export function PauseGroundModal({
       sfx.tick(520);
     }
 
-    const startThreeSecondCountdown = () => {
+    const startGentleCountdown = (beats: number, stepMs: number) => {
       if (prepareRunIdRef.current !== runId) return;
-      let remaining = 3;
-      setPrepareCountdown(3);
+      let remaining = beats;
+      setPrepareCountdown(beats);
       if (targetAnchor === "breathe") {
         breathAudio.playSecondTick("countdown", 0);
       }
@@ -1037,7 +1070,7 @@ export function PauseGroundModal({
         if (remaining >= 1) {
           setPrepareCountdown(remaining);
           if (targetAnchor === "breathe") {
-            breathAudio.playSecondTick("countdown", 3 - remaining);
+            breathAudio.playSecondTick("countdown", beats - remaining);
           }
         } else {
           if (prepareCountdownIntervalRef.current) {
@@ -1046,7 +1079,7 @@ export function PauseGroundModal({
           }
           beginActiveSession(rhythmRef.current, targetAnchor);
         }
-      }, BEAT_MS);
+      }, stepMs);
     };
 
     const settleLine =
@@ -1054,23 +1087,24 @@ export function PauseGroundModal({
         ? PREPARE_VOICE_LINE_OPEN
         : PREPARE_VOICE_LINE_DIM;
 
-    // Give user a kind beat to read the settle words before the 3..2..1 starts
+    // Warm, unhurried arrival beat (~2.3s silent, or right after soft voice finishes)
     prepareVoiceTimerRef.current = setTimeout(() => {
       if (prepareRunIdRef.current !== runId) return;
       void speakSoftWhisper(settleLine).then((spoken) => {
         if (prepareRunIdRef.current !== runId) return;
-        const postDelayMs = spoken ? 550 : 1400;
+        const postDelayMs = spoken ? 450 : 420;
         prepareTimerRef.current = setTimeout(() => {
-          startThreeSecondCountdown();
+          startGentleCountdown(spoken ? 3 : 2, spoken ? BEAT_MS : 850);
         }, postDelayMs);
       });
-    }, 600);
+    }, 250);
   };
 
   const handleSelectRhythm = (nextId: RhythmId) => {
     if (nextId === rhythmId && anchorMode === "breathe") return;
     const nextRhythm = RHYTHMS.find((r) => r.id === nextId) ?? RHYTHMS[0];
     setRhythmId(nextId);
+    saveBreathPrefs({ rhythmId: nextId });
     setAnchorMode("breathe");
     sfx.tick(520);
     if (stage === "breathe") {
@@ -1347,6 +1381,7 @@ export function PauseGroundModal({
                             type="button"
                             onClick={() => {
                               setDurationSec(d.sec);
+                              saveBreathPrefs({ durationSec: d.sec });
                               elapsedSecRef.current = 0;
                               setElapsedSec(0);
                               sfx.tick(500);
@@ -2320,6 +2355,33 @@ export function PauseGroundModal({
                           </p>
                         </div>
                       ))}
+                    </div>
+
+                    {/* Whisper-quiet bridge to next gentle step */}
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11.5px] text-zinc-500">
+                      <span>When you&apos;re ready for the next step:</span>
+                      <div className="flex flex-wrap items-center gap-3">
+                        <Link
+                          href={space === "ourselves" ? "/us/talk?tab=draft" : "/talk?tab=draft"}
+                          onClick={() => {
+                            sfx.tick(520);
+                            onClose();
+                          }}
+                          className="text-zinc-300 hover:text-zinc-50 underline decoration-dotted underline-offset-4 transition"
+                        >
+                          Check a draft →
+                        </Link>
+                        <Link
+                          href={space === "ourselves" ? "/us/check-in" : "/check-in"}
+                          onClick={() => {
+                            sfx.tick(520);
+                            onClose();
+                          }}
+                          className="text-zinc-300 hover:text-zinc-50 underline decoration-dotted underline-offset-4 transition"
+                        >
+                          Log how I feel →
+                        </Link>
+                      </div>
                     </div>
                   </motion.div>
                 )}

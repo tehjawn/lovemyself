@@ -802,7 +802,7 @@ export function EpiphaniesView() {
           <div className="grid grid-cols-2 sm:inline-flex h-9 items-center gap-0.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.025] p-1 text-xs shrink-0 w-full sm:w-auto">
             {[
               { id: "mine" as const, label: `Mine (${activeEpiphanies.length})`, fullLabel: `My Epiphanies (${activeEpiphanies.length})` },
-              { id: "library" as const, label: "Library", fullLabel: "Library" },
+              { id: "library" as const, label: "Quotes", fullLabel: "Curated Quotes" },
             ].map((item) => {
               const active = tab === item.id;
               return (

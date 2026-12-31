@@ -19,6 +19,7 @@ import {
   Copy,
   Download,
   Feather,
+  FileSearch,
   Flower2,
   HeartHandshake,
   History,
@@ -60,6 +61,7 @@ import { sfx } from "@/lib/sfx";
 import { popDisplaySegments, popReadySentences } from "@/lib/textStream";
 import { showCalmToast } from "@/lib/toastStore";
 import { isWebMode } from "@/lib/runtime";
+import { DraftCheckerPanel } from "./DraftCheckerPanel";
 import { WebMobileTalkStage } from "./WebMobileTalkStage";
 import type { SoftSpotRecord } from "@/types/mirror";
 
@@ -319,6 +321,7 @@ export function TalkView() {
   const webMode = isWebMode();
 
   const [sessions, setSessions] = useState<TalkSession[]>([]);
+  const [activeTool, setActiveTool] = useState<"chat" | "draft">("chat");
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
   const [messages, setMessages] = useState<TalkMessage[]>([]);
   const [softSpots, setSoftSpots] = useState<SoftSpotRecord[]>([]);
@@ -605,6 +608,29 @@ export function TalkView() {
       }
     } catch {
       // ignore
+    }
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const syncTabFromUrl = () => {
+      const tab = new URLSearchParams(window.location.search).get("tab");
+      if (tab === "draft") setActiveTool("draft");
+      else if (tab === "chat") setActiveTool("chat");
+    };
+    syncTabFromUrl();
+    window.addEventListener("popstate", syncTabFromUrl);
+    return () => window.removeEventListener("popstate", syncTabFromUrl);
+  }, []);
+
+  const selectTalkTool = useCallback((next: "chat" | "draft") => {
+    setActiveTool(next);
+    sfx.tick(next === "draft" ? 540 : 500);
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      if (next === "draft") url.searchParams.set("tab", "draft");
+      else url.searchParams.delete("tab");
+      window.history.replaceState(null, "", url.pathname + url.search);
     }
   }, []);
 
@@ -1941,9 +1967,44 @@ export function TalkView() {
                   </div>
                 )}
 
-                {/* Quiet, Minimal Icon Controls */}
-                <div className="flex items-center gap-1 shrink-0">
-                  {activeSession && (
+                {/* Quiet, Minimal Controls + Check a Draft Switcher */}
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <div
+                    role="tablist"
+                    aria-label="Talk mode"
+                    className="inline-flex items-center rounded-full border border-[var(--border-subtle)] bg-white/[0.025] p-0.5 text-[11.5px]"
+                  >
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={activeTool === "chat"}
+                      onClick={() => selectTalkTool("chat")}
+                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 transition cursor-pointer ${
+                        activeTool === "chat"
+                          ? "bg-zinc-100 text-zinc-950 font-medium"
+                          : "text-zinc-400 hover:text-zinc-100"
+                      }`}
+                    >
+                      Talk
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={activeTool === "draft"}
+                      onClick={() => selectTalkTool("draft")}
+                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 transition cursor-pointer ${
+                        activeTool === "draft"
+                          ? "bg-zinc-100 text-zinc-950 font-medium"
+                          : "text-zinc-400 hover:text-zinc-100"
+                      }`}
+                    >
+                      <FileSearch className="h-3 w-3" />
+                      <span className="hidden sm:inline">Check a Draft</span>
+                      <span className="sm:hidden">Draft</span>
+                    </button>
+                  </div>
+
+                  {activeTool === "chat" && activeSession && (
                     <button
                       type="button"
                       onClick={(e) => openSessionMenu(activeSession.id, e, "header")}
@@ -1964,7 +2025,7 @@ export function TalkView() {
                     </button>
                   )}
 
-                  {messages.length > 0 && (
+                  {activeTool === "chat" && messages.length > 0 && (
                     <button
                       type="button"
                       onClick={startNewTalk}
@@ -2021,7 +2082,7 @@ export function TalkView() {
               </div>
             )}
 
-            {ollamaReady === false && (
+            {activeTool === "chat" && ollamaReady === false && (
               <div className="rounded-2xl border border-amber-400/30 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-200 flex flex-wrap items-center justify-between gap-2">
                 <span>
                   Local Ollama ({ollamaModel}) is currently paused or offline. Start Ollama to chat privately.
@@ -2033,7 +2094,18 @@ export function TalkView() {
             )}
           </div>
 
-          {/* ==================== 2. INTERNAL SCROLLING CHAT WINDOW ==================== */}
+          {/* ==================== 2. DRAFT CHECKER OR INTERNAL SCROLLING CHAT WINDOW ==================== */}
+          {activeTool === "draft" ? (
+            <div className="flex-1 min-h-0 overflow-y-auto -mx-2 px-3 sm:-mx-4 sm:px-6 py-4 sm:py-6">
+              <DraftCheckerPanel
+                onTalkThrough={(prompt) => {
+                  selectTalkTool("chat");
+                  void sendMessage(prompt);
+                }}
+              />
+            </div>
+          ) : (
+            <>
           <div className="relative flex-1 min-h-0 flex flex-col">
             <div
               ref={scrollContainerRef}
@@ -2807,6 +2879,8 @@ export function TalkView() {
           Private on your Mac · Not a substitute for therapy.
         </p>
       </div>
+            </>
+          )}
         </div>
       </div>
 
