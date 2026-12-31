@@ -74,7 +74,7 @@ export function analyzeDraftText(
       verdict: "crisis",
       headline: "Pause and reach real human support",
       summary:
-        "You don't have to carry this alone. Call or text 988 (US & Canada) free and confidentially 24/7, or reach out to someone you trust nearby.",
+        "You don't have to carry this alone. Call or text 988 (US & Canada) free and confidentially 24/7, visit findahelpline.com for free worldwide helplines, or reach out to someone you trust nearby.",
       flags: [],
       suggestedRewrite: null,
     };
@@ -85,7 +85,7 @@ export function analyzeDraftText(
       verdict: "safety",
       headline: "Prioritize your physical safety first",
       summary:
-        "This doesn't sound like an ordinary communication disagreement - please don't pressure yourself to 'stay calm and de-escalate' if someone is threatening, hurting, or controlling you. You can call 800-799-7233 or text START to 88788 (National Domestic Violence Hotline, free & confidential 24/7).",
+        "This doesn't sound like an ordinary communication disagreement - please don't pressure yourself to 'stay calm and de-escalate' if someone is threatening, hurting, or controlling you. Call 800-799-7233 or text START to 88788 (US National Domestic Violence Hotline, 24/7), or visit findahelpline.com outside the US.",
       flags: [],
       suggestedRewrite: null,
     };

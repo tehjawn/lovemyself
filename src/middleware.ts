@@ -40,18 +40,81 @@ export function middleware(request: NextRequest) {
     if (pathname === "/api/health" && request.method === "GET") {
       return NextResponse.json(
         { mode: "web", privacy: "on-device", status: "ok" },
-        { status: 200, headers: { "Cache-Control": "no-store" } }
+        {
+          status: 200,
+          headers: {
+            "Cache-Control": "no-store",
+            "X-Robots-Tag": "noindex, nofollow",
+          },
+        }
       );
     }
     if (pathname === "/api/sync/vault") {
+      if (
+        request.method !== "GET" &&
+        request.method !== "PUT" &&
+        request.method !== "DELETE"
+      ) {
+        return NextResponse.json(
+          { error: "Method not allowed." },
+          {
+            status: 405,
+            headers: {
+              Allow: "GET, PUT, DELETE",
+              "Cache-Control": "no-store",
+              "X-Robots-Tag": "noindex, nofollow",
+            },
+          }
+        );
+      }
+
+      // Block cross-site browser requests (CSRF / third-party storage abuse)
+      const webFetchSite = request.headers.get("sec-fetch-site");
+      if (webFetchSite === "cross-site") {
+        return NextResponse.json(
+          { error: "Cross-site sync requests are not allowed." },
+          {
+            status: 403,
+            headers: {
+              "Cache-Control": "no-store",
+              "X-Robots-Tag": "noindex, nofollow",
+            },
+          }
+        );
+      }
+
+      const reqOrigin = request.headers.get("origin");
+      if (reqOrigin) {
+        const expectedOrigin = request.nextUrl.origin;
+        if (reqOrigin !== expectedOrigin && !isLocalOrigin(reqOrigin)) {
+          return NextResponse.json(
+            { error: "Untrusted request origin." },
+            {
+              status: 403,
+              headers: {
+                "Cache-Control": "no-store",
+                "X-Robots-Tag": "noindex, nofollow",
+              },
+            }
+          );
+        }
+      }
+
       const res = NextResponse.next();
       res.headers.set("Cache-Control", "no-store");
       res.headers.set("X-Content-Type-Options", "nosniff");
+      res.headers.set("X-Robots-Tag", "noindex, nofollow");
       return res;
     }
     return NextResponse.json(
       { error: "Server APIs are disabled in private browser mode." },
-      { status: 403, headers: { "Cache-Control": "no-store" } }
+      {
+        status: 403,
+        headers: {
+          "Cache-Control": "no-store",
+          "X-Robots-Tag": "noindex, nofollow",
+        },
+      }
     );
   }
 

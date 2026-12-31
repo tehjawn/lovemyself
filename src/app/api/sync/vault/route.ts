@@ -5,11 +5,20 @@ import { NextResponse } from "next/server";
 export const dynamic = "force-dynamic";
 
 const VAULT_ID_RE = /^[a-f0-9]{32}$/;
-const MAX_VAULT_BYTES = 4 * 1024 * 1024; // 4 MB encrypted ciphertext safety cap
+const WRITE_TOKEN_RE = /^[A-Za-z0-9+/=_-]{20,160}$/;
+const BASE64_IV_RE = /^[A-Za-z0-9+/=]{12,32}$/;
+const BASE64_BODY_RE = /^[A-Za-z0-9+/=]{24,}$/;
+// 768 KB cap: typical gzipped sync snapshots are 10-80 KB; keeps Blob storage abuse bounded.
+const MAX_VAULT_BYTES = 768 * 1024;
+const MAX_BASE_VERSION = 1_000_000;
 const DEFAULT_RELAY_ORIGIN =
   process.env.SYNC_RELAY_URL ||
   process.env.NEXT_PUBLIC_SYNC_PUBLIC_ORIGIN ||
   "https://love-thyself.vercel.app";
+
+// Bounded in-memory sliding-window buckets (defense-in-depth alongside Vercel Edge WAF)
+const MAX_RATE_KEYS = 2000;
+const rateBuckets = new Map<string, number[]>();
 
 interface StoredVaultBlob {
   version: number;
@@ -24,13 +33,67 @@ interface StoredVaultBlob {
   };
 }
 
-function noStoreJson(body: unknown, status = 200) {
+function noStoreJson(
+  body: unknown,
+  status = 200,
+  extraHeaders?: Record<string, string>
+) {
   return NextResponse.json(body, {
     status,
     headers: {
       "Cache-Control": "no-store, no-cache, must-revalidate",
+      "X-Content-Type-Options": "nosniff",
+      "X-Robots-Tag": "noindex, nofollow",
+      ...extraHeaders,
     },
   });
+}
+
+function isSyncVaultDisabled(): boolean {
+  return process.env.SYNC_VAULT_DISABLED === "1" || process.env.SYNC_VAULT_DISABLED === "true";
+}
+
+function getClientIp(request: Request): string {
+  const vercelFwd = request.headers.get("x-vercel-forwarded-for");
+  if (vercelFwd) {
+    const first = vercelFwd.split(",")[0]?.trim();
+    if (first) return first.slice(0, 64);
+  }
+  const realIp = request.headers.get("x-real-ip")?.trim();
+  if (realIp) return realIp.slice(0, 64);
+  const fwd = request.headers.get("x-forwarded-for");
+  if (fwd) {
+    const first = fwd.split(",")[0]?.trim();
+    if (first) return first.slice(0, 64);
+  }
+  return "unknown";
+}
+
+function consumeRateLimit(
+  bucketKey: string,
+  limit: number,
+  windowMs: number
+): { allowed: boolean; retryAfterSec: number } {
+  const now = Date.now();
+  const cutoff = now - windowMs;
+  const existing = rateBuckets.get(bucketKey);
+  const recent = existing ? existing.filter((ts) => ts > cutoff) : [];
+
+  if (recent.length >= limit) {
+    rateBuckets.set(bucketKey, recent);
+    const oldest = recent[0] ?? now;
+    const retryAfterSec = Math.max(1, Math.ceil((oldest + windowMs - now) / 1000));
+    return { allowed: false, retryAfterSec };
+  }
+
+  recent.push(now);
+  if (!rateBuckets.has(bucketKey) && rateBuckets.size >= MAX_RATE_KEYS) {
+    // Evict oldest bucket key to keep memory strictly bounded
+    const oldestKey = rateBuckets.keys().next().value;
+    if (oldestKey !== undefined) rateBuckets.delete(oldestKey);
+  }
+  rateBuckets.set(bucketKey, recent);
+  return { allowed: true, retryAfterSec: 0 };
 }
 
 function hasBlobCredentials(): boolean {
@@ -61,7 +124,9 @@ function extractVaultHeaders(request: Request): {
   const vaultId = (request.headers.get("x-sync-vault-id") || "").trim().toLowerCase();
   const writeToken = (request.headers.get("x-sync-token") || "").trim();
   if (!VAULT_ID_RE.test(vaultId)) return null;
-  if (writeToken.length < 20 || writeToken.length > 160) return null;
+  if (!WRITE_TOKEN_RE.test(writeToken)) return null;
+  // Require minimum character variety so trivial repeated strings are rejected
+  if (new Set(writeToken).size < 8) return null;
   return { vaultId, writeToken };
 }
 
@@ -114,13 +179,14 @@ async function proxyToRelay(
       headers,
       body: rawBody,
       cache: "no-store",
+      signal: AbortSignal.timeout(8000),
     });
     const text = await upstream.text();
     let parsed: unknown = { error: "Unexpected relay response" };
     try {
       parsed = JSON.parse(text);
     } catch {
-      parsed = { error: text.slice(0, 200) || "Sync relay unavailable" };
+      parsed = { error: "Sync relay unavailable" };
     }
     return noStoreJson(parsed, upstream.status);
   } catch {
@@ -132,9 +198,34 @@ async function proxyToRelay(
 }
 
 export async function GET(request: Request) {
+  if (isSyncVaultDisabled()) {
+    return noStoreJson(
+      { error: "Encrypted cloud sync is temporarily paused. Your data stays safe locally." },
+      503
+    );
+  }
+
   const creds = extractVaultHeaders(request);
   if (!creds) {
     return noStoreJson({ error: "Missing or invalid sync credentials." }, 400);
+  }
+
+  const ip = getClientIp(request);
+  const ipRate = consumeRateLimit(`get:ip:${ip}`, 45, 60_000);
+  if (!ipRate.allowed) {
+    return noStoreJson(
+      { error: "Too many sync checks. Please pause a moment and try again." },
+      429,
+      { "Retry-After": String(ipRate.retryAfterSec) }
+    );
+  }
+  const vaultRate = consumeRateLimit(`get:v:${creds.vaultId}`, 25, 60_000);
+  if (!vaultRate.allowed) {
+    return noStoreJson(
+      { error: "Too many sync checks for this key. Please pause a moment." },
+      429,
+      { "Retry-After": String(vaultRate.retryAfterSec) }
+    );
   }
 
   if (!hasBlobCredentials()) {
@@ -158,28 +249,53 @@ export async function GET(request: Request) {
       updatedAt: stored.updatedAt,
       envelope: stored.envelope,
     });
-  } catch (err) {
+  } catch {
     return noStoreJson(
-      { error: err instanceof Error ? err.message : "Could not read encrypted sync vault." },
+      { error: "Could not read encrypted sync vault right now." },
       500
     );
   }
 }
 
 export async function PUT(request: Request) {
+  if (isSyncVaultDisabled()) {
+    return noStoreJson(
+      { error: "Encrypted cloud sync is temporarily paused. Your data stays safe locally." },
+      503
+    );
+  }
+
   const creds = extractVaultHeaders(request);
   if (!creds) {
     return noStoreJson({ error: "Missing or invalid sync credentials." }, 400);
   }
 
+  const ip = getClientIp(request);
+  const ipWriteRate = consumeRateLimit(`put:ip:${ip}`, 15, 60_000);
+  if (!ipWriteRate.allowed) {
+    return noStoreJson(
+      { error: "Too many sync writes. Please pause a moment and try again." },
+      429,
+      { "Retry-After": String(ipWriteRate.retryAfterSec) }
+    );
+  }
+  const vaultWriteRate = consumeRateLimit(`put:v:${creds.vaultId}`, 8, 60_000);
+  if (!vaultWriteRate.allowed) {
+    return noStoreJson(
+      { error: "Syncing too rapidly. Waiting a moment before saving again." },
+      429,
+      { "Retry-After": String(vaultWriteRate.retryAfterSec) }
+    );
+  }
+
   const contentLength = Number(request.headers.get("content-length") || 0);
   if (contentLength > MAX_VAULT_BYTES) {
-    return noStoreJson({ error: "Encrypted snapshot exceeds 4 MB safety limit." }, 413);
+    return noStoreJson({ error: "Encrypted snapshot exceeds 768 KB safety limit." }, 413);
   }
 
   const rawBody = await request.text();
   if (Buffer.byteLength(rawBody, "utf8") > MAX_VAULT_BYTES) {
-    return noStoreJson({ error: "Encrypted snapshot exceeds 4 MB safety limit." }, 413);
+    return noStoreJson({ error: "Encrypted snapshot exceeds 768 KB safety limit." }, 413);
   }
 
   if (!hasBlobCredentials()) {
@@ -203,13 +319,21 @@ export async function PUT(request: Request) {
     env.cipher !== "AES-256-GCM" ||
     typeof env.ivB64 !== "string" ||
     typeof env.ciphertextB64 !== "string" ||
-    !env.ivB64 ||
-    !env.ciphertextB64
+    !BASE64_IV_RE.test(env.ivB64) ||
+    !BASE64_BODY_RE.test(env.ciphertextB64)
   ) {
     return noStoreJson({ error: "Invalid encrypted envelope." }, 400);
   }
 
-  const baseVersion = Math.max(0, Math.floor(Number(parsedBody.baseVersion) || 0));
+  const rawBaseVersion = Number(parsedBody.baseVersion ?? 0);
+  if (
+    !Number.isFinite(rawBaseVersion) ||
+    rawBaseVersion < 0 ||
+    rawBaseVersion > MAX_BASE_VERSION
+  ) {
+    return noStoreJson({ error: "Invalid sync version." }, 400);
+  }
+  const baseVersion = Math.floor(rawBaseVersion);
   const incomingHash = hashWriteToken(creds.writeToken);
 
   try {
@@ -227,6 +351,31 @@ export async function PUT(request: Request) {
             envelope: existing.envelope,
           },
           409
+        );
+      }
+    } else {
+      // Guard brand-new Blob allocations strictly against storage-bombing loops
+      if (baseVersion !== 0) {
+        return noStoreJson({ error: "Vault does not exist yet." }, 404);
+      }
+      const newPerIp = consumeRateLimit(`new:ip:${ip}`, 3, 60 * 60_000);
+      if (!newPerIp.allowed) {
+        return noStoreJson(
+          { error: "Too many new sync vaults created recently from this network. Please try again later." },
+          429,
+          { "Retry-After": String(newPerIp.retryAfterSec) }
+        );
+      }
+      const maxGlobalNew = Math.max(
+        5,
+        Math.min(500, Number(process.env.SYNC_VAULT_MAX_NEW_PER_HOUR) || 50)
+      );
+      const newGlobal = consumeRateLimit("new:global", maxGlobalNew, 60 * 60_000);
+      if (!newGlobal.allowed) {
+        return noStoreJson(
+          { error: "Sync relay is busy right now. Your entries are safe locally - please try again soon." },
+          503,
+          { "Retry-After": String(newGlobal.retryAfterSec) }
         );
       }
     }
@@ -258,18 +407,35 @@ export async function PUT(request: Request) {
       version: nextVersion,
       updatedAt,
     });
-  } catch (err) {
+  } catch {
     return noStoreJson(
-      { error: err instanceof Error ? err.message : "Could not save encrypted sync vault." },
+      { error: "Could not save encrypted sync vault right now." },
       500
     );
   }
 }
 
 export async function DELETE(request: Request) {
+  if (isSyncVaultDisabled()) {
+    return noStoreJson(
+      { error: "Encrypted cloud sync is temporarily paused." },
+      503
+    );
+  }
+
   const creds = extractVaultHeaders(request);
   if (!creds) {
     return noStoreJson({ error: "Missing or invalid sync credentials." }, 400);
+  }
+
+  const ip = getClientIp(request);
+  const ipDelRate = consumeRateLimit(`del:ip:${ip}`, 10, 60_000);
+  if (!ipDelRate.allowed) {
+    return noStoreJson(
+      { error: "Too many delete requests. Please pause a moment." },
+      429,
+      { "Retry-After": String(ipDelRate.retryAfterSec) }
+    );
   }
 
   if (!hasBlobCredentials()) {
@@ -288,9 +454,9 @@ export async function DELETE(request: Request) {
 
     await del(blobPathForVault(creds.vaultId));
     return noStoreJson({ deleted: true });
-  } catch (err) {
+  } catch {
     return noStoreJson(
-      { error: err instanceof Error ? err.message : "Could not delete encrypted sync vault." },
+      { error: "Could not delete encrypted sync vault right now." },
       500
     );
   }

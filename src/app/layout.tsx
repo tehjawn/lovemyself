@@ -13,10 +13,34 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://love-thyself.vercel.app"),
   title: "LoveMyself - Private Emotional Maturity Mirror",
   description:
-    "A calm, private emotional maturity mirror. Track your 6 dimensions, daily pulses, and practice reps - 100% stored on your own device.",
+    "A calm, private emotional maturity mirror. Daily check-ins, calm breathing, text-scenario practice, and an annual yearbook - 100% stored on your own device.",
   manifest: "/manifest.webmanifest",
+  openGraph: {
+    type: "website",
+    url: "https://love-thyself.vercel.app",
+    siteName: "LoveMyself",
+    title: "LoveMyself - A quiet space to steady yourself",
+    description:
+      "Daily check-ins, calm breathing, text-scenario practice, and an annual yearbook. Offline-first and 100% private on your device.",
+    images: [
+      {
+        url: "/og-image.jpg",
+        width: 1200,
+        height: 630,
+        alt: "LoveMyself - A quiet space to steady yourself",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "LoveMyself - A quiet space to steady yourself",
+    description:
+      "Daily check-ins, calm breathing, text-scenario practice, and an annual yearbook. Offline-first and 100% private on your device.",
+    images: ["/og-image.jpg"],
+  },
   icons: {
     icon: [
       { url: "/icons/icon.svg", type: "image/svg+xml" },

@@ -129,6 +129,10 @@ export function PwaInstallCard() {
               </span>
             </li>
           </ol>
+          <p className="text-[11px] text-zinc-500 pt-1">
+            Tip: Adding to your Home Screen also keeps Safari from clearing your local journal
+            after 7 days of inactivity.
+          </p>
         </div>
       ) : (
         <div className="rounded-2xl border border-[var(--border-subtle)] bg-white/[0.02] px-4 py-3 text-xs text-zinc-400 leading-relaxed space-y-1.5">

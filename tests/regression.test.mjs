@@ -653,3 +653,34 @@ test("User testing priorities: secure web wipe, /live web guard, couples tombsto
   assert.match(passRevealSrc, /enabled:\s*stage === "partner_a"/, "Pass & Reveal auto-draft should only persist while Partner A is typing");
   assert.match(passRevealSrc, /handleSealA[\s\S]{0,200}?revealDraft\.clearNow\(\)/, "Pass & Reveal must clear plaintext draft immediately when Partner A seals their answer");
 });
+
+test("Public launch anti-abuse, legal pages, crisis help & OG preview", () => {
+  // 1. /api/sync/vault anti-abuse hardening
+  const syncVaultSrc = read("src/app/api/sync/vault/route.ts");
+  assert.match(syncVaultSrc, /MAX_VAULT_BYTES = 768 \* 1024/, "Sync vault payload cap should be bounded to 768 KB");
+  assert.match(syncVaultSrc, /consumeRateLimit\(`new:ip:/, "New vault creation must be rate-limited per IP");
+  assert.match(syncVaultSrc, /consumeRateLimit\("new:global"/, "New vault creation must have a global circuit breaker");
+  assert.match(syncVaultSrc, /SYNC_VAULT_DISABLED/, "Sync vault must support instant kill-switch env var");
+  assert.match(syncVaultSrc, /AbortSignal\.timeout\(/, "Relay proxy must enforce an upstream timeout");
+
+  // 2. Middleware method & cross-site checks on /api/sync/vault
+  const mwSrc = read("src/middleware.ts");
+  assert.match(mwSrc, /webFetchSite === "cross-site"/, "Middleware must block cross-site browser requests to /api/sync/vault");
+  assert.match(mwSrc, /status:\s*405/, "Middleware must reject non GET/PUT/DELETE methods on /api/sync/vault");
+  assert.match(mwSrc, /X-Robots-Tag/, "Middleware must mark /api/* responses noindex");
+
+  // 3. Plain-English /privacy & /terms pages (zero em dashes) + international crisis link
+  const privacySrc = read("src/app/privacy/page.tsx");
+  const termsSrc = read("src/app/terms/page.tsx");
+  assert.equal(privacySrc.includes("\u2014"), false, "privacy/page.tsx must not contain em dashes");
+  assert.equal(termsSrc.includes("\u2014"), false, "terms/page.tsx must not contain em dashes");
+  assert.match(termsSrc, /findahelpline\.com/, "Terms page must include international crisis directory");
+  assert.match(read("src/modules/talk/DraftCheckerPanel.tsx"), /findahelpline\.com/, "Draft Checker crisis & IPV safety must include findahelpline.com");
+  assert.match(read("src/modules/talk/WebMobileTalkStage.tsx"), /findahelpline\.com/, "Web Talk crisis & IPV safety must include findahelpline.com");
+  assert.match(read("src/components/PrivacyLockCard.tsx"), /casual screen lock/i, "PrivacyLockCard must honestly explain PIN is a casual screen lock");
+
+  // 4. OG image preview & robots.txt
+  assert.ok(fs.existsSync(path.join(ROOT, "public/og-image.jpg")), "public/og-image.jpg must exist");
+  assert.ok(fs.existsSync(path.join(ROOT, "public/robots.txt")), "public/robots.txt must exist");
+  assert.match(read("src/app/layout.tsx"), /og-image\.jpg/, "Root layout metadata must reference /og-image.jpg");
+});

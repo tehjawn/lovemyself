@@ -79,12 +79,12 @@ function buildOfflineGuidedReply(input: string, turnCount: number): string {
 
   // 1. Active & passive crisis safety check
   if (CRISIS_REGEX.test(lower)) {
-    return "I'm really glad you said this out loud. You don't have to carry this alone - please call or text 988 (US & Canada, free & confidential 24/7) to talk with a real person who can sit with you through this, or reach out to someone you trust nearby.";
+    return "I'm really glad you said this out loud. You don't have to carry this alone - please call or text 988 (US & Canada, free & confidential 24/7), visit findahelpline.com for free worldwide helplines, or reach out to someone you trust nearby.";
   }
 
   // 2. Physical safety / coercive control screening (never coach de-escalation in abuse)
   if (IPV_SAFETY_REGEX.test(lower)) {
-    return "Your physical and emotional safety come first - this is not a moment to 'stay calm and de-escalate.' If you feel unsafe, threatened, or controlled, you can call 800-799-7233 or text START to 88788 (National Domestic Violence Hotline, free & confidential 24/7), or reach out to someone you trust.";
+    return "Your physical and emotional safety come first - this is not a moment to 'stay calm and de-escalate.' If you feel unsafe, threatened, or controlled, call 800-799-7233 or text START to 88788 (US National Domestic Violence Hotline, 24/7), visit findahelpline.com outside the US, or reach out to someone you trust.";
   }
 
   // 3. Space / boundary enforcement (zero loopholes!)

@@ -415,7 +415,7 @@ export function ScorecardView() {
   const sisterFooter = (
     <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)] pt-6 pb-2 text-[13.5px] text-zinc-500">
       <span>Saved privately on this device.</span>
-      <div className="flex items-center gap-5">
+      <div className="flex flex-wrap items-center gap-5">
         <Link
           href="/emotional-age"
           onClick={() => sfx.tick(500)}
@@ -428,7 +428,21 @@ export function ScorecardView() {
           onClick={() => sfx.tick(500)}
           className="hover:text-zinc-200 transition"
         >
-          Settings &amp; Privacy
+          Settings
+        </Link>
+        <Link
+          href="/privacy"
+          onClick={() => sfx.tick(500)}
+          className="hover:text-zinc-200 transition"
+        >
+          Privacy
+        </Link>
+        <Link
+          href="/terms"
+          onClick={() => sfx.tick(500)}
+          className="hover:text-zinc-200 transition"
+        >
+          Terms &amp; Safety
         </Link>
       </div>
     </footer>

@@ -207,8 +207,8 @@ export function PrivacyLockCard() {
             </div>
             <p className="text-xs text-zinc-400">
               {enabled
-                ? "Protects this space on-device with an emergency 24-hour unlock safeguard."
-                : "Optionally add a 4-digit privacy code or Touch ID / Face ID passkey."}
+                ? "Casual screen lock on this device with a 24-hour emergency unlock safeguard."
+                : "Optionally add a casual 4-digit screen lock or Touch ID / Face ID passkey."}
             </p>
           </div>
         </button>
@@ -559,6 +559,12 @@ export function PrivacyLockCard() {
                   </div>
                 </form>
               )}
+
+              <p className="text-[11px] text-zinc-500 leading-relaxed pt-1 border-t border-[var(--border-subtle)]/70">
+                Note: On the web, Privacy Lock is a casual screen lock against shoulder-surfing,
+                not full-disk encryption of browser storage. Use your device passcode for strong
+                physical protection.
+              </p>
             </div>
           </motion.div>
         )}

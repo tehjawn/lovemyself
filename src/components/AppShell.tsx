@@ -446,6 +446,8 @@ function getMobilePageLabel(
   connectionsTab: ConnectionsTabId
 ): string {
   if (pathname.startsWith("/vault")) return "Settings";
+  if (pathname.startsWith("/privacy")) return "Privacy";
+  if (pathname.startsWith("/terms")) return "Terms & Safety";
   if (pathname.startsWith("/appendix")) return "Appendix";
   if (pathname.startsWith("/emotional-age")) return "Emotional Age";
   if (pathname.startsWith("/lenses")) return "14 Lenses";

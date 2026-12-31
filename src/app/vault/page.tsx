@@ -1200,6 +1200,34 @@ export default function VaultPage() {
                         </div>
                       ))}
                     </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)] pt-4 text-xs text-zinc-400">
+                      <div className="flex flex-wrap items-center gap-4">
+                        <Link
+                          href="/privacy"
+                          onClick={() => sfx.tick(500)}
+                          className="hover:text-zinc-100 transition"
+                        >
+                          Privacy &amp; Data
+                        </Link>
+                        <Link
+                          href="/terms"
+                          onClick={() => sfx.tick(500)}
+                          className="hover:text-zinc-100 transition"
+                        >
+                          Terms &amp; Safety
+                        </Link>
+                      </div>
+                      <a
+                        href="https://github.com/tehjawn/lovemyself/issues"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 hover:text-zinc-100 transition"
+                      >
+                        Share feedback or report a bug
+                        <ArrowUpRight className="h-3.5 w-3.5" />
+                      </a>
+                    </div>
                   </section>
                 </>
               )}
@@ -1240,7 +1268,9 @@ export default function VaultPage() {
                           Data &amp; Backups
                         </h2>
                         <p className="text-xs text-zinc-400">
-                          Export your entries anytime or back up your private local folder.
+                          {webMode
+                            ? "Because your journal stays strictly in this browser, export a JSON backup anytime (especially before clearing Safari or browser data)."
+                            : "Export your entries anytime or back up your private local folder."}
                         </p>
                       </div>
                     </div>
