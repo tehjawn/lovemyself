@@ -1962,8 +1962,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           isFullHeightTalkShell ? "h-[100dvh] overflow-hidden" : "min-h-[100dvh]"
         }`}
       >
-        {/* Subtle element-aware full-bleed atmospheric wash (silent in Earth so the mineral grain stays crisp) */}
-        {themeMood !== "earth" && (
+        {/* Subtle element-aware full-bleed atmospheric wash (completely silent in Air monochrome for WCAG AAA clarity) */}
+        {themeMood !== "air" && (
           <div
             aria-hidden
             style={{
@@ -1978,15 +1978,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         { rgb: "146,196,204", peakAlpha: 0.28, at: "24% 6%", size: "62% 46%" },
                         { rgb: "152,184,212", peakAlpha: 0.24, at: "84% 92%", size: "58% 44%" },
                       ])
-                  : themeMood === "air"
+                  : themeMood === "earth"
                     ? theme === "dark"
                       ? atmosphericWash([
-                          { rgb: "164,190,218", peakAlpha: 0.12, at: "28% 8%", size: "64% 48%" },
-                          { rgb: "140,182,176", peakAlpha: 0.10, at: "82% 90%", size: "58% 44%" },
+                          { rgb: "122,180,130", peakAlpha: 0.11, at: "26% 8%", size: "64% 48%" },
+                          { rgb: "152,176,126", peakAlpha: 0.08, at: "82% 90%", size: "58% 44%" },
                         ])
                       : atmosphericWash([
-                          { rgb: "184,204,228", peakAlpha: 0.24, at: "26% 6%", size: "64% 48%" },
-                          { rgb: "208,198,224", peakAlpha: 0.20, at: "84% 92%", size: "58% 44%" },
+                          { rgb: "146,188,150", peakAlpha: 0.20, at: "26% 6%", size: "64% 48%" },
+                          { rgb: "184,202,162", peakAlpha: 0.16, at: "84% 92%", size: "58% 44%" },
                         ])
                     : space === "ourselves"
                       ? theme === "dark"

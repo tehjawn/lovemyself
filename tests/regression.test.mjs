@@ -549,7 +549,7 @@ test("Visual hygiene: zero unguarded radial-gradient or blur-2xl glow clipping a
 
   // Element Theme Picker (MyMori-style Light | Dark toggle + Palette icon + 4 Elements)
   const themeSrc = read("src/lib/theme.ts");
-  for (const id of ["sunlight", "starlight", "rapids", "rain", "marble", "obsidian", "nimbus", "gale"]) {
+  for (const id of ["sunlight", "starlight", "rapids", "rain", "meadow", "moss", "aether", "zephyr"]) {
     assert.ok(themeSrc.includes(`id: "${id}"`), `Missing element theme ${id}`);
   }
   assert.match(themeSrc, /LEGACY_THEME_MIGRATION/, "Legacy theme IDs must migrate seamlessly");

@@ -40,19 +40,23 @@ const THEME_INIT_SCRIPT = `
       'starlight': { polarity: 'dark', mood: 'fire', color: '#171513' },
       'rapids': { polarity: 'light', mood: 'water', color: '#e7eff4' },
       'rain': { polarity: 'dark', mood: 'water', color: '#111923' },
-      'marble': { polarity: 'light', mood: 'earth', color: '#f3f1ec' },
-      'obsidian': { polarity: 'dark', mood: 'earth', color: '#0e0e0f' },
-      'nimbus': { polarity: 'light', mood: 'air', color: '#f1f4f8' },
-      'gale': { polarity: 'dark', mood: 'air', color: '#141820' }
+      'meadow': { polarity: 'light', mood: 'earth', color: '#edf2ea' },
+      'moss': { polarity: 'dark', mood: 'earth', color: '#111813' },
+      'aether': { polarity: 'light', mood: 'air', color: '#ffffff' },
+      'zephyr': { polarity: 'dark', mood: 'air', color: '#080808' }
     };
     var LEGACY_MAP = {
       'sunlit-linen': 'sunlight',
       'candlelight': 'starlight',
       'break-of-dawn': 'rapids',
       'living-dusk': 'rain',
-      'minimal-light': 'marble',
-      'minimal-dark': 'obsidian',
-      'high-contrast': 'obsidian',
+      'minimal-light': 'aether',
+      'minimal-dark': 'zephyr',
+      'high-contrast': 'zephyr',
+      'marble': 'meadow',
+      'obsidian': 'moss',
+      'nimbus': 'aether',
+      'gale': 'zephyr',
       'light': 'sunlight',
       'dark': 'starlight'
     };
