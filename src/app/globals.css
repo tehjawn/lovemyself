@@ -103,6 +103,13 @@ html[data-theme="dark"] {
   --brand-lens: #f3eadb;
   --brand-lens-mirror: #b2a899;
   --theme-canvas-bg: #171513;
+  /* Fire · Starlight: sparse coprime starlight dust on warm umber canvas */
+  --theme-texture-pattern:
+    radial-gradient(rgba(238, 228, 212, 0.068) 0.75px, transparent 0.75px),
+    radial-gradient(rgba(221, 187, 136, 0.05) 0.65px, transparent 0.65px),
+    radial-gradient(rgba(240, 234, 224, 0.055) 0.9px, transparent 0.9px);
+  --theme-texture-size: 47px 47px, 73px 73px, 109px 109px;
+  --theme-texture-pos: 0 0, 19px 31px, 53px 17px;
   --theme-card-backdrop: none;
   --theme-card-shadow: none;
   --focus-ring: rgba(153, 167, 141, 0.62);
@@ -144,6 +151,17 @@ html[data-theme="light"] {
   --brand-lens: #284230;
   --brand-lens-mirror: #6c8775;
   --theme-canvas-bg: #f6f1e8;
+  /* Fire · Sunlight: subtle warm cotton-linen archival journal paper grain */
+  --theme-texture-pattern:
+    radial-gradient(rgba(88, 70, 52, 0.036) 0.7px, transparent 0.7px),
+    radial-gradient(rgba(148, 114, 78, 0.028) 0.7px, transparent 0.7px),
+    repeating-linear-gradient(
+      0deg,
+      transparent 0 27px,
+      rgba(88, 70, 52, 0.014) 27px 28px
+    );
+  --theme-texture-size: 29px 29px, 47px 47px, 100% 28px;
+  --theme-texture-pos: 0 0, 13px 19px, 0 0;
   --theme-card-backdrop: none;
   --theme-card-shadow: none;
   --light-surface-card: #fbf8f3;
@@ -259,6 +277,18 @@ html[data-mood="water"][data-theme="light"] {
   --brand-lens: #183645;
   --brand-lens-mirror: #5c7d91;
   --theme-canvas-bg: linear-gradient(155deg, #e4eef4 0%, #ebf2f6 52%, #e3edf3 100%);
+  /* Water · Rapids: whisper-faint rain-mist sheen + fine droplet stipple over cool gradient */
+  --theme-texture-pattern:
+    radial-gradient(rgba(24, 45, 62, 0.036) 0.7px, transparent 0.7px),
+    radial-gradient(rgba(62, 118, 123, 0.03) 0.7px, transparent 0.7px),
+    repeating-linear-gradient(
+      112deg,
+      transparent 0 28px,
+      rgba(24, 45, 62, 0.013) 28px 29px
+    ),
+    linear-gradient(155deg, #e4eef4 0%, #ebf2f6 52%, #e3edf3 100%);
+  --theme-texture-size: 37px 37px, 61px 61px, 100% 100%, 100% 100%;
+  --theme-texture-pos: 0 0, 17px 29px, 0 0, 0 0;
   --theme-card-backdrop: blur(12px);
   --theme-card-shadow: 0 10px 26px -18px rgba(24, 45, 62, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.8);
   --light-surface-card: rgba(249, 252, 254, 0.84);
@@ -332,6 +362,18 @@ html[data-mood="water"][data-theme="dark"] {
   --brand-lens: #e7f2f8;
   --brand-lens-mirror: #8ea6ba;
   --theme-canvas-bg: linear-gradient(160deg, #0e151f 0%, #141f2d 52%, #121c27 100%);
+  /* Water · Rain: delicate night rain filaments + cool silver droplets over slate gradient */
+  --theme-texture-pattern:
+    radial-gradient(rgba(210, 232, 248, 0.056) 0.75px, transparent 0.75px),
+    radial-gradient(rgba(136, 190, 182, 0.044) 0.7px, transparent 0.7px),
+    repeating-linear-gradient(
+      112deg,
+      transparent 0 34px,
+      rgba(196, 222, 240, 0.017) 34px 35px
+    ),
+    linear-gradient(160deg, #0e151f 0%, #141f2d 52%, #121c27 100%);
+  --theme-texture-size: 41px 41px, 67px 67px, 100% 100%, 100% 100%;
+  --theme-texture-pos: 0 0, 23px 17px, 0 0, 0 0;
   --theme-card-backdrop: blur(14px);
   --theme-card-shadow: 0 14px 32px -18px rgba(3, 9, 18, 0.56), inset 0 1px 0 rgba(214, 236, 250, 0.08);
   --focus-ring: rgba(136, 190, 182, 0.62);
@@ -394,11 +436,13 @@ html[data-mood="earth"][data-theme="light"] {
   --brand-lens: #1d3523;
   --brand-lens-mirror: #5d7863;
   --theme-canvas-bg: #edf2ea;
+  /* Earth · Meadow: non-repeating botanical mineral paper grain */
   --theme-texture-pattern:
-    radial-gradient(rgba(29, 46, 33, 0.048) 0.75px, transparent 0.75px),
-    radial-gradient(rgba(63, 111, 74, 0.04) 0.75px, transparent 0.75px);
-  --theme-texture-size: 16px 16px, 23px 23px;
-  --theme-texture-pos: 0 0, 8px 11px;
+    radial-gradient(rgba(29, 46, 33, 0.046) 0.75px, transparent 0.75px),
+    radial-gradient(rgba(63, 111, 74, 0.038) 0.7px, transparent 0.7px),
+    radial-gradient(rgba(122, 145, 102, 0.032) 0.85px, transparent 0.85px);
+  --theme-texture-size: 23px 23px, 37px 37px, 59px 59px;
+  --theme-texture-pos: 0 0, 11px 17px, 29px 7px;
   --theme-card-backdrop: none;
   --theme-card-shadow: 0 1px 0 rgba(255, 255, 255, 0.8), 0 8px 22px -18px rgba(29, 46, 33, 0.18);
   --light-surface-card: #f7faf5;
@@ -472,11 +516,13 @@ html[data-mood="earth"][data-theme="dark"] {
   --brand-lens: #ebf3ec;
   --brand-lens-mirror: #91a895;
   --theme-canvas-bg: #111813;
+  /* Earth · Moss: organic forest-stone fine mineral grain */
   --theme-texture-pattern:
-    radial-gradient(rgba(226, 240, 228, 0.045) 0.75px, transparent 0.75px),
-    radial-gradient(rgba(130, 184, 137, 0.035) 0.75px, transparent 0.75px);
-  --theme-texture-size: 16px 16px, 23px 23px;
-  --theme-texture-pos: 0 0, 8px 11px;
+    radial-gradient(rgba(226, 240, 228, 0.052) 0.75px, transparent 0.75px),
+    radial-gradient(rgba(130, 184, 137, 0.042) 0.7px, transparent 0.7px),
+    radial-gradient(rgba(169, 191, 142, 0.036) 0.85px, transparent 0.85px);
+  --theme-texture-size: 23px 23px, 37px 37px, 59px 59px;
+  --theme-texture-pos: 0 0, 11px 17px, 29px 7px;
   --theme-card-backdrop: none;
   --theme-card-shadow: inset 0 1px 0 rgba(226, 244, 230, 0.05), 0 10px 28px -18px rgba(4, 10, 6, 0.62);
   --focus-ring: rgba(130, 184, 137, 0.65);
@@ -539,6 +585,7 @@ html[data-mood="air"][data-theme="light"] {
   --brand-lens: #0c0c0b;
   --brand-lens-mirror: #5c5c58;
   --theme-canvas-bg: #ffffff;
+  --theme-texture-pattern: none;
   --theme-card-backdrop: none;
   --theme-card-shadow: none;
   --light-surface-card: #ffffff;
@@ -964,14 +1011,15 @@ input[type="range"].mirror-slider::-webkit-slider-thumb:hover {
 }
 
 .theme-shell-bg {
-  background: var(--theme-canvas-bg);
+  background-color: var(--bg-obsidian);
+  background-image: var(--theme-texture-pattern, none);
+  background-size: var(--theme-texture-size, auto);
+  background-position: var(--theme-texture-pos, 0 0);
 }
 
-html[data-mood="earth"] .theme-shell-bg {
-  background-color: var(--bg-obsidian);
-  background-image: var(--theme-texture-pattern);
-  background-size: var(--theme-texture-size);
-  background-position: var(--theme-texture-pos);
+html[data-mood="air"] .theme-shell-bg {
+  background: var(--theme-canvas-bg);
+  background-image: none;
 }
 
 html[data-mood="water"] .theme-sidebar-surface {

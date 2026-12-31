@@ -561,6 +561,11 @@ test("Visual hygiene: zero unguarded radial-gradient or blur-2xl glow clipping a
   assert.match(pickerSrc, /Element palette/, "Theme popover must show Element palette picker");
   assert.match(pickerSrc, /OverlappingSwatches/, "Theme picker must display overlapping color swatches");
   assert.equal(pickerSrc.includes("\u2014"), false, "ThemePickerPopover.tsx must not contain em dashes");
+  const globalsSrc = read("src/app/globals.css");
+  assert.match(globalsSrc, /Fire · Starlight:/, "Fire dark theme must define subtle starlight canvas texture");
+  assert.match(globalsSrc, /Water · Rain:/, "Water dark theme must define subtle rain canvas texture");
+  assert.match(globalsSrc, /Earth · Moss:/, "Earth dark theme must define organic mineral grain");
+  assert.match(globalsSrc, /html\[data-mood="air"\] \.theme-shell-bg[\s\S]{0,120}?background-image:\s*none;/, "Air theme must remain pure and untextured");
 
   // Unique minimal flat icons for all 7 LoveMyself + 4 LoveOurselves archetypes
   const archIconSrc = read("src/components/ArchetypeIcons.tsx");
