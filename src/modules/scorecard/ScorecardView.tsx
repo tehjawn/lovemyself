@@ -403,7 +403,7 @@ export function ScorecardView() {
     if (!entry) {
       return {
         filled: false,
-        cls: "border border-[var(--border-strong)] bg-transparent opacity-45",
+        cls: "border border-[var(--border-strong)] bg-transparent opacity-70",
       };
     }
     const score = entry.moodScore ?? 6;
@@ -437,11 +437,11 @@ export function ScorecardView() {
   // Warm, inviting first-run starting path when the user hasn't completed a Self-Check yet
   if (!evaluation) {
     return (
-      <div className="max-w-5xl mx-auto space-y-9 sm:space-y-11">
-        <section className="flex flex-col sm:flex-row sm:items-center justify-between gap-6 pb-8 border-b border-[var(--border-subtle)]">
-          <div className="flex flex-col sm:flex-row items-start sm:items-center gap-5 sm:gap-6">
+      <div className="max-w-5xl mx-auto space-y-6 sm:space-y-11">
+        <section className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 sm:gap-6 pb-6 sm:pb-8 border-b border-[var(--border-subtle)]">
+          <div className="flex flex-row items-center gap-4 sm:gap-6 min-w-0">
             {/* Hero Medallion: Circular dotted ring with personal signal arc or quiet sparkle */}
-            <div className="relative flex h-24 w-24 sm:h-[104px] sm:w-[104px] items-center justify-center shrink-0">
+            <div className="relative flex h-[74px] w-[74px] sm:h-[104px] sm:w-[104px] items-center justify-center shrink-0">
               <motion.div
                 aria-hidden
                 animate={{ scale: [0.95, 1.04, 0.95], opacity: [0.38, 0.72, 0.38] }}
@@ -491,24 +491,24 @@ export function ScorecardView() {
               </svg>
               {medallionCount > 0 ? (
                 <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-                  <span className="font-serif-soft text-[22px] sm:text-[24px] leading-none text-zinc-50 tabular-nums">
+                  <span className="font-serif-soft text-[19px] sm:text-[24px] leading-none text-zinc-50 tabular-nums">
                     {medallionCount}
                   </span>
-                  <span className="mt-0.5 text-[11px] leading-none text-zinc-400">
+                  <span className="mt-0.5 text-[10px] sm:text-[11px] leading-none text-zinc-400">
                     {medallionLabel}
                   </span>
                 </div>
               ) : (
                 <Sparkles
                   strokeWidth={1.6}
-                  className="absolute h-5 w-5 text-emerald-300/90"
+                  className="absolute h-4.5 w-4.5 sm:h-5 sm:w-5 text-emerald-300/90"
                 />
               )}
             </div>
 
-            <div className="space-y-2 min-w-0">
-              <div className="text-[13px] font-medium text-zinc-500">Summary</div>
-              <h1 className="font-serif-soft font-medium text-[34px] sm:text-[46px] text-zinc-50 leading-[1.08] tracking-[-0.015em]">
+            <div className="space-y-1.5 sm:space-y-2 min-w-0">
+              <div className="text-[12.5px] sm:text-[13px] font-medium text-zinc-500">Summary</div>
+              <h1 className="font-serif-soft font-medium text-[32px] sm:text-[46px] text-zinc-50 leading-[1.08] tracking-[-0.015em]">
                 {greeting
                   ? myName
                     ? `${greeting}, ${myName}`
@@ -517,20 +517,31 @@ export function ScorecardView() {
                     ? `Welcome back, ${myName}`
                     : "Welcome to your quiet space"}
               </h1>
-              <p className="text-[15px] sm:text-[16px] text-zinc-400 max-w-xl leading-[1.55]">
+              <p className="hidden sm:block text-[15px] sm:text-[16px] text-zinc-400 max-w-xl leading-[1.55]">
                 {isWarmReturn && !presence.presentToday
                   ? "Good to see you again. No catching up needed - start right where today finds you."
                   : "Start wherever feels easiest today. Everything stays 100% private on your device."}
               </p>
               {presence.totalDaysPresent > 0 && (
-                <div className="pt-1">
+                <div className="hidden sm:block pt-1">
                   <WeeklyRhythmStrip presence={presence} />
                 </div>
               )}
             </div>
           </div>
 
+          <p className="sm:hidden text-[15px] text-zinc-400 leading-[1.5]">
+            {isWarmReturn && !presence.presentToday
+              ? "Good to see you again. No catching up needed - start right where today finds you."
+              : "Start wherever feels easiest today. Everything stays 100% private on your device."}
+          </p>
+
           <div className="flex items-center gap-2 shrink-0">
+            {presence.totalDaysPresent > 0 && (
+              <div className="sm:hidden">
+                <WeeklyRhythmStrip presence={presence} />
+              </div>
+            )}
             <button
               type="button"
               onClick={() => openWelcomeTour()}
@@ -623,8 +634,8 @@ export function ScorecardView() {
                         key={idx}
                         className={`h-2.5 w-2.5 rounded-full ${
                           idx === 6
-                            ? "bg-amber-300/75"
-                            : "border border-[var(--border-strong)] opacity-45"
+                            ? "bg-amber-300/80"
+                            : "border border-[var(--border-strong)] opacity-70"
                         }`}
                       />
                     ))}
@@ -673,18 +684,18 @@ export function ScorecardView() {
                 </p>
               </div>
 
-              {/* Minimalist 6-segment skill balance bar preview */}
+              {/* Minimalist 6-segment skill balance bar preview (theme-adaptive across Light & Dark) */}
               <div
                 aria-hidden="true"
                 className="flex items-center gap-1.5 pt-1"
               >
                 {[
-                  "bg-emerald-400/60",
+                  "bg-emerald-400/70",
+                  "bg-emerald-400/50",
+                  "bg-[var(--border-strong)]",
+                  "bg-amber-400/60",
+                  "bg-[var(--border-strong)]",
                   "bg-emerald-400/45",
-                  "bg-white/[0.16]",
-                  "bg-amber-300/50",
-                  "bg-white/[0.14]",
-                  "bg-emerald-400/35",
                 ].map((tone, idx) => (
                   <span
                     key={idx}
