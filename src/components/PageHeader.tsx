@@ -102,11 +102,11 @@ export function PageHeader({
               {eyebrow}
             </div>
           )}
-          <h1 className="font-serif-soft text-[1.75rem] sm:text-[2.125rem] text-zinc-50 leading-[1.15]">
+          <h1 className="font-serif-soft font-medium text-[1.875rem] sm:text-[2.375rem] tracking-[-0.015em] text-zinc-50 leading-[1.12]">
             {title}
           </h1>
           {subtitle && (
-            <p className="text-sm text-zinc-400 leading-relaxed max-w-xl">
+            <p className="text-[14.5px] sm:text-[15px] text-zinc-400 leading-[1.55] max-w-xl">
               {subtitle}
             </p>
           )}

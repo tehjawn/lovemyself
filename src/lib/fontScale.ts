@@ -3,7 +3,7 @@
 export type FontScaleId = "sm" | "md" | "lg" | "xl";
 
 export const FONT_SCALE_STORAGE_KEY = "mirror_font_scale_v1";
-export const DEFAULT_FONT_SCALE: FontScaleId = "lg";
+export const DEFAULT_FONT_SCALE: FontScaleId = "md";
 
 export interface FontScaleOption {
   id: FontScaleId;
@@ -23,13 +23,13 @@ export const FONT_SCALE_OPTIONS: FontScaleOption[] = [
   {
     id: "md",
     label: "Medium",
+    tag: "Default",
     description: "Balanced standard",
     samplePx: 16,
   },
   {
     id: "lg",
     label: "Large",
-    tag: "Default",
     description: "Easy on the eyes",
     samplePx: 18,
   },
@@ -37,7 +37,7 @@ export const FONT_SCALE_OPTIONS: FontScaleOption[] = [
     id: "xl",
     label: "Extra Large",
     description: "Generous comfort",
-    samplePx: 20,
+    samplePx: 19,
   },
 ];
 

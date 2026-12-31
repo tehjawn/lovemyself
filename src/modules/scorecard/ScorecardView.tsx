@@ -413,7 +413,7 @@ export function ScorecardView() {
   });
 
   const sisterFooter = (
-    <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)] pt-6 pb-2 text-[13.5px] text-zinc-500">
+    <footer className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)] pt-5 pb-1 text-[13px] text-zinc-500">
       <span>Saved privately on this device.</span>
       <div className="flex flex-wrap items-center gap-5">
         <Link
@@ -451,8 +451,9 @@ export function ScorecardView() {
   // Warm, inviting first-run starting path when the user hasn't completed a Self-Check yet
   if (!evaluation) {
     return (
-      <div className="max-w-5xl mx-auto space-y-6 sm:space-y-11">
-        <section className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 sm:gap-6 pb-6 sm:pb-8 border-b border-[var(--border-subtle)]">
+      <div className="max-w-[960px] mx-auto flex flex-col min-h-[calc(100dvh-9rem)] lg:min-h-[calc(100dvh-6.5rem)] gap-7 sm:gap-9">
+        <div className="space-y-6 sm:space-y-7">
+        <section className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 sm:gap-6 pb-5 sm:pb-6 border-b border-[var(--border-subtle)]">
           <div className="flex flex-row items-center gap-4 sm:gap-6 min-w-0">
             {/* Hero Medallion: Circular dotted ring with personal signal arc or quiet sparkle */}
             <div className="relative flex h-[74px] w-[74px] sm:h-[104px] sm:w-[104px] items-center justify-center shrink-0">
@@ -567,25 +568,25 @@ export function ScorecardView() {
         </section>
 
         {/* Warm 3-Step Starting Rhythm (Promoted #1 Primary Card + 2 Calm Visual-Forward Cards) */}
-        <section className="grid grid-cols-1 md:grid-cols-3 gap-5">
+        <section className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5">
           {/* Card 1 (#1 Recommended Action): Text Scenarios */}
-          <div className="group mirror-card rounded-3xl border-[var(--border-strong)] p-6 sm:p-7 transition flex flex-col justify-between gap-6">
+          <div className="group mirror-card rounded-[20px] border-[var(--border-strong)] p-6 transition flex flex-col justify-between gap-6">
             <div className="space-y-4">
               <div className="flex items-center justify-between gap-2">
-                <div className="flex h-11 w-11 items-center justify-center rounded-full bg-emerald-500/12 text-emerald-300">
-                  <MessageCircle strokeWidth={1.6} className="h-5 w-5" />
+                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-500/12 text-emerald-300">
+                  <MessageCircle strokeWidth={1.6} className="h-[19px] w-[19px]" />
                 </div>
-                <span className="rounded-full bg-emerald-500/12 text-emerald-300 px-3 py-1 text-[12.5px] font-medium">
+                <span className="rounded-full bg-emerald-500/12 text-emerald-300 px-3 py-1 text-[12px] font-medium">
                   {practiceSessions.length > 0
                     ? `${practiceSessions.length} rehearsed`
                     : "45s · Start here"}
                 </span>
               </div>
-              <div className="space-y-2">
-                <h2 className="font-serif-soft text-[24px] sm:text-[26px] leading-tight text-zinc-100">
+              <div className="space-y-1.5">
+                <h2 className="font-serif-soft text-[24px] sm:text-[25px] leading-tight text-zinc-100">
                   Text Scenarios
                 </h2>
-                <p className="text-[15px] text-zinc-400 leading-[1.55]">
+                <p className="text-[14.5px] sm:text-[15px] text-zinc-400 leading-[1.5]">
                   Rehearse calm, honest replies to real texts.
                 </p>
               </div>
@@ -605,28 +606,28 @@ export function ScorecardView() {
           <Link
             href="/check-in"
             onClick={() => sfx.tick(540)}
-            className="group mirror-card rounded-3xl p-6 sm:p-7 hover:border-[var(--border-strong)] transition flex flex-col justify-between gap-6"
+            className="group mirror-card rounded-[20px] p-6 hover:border-[var(--border-strong)] transition flex flex-col justify-between gap-6"
           >
             <div className="space-y-4">
               <div className="flex items-center justify-between gap-2">
-                <div className="flex h-11 w-11 items-center justify-center rounded-full bg-amber-500/12 text-amber-200">
-                  <PlusCircle strokeWidth={1.6} className="h-5 w-5" />
+                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-amber-500/12 text-amber-200">
+                  <PlusCircle strokeWidth={1.6} className="h-[19px] w-[19px]" />
                 </div>
                 {pulseLoggedToday ? (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/12 text-emerald-300 px-3 py-1 text-[12.5px] font-medium">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/12 text-emerald-300 px-3 py-1 text-[12px] font-medium">
                     <Check strokeWidth={1.8} className="h-3.5 w-3.5" /> {todayPulses.length} today
                   </span>
                 ) : (
-                  <span className="rounded-full bg-amber-500/12 text-amber-200 px-3 py-1 text-[12.5px] font-medium">
+                  <span className="rounded-full bg-amber-500/12 text-amber-200 px-3 py-1 text-[12px] font-medium">
                     2 taps
                   </span>
                 )}
               </div>
-              <div className="space-y-2">
-                <h2 className="font-serif-soft text-[24px] sm:text-[26px] leading-tight text-zinc-100 group-hover:text-zinc-50">
+              <div className="space-y-1.5">
+                <h2 className="font-serif-soft text-[24px] sm:text-[25px] leading-tight text-zinc-100 group-hover:text-zinc-50">
                   Quick Check-in
                 </h2>
-                <p className="text-[15px] text-zinc-400 leading-[1.55]">
+                <p className="text-[14.5px] sm:text-[15px] text-zinc-400 leading-[1.5]">
                   Notice how you feel in seconds.
                 </p>
               </div>
@@ -678,22 +679,22 @@ export function ScorecardView() {
           <Link
             href="/assessment"
             onClick={() => sfx.tick(520)}
-            className="group mirror-card rounded-3xl p-6 sm:p-7 hover:border-[var(--border-strong)] transition flex flex-col justify-between gap-6"
+            className="group mirror-card rounded-[20px] p-6 hover:border-[var(--border-strong)] transition flex flex-col justify-between gap-6"
           >
             <div className="space-y-4">
               <div className="flex items-center justify-between gap-2">
-                <div className="flex h-11 w-11 items-center justify-center rounded-full bg-white/[0.06] text-zinc-200">
-                  <ClipboardCheck strokeWidth={1.6} className="h-5 w-5" />
+                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-white/[0.06] text-zinc-200">
+                  <ClipboardCheck strokeWidth={1.6} className="h-[19px] w-[19px]" />
                 </div>
-                <span className="rounded-full bg-white/[0.06] text-zinc-300 px-3 py-1 text-[12.5px] font-medium">
+                <span className="rounded-full bg-white/[0.06] text-zinc-300 px-3 py-1 text-[12px] font-medium">
                   ~2 min
                 </span>
               </div>
-              <div className="space-y-2">
-                <h2 className="font-serif-soft text-[24px] sm:text-[26px] leading-tight text-zinc-100 group-hover:text-zinc-50">
+              <div className="space-y-1.5">
+                <h2 className="font-serif-soft text-[24px] sm:text-[25px] leading-tight text-zinc-100 group-hover:text-zinc-50">
                   Deep Reflection
                 </h2>
-                <p className="text-[15px] text-zinc-400 leading-[1.55]">
+                <p className="text-[14.5px] sm:text-[15px] text-zinc-400 leading-[1.5]">
                   Map your 6 everyday emotional skills.
                 </p>
               </div>
@@ -747,7 +748,7 @@ export function ScorecardView() {
         )}
 
         {/* Quiet preview of the 6 everyday skills */}
-        <section className="space-y-3.5 pt-1">
+        <section className="space-y-3 pt-1">
           <div className="text-[13.5px] text-zinc-500">
             6 everyday skills you can practice at your own pace
           </div>
@@ -755,7 +756,7 @@ export function ScorecardView() {
             {ASSESSMENT_DIMENSIONS.map((dim) => (
               <div
                 key={dim.id}
-                className="inline-flex min-h-[42px] items-center gap-2.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] px-4.5 py-2 text-[14px] text-zinc-200 hover:border-[var(--border-strong)] hover:bg-white/[0.04] transition"
+                className="inline-flex min-h-[42px] items-center gap-2.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.02] px-4 py-2 text-[14px] text-zinc-200 hover:border-[var(--border-strong)] hover:bg-white/[0.04] transition"
               >
                 <DimensionIcon dimension={dim.id} className="h-4 w-4 text-zinc-400" />
                 <TermTooltip title={dim.label} definition={DIMENSION_TOOLTIPS[dim.id]}>
@@ -765,6 +766,7 @@ export function ScorecardView() {
             ))}
           </div>
         </section>
+        </div>
 
         {/* Quiet Sister Footer */}
         {sisterFooter}
@@ -898,9 +900,9 @@ export function ScorecardView() {
   };
 
   return (
-    <div className="max-w-5xl mx-auto space-y-7 sm:space-y-12">
+    <div className="max-w-[960px] mx-auto space-y-6 sm:space-y-9">
       {/* 1. WARM ARRIVAL + SERENE HERO */}
-      <div className="space-y-5 sm:space-y-7 pb-6 sm:pb-9 border-b border-[var(--border-subtle)]">
+      <div className="space-y-4 sm:space-y-6 pb-5 sm:pb-7 border-b border-[var(--border-subtle)]">
         {(greeting || presence.totalDaysPresent > 0) && (
           <div className="space-y-1.5">
             <div className="flex items-center justify-between gap-3">

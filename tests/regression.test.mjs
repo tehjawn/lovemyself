@@ -503,8 +503,11 @@ test("Visual hygiene: zero unguarded radial-gradient or blur-2xl glow clipping a
     "Epiphany card Pin button must render rightmost after hover-hidden Edit/Delete"
   );
 
-  // Unified page width contract: AppShell + all standard rooms align to max-w-5xl
-  assert.match(appShellSrc, /mx-auto w-full max-w-5xl px-4/, "AppShell standard canvas must use max-w-5xl");
+  // Unified page width contract: AppShell constrains all standard rooms uniformly to max-w-[980px] (MyMori floating canvas)
+  assert.match(appShellSrc, /mx-auto w-full max-w-\[980px\] px-4/, "AppShell standard canvas must use max-w-[980px]");
+  assert.match(appShellSrc, /lg:w-\[256px\]/, "Desktop sidebar must match sleek 256px sister width");
+  assert.match(read("src/lib/fontScale.ts"), /DEFAULT_FONT_SCALE: FontScaleId = "md"/, "Default font scale must be crisp 16px medium standard");
+  assert.match(read("src/app/globals.css"), /html\[data-font-scale="md"\]\s*\{\s*font-size:\s*16px;/, "Default medium scale must render at exact 16px root");
   for (const rel of [
     "src/modules/connections/ConnectionsView.tsx",
     "src/modules/epiphanies/EpiphaniesView.tsx",

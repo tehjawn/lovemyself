@@ -104,7 +104,7 @@ const THEME_INIT_SCRIPT = `
       document.head.appendChild(meta);
     }
     var fs = localStorage.getItem('mirror_font_scale_v1');
-    var scale = (fs === 'sm' || fs === 'md' || fs === 'lg' || fs === 'xl') ? fs : 'lg';
+    var scale = (fs === 'sm' || fs === 'md' || fs === 'lg' || fs === 'xl') ? fs : 'md';
     document.documentElement.setAttribute('data-font-scale', scale);
   } catch (e) {}
 

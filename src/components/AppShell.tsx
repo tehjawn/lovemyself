@@ -503,7 +503,7 @@ const RouteContentFrame = React.memo(function RouteContentFrame({
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={TRANSITION_PAGE}
-          className={`mx-auto w-full max-w-5xl px-4 py-5 sm:px-6 sm:py-8 md:px-10 lg:px-12 lg:py-10 transition-[padding] duration-300 ${
+          className={`mx-auto w-full max-w-[980px] px-4 py-5 sm:px-6 sm:py-8 md:px-10 lg:px-12 lg:py-10 transition-[padding] duration-300 ${
             sidebarCollapsed ? "lg:pl-16" : ""
           }`}
         >
@@ -1780,7 +1780,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 setPauseOpen(true);
               }}
               title="60-second breathing reset & calm scripts (Cmd+Shift+G)"
-              className="w-full min-h-[46px] flex items-center justify-between gap-2 rounded-2xl border border-emerald-400/20 bg-emerald-500/[0.08] hover:bg-emerald-500/[0.14] px-3.5 py-2.5 text-[15px] sm:text-[15.5px] text-emerald-200 transition cursor-pointer"
+              className="w-full min-h-[44px] flex items-center justify-between gap-2 rounded-xl border border-emerald-400/20 bg-emerald-500/[0.08] hover:bg-emerald-500/[0.14] px-3.5 py-2 text-[14.5px] sm:text-[15px] text-emerald-200 transition cursor-pointer"
             >
               <span className="flex items-center gap-2.5 font-medium whitespace-nowrap">
                 <Wind strokeWidth={1.6} className="h-[18px] w-[18px] shrink-0 text-emerald-300" />
@@ -2025,13 +2025,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {isDesktop && (
             <div
               className={`hidden lg:block sticky top-0 h-screen shrink-0 z-40 overflow-hidden transition-[width] duration-[380ms] ease-[cubic-bezier(0.16,1,0.3,1)] ${
-                sidebarCollapsed ? "lg:w-0" : "lg:w-[284px]"
+                sidebarCollapsed ? "lg:w-0" : "lg:w-[256px]"
               }`}
             >
               <aside
                 aria-label="Primary navigation"
                 aria-hidden={sidebarCollapsed}
-                className={`theme-sidebar-surface h-full w-[284px] border-r border-[var(--border-subtle)] bg-[var(--bg-sidebar)] transition-[transform,opacity,visibility,background-color,border-color] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+                className={`theme-sidebar-surface h-full w-[256px] border-r border-[var(--border-subtle)] bg-[var(--bg-sidebar)] transition-[transform,opacity,visibility,background-color,border-color] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
                   sidebarCollapsed
                     ? "-translate-x-3 opacity-0 invisible pointer-events-none"
                     : "translate-x-0 opacity-100 visible"
@@ -2084,7 +2084,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 transition={{ duration: 0.34, ease: EASE_PEACE }}
                 onPointerEnter={keepPeekAlive}
                 onPointerLeave={schedulePeekClose}
-                className="hidden lg:flex fixed top-3.5 bottom-3.5 left-3 z-50 w-[280px] max-h-[calc(100vh-1.75rem)] rounded-3xl border border-[var(--border-strong)] bg-[var(--bg-sidebar)]/95 backdrop-blur-2xl shadow-[0_22px_56px_-14px_rgba(0,0,0,0.48)] overflow-hidden"
+                className="hidden lg:flex fixed top-3.5 bottom-3.5 left-3 z-50 w-[256px] max-h-[calc(100vh-1.75rem)] rounded-3xl border border-[var(--border-strong)] bg-[var(--bg-sidebar)]/95 backdrop-blur-2xl shadow-[0_22px_56px_-14px_rgba(0,0,0,0.48)] overflow-hidden"
               >
                 {renderAccordionSidebar("peek")}
               </motion.aside>
