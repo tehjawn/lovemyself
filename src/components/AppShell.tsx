@@ -503,7 +503,7 @@ const RouteContentFrame = React.memo(function RouteContentFrame({
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={TRANSITION_PAGE}
-          className={`mx-auto w-full max-w-[980px] px-4 py-5 sm:px-6 sm:py-8 md:px-10 lg:px-12 lg:py-10 transition-[padding] duration-300 ${
+          className={`mx-auto w-full max-w-[1072px] px-4 py-5 sm:px-6 sm:py-8 md:px-10 lg:px-12 lg:pt-12 lg:pb-5 transition-[padding] duration-300 ${
             sidebarCollapsed ? "lg:pl-16" : ""
           }`}
         >
@@ -1583,7 +1583,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       if (isSingleItem) router.prefetch(room.href);
                     }}
                     aria-expanded={isSingleItem ? undefined : isExpanded}
-                    className={`group relative flex min-h-[45px] w-full items-center justify-between gap-2.5 rounded-xl px-3 py-2.5 text-left transition cursor-pointer ${
+                    className={`group relative flex min-h-[42px] w-full items-center justify-between gap-2.5 rounded-xl px-3 py-2 text-left transition cursor-pointer ${
                       isSingleItem && isActiveRoom
                         ? "text-zinc-50"
                         : isExpanded || isActiveRoom
@@ -1601,13 +1601,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     <span className="relative z-10 flex items-center gap-3 min-w-0">
                       <RoomIcon
                         strokeWidth={1.6}
-                        className={`h-[19px] w-[19px] shrink-0 transition-colors ${
+                        className={`h-[18px] w-[18px] shrink-0 transition-colors ${
                           isExpanded || isActiveRoom
                             ? "text-zinc-100"
                             : "text-zinc-500 group-hover:text-zinc-300"
                         }`}
                       />
-                      <span className="text-[15.5px] sm:text-[16px] leading-snug font-medium truncate">
+                      <span className="text-[14.5px] sm:text-[15px] leading-snug font-medium truncate">
                         {room.label}
                       </span>
                     </span>
@@ -1659,7 +1659,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                                   onClick={(e) =>
                                     handleRoomItemClick(e, item, room.id, isMobile)
                                   }
-                                  className={`relative group flex min-h-[44px] items-center gap-3 rounded-xl px-3 py-2.5 text-[15px] sm:text-[15.5px] leading-snug transition-colors ${
+                                  className={`relative group flex min-h-[38px] items-center gap-2.5 rounded-xl px-3 py-2 text-[14px] sm:text-[14.5px] leading-snug transition-colors ${
                                     active
                                       ? "text-zinc-50 font-medium"
                                       : "text-zinc-300/85 hover:bg-white/[0.04] hover:text-zinc-100"
@@ -1674,7 +1674,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                                   )}
                                   <ItemIcon
                                     strokeWidth={1.6}
-                                    className={`relative z-10 h-[17px] w-[17px] shrink-0 transition-colors ${
+                                    className={`relative z-10 h-[16px] w-[16px] shrink-0 transition-colors ${
                                       active
                                         ? "text-zinc-100"
                                         : "text-zinc-500 group-hover:text-zinc-300"
@@ -1780,13 +1780,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 setPauseOpen(true);
               }}
               title="60-second breathing reset & calm scripts (Cmd+Shift+G)"
-              className="w-full min-h-[44px] flex items-center justify-between gap-2 rounded-xl border border-emerald-400/20 bg-emerald-500/[0.08] hover:bg-emerald-500/[0.14] px-3.5 py-2 text-[14.5px] sm:text-[15px] text-emerald-200 transition cursor-pointer"
+              className="w-full min-h-[42px] flex items-center justify-between gap-2 rounded-xl border border-emerald-400/20 bg-emerald-500/[0.08] hover:bg-emerald-500/[0.14] px-3.5 py-2 text-[14px] text-emerald-200 transition cursor-pointer"
             >
               <span className="flex items-center gap-2.5 font-medium whitespace-nowrap">
-                <Wind strokeWidth={1.6} className="h-[18px] w-[18px] shrink-0 text-emerald-300" />
+                <Wind strokeWidth={1.6} className="h-[17px] w-[17px] shrink-0 text-emerald-300" />
                 Take a Breath
               </span>
-              <span className="text-[12.5px] text-emerald-300/75 shrink-0">60s</span>
+              <span className="text-[12px] text-emerald-300/75 shrink-0">60s</span>
             </button>
           )}
 
@@ -1804,13 +1804,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   closePeekImmediately();
                   setPaletteOpen(true);
                 }}
-                className="w-full min-h-[42px] flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-[14.5px] sm:text-[15px] text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04] transition cursor-pointer"
+                className="w-full min-h-[38px] flex items-center justify-between gap-2 rounded-xl px-3 py-1.5 text-[14px] text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04] transition cursor-pointer"
               >
                 <span className="flex items-center gap-2.5">
-                  <Search strokeWidth={1.6} className="h-[17px] w-[17px] text-zinc-500" />
+                  <Search strokeWidth={1.6} className="h-[16px] w-[16px] text-zinc-500" />
                   Search
                 </span>
-                <kbd className="font-mono text-[12px] text-zinc-500">
+                <kbd className="font-mono text-[11.5px] text-zinc-500">
                   {isMac ? "⌘K" : "Ctrl+K"}
                 </kbd>
               </button>
@@ -1824,13 +1824,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 if (isMobile) setMobileDrawerOpen(false);
                 else closePeekImmediately();
               }}
-              className={`min-h-[42px] flex items-center gap-2.5 rounded-xl px-3 py-2 text-[14.5px] sm:text-[15px] transition ${
+              className={`min-h-[38px] flex items-center gap-2.5 rounded-xl px-3 py-1.5 text-[14px] transition ${
                 isAppendixActive
                   ? "bg-white/[0.08] text-zinc-100 font-medium"
                   : "text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04]"
               }`}
             >
-              <BookMarked strokeWidth={1.6} className="h-[17px] w-[17px] text-zinc-500" />
+              <BookMarked strokeWidth={1.6} className="h-[16px] w-[16px] text-zinc-500" />
               Appendix
             </Link>
 
@@ -1843,14 +1843,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 else closePeekImmediately();
               }}
               title={settingsTitle}
-              className={`min-h-[42px] flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-[14.5px] sm:text-[15px] transition ${
+              className={`min-h-[38px] flex items-center justify-between gap-2 rounded-xl px-3 py-1.5 text-[14px] transition ${
                 isSettingsActive
                   ? "bg-white/[0.08] text-zinc-100 font-medium"
                   : "text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04]"
               }`}
             >
               <span className="flex items-center gap-2.5">
-                <SlidersHorizontal strokeWidth={1.6} className="h-[17px] w-[17px] text-zinc-500" />
+                <SlidersHorizontal strokeWidth={1.6} className="h-[16px] w-[16px] text-zinc-500" />
                 Settings
               </span>
               {settingsDotTone && (
@@ -2025,13 +2025,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {isDesktop && (
             <div
               className={`hidden lg:block sticky top-0 h-screen shrink-0 z-40 overflow-hidden transition-[width] duration-[380ms] ease-[cubic-bezier(0.16,1,0.3,1)] ${
-                sidebarCollapsed ? "lg:w-0" : "lg:w-[256px]"
+                sidebarCollapsed ? "lg:w-0" : "lg:w-[272px]"
               }`}
             >
               <aside
                 aria-label="Primary navigation"
                 aria-hidden={sidebarCollapsed}
-                className={`theme-sidebar-surface h-full w-[256px] border-r border-[var(--border-subtle)] bg-[var(--bg-sidebar)] transition-[transform,opacity,visibility,background-color,border-color] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+                className={`theme-sidebar-surface h-full w-[272px] border-r border-[var(--border-subtle)] bg-[var(--bg-sidebar)] transition-[transform,opacity,visibility,background-color,border-color] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
                   sidebarCollapsed
                     ? "-translate-x-3 opacity-0 invisible pointer-events-none"
                     : "translate-x-0 opacity-100 visible"
@@ -2084,7 +2084,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 transition={{ duration: 0.34, ease: EASE_PEACE }}
                 onPointerEnter={keepPeekAlive}
                 onPointerLeave={schedulePeekClose}
-                className="hidden lg:flex fixed top-3.5 bottom-3.5 left-3 z-50 w-[256px] max-h-[calc(100vh-1.75rem)] rounded-3xl border border-[var(--border-strong)] bg-[var(--bg-sidebar)]/95 backdrop-blur-2xl shadow-[0_22px_56px_-14px_rgba(0,0,0,0.48)] overflow-hidden"
+                className="hidden lg:flex fixed top-3.5 bottom-3.5 left-3 z-50 w-[272px] max-h-[calc(100vh-1.75rem)] rounded-3xl border border-[var(--border-strong)] bg-[var(--bg-sidebar)]/95 backdrop-blur-2xl shadow-[0_22px_56px_-14px_rgba(0,0,0,0.48)] overflow-hidden"
               >
                 {renderAccordionSidebar("peek")}
               </motion.aside>
@@ -2196,7 +2196,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   ? "min-h-0 flex flex-col overflow-hidden pb-[calc(4.75rem+env(safe-area-inset-bottom))] lg:pb-0"
                   : pathname.startsWith("/pair")
                     ? "pb-12 md:pb-16"
-                    : "pb-[calc(6.25rem+env(safe-area-inset-bottom))] lg:pb-16"
+                    : "pb-[calc(6.25rem+env(safe-area-inset-bottom))] lg:pb-2"
               }`}
             >
               <RouteContentFrame

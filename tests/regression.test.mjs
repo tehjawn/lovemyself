@@ -503,9 +503,9 @@ test("Visual hygiene: zero unguarded radial-gradient or blur-2xl glow clipping a
     "Epiphany card Pin button must render rightmost after hover-hidden Edit/Delete"
   );
 
-  // Unified page width contract: AppShell constrains all standard rooms uniformly to max-w-[980px] (MyMori floating canvas)
-  assert.match(appShellSrc, /mx-auto w-full max-w-\[980px\] px-4/, "AppShell standard canvas must use max-w-[980px]");
-  assert.match(appShellSrc, /lg:w-\[256px\]/, "Desktop sidebar must match sleek 256px sister width");
+  // Unified page width contract: AppShell constrains all standard rooms uniformly to max-w-[1072px] (976px inner width matching MyMori)
+  assert.match(appShellSrc, /mx-auto w-full max-w-\[1072px\] px-4/, "AppShell standard canvas must use max-w-[1072px]");
+  assert.match(appShellSrc, /lg:w-\[272px\]/, "Desktop sidebar must match 272px sister width");
   assert.match(read("src/lib/fontScale.ts"), /DEFAULT_FONT_SCALE: FontScaleId = "md"/, "Default font scale must be crisp 16px medium standard");
   assert.match(read("src/app/globals.css"), /html\[data-font-scale="md"\]\s*\{\s*font-size:\s*16px;/, "Default medium scale must render at exact 16px root");
   for (const rel of [
@@ -589,13 +589,12 @@ test("Visual hygiene: zero unguarded radial-gradient or blur-2xl glow clipping a
 
   // MyMori sister-app scale & Summary visual polish
   const scorecardSrc = read("src/modules/scorecard/ScorecardView.tsx");
-  assert.match(scorecardSrc, /sm:text-\[46px\]/, "First-run Summary greeting must use 44-48px desktop scale");
-  assert.match(scorecardSrc, /sm:text-\[44px\]/, "Returning Summary greeting must use 44-48px desktop scale");
-  assert.match(scorecardSrc, /min-h-\[48px\] w-full[\s\S]{0,240}?Practice a scenario/, "Primary Text Scenarios card must promote a full-width min-h-[48px] pill CTA");
+  assert.match(scorecardSrc, /sm:text-\[44px\]/, "Summary greeting must use 44px desktop scale matching MyMori");
+  assert.match(scorecardSrc, /min-h-\[46px\] sm:min-h-\[44px\] w-full[\s\S]{0,240}?Practice a scenario/, "Primary Text Scenarios card must promote a full-width pill CTA");
   assert.match(scorecardSrc, /min-h-\[42px\][\s\S]{0,120}?text-\[14px\]/, "Bottom skill pills must have comfortable min-h-[42px] touch height");
   assert.match(scorecardSrc, /Saved privately on this device\./, "Summary page must include quiet sister footer");
   assert.equal(scorecardSrc.includes("\u2014"), false, "ScorecardView.tsx must not contain em dashes");
-  assert.match(appShellSrc, /min-h-\[45px\][\s\S]{0,1400}?text-\[15\.5px\] sm:text-\[16px\]/, "Sidebar nav rows must use comfortable 44-46px height and 15.5-16px labels");
+  assert.match(appShellSrc, /min-h-\[42px\][\s\S]{0,1400}?text-\[14\.5px\] sm:text-\[15px\]/, "Sidebar nav rows must use MyMori 42px height and 14.5-15px labels");
 });
 
 test("User testing priorities: secure web wipe, /live web guard, couples tombstones, JSON restore, desktop Check a Draft & Take a Breath bridge", () => {
