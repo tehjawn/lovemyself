@@ -28,23 +28,25 @@ import type { FrameworkIconKey } from "@/modules/assessment/frameworks";
 export function DimensionIcon({
   dimension,
   className = "h-3.5 w-3.5",
+  strokeWidth = 1.6,
 }: {
   dimension: DimensionId;
   className?: string;
+  strokeWidth?: number;
 }) {
   switch (dimension) {
     case "ownership":
-      return <Anchor className={className} />;
+      return <Anchor className={className} strokeWidth={strokeWidth} />;
     case "autonomy":
-      return <Feather className={className} />;
+      return <Feather className={className} strokeWidth={strokeWidth} />;
     case "deescalation":
-      return <Wind className={className} />;
+      return <Wind className={className} strokeWidth={strokeWidth} />;
     case "non_reactive":
-      return <Ear className={className} />;
+      return <Ear className={className} strokeWidth={strokeWidth} />;
     case "direct_expression":
-      return <MessageSquare className={className} />;
+      return <MessageSquare className={className} strokeWidth={strokeWidth} />;
     case "repair":
-      return <HeartHandshake className={className} />;
+      return <HeartHandshake className={className} strokeWidth={strokeWidth} />;
   }
 }
 

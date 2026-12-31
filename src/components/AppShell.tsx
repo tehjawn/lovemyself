@@ -209,7 +209,7 @@ type ConnectionsTabId = "care" | "circle";
 interface RoomPageItem {
   href: string;
   label: string;
-  icon: React.ComponentType<{ className?: string }>;
+  icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
   journeyTab?: JourneyTabId;
   connectionsTab?: ConnectionsTabId;
 }
@@ -218,7 +218,7 @@ interface NavRoom {
   id: RoomId;
   label: string;
   href: string;
-  icon: React.ComponentType<{ className?: string }>;
+  icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
   items: RoomPageItem[];
 }
 
@@ -1581,7 +1581,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       if (isSingleItem) router.prefetch(room.href);
                     }}
                     aria-expanded={isSingleItem ? undefined : isExpanded}
-                    className={`group relative flex w-full items-center justify-between gap-2.5 rounded-2xl px-3 py-2.5 text-left transition cursor-pointer ${
+                    className={`group relative flex min-h-[45px] w-full items-center justify-between gap-2.5 rounded-xl px-3 py-2.5 text-left transition cursor-pointer ${
                       isSingleItem && isActiveRoom
                         ? "text-zinc-50"
                         : isExpanded || isActiveRoom
@@ -1593,18 +1593,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       <motion.span
                         layoutId={`accordion-active-item-${mode}`}
                         transition={SPRING_PILL}
-                        className="absolute inset-0 rounded-2xl bg-white/[0.08]"
+                        className="absolute inset-0 rounded-xl bg-white/[0.08]"
                       />
                     )}
                     <span className="relative z-10 flex items-center gap-3 min-w-0">
                       <RoomIcon
-                        className={`h-[18px] w-[18px] shrink-0 transition-colors ${
+                        strokeWidth={1.6}
+                        className={`h-[19px] w-[19px] shrink-0 transition-colors ${
                           isExpanded || isActiveRoom
                             ? "text-zinc-100"
                             : "text-zinc-500 group-hover:text-zinc-300"
                         }`}
                       />
-                      <span className="text-[0.95rem] leading-snug font-medium truncate">
+                      <span className="text-[15.5px] sm:text-[16px] leading-snug font-medium truncate">
                         {room.label}
                       </span>
                     </span>
@@ -1656,7 +1657,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                                   onClick={(e) =>
                                     handleRoomItemClick(e, item, room.id, isMobile)
                                   }
-                                  className={`relative group flex items-center gap-3 rounded-xl px-3 py-2.5 text-[0.9rem] leading-snug transition-colors ${
+                                  className={`relative group flex min-h-[44px] items-center gap-3 rounded-xl px-3 py-2.5 text-[15px] sm:text-[15.5px] leading-snug transition-colors ${
                                     active
                                       ? "text-zinc-50 font-medium"
                                       : "text-zinc-300/85 hover:bg-white/[0.04] hover:text-zinc-100"
@@ -1670,7 +1671,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                                     />
                                   )}
                                   <ItemIcon
-                                    className={`relative z-10 h-4 w-4 shrink-0 transition-colors ${
+                                    strokeWidth={1.6}
+                                    className={`relative z-10 h-[17px] w-[17px] shrink-0 transition-colors ${
                                       active
                                         ? "text-zinc-100"
                                         : "text-zinc-500 group-hover:text-zinc-300"
@@ -1776,13 +1778,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 setPauseOpen(true);
               }}
               title="60-second breathing reset & calm scripts (Cmd+Shift+G)"
-              className="w-full flex items-center justify-between gap-2 rounded-2xl border border-emerald-400/20 bg-emerald-500/[0.08] hover:bg-emerald-500/[0.14] px-3.5 py-2.5 text-[0.9rem] text-emerald-200 transition cursor-pointer"
+              className="w-full min-h-[46px] flex items-center justify-between gap-2 rounded-2xl border border-emerald-400/20 bg-emerald-500/[0.08] hover:bg-emerald-500/[0.14] px-3.5 py-2.5 text-[15px] sm:text-[15.5px] text-emerald-200 transition cursor-pointer"
             >
               <span className="flex items-center gap-2.5 font-medium whitespace-nowrap">
-                <Wind className="h-[17px] w-[17px] shrink-0 text-emerald-300" />
+                <Wind strokeWidth={1.6} className="h-[18px] w-[18px] shrink-0 text-emerald-300" />
                 Take a Breath
               </span>
-              <span className="text-[0.78rem] text-emerald-300/75 shrink-0">60s</span>
+              <span className="text-[12.5px] text-emerald-300/75 shrink-0">60s</span>
             </button>
           )}
 
@@ -1800,13 +1802,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   closePeekImmediately();
                   setPaletteOpen(true);
                 }}
-                className="w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-[0.86rem] text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04] transition cursor-pointer"
+                className="w-full min-h-[42px] flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-[14.5px] sm:text-[15px] text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04] transition cursor-pointer"
               >
                 <span className="flex items-center gap-2.5">
-                  <Search className="h-4 w-4 text-zinc-500" />
+                  <Search strokeWidth={1.6} className="h-[17px] w-[17px] text-zinc-500" />
                   Search
                 </span>
-                <kbd className="font-mono text-[0.72rem] text-zinc-500">
+                <kbd className="font-mono text-[12px] text-zinc-500">
                   {isMac ? "⌘K" : "Ctrl+K"}
                 </kbd>
               </button>
@@ -1820,13 +1822,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 if (isMobile) setMobileDrawerOpen(false);
                 else closePeekImmediately();
               }}
-              className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-[0.86rem] transition ${
+              className={`min-h-[42px] flex items-center gap-2.5 rounded-xl px-3 py-2 text-[14.5px] sm:text-[15px] transition ${
                 isAppendixActive
                   ? "bg-white/[0.08] text-zinc-100 font-medium"
                   : "text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04]"
               }`}
             >
-              <BookMarked className="h-4 w-4 text-zinc-500" />
+              <BookMarked strokeWidth={1.6} className="h-[17px] w-[17px] text-zinc-500" />
               Appendix
             </Link>
 
@@ -1839,14 +1841,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 else closePeekImmediately();
               }}
               title={settingsTitle}
-              className={`flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-[0.86rem] transition ${
+              className={`min-h-[42px] flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-[14.5px] sm:text-[15px] transition ${
                 isSettingsActive
                   ? "bg-white/[0.08] text-zinc-100 font-medium"
                   : "text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04]"
               }`}
             >
               <span className="flex items-center gap-2.5">
-                <SlidersHorizontal className="h-4 w-4 text-zinc-500" />
+                <SlidersHorizontal strokeWidth={1.6} className="h-[17px] w-[17px] text-zinc-500" />
                 Settings
               </span>
               {settingsDotTone && (

@@ -583,4 +583,14 @@ test("Visual hygiene: zero unguarded radial-gradient or blur-2xl glow clipping a
   assert.match(read("src/modules/scorecard/ScorecardView.tsx"), /<ArchetypeIcon\b/, "ScorecardView must render ArchetypeIcon");
   assert.match(read("src/modules/assessment/components/AssessmentFlow.tsx"), /<ArchetypeIcon\b/, "AssessmentFlow must render ArchetypeIcon");
   assert.match(read("src/modules/couples/components/CouplesSummaryView.tsx"), /<ArchetypeIcon\b/, "CouplesSummaryView must render ArchetypeIcon");
+
+  // MyMori sister-app scale & Summary visual polish
+  const scorecardSrc = read("src/modules/scorecard/ScorecardView.tsx");
+  assert.match(scorecardSrc, /sm:text-\[46px\]/, "First-run Summary greeting must use 44-48px desktop scale");
+  assert.match(scorecardSrc, /sm:text-\[44px\]/, "Returning Summary greeting must use 44-48px desktop scale");
+  assert.match(scorecardSrc, /min-h-\[48px\] w-full[\s\S]{0,240}?Practice a scenario/, "Primary Text Scenarios card must promote a full-width min-h-[48px] pill CTA");
+  assert.match(scorecardSrc, /min-h-\[42px\][\s\S]{0,120}?text-\[14px\]/, "Bottom skill pills must have comfortable min-h-[42px] touch height");
+  assert.match(scorecardSrc, /Saved privately on this device\./, "Summary page must include quiet sister footer");
+  assert.equal(scorecardSrc.includes("\u2014"), false, "ScorecardView.tsx must not contain em dashes");
+  assert.match(appShellSrc, /min-h-\[45px\][\s\S]{0,1400}?text-\[15\.5px\] sm:text-\[16px\]/, "Sidebar nav rows must use comfortable 44-46px height and 15.5-16px labels");
 });
