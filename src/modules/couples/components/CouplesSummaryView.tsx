@@ -29,6 +29,10 @@ const CalmSparklineChart = dynamic(
     loading: () => <div className="h-full w-full rounded-2xl mirror-shimmer" />,
   }
 );
+import {
+  ArchetypeIcon,
+  getArchetypeIconToneClass,
+} from "@/components/ArchetypeIcons";
 import { OurselvesVennMark } from "@/components/BrandSpaceSwitcher";
 import { TermTooltip } from "@/components/TermTooltip";
 import { WinSticker } from "@/components/WinStickers";
@@ -559,8 +563,12 @@ export function CouplesSummaryView() {
             <div className="text-xs text-zinc-500">
               {labels.pairTitle} · {formatWarmCouplesUpdated(latestAssessment?.createdAt)}
             </div>
-            <h1 className="text-2xl sm:text-3xl text-zinc-50 leading-tight">
-              {evaluation.archetype.name}
+            <h1 className="inline-flex items-center gap-2.5 text-2xl sm:text-3xl text-zinc-50 leading-tight">
+              <ArchetypeIcon
+                name={evaluation.archetype.name}
+                className={`h-6 w-6 sm:h-7 sm:w-7 ${getArchetypeIconToneClass(evaluation.archetype.name)}`}
+              />
+              <span>{evaluation.archetype.name}</span>
             </h1>
             <div className="text-sm text-zinc-400">
               Shared focus · <span className="text-zinc-200">{evaluation.focusPillar.label}</span>

@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowUpRight, BookMarked, Sparkles, X } from "lucide-react";
+import { ArchetypeIcon } from "@/components/ArchetypeIcons";
 import { EASE_PEACE } from "@/lib/motion";
 import { sfx } from "@/lib/sfx";
 import {
@@ -20,24 +21,28 @@ function getToneClasses(tone: ArchetypeGuideEntry["tone"], isActive: boolean) {
           card: "border-emerald-400/45 bg-emerald-500/[0.07]",
           dot: "bg-emerald-300 ring-4 ring-emerald-400/20",
           badge: "border-emerald-400/35 bg-emerald-500/15 text-emerald-200",
+          iconBox: "border-emerald-400/35 bg-emerald-500/14 text-emerald-300",
         };
       case "amber":
         return {
           card: "border-amber-400/45 bg-amber-500/[0.06]",
           dot: "bg-amber-300 ring-4 ring-amber-400/20",
           badge: "border-amber-400/35 bg-amber-500/15 text-amber-200",
+          iconBox: "border-amber-400/35 bg-amber-500/14 text-amber-300",
         };
       case "rose":
         return {
           card: "border-cyan-400/45 bg-cyan-500/[0.06]",
           dot: "bg-cyan-300 ring-4 ring-cyan-400/20",
           badge: "border-cyan-400/35 bg-cyan-500/15 text-cyan-200",
+          iconBox: "border-cyan-400/35 bg-cyan-500/14 text-cyan-300",
         };
       default:
         return {
           card: "border-white/25 bg-white/[0.06]",
           dot: "bg-zinc-200 ring-4 ring-white/15",
           badge: "border-white/20 bg-white/[0.1] text-zinc-100",
+          iconBox: "border-white/25 bg-white/[0.09] text-zinc-100",
         };
     }
   }
@@ -48,24 +53,28 @@ function getToneClasses(tone: ArchetypeGuideEntry["tone"], isActive: boolean) {
         card: "border-[var(--border-subtle)] bg-white/[0.015]",
         dot: "bg-emerald-400/75",
         badge: "border-emerald-400/20 bg-emerald-500/10 text-emerald-300/90",
+        iconBox: "border-emerald-400/20 bg-emerald-500/[0.08] text-emerald-300/90",
       };
     case "amber":
       return {
         card: "border-[var(--border-subtle)] bg-white/[0.015]",
         dot: "bg-amber-300/70",
         badge: "border-amber-400/20 bg-amber-500/10 text-amber-200/85",
+        iconBox: "border-amber-400/20 bg-amber-500/[0.08] text-amber-300/90",
       };
     case "rose":
       return {
         card: "border-[var(--border-subtle)] bg-white/[0.015]",
         dot: "bg-cyan-300/70",
         badge: "border-cyan-400/20 bg-cyan-500/10 text-cyan-200/85",
+        iconBox: "border-cyan-400/20 bg-cyan-500/[0.08] text-cyan-300/90",
       };
     default:
       return {
         card: "border-[var(--border-subtle)] bg-white/[0.015]",
         dot: "bg-zinc-400/70",
         badge: "border-white/15 bg-white/[0.05] text-zinc-300",
+        iconBox: "border-[var(--border-subtle)] bg-white/[0.04] text-zinc-200",
       };
   }
 }
@@ -120,7 +129,12 @@ export function ArchetypeGuideModal({
 
         <div className={`rounded-2xl border p-4 sm:p-5 space-y-2.5 transition-colors ${tone.card}`}>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span
+                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border ${tone.iconBox}`}
+              >
+                <ArchetypeIcon name={entry.name} className="h-5 w-5" />
+              </span>
               <h3 className="font-serif-soft text-lg text-zinc-50 leading-snug">
                 {entry.name}
               </h3>

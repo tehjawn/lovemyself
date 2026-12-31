@@ -47,6 +47,10 @@ import { readDraft, useAutoDraft } from "@/lib/draftStore";
 import { sfx } from "@/lib/sfx";
 import { showCalmToast } from "@/lib/toastStore";
 import { isWebMode, webListMarkers, webUpdateMarker } from "@/lib/webStore";
+import {
+  ArchetypeIcon,
+  getArchetypeIconToneClass,
+} from "@/components/ArchetypeIcons";
 import { ArchetypeGuideModal } from "@/components/ArchetypeGuideModal";
 import { DraftRestoredPill } from "@/components/DraftRestoredPill";
 import { LensesGrid } from "@/components/LensesGrid";
@@ -1377,7 +1381,10 @@ export function AssessmentFlow() {
                         }}
                         className={`inline-flex items-center gap-1.5 rounded-full border px-3 sm:px-3.5 py-1 text-xs sm:text-sm font-medium transition hover:brightness-115 cursor-pointer ${archetypeBadgeClass}`}
                       >
-                        <Sparkles className="h-3.5 w-3.5" />
+                        <ArchetypeIcon
+                          name={activeEvaluation.archetype.name}
+                          className="h-4 w-4"
+                        />
                         <span>{activeEvaluation.archetype.name}</span>
                       </button>
                     </TermTooltip>
@@ -1400,9 +1407,13 @@ export function AssessmentFlow() {
                         sfx.tick(540);
                         setArchetypeModalOpen(true);
                       }}
-                      className="font-serif-soft text-3xl sm:text-4xl text-left text-zinc-50 hover:text-white leading-tight transition cursor-pointer focus:outline-none"
+                      className="inline-flex items-center gap-2.5 font-serif-soft text-3xl sm:text-4xl text-left text-zinc-50 hover:text-white leading-tight transition cursor-pointer focus:outline-none"
                     >
-                      {activeEvaluation.archetype.name}
+                      <ArchetypeIcon
+                        name={activeEvaluation.archetype.name}
+                        className={`h-7 w-7 sm:h-8 sm:w-8 ${getArchetypeIconToneClass(activeEvaluation.archetype.name)}`}
+                      />
+                      <span>{activeEvaluation.archetype.name}</span>
                     </button>
                   </TermTooltip>
                 );

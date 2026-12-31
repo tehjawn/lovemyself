@@ -558,4 +558,26 @@ test("Visual hygiene: zero unguarded radial-gradient or blur-2xl glow clipping a
   assert.match(pickerSrc, /Element palette/, "Theme popover must show Element palette picker");
   assert.match(pickerSrc, /OverlappingSwatches/, "Theme picker must display overlapping color swatches");
   assert.equal(pickerSrc.includes("\u2014"), false, "ThemePickerPopover.tsx must not contain em dashes");
+
+  // Unique minimal flat icons for all 7 LoveMyself + 4 LoveOurselves archetypes
+  const archIconSrc = read("src/components/ArchetypeIcons.tsx");
+  for (const slug of [
+    "calm-connector",
+    "self-aware-responder",
+    "growing-anchor",
+    "thoughtful-peacekeeper",
+    "deeply-attuned",
+    "careful-defender",
+    "guarded-protector",
+    "rooted-interdependent",
+    "warm-growing-together",
+    "finding-shared-rhythm",
+    "gentle-rebuilding-season",
+  ]) {
+    assert.ok(archIconSrc.includes(`case "${slug}"`), `Missing archetype icon ${slug}`);
+  }
+  assert.match(read("src/components/ArchetypeGuideModal.tsx"), /<ArchetypeIcon\b/, "ArchetypeGuideModal must render ArchetypeIcon");
+  assert.match(read("src/modules/scorecard/ScorecardView.tsx"), /<ArchetypeIcon\b/, "ScorecardView must render ArchetypeIcon");
+  assert.match(read("src/modules/assessment/components/AssessmentFlow.tsx"), /<ArchetypeIcon\b/, "AssessmentFlow must render ArchetypeIcon");
+  assert.match(read("src/modules/couples/components/CouplesSummaryView.tsx"), /<ArchetypeIcon\b/, "CouplesSummaryView must render ArchetypeIcon");
 });

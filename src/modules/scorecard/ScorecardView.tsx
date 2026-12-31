@@ -61,6 +61,10 @@ import {
   computeGentlePresence,
   isEchoDismissedToday,
 } from "@/lib/gentlePresence";
+import {
+  ArchetypeIcon,
+  getArchetypeIconToneClass,
+} from "@/components/ArchetypeIcons";
 import { GentleEchoCard, WeeklyRhythmStrip } from "@/components/GentlePresence";
 import { DimensionIcon } from "@/components/SemanticIcons";
 
@@ -778,9 +782,13 @@ export function ScorecardView() {
                     sfx.tick(540);
                     setArchetypeModalOpen(true);
                   }}
-                  className="text-left text-zinc-50 active:opacity-80 transition cursor-pointer focus:outline-none"
+                  className="inline-flex items-center gap-2 text-left text-zinc-50 active:opacity-80 transition cursor-pointer focus:outline-none"
                 >
-                  {evaluation.archetype.name}
+                  <ArchetypeIcon
+                    name={evaluation.archetype.name}
+                    className={`h-6 w-6 ${getArchetypeIconToneClass(evaluation.archetype.name)}`}
+                  />
+                  <span>{evaluation.archetype.name}</span>
                 </button>
               </h1>
 
@@ -877,9 +885,13 @@ export function ScorecardView() {
                       sfx.tick(540);
                       setArchetypeModalOpen(true);
                     }}
-                    className="text-left text-zinc-50 hover:text-white transition-colors cursor-pointer focus:outline-none"
+                    className="inline-flex items-center gap-2.5 text-left text-zinc-50 hover:text-white transition-colors cursor-pointer focus:outline-none"
                   >
-                    {evaluation.archetype.name}
+                    <ArchetypeIcon
+                      name={evaluation.archetype.name}
+                      className={`h-7 w-7 ${getArchetypeIconToneClass(evaluation.archetype.name)}`}
+                    />
+                    <span>{evaluation.archetype.name}</span>
                   </button>
                 </TermTooltip>
               </h1>
