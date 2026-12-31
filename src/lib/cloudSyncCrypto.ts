@@ -19,6 +19,7 @@ const CROCKFORD_LOOKUP: Record<string, number> = (() => {
 const MASTER_KEY_BYTES = 16; // 128-bit CSPRNG entropy -> 26 Crockford Base32 chars
 export const PUBLIC_HOSTED_ORIGIN =
   process.env.NEXT_PUBLIC_SYNC_PUBLIC_ORIGIN || "https://love-thyself.vercel.app";
+export const MYMORI_PUBLIC_ORIGIN = "https://mymori.vercel.app";
 
 export interface CloudEncryptedEnvelope {
   version: 1;
@@ -332,4 +333,9 @@ export function buildPairingUrl(syncKey: string): string {
     }
   }
   return `${origin}/pair#${normalized}`;
+}
+
+export function buildMymoriPairingUrl(syncKey: string): string {
+  const normalized = normalizeSyncKey(syncKey) || syncKey;
+  return `${MYMORI_PUBLIC_ORIGIN}/pair#${normalized}`;
 }

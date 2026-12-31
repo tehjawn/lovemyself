@@ -253,7 +253,7 @@ export default function PairDevicePage() {
                 className="flex items-center gap-1.5 text-xs text-zinc-300"
               >
                 <KeyRound className="h-3.5 w-3.5 text-amber-200" />
-                Paste your Recovery Key or pairing link
+                Paste your LoveMyself or MyMori Recovery Key
               </label>
               <input
                 id="manual-recovery-key"

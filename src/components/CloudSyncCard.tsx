@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import {
+  ArrowUpRight,
   Check,
   CheckCircle2,
   Cloud,
@@ -16,6 +17,7 @@ import {
   Share2,
   ShieldCheck,
   Smartphone,
+  Sparkles,
   Trash2,
   Unlink,
 } from "lucide-react";
@@ -31,7 +33,7 @@ import {
   type CloudSyncState,
   type CloudVaultPreview,
 } from "@/lib/cloudSync";
-import { buildPairingUrl } from "@/lib/cloudSyncCrypto";
+import { buildMymoriPairingUrl, buildPairingUrl } from "@/lib/cloudSyncCrypto";
 import { sfx } from "@/lib/sfx";
 import { showCalmToast } from "@/lib/toastStore";
 
@@ -390,8 +392,9 @@ export function CloudSyncCard({ onSynced }: { onSynced?: () => void }) {
                   Link using your Recovery Key or pairing link
                 </div>
                 <p className="text-xs text-zinc-400 leading-relaxed">
-                  Paste the Recovery Key (or pairing link) from your other device. Your
-                  existing entries here will be safely merged.
+                  Paste the Recovery Key (or pairing link) from your other device, or from
+                  sister app <span className="text-zinc-200 font-medium">MyMori</span>. Both
+                  apps share one key format while keeping separate encrypted vaults.
                 </p>
               </div>
 
@@ -614,6 +617,32 @@ export function CloudSyncCard({ onSynced }: { onSynced?: () => void }) {
               </div>
             </div>
           </div>
+
+          {/* Sister App Linking Card (MyMori) */}
+          {syncState.syncKey && (
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-2xl border border-emerald-400/20 bg-emerald-500/[0.05] p-4">
+              <div className="space-y-1">
+                <div className="flex items-center gap-1.5 text-xs font-medium text-zinc-100">
+                  <Sparkles className="h-3.5 w-3.5 text-emerald-300" />
+                  Link sister app: MyMori
+                </div>
+                <p className="text-xs text-zinc-400 leading-relaxed">
+                  Reuse this same Recovery Key in MyMori. Each app derives its own isolated
+                  encryption key, so one key safely unlocks both.
+                </p>
+              </div>
+              <a
+                href={buildMymoriPairingUrl(syncState.syncKey)}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => sfx.tick(560)}
+                className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-white/[0.05] hover:bg-white/[0.1] px-4 py-2 text-xs font-medium text-zinc-100 transition"
+              >
+                Pair in MyMori
+                <ArrowUpRight className="h-3.5 w-3.5" />
+              </a>
+            </div>
+          )}
 
           {/* Quiet Footer Actions */}
           <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
