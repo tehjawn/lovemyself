@@ -11,13 +11,17 @@ import {
   Layers,
   Search,
   Sparkles,
+  UserRound,
   Waves,
   X,
 } from "lucide-react";
+import { ArchetypeIcon } from "@/components/ArchetypeIcons";
 import { PageHeader } from "@/components/PageHeader";
 import { PatternStatusGlyph } from "@/components/PatternStatusGlyph";
+import { ReflectionArchetypesMap } from "@/components/ReflectionArchetypesMap";
 import { DimensionIcon, FrameworkIcon } from "@/components/SemanticIcons";
 import { sfx } from "@/lib/sfx";
+import { ARCHETYPE_GUIDES } from "@/modules/assessment/archetypes";
 import {
   DIMENSION_TOOLTIPS,
   FRAMEWORK_DEFS,
@@ -31,7 +35,7 @@ import {
   type ConceptGroup,
 } from "@/modules/appendix/appendixData";
 
-type AppendixTab = "concepts" | "lenses" | "dimensions" | "signals";
+type AppendixTab = "concepts" | "archetypes" | "lenses" | "dimensions" | "signals";
 
 const TABS: {
   id: AppendixTab;
@@ -39,6 +43,7 @@ const TABS: {
   icon: React.ComponentType<{ className?: string }>;
 }[] = [
   { id: "concepts", label: "Concepts", icon: Sparkles },
+  { id: "archetypes", label: "7 Archetypes", icon: UserRound },
   { id: "lenses", label: "14 Lenses", icon: Compass },
   { id: "dimensions", label: "6 Skills", icon: Layers },
   { id: "signals", label: "App Signals", icon: Waves },
@@ -102,6 +107,18 @@ export function AppendixView() {
     );
   }, [q]);
 
+  const matchedArchetypes = useMemo(() => {
+    if (!q) return ARCHETYPE_GUIDES;
+    return ARCHETYPE_GUIDES.filter(
+      (a) =>
+        a.name.toLowerCase().includes(q) ||
+        a.summary.toLowerCase().includes(q) ||
+        a.drivenBy.toLowerCase().includes(q) ||
+        a.exampleBehavior.toLowerCase().includes(q) ||
+        a.nextShift.toLowerCase().includes(q)
+    );
+  }, [q]);
+
   const matchedSignals = useMemo(() => {
     if (!q) return LANGUAGE_SIGNAL_GLOSSARY;
     return LANGUAGE_SIGNAL_GLOSSARY.filter(
@@ -112,6 +129,7 @@ export function AppendixView() {
 
   const totalSearchHits =
     matchedConcepts.length +
+    matchedArchetypes.length +
     matchedLenses.length +
     matchedDimensions.length +
     matchedSignals.length;
@@ -195,6 +213,44 @@ export function AppendixView() {
                         </div>
                       );
                     })}
+                  </div>
+                </div>
+              )}
+
+              {matchedArchetypes.length > 0 && (
+                <div className="space-y-2.5">
+                  <div className="text-[11px] uppercase tracking-[0.12em] text-zinc-500">
+                    Reflection Archetypes ({matchedArchetypes.length})
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {matchedArchetypes.map((a) => (
+                      <Link
+                        key={a.name}
+                        href="/emotional-age?tab=archetypes"
+                        onClick={() => sfx.tick(540)}
+                        className="group mirror-card rounded-2xl p-4 hover:border-[var(--border-strong)] transition space-y-2 block"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-white/[0.05] text-emerald-300 shrink-0">
+                              <ArchetypeIcon name={a.name} className="h-5 w-5" />
+                            </span>
+                            <div className="min-w-0">
+                              <div className="font-serif-soft text-sm text-zinc-100 group-hover:text-zinc-50 truncate">
+                                {a.name}
+                              </div>
+                              <div className="text-[10px] text-zinc-500">
+                                Age {a.ageRange} · {a.scoreRange}
+                              </div>
+                            </div>
+                          </div>
+                          <ArrowUpRight className="h-3.5 w-3.5 text-zinc-500 group-hover:text-zinc-200 shrink-0" />
+                        </div>
+                        <p className="text-xs text-zinc-400 leading-relaxed line-clamp-2">
+                          {a.summary}
+                        </p>
+                      </Link>
+                    ))}
                   </div>
                 </div>
               )}
@@ -637,6 +693,33 @@ export function AppendixView() {
                     ))}
                   </div>
                 </div>
+              </motion.section>
+            )}
+            {/* 5. Reflection Archetypes */}
+            {tab === "archetypes" && (
+              <motion.section
+                key="tab-archetypes"
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={TRANSITION_TAB}
+                className="space-y-6"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed max-w-xl">
+                    Snapshots of how you are responding right now - never fixed personality labels.
+                  </p>
+                  <Link
+                    href="/emotional-age?tab=archetypes"
+                    onClick={() => sfx.tick(540)}
+                    className="inline-flex items-center gap-1.5 text-xs text-emerald-300 hover:text-emerald-200 transition shrink-0"
+                  >
+                    <span>Open in Maturity Map</span>
+                    <ArrowUpRight className="h-3.5 w-3.5" />
+                  </Link>
+                </div>
+
+                <ReflectionArchetypesMap layout="page" />
               </motion.section>
             )}
           </AnimatePresence>

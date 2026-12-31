@@ -576,7 +576,10 @@ test("Visual hygiene: zero unguarded radial-gradient or blur-2xl glow clipping a
   ]) {
     assert.ok(archIconSrc.includes(`case "${slug}"`), `Missing archetype icon ${slug}`);
   }
-  assert.match(read("src/components/ArchetypeGuideModal.tsx"), /<ArchetypeIcon\b/, "ArchetypeGuideModal must render ArchetypeIcon");
+  assert.match(read("src/components/ArchetypeGuideModal.tsx"), /<ReflectionArchetypesMap\b/, "ArchetypeGuideModal must render shared ReflectionArchetypesMap");
+  assert.match(read("src/components/ReflectionArchetypesMap.tsx"), /<ArchetypeIcon\b/, "ReflectionArchetypesMap must render ArchetypeIcon");
+  assert.match(read("src/modules/emotional-age/EmotionalAgeView.tsx"), /<ReflectionArchetypesMap\b/, "Emotional Maturity Map must host Reflection Archetypes");
+  assert.match(read("src/modules/appendix/AppendixView.tsx"), /<ReflectionArchetypesMap\b/, "Appendix must include Reflection Archetypes reference");
   assert.match(read("src/modules/scorecard/ScorecardView.tsx"), /<ArchetypeIcon\b/, "ScorecardView must render ArchetypeIcon");
   assert.match(read("src/modules/assessment/components/AssessmentFlow.tsx"), /<ArchetypeIcon\b/, "AssessmentFlow must render ArchetypeIcon");
   assert.match(read("src/modules/couples/components/CouplesSummaryView.tsx"), /<ArchetypeIcon\b/, "CouplesSummaryView must render ArchetypeIcon");

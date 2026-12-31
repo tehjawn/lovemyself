@@ -377,6 +377,16 @@ export function CommandPaletteModal({
         icon: Compass,
         run: () => navigate("/emotional-age"),
       },
+      {
+        id: "nav-reflection-archetypes",
+        group: "Go to",
+        title: "Reflection Archetypes (7 Styles)",
+        subtitle: "Explore all 7 growth & protective styles on the maturity map",
+        keywords:
+          "archetypes personas styles calm connector self-aware responder growing anchor thoughtful peacekeeper deeply attuned careful defender guarded protector",
+        icon: Sparkles,
+        run: () => navigate("/emotional-age?tab=archetypes"),
+      },
       ...(ourselvesHidden
         ? []
         : [

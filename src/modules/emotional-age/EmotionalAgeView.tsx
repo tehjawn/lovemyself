@@ -13,7 +13,16 @@ import {
   Dumbbell,
   Sparkles,
 } from "lucide-react";
+import {
+  ArchetypeIcon,
+  getArchetypeIconToneClass,
+} from "@/components/ArchetypeIcons";
+import {
+  HEADER_SEGMENTED_TAB_BASE_CLASS,
+  PageHeader,
+} from "@/components/PageHeader";
 import { PatternStatusGlyph } from "@/components/PatternStatusGlyph";
+import { ReflectionArchetypesMap } from "@/components/ReflectionArchetypesMap";
 import { DimensionIcon, FrameworkIcon } from "@/components/SemanticIcons";
 import { SpeakButton } from "@/components/SpeakButton";
 import { GlossaryTerm } from "@/components/TermTooltip";
@@ -38,8 +47,11 @@ function getBarColor(level: number): string {
   return "bg-rose-300/65";
 }
 
+type MaturityMapTab = "stages" | "archetypes";
+
 export function EmotionalAgeView() {
   const [attempts, setAttempts] = useState<AssessmentAttempt[]>([]);
+  const [activeTab, setActiveTab] = useState<MaturityMapTab>("stages");
   const [selectedStageId, setSelectedStageId] = useState<EmotionalAgeBandId>("30_37");
   const [scenarioId, setScenarioId] = useState<string>(AGE_COMPARISON_SCENARIOS[0].id);
   const [compareFromId, setCompareFromId] = useState<EmotionalAgeBandId>("18_23");
@@ -47,6 +59,13 @@ export function EmotionalAgeView() {
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
+    if (typeof window !== "undefined") {
+      const sp = new URLSearchParams(window.location.search);
+      const tabParam = sp.get("tab");
+      if (tabParam === "archetypes" || window.location.hash === "#archetypes") {
+        setActiveTab("archetypes");
+      }
+    }
     loadAssessmentAttempts().then((list) => {
       setAttempts(list);
       const latest = list[0];
@@ -61,11 +80,24 @@ export function EmotionalAgeView() {
     return () => audioSanctuary.stopSpeaking();
   }, []);
 
+  const selectMapTab = (next: MaturityMapTab) => {
+    setActiveTab(next);
+    sfx.tick(next === "archetypes" ? 560 : 500);
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      if (next === "archetypes") url.searchParams.set("tab", "archetypes");
+      else url.searchParams.delete("tab");
+      url.hash = "";
+      window.history.replaceState({}, "", url.pathname + url.search);
+    }
+  };
+
+  const latestAttempt = attempts[0] ?? null;
   const userAge = useMemo(() => {
-    const latest = attempts[0];
-    if (!latest) return null;
-    return computeEmotionalMaturityAge(latest.overallScore);
-  }, [attempts]);
+    if (!latestAttempt) return null;
+    return computeEmotionalMaturityAge(latestAttempt.overallScore);
+  }, [latestAttempt]);
+  const latestArchetypeName = latestAttempt?.archetypeName ?? null;
 
   const userStageId = userAge ? getStageForEmotionalAge(userAge.years) : null;
 
@@ -127,26 +159,119 @@ export function EmotionalAgeView() {
 
         {userAge && (
           <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/25 bg-emerald-500/10 px-3 py-1 text-xs text-emerald-200">
-            <Sparkles className="h-3 w-3 text-emerald-300" />
-            Your latest: {userAge.display} · {userAge.band}
+            {latestArchetypeName ? (
+              <ArchetypeIcon
+                name={latestArchetypeName}
+                className={`h-3.5 w-3.5 ${getArchetypeIconToneClass(latestArchetypeName)}`}
+              />
+            ) : (
+              <Sparkles className="h-3 w-3 text-emerald-300" />
+            )}
+            <span>
+              {latestArchetypeName ? `${latestArchetypeName} · ` : "Your latest: "}
+              Age {userAge.display}
+            </span>
           </span>
         )}
       </div>
 
-      {/* 1. Calm Header */}
-      <header className="space-y-2 sm:space-y-2.5 max-w-2xl">
-        <div className="text-[11px] sm:text-xs uppercase tracking-[0.14em] text-zinc-500">
-          Emotional Maturity Map · 18 to 50+
-        </div>
-        <h1 className="font-serif-soft text-2xl sm:text-4xl text-zinc-50 leading-tight">
-          How steadier emotional ages show up
-        </h1>
-        <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed">
-          Not a grade or fixed label - just a gentle visual guide to how{" "}
-          <GlossaryTerm id="emotional_maturity">emotional maturity</GlossaryTerm> feels
-          across everyday moments, dimensions, and psychological lenses.
-        </p>
-      </header>
+      {/* 1. Calm Header + Tab Switcher (Age Stages | 7 Archetypes) */}
+      <PageHeader
+        stackActionsOnMobile
+        eyebrow="Emotional Maturity Map · 18 to 50+"
+        title={
+          activeTab === "archetypes"
+            ? "Reflection Archetypes"
+            : "How steadier emotional ages show up"
+        }
+        subtitle={
+          activeTab === "archetypes" ? (
+            "Snapshots of how you are responding right now across all 7 growth styles - never fixed personality labels."
+          ) : (
+            <>
+              Not a grade or fixed label - just a gentle visual guide to how{" "}
+              <GlossaryTerm id="emotional_maturity">emotional maturity</GlossaryTerm> feels
+              across everyday moments, dimensions, and psychological lenses.
+            </>
+          )
+        }
+        actions={
+          <div
+            role="tablist"
+            aria-label="Emotional maturity map view"
+            className="grid grid-cols-2 sm:inline-flex h-9 items-center gap-0.5 rounded-full border border-[var(--border-subtle)] bg-white/[0.025] p-1 text-xs shrink-0 w-full sm:w-auto"
+          >
+            {(
+              [
+                { id: "stages", label: "Age Stages" },
+                { id: "archetypes", label: "7 Archetypes" },
+              ] as const
+            ).map((item) => {
+              const selected = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  onClick={() => selectMapTab(item.id)}
+                  className={`${HEADER_SEGMENTED_TAB_BASE_CLASS} ${
+                    selected
+                      ? "bg-zinc-100 text-zinc-950"
+                      : "text-zinc-400 hover:text-zinc-100"
+                  }`}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
+          </div>
+        }
+      />
+
+      {activeTab === "archetypes" ? (
+        <motion.div
+          key="maturity-archetypes-tab"
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={TRANSITION_TAB}
+          className="space-y-8"
+        >
+          <ReflectionArchetypesMap
+            currentArchetypeName={latestArchetypeName}
+            layout="page"
+          />
+
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)] pt-6 text-xs">
+            <button
+              type="button"
+              onClick={() => selectMapTab("stages")}
+              className="inline-flex items-center gap-1.5 text-zinc-400 hover:text-zinc-100 transition cursor-pointer"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Explore Age Stages (18 to 50+)
+            </button>
+            <div className="flex items-center gap-4">
+              <Link
+                href="/assessment"
+                onClick={() => sfx.tick(540)}
+                className="inline-flex items-center gap-1.5 text-emerald-200 hover:text-emerald-100 font-medium transition"
+              >
+                Take Deep Reflection <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+              <Link
+                href="/practice"
+                onClick={() => sfx.tick(540)}
+                className="inline-flex items-center gap-1.5 text-zinc-300 hover:text-zinc-100 transition"
+              >
+                <Dumbbell className="h-3.5 w-3.5" />
+                Scenarios
+              </Link>
+            </div>
+          </div>
+        </motion.div>
+      ) : (
+        <div className="space-y-10">
 
       {/* 2. Interactive 5-Stage Stepping-Stone Selector */}
       <section className="space-y-4">
@@ -508,6 +633,8 @@ export function EmotionalAgeView() {
           </div>
         </div>
       </section>
+        </div>
+      )}
     </motion.div>
   );
 }
