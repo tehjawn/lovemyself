@@ -285,6 +285,7 @@ export function syncPwaThemeColorForTheme(meta: ThemeMeta): void {
 }
 
 let fallbackTimer: ReturnType<typeof setTimeout> | null = null;
+let activeViewTransition: { skipTransition?: () => void } | null = null;
 
 /**
  * Applies a theme smoothly across the whole document (using View Transitions when
@@ -332,25 +333,47 @@ export function applyThemeId(
   }
 
   const docWithVT = document as Document & {
-    startViewTransition?: (cb: () => void) => { finished: Promise<void> };
+    startViewTransition?: (cb: () => void) => {
+      finished: Promise<void>;
+      skipTransition?: () => void;
+    };
   };
 
   if (typeof docWithVT.startViewTransition === "function") {
+    // If the user taps another theme option mid-transition (e.g. Dark -> Fire),
+    // cancel the in-flight snapshot and apply immediately so rapid clicks never drop.
+    if (activeViewTransition) {
+      try {
+        activeViewTransition.skipTransition?.();
+      } catch {
+        // ignore
+      }
+      activeViewTransition = null;
+      document.documentElement.removeAttribute("data-theme-transition");
+      commit();
+      return meta;
+    }
+
     const dir = meta.polarity === "light" ? "to-light" : "to-dark";
     document.documentElement.setAttribute("data-theme-transition", dir);
     try {
       const vt = docWithVT.startViewTransition(() => {
         commit();
       });
+      activeViewTransition = vt;
       vt.finished
         .catch(() => {})
         .finally(() => {
+          if (activeViewTransition === vt) {
+            activeViewTransition = null;
+          }
           if (document.documentElement.getAttribute("data-theme-transition") === dir) {
             document.documentElement.removeAttribute("data-theme-transition");
           }
         });
       return meta;
     } catch {
+      activeViewTransition = null;
       document.documentElement.removeAttribute("data-theme-transition");
     }
   }
